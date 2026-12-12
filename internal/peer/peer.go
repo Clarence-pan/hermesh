@@ -141,12 +141,24 @@ type Machine struct {
 	httpCli *http.Client
 	direct  bool
 	path    string
+	addr    string
 	srtt    atomic.Int64 // smoothed tunnel RTT in nanoseconds
 }
 
 // Path returns how this tunnel reaches the machine: "local", "quic_lan",
 // "quic_ipv6", "direct_lan", "direct_ipv6", or "relay".
 func (n *Machine) Path() string { return n.path }
+
+// IsDirect reports whether this tunnel bypasses the relay over direct QUIC/TCP.
+func (n *Machine) IsDirect() bool { return n != nil && n.direct }
+
+// Addr returns the remote direct endpoint address when IsDirect is true.
+func (n *Machine) Addr() string {
+	if n == nil {
+		return ""
+	}
+	return n.addr
+}
 
 // RTT returns the live transport smoothed RTT when available (QUIC RFC 9002),
 // falling back to the smoothed RPC RTT recorded on this tunnel.
@@ -359,6 +371,19 @@ func (c *Client) CachedRelayedMachineIDs() []string {
 	var ids []string
 	for id, n := range c.machines {
 		if n != nil && !n.direct && n.h2.Alive() {
+			ids = append(ids, id)
+		}
+	}
+	return ids
+}
+
+// CachedMachineIDs returns the IDs of all cached machine tunnels on this client.
+func (c *Client) CachedMachineIDs() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	ids := make([]string, 0, len(c.machines))
+	for id, n := range c.machines {
+		if n != nil {
 			ids = append(ids, id)
 		}
 	}
@@ -817,6 +842,10 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 			break
 		}
 	}
+	// Only delay TCP behind QUIC when QUIC is still preferred at addrs[0]; when
+	// OnDirectSuccess promoted a working TCP address to addrs[0] on a UDP-blocked
+	// network, dial TCP and QUIC side-by-side at 0 ms without an 80 ms penalty.
+	preferQUIC := strings.HasPrefix(addrs[0], "quic://")
 	ch := make(chan res, len(addrs))
 	quicIdx, tcpIdx := 0, 0
 	for _, addr := range addrs {
@@ -826,7 +855,7 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 			quicIdx++
 		} else {
 			delay = time.Duration(tcpIdx) * directStagger
-			if hasQUIC {
+			if hasQUIC && preferQUIC {
 				// Give QUIC an 80 ms head start so local VPN/proxy Fake-TCP
 				// SYN-ACK responders cannot hijack LAN dials ahead of QUIC.
 				delay += directQUICHeadStart
@@ -856,6 +885,7 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 				m := newMachineQUIC(machineID, sub.MachineName, h3)
 				m.direct = true
 				m.path = classifyDirectPath(addr)
+				m.addr = addr
 				m.RecordRTT(time.Since(started))
 				ch <- res{n: m, addr: addr}
 				return
@@ -881,32 +911,34 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 			m := newMachine(machineID, sub.MachineName, h2)
 			m.direct = true
 			m.path = classifyDirectPath(addr)
+			m.addr = addr
 			m.RecordRTT(time.Since(started))
 			ch <- res{n: m, addr: addr}
 		}(delay, addr)
 	}
 
 	var firstErr error
-	var winner *Machine
-	var winAddr string
-	for range addrs {
+	for i := range addrs {
 		r := <-ch
 		if r.n != nil {
-			if winner == nil {
-				winner, winAddr = r.n, r.addr
-				cancel()
-			} else {
-				r.n.Close()
+			cancel()
+			if rem := len(addrs) - 1 - i; rem > 0 {
+				go func(rem int) {
+					for range rem {
+						if lr := <-ch; lr.n != nil {
+							lr.n.Close()
+						}
+					}
+				}(rem)
 			}
-		} else if firstErr == nil {
+			if d.OnDirectSuccess != nil && r.addr != "" {
+				d.OnDirectSuccess(machineID, r.addr)
+			}
+			return r.n, nil
+		}
+		if firstErr == nil {
 			firstErr = r.err
 		}
-	}
-	if winner != nil {
-		if d.OnDirectSuccess != nil && winAddr != "" {
-			d.OnDirectSuccess(machineID, winAddr)
-		}
-		return winner, nil
 	}
 	if ctx.Err() == nil && d.OnDirectFailure != nil {
 		d.OnDirectFailure(machineID)
@@ -1131,8 +1163,12 @@ func (c *Client) storeMachine(machineID string, gen int, conn *transport.RelayCo
 		c.lastPunch[machineID] = time.Now()
 	}
 	if shouldPunch {
+		baseCtx := c.closeCtx
+		if baseCtx == nil {
+			baseCtx = context.Background()
+		}
 		go func(id string, cur *Machine) {
-			uctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			uctx, cancel := context.WithTimeout(baseCtx, 5*time.Second)
 			defer cancel()
 			if dn := c.dialPunchedQUIC(uctx, id, cur); dn != nil {
 				c.replaceMachine(id, cur, dn)
@@ -1161,13 +1197,18 @@ func (c *Client) retireMachineLocked(old *Machine) {
 		return
 	}
 	old.h2.MarkRetired()
-	if c.closed || RetireGrace <= 0 {
+	grace := RetireGrace
+	if c.closed || grace <= 0 {
 		go old.h2.Close()
 		return
 	}
+	baseCtx := c.closeCtx
+	if baseCtx == nil {
+		baseCtx = context.Background()
+	}
 	c.retired = append(c.retired, old)
 	go func() {
-		rctx, cancel := context.WithTimeout(context.Background(), RetireGrace)
+		rctx, cancel := context.WithTimeout(baseCtx, grace)
 		defer cancel()
 		_ = old.h2.Retire(rctx)
 		c.mu.Lock()
@@ -1433,6 +1474,7 @@ func (c *Client) dialPunchedQUIC(ctx context.Context, machineID string, cur *Mac
 	m := newMachineQUIC(machineID, winner.name, winner.h3)
 	m.direct = true
 	m.path = "quic_ipv6"
+	m.addr = "quic://" + winner.addr
 	m.RecordRTT(winner.rtt)
 	if c.d.OnDirectSuccess != nil {
 		c.d.OnDirectSuccess(machineID, "quic://"+winner.addr)
@@ -1519,14 +1561,54 @@ func (c *Client) Forget(machineID string) {
 // ForgetDirect drops cached direct tunnels while leaving relayed tunnels intact.
 func (c *Client) ForgetDirect() {
 	c.mu.Lock()
+	var drop []*Machine
 	for id, n := range c.machines {
 		if !n.direct {
 			continue
 		}
-		n.h2.Close()
+		drop = append(drop, n)
 		delete(c.machines, id)
 	}
 	c.mu.Unlock()
+	for _, n := range drop {
+		n.h2.Close()
+	}
+}
+
+func isRFC1918HostPort(addr string) bool {
+	hp := strings.TrimPrefix(addr, "quic://")
+	host, _, err := net.SplitHostPort(hp)
+	if err != nil {
+		return false
+	}
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return false
+	}
+	v4 := ip.To4()
+	if v4 == nil {
+		return false
+	}
+	return v4[0] == 10 || (v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31) || (v4[0] == 192 && v4[1] == 168)
+}
+
+// ForgetLAN immediately drops cached RFC1918 LAN direct tunnels (e.g. when a
+// mobile device transitions to cellular-only) while leaving IPv6, CGNAT, and
+// relayed tunnels intact.
+func (c *Client) ForgetLAN() {
+	c.mu.Lock()
+	var drop []*Machine
+	for id, n := range c.machines {
+		if n == nil || !n.direct || !isRFC1918HostPort(n.addr) {
+			continue
+		}
+		drop = append(drop, n)
+		delete(c.machines, id)
+	}
+	c.mu.Unlock()
+	for _, n := range drop {
+		n.h2.Close()
+	}
 }
 
 // ProbeOrForgetTunnels checks each cached machine with GetInfo after a

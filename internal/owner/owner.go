@@ -82,6 +82,7 @@ type Owner struct {
 	dialing       *relayDial           // the dial to the relay under way, if any
 	kept          *peer.Client         // client, kept over a pause: not known to work yet
 	recheck       chan struct{}        // closed when an in-flight reconnect probe finishes
+	recheckSt     *recheckState        // per-machine fast unblock state during reconnect
 	relayRetries  uint32               // consecutive failed relay dials since last verified connect
 	relayErr      string               // most recent relay dial error (cleared on connect)
 	recoverLast   map[string]time.Time // per-machine cooldown for RecoverTunnel
@@ -159,7 +160,7 @@ type Owner struct {
 
 	directMu       sync.Mutex
 	direct         map[string][]string      // machineID -> normalized direct_addrs, persisted under kDirectAddrs
-	lastDirect     map[string]string        // machineID -> last winning direct address, tried first on reconnect
+	lastDirect     map[string]directSuccess // machineID -> last winning direct address on netGen, tried first on reconnect
 	directFailed   map[string]directFailure // machineID -> last failed direct attempt on current netGen
 	directMachines map[string]*peer.Machine // direct tunnels opened while relay isn't ready
 	directDialing  map[string]*directDial   // per-machine singleflight for direct dials
@@ -186,9 +187,56 @@ type Owner struct {
 	devCacheList []cachedRootDevice
 }
 
+type directSuccess struct {
+	addr string
+	gen  uint64
+}
+
 type directFailure struct {
 	gen uint64
 	at  time.Time
+}
+
+type recheckState struct {
+	pingDone chan struct{}
+	perMach  map[string]chan struct{}
+}
+
+func (r *recheckState) waitFor(ctx context.Context, machineID string) error {
+	if r == nil {
+		return nil
+	}
+	select {
+	case <-r.pingDone:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	if ch, ok := r.perMach[machineID]; ok {
+		select {
+		case <-ch:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
+}
+
+func (o *Owner) waitRecheck(ctx context.Context, machineID string) error {
+	o.mu.Lock()
+	rc := o.recheckSt
+	probe := o.recheck
+	o.mu.Unlock()
+	if rc != nil {
+		return rc.waitFor(ctx, machineID)
+	}
+	if probe != nil {
+		select {
+		case <-probe:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	return nil
 }
 
 type directDial struct {
@@ -727,38 +775,93 @@ func connectOrKeep(ctx context.Context, d *peer.Dialer, kept *peer.Client, log *
 			pinged <- probe{err: perr, pingMs: time.Since(pStart).Milliseconds()}
 			return
 		}
-		// Run outer Ping (to refresh relay SRTT) and child tunnel GetInfo
-		// probe in parallel so tunnel verification adds zero extra RTT over
-		// outer-only ping + first RPC.
-		pingDone := make(chan struct {
+		// Run outer Ping (to refresh relay SRTT) and all cached relayed tunnel
+		// GetInfo probes in parallel so a single sleeping machine does not tear
+		// down healthy sibling tunnels on kept, while a carrier where all child
+		// tunnels fail is still replaced via redial.
+		probeTimeout := adaptiveProbeTimeout(kept.RTT())
+		type pingRes struct {
 			err error
 			ms  int64
-		}, 1)
+		}
+		pingDone := make(chan pingRes, 1)
 		go func() {
 			err := kept.Ping(dctx)
-			pingDone <- struct {
-				err error
-				ms  int64
-			}{err: err, ms: time.Since(pStart).Milliseconds()}
+			pingDone <- pingRes{err: err, ms: time.Since(pStart).Milliseconds()}
 		}()
-		tctx, tcancel := context.WithTimeout(dctx, adaptiveProbeTimeout(kept.RTT()))
-		probed, rtt, terr := kept.ProbeTunnel(tctx, ids[0])
-		tcancel()
-		res := probe{machine: ids[0], probed: probed, tunnelMs: rtt.Milliseconds()}
-		if probed {
-			res.err = terr
-			select {
-			case p := <-pingDone:
-				res.pingMs = p.ms
-			default:
-			}
-			pinged <- res
+
+		type tunnelRes struct {
+			machine string
+			probed  bool
+			ms      int64
+			err     error
+		}
+		// Use an independent timeout context for child tunnel probes so returning
+		// kept early (which cancels dctx) neither aborts still-finishing healthy
+		// sibling probes nor leaks sleeping ones past probeTimeout.
+		var aborted atomic.Bool
+		tctx, tcancel := context.WithTimeout(context.Background(), probeTimeout)
+		tCh := make(chan tunnelRes, len(ids))
+		for _, id := range ids {
+			go func(id string) {
+				probed, rtt, terr := kept.ProbeTunnel(tctx, id)
+				if probed && terr != nil && !aborted.Load() {
+					kept.Forget(id)
+				}
+				tCh <- tunnelRes{machine: id, probed: probed, ms: rtt.Milliseconds(), err: terr}
+			}(id)
+		}
+
+		p := <-pingDone
+		if p.err != nil {
+			aborted.Store(true)
+			tcancel()
+			pinged <- probe{err: p.err, pingMs: p.ms}
 			return
 		}
-		p := <-pingDone
-		res.pingMs = p.ms
-		res.err = p.err
-		pinged <- res
+
+		var firstFailed *tunnelRes
+		anyProbed := false
+		for rem := len(ids); rem > 0; rem-- {
+			select {
+			case tr := <-tCh:
+				if !tr.probed {
+					continue
+				}
+				anyProbed = true
+				if tr.err == nil {
+					// Relay carrier and at least one relayed tunnel are verified
+					// end-to-end; let remaining sibling probes finish/evict in background.
+					if rem > 1 {
+						go func() {
+							for range rem - 1 {
+								<-tCh
+							}
+							tcancel()
+						}()
+					} else {
+						tcancel()
+					}
+					pinged <- probe{pingMs: p.ms, probed: true, tunnelMs: tr.ms, machine: tr.machine}
+					return
+				}
+				if firstFailed == nil {
+					cp := tr
+					firstFailed = &cp
+				}
+			case <-dctx.Done():
+				aborted.Store(true)
+				tcancel()
+				pinged <- probe{err: dctx.Err(), pingMs: p.ms}
+				return
+			}
+		}
+		tcancel()
+		if anyProbed && firstFailed != nil {
+			pinged <- probe{err: firstFailed.err, pingMs: p.ms, probed: true, tunnelMs: firstFailed.ms, machine: firstFailed.machine}
+			return
+		}
+		pinged <- probe{err: p.err, pingMs: p.ms}
 	}()
 
 	var err error
@@ -904,10 +1007,15 @@ func (o *Owner) dropRelay() {
 	o.netGen.Add(1)
 	o.mu.Lock()
 	c := o.client
+	kept := o.kept
 	o.client = nil
+	o.kept = nil
 	o.mu.Unlock()
 	if c != nil {
 		c.Close()
+	}
+	if kept != nil && kept != c {
+		kept.Close()
 	}
 	o.closeDirectMachines()
 }
@@ -925,8 +1033,8 @@ func (o *Owner) reconnect(interfaceSwitched bool) {
 	c := o.client
 	rctx := o.runCtx
 	rep := o.rep
+	o.mu.Unlock()
 	if c == nil {
-		o.mu.Unlock()
 		if rep != nil {
 			rep.restart()
 		}
@@ -940,8 +1048,30 @@ func (o *Owner) reconnect(interfaceSwitched bool) {
 		}()
 		return
 	}
+	perMach := map[string]chan struct{}{}
+	for _, id := range c.CachedMachineIDs() {
+		perMach[id] = make(chan struct{})
+	}
+	o.directMu.Lock()
+	for id := range o.directMachines {
+		if _, ok := perMach[id]; !ok {
+			perMach[id] = make(chan struct{})
+		}
+	}
+	o.directMu.Unlock()
+
 	probe := make(chan struct{})
+	rc := &recheckState{
+		pingDone: make(chan struct{}),
+		perMach:  perMach,
+	}
+	o.mu.Lock()
+	if o.client != c {
+		o.mu.Unlock()
+		return
+	}
 	o.recheck = probe
+	o.recheckSt = rc
 	o.mu.Unlock()
 	if interfaceSwitched {
 		c.ResetPunchCooldown()
@@ -950,30 +1080,65 @@ func (o *Owner) reconnect(interfaceSwitched bool) {
 		rctx = context.Background()
 	}
 	go func() {
-		defer func() {
-			o.mu.Lock()
-			if o.recheck == probe {
-				o.recheck = nil
+		var pingOnce sync.Once
+		finishPing := func() { pingOnce.Do(func() { close(rc.pingDone) }) }
+		var closedMu sync.Mutex
+		closedMach := map[string]bool{}
+		finishMach := func(id string) {
+			closedMu.Lock()
+			if !closedMach[id] {
+				closedMach[id] = true
+				if ch, ok := rc.perMach[id]; ok {
+					close(ch)
+				}
 			}
-			o.mu.Unlock()
-			close(probe)
-		}()
+			closedMu.Unlock()
+		}
+		var probeOnce sync.Once
+		finishAllProbes := func() {
+			probeOnce.Do(func() {
+				finishPing()
+				for id := range rc.perMach {
+					finishMach(id)
+				}
+				o.mu.Lock()
+				if o.recheck == probe {
+					o.recheck = nil
+					o.recheckSt = nil
+				}
+				o.mu.Unlock()
+				close(probe)
+			})
+		}
+		defer finishAllProbes()
+
 		pctx, cancel := context.WithTimeout(rctx, adaptiveProbeTimeout(c.RTT()))
 		err := c.Ping(pctx)
 		cancel()
 		if err == nil {
-			// Give relayed tunnel probes enough headroom for high-RTT links (3 s+
-			// RTT -> 3*RTT probe budget) instead of truncating them at 3.5 s.
-			tctx, tcancel := context.WithTimeout(rctx, 15*time.Second)
-			c.ProbeOrForgetTunnels(tctx)
-			tcancel()
+			finishPing()
+			// Probe each cached machine tunnel (relayed + standalone direct) in
+			// parallel, unblocking callers of that specific machine as soon as its
+			// own probe finishes rather than waiting on frozen siblings or upgrades.
+			var pwg sync.WaitGroup
+			for id := range rc.perMach {
+				pwg.Add(1)
+				go func(id string) {
+					defer pwg.Done()
+					defer finishMach(id)
+					tctx, tcancel := context.WithTimeout(rctx, 15*time.Second)
+					o.probeOrForgetMachine(tctx, id)
+					tcancel()
+				}(id)
+			}
+			pwg.Wait()
+			finishAllProbes()
+
 			if rep != nil {
 				rep.retryFailed()
 			}
 			o.wakeHer()
-			dctx, dcancel := context.WithTimeout(rctx, 1500*time.Millisecond)
-			o.probeOrCloseDirectMachines(dctx)
-			dcancel()
+			o.wakeSessionOutbox()
 			preferLAN := interfaceSwitched && !o.cellularOnly.Load()
 			uctx, ucancel := context.WithTimeout(rctx, 3500*time.Millisecond)
 			upgraded := c.UpgradeToDirect(uctx, preferLAN)
@@ -1386,10 +1551,34 @@ func (o *Owner) dialer() *peer.Dialer {
 
 // SetCellularOnly records whether this device currently uses cellular only
 // (no Wi-Fi or wired interface). When true, RFC1918 LAN direct addresses are
-// skipped so dials do not waste the LAN head-start window on unreachable IPs.
+// skipped and already-cached RFC1918 LAN tunnels are dropped immediately so
+// calls and streams fail over to IPv6 or the relay without a 1.5 s probe stall.
 func (o *Owner) SetCellularOnly(v bool) {
 	if o.cellularOnly.Swap(v) != v {
 		o.netGen.Add(1)
+		if v {
+			o.mu.Lock()
+			c, kept := o.client, o.kept
+			o.mu.Unlock()
+			if c != nil {
+				c.ForgetLAN()
+			}
+			if kept != nil && kept != c {
+				kept.ForgetLAN()
+			}
+			o.directMu.Lock()
+			var drop []*peer.Machine
+			for id, dn := range o.directMachines {
+				if dn != nil && isRFC1918Addr(dn.Addr()) {
+					drop = append(drop, dn)
+					delete(o.directMachines, id)
+				}
+			}
+			o.directMu.Unlock()
+			for _, dn := range drop {
+				dn.Close()
+			}
+		}
 	}
 }
 
@@ -1452,8 +1641,8 @@ func (o *Owner) directAddrs(machineID string) []string {
 			}
 		}
 	}
-	if last := o.lastDirect[machineID]; last != "" {
-		if idx := slices.Index(out, last); idx > 0 {
+	if last, ok := o.lastDirect[machineID]; ok && last.addr != "" && last.gen == o.netGen.Load() {
+		if idx := slices.Index(out, last.addr); idx > 0 {
 			out[0], out[idx] = out[idx], out[0]
 		}
 	}
@@ -1466,11 +1655,12 @@ func (o *Owner) noteDirectSuccess(machineID, addr string) {
 	if addr == "" {
 		return
 	}
+	gen := o.netGen.Load()
 	o.directMu.Lock()
 	if o.lastDirect == nil {
-		o.lastDirect = map[string]string{}
+		o.lastDirect = map[string]directSuccess{}
 	}
-	o.lastDirect[machineID] = addr
+	o.lastDirect[machineID] = directSuccess{addr: addr, gen: gen}
 	delete(o.directFailed, machineID)
 	o.directMu.Unlock()
 }
@@ -1525,6 +1715,17 @@ func (o *Owner) saveDirectAddrs(machineID string, addrs []string) {
 	if b, err := json.Marshal(o.direct); err == nil && o.st != nil {
 		_ = o.st.set(kDirectAddrs, b)
 	}
+}
+
+func (o *Owner) hasWarmTunnel(machineID string) bool {
+	if o.cachedDirectMachine(machineID) != nil {
+		return true
+	}
+	if c := o.liveClient(); c != nil {
+		_, _, alive := c.MachineTunnel(machineID)
+		return alive
+	}
+	return false
 }
 
 func (o *Owner) cachedDirectMachine(machineID string) *peer.Machine {
@@ -1916,15 +2117,8 @@ func (o *Owner) machineViaRelay(ctx context.Context, c *peer.Client, machineID s
 // dialing in parallel with relay setup + RelayMachine without double head-start
 // delays or duplicate QUIC handshakes.
 func (o *Owner) machine(ctx context.Context, machineID string) (*peer.Client, *peer.Machine, error) {
-	o.mu.Lock()
-	probe := o.recheck
-	o.mu.Unlock()
-	if probe != nil {
-		select {
-		case <-probe:
-		case <-ctx.Done():
-			return nil, nil, ctx.Err()
-		}
+	if err := o.waitRecheck(ctx, machineID); err != nil {
+		return nil, nil, err
 	}
 	if c := o.liveClient(); c != nil {
 		o.adoptDirectMachines(c)

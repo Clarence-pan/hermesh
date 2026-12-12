@@ -743,6 +743,7 @@ func (r *replica) follow(s *sources, id string, f *feed, started chan struct{}) 
 		r.mu.Unlock()
 		done()
 		r.o.wakeHer() // it answers: messages may wait for it
+		r.o.wakeSessionOutbox()
 	}
 	var err error
 	if f.local {
@@ -817,6 +818,7 @@ func (r *replica) followRemote(s *sources, id string, f *feed, ready func()) err
 	if err != nil {
 		return noRelay{err}
 	}
+	retriedDirect := false
 	for {
 		deadline := time.Now().Add(followTimeout)
 		late := func(err error) error {
@@ -854,9 +856,17 @@ func (r *replica) followRemote(s *sources, id string, f *feed, ready func()) err
 			if c.HasReplacement(id, n) {
 				// Tunnel was upgraded (e.g. relay -> direct QUIC): re-attach
 				// without dropping f.ready or reporting an unreachable error.
+				retriedDirect = false
 				continue
 			}
+			wasDirect := n.IsDirect()
 			c.ForgetMachine(n)
+			if wasDirect && !retriedDirect {
+				// Direct tunnel died (e.g. Wi-Fi -> cellular); fail over once
+				// immediately onto the relay without flashing unreachable.
+				retriedDirect = true
+				continue
+			}
 		}
 		return err
 	}

@@ -74,10 +74,14 @@ func (n h3SchemeNormalizer) RoundTrip(req *http.Request) (*http.Response, error)
 
 func quicConfig() *quic.Config {
 	return &quic.Config{
-		HandshakeIdleTimeout: 5 * time.Second,
-		MaxIdleTimeout:       15 * time.Second,
-		KeepAlivePeriod:      5 * time.Second,
-		MaxIncomingStreams:   4096,
+		HandshakeIdleTimeout:           5 * time.Second,
+		MaxIdleTimeout:                 15 * time.Second,
+		KeepAlivePeriod:                5 * time.Second,
+		MaxIncomingStreams:             4096,
+		InitialStreamReceiveWindow:     2 << 20,
+		MaxStreamReceiveWindow:         16 << 20,
+		InitialConnectionReceiveWindow: 6 << 20,
+		MaxConnectionReceiveWindow:     32 << 20,
 	}
 }
 
@@ -222,27 +226,35 @@ func quicClientTLS(key crypto.Signer, creds CredentialsFunc, trust *identity.Tru
 }
 
 // DialQUIC opens a direct E2E QUIC/HTTP3 tunnel to addr and verifies the peer
-// is machineID under trust.
+// is machineID under trust. It binds an explicit address-family UDP socket
+// ("udp4" or "udp6") rather than a dual-stack "udp" socket so IPv6 targets work
+// across platforms and Darwin never suffers udp4/udp46 ephemeral port collisions.
 func DialQUIC(ctx context.Context, addr string, key crypto.Signer, creds CredentialsFunc,
 	trust *identity.Trust, machineID string) (*H3Client, *identity.Subject, error) {
-	var sub *identity.Subject
-	tlsCfg, err := quicClientTLS(key, creds, trust, machineID, &sub)
+	raddr, err := net.ResolveUDPAddr("udp", addr)
 	if err != nil {
+		return nil, nil, fmt.Errorf("quic resolve: %w", err)
+	}
+	network := "udp"
+	if len(raddr.IP) > 0 {
+		if raddr.IP.To4() != nil {
+			network = "udp4"
+		} else {
+			network = "udp6"
+		}
+	}
+	pc, err := net.ListenPacket(network, "")
+	if err != nil {
+		return nil, nil, fmt.Errorf("quic listen %s: %w", network, err)
+	}
+	qtr := &quic.Transport{Conn: pc}
+	hc, sub, err := DialQUICOnTransport(ctx, qtr, raddr.String(), key, creds, trust, machineID)
+	if err != nil {
+		_ = qtr.Close()
+		_ = pc.Close()
 		return nil, nil, err
 	}
-	qconn, err := quic.DialAddr(ctx, addr, tlsCfg, quicConfig())
-	if err != nil {
-		return nil, nil, fmt.Errorf("quic dial: %w", err)
-	}
-	tr := &http3.Transport{DisableCompression: true}
-	cc := tr.NewClientConn(qconn)
-	hc := &H3Client{
-		tr:    tr,
-		cc:    cc,
-		qconn: qconn,
-	}
-	hc.read.Store(time.Now().UnixNano())
-	hc.Client = &http.Client{Transport: h3SchemeNormalizer{cc: cc, read: &hc.read}}
+	hc.AttachPacketTransport(qtr, pc)
 	return hc, sub, nil
 }
 
@@ -337,6 +349,7 @@ func (c *H3Client) Close() error {
 	if c == nil {
 		return nil
 	}
+	c.retired.Store(true)
 	var err error
 	if c.cc != nil {
 		err = c.cc.CloseWithError(0, "close")
