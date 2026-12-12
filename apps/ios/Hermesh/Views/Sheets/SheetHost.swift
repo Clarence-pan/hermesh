@@ -216,6 +216,22 @@ struct SessionChangesSheet: View {
             }
         }
         .presentationDetents([.medium, .large])
+        .onChange(of: model.wide != nil, initial: true) { _, isWide in
+            if isWide { absorbIntoSidePanel() }
+        }
+    }
+
+    private func absorbIntoSidePanel() {
+        guard model.wide != nil, model.visibleSessionID == id else { return }
+        let files = model.sessionFiles.model(id, api: model.api)
+        files.openChanges(turn: initialTurn, scope: scope, path: selectedPath ?? "")
+        if case .sessionChanges(let sid, _) = model.sheet, sid == id {
+            var tx = Transaction()
+            tx.disablesAnimations = true
+            withTransaction(tx) {
+                model.sheet = nil
+            }
+        }
     }
 }
 

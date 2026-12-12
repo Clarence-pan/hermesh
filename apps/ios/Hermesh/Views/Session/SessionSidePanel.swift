@@ -626,6 +626,7 @@ struct SessionAttachmentPage: View {
     @State private var sharing: URL?
     @Environment(AppModel.self) private var model
 
+    private var route: Route { .sessionAttachment(sessionID, machineID, ref) }
     private var titleLabel: String {
         fileView(ref.name) == .page ? pageTabTitle(ref.name, pageTitle: pageTitle) : fileBaseName(ref.name)
     }
@@ -657,8 +658,26 @@ struct SessionAttachmentPage: View {
                 }
             }
             .sheet(item: $sharing) { HerShareSheet(url: $0).presentationDetents([.medium, .large]) }
+            .onChange(of: model.wide != nil, initial: true) { _, isWide in
+                if isWide { absorbIntoSidePanel() }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("session-attachment-page")
+    }
+
+    private func absorbIntoSidePanel() {
+        guard model.wide != nil, model.path.last == route else { return }
+        let files = model.sessionFiles.model(sessionID, api: model.api)
+        files.openTab(run: "", path: ref.name, pageTitle: pageTitle, attachment: ref)
+        if let url = sharing {
+            files.sharing = url
+            sharing = nil
+        }
+        var tx = Transaction()
+        tx.disablesAnimations = true
+        withTransaction(tx) {
+            model.popSessionPreviews(for: sessionID)
+        }
     }
 }
 

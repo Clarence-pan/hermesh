@@ -680,7 +680,6 @@ struct PromptBubble<Sender: View>: View {
         if attachmentOpensInApp(att) {
             if model.wide != nil, !sessionID.isEmpty {
                 model.sessionFiles.model(sessionID, api: model.api).openTab(run: "", path: att.name, attachment: att)
-                model.menuRail = true
             } else {
                 model.path.append(.sessionAttachment(sessionID, machineID, att))
             }
@@ -961,7 +960,6 @@ private struct SidePanelButton: View {
         } else {
             files.panelOpen = true
         }
-        if files.panelOpen { model.menuRail = true }
     }
 }
 
@@ -987,7 +985,6 @@ private struct SessionMore: View {
         Button("Project Files", systemImage: "folder") {
             if model.wide != nil {
                 model.sessionFiles.model(session.sessionID, api: model.api).showProjectFiles()
-                model.menuRail = true
             } else {
                 model.path.append(.sessionFolder(session.sessionID, ""))
             }
@@ -1842,7 +1839,6 @@ private struct ReplyDeliverablesStack: View {
         if model.wide != nil {
             let files = envFiles ?? model.sessionFiles.model(sessionID, api: model.api)
             files.openTab(run: runID, path: path, pageTitle: title)
-            model.menuRail = true
         } else {
             model.path.append(.sessionFile(sessionID, runID, path, 0, 0))
         }
@@ -1958,7 +1954,6 @@ private struct ReplyChangesFootnote: View {
             if model.wide != nil {
                 let files = envFiles ?? model.sessionFiles.model(sessionID, api: model.api)
                 files.openChanges(turn: turn)
-                model.menuRail = true
             } else {
                 model.sheet = .sessionChanges(sessionID, turn)
             }

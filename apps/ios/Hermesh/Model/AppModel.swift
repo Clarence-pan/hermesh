@@ -77,6 +77,17 @@ enum Route: Hashable {
     case herSkill(String) // one of them, by its folder
     case herSearch // web search
     case herBrowser // the browsers she uses
+
+    func isSessionPreview(for sessionID: String) -> Bool {
+        switch self {
+        case .sessionFile(let sid, _, _, _, _),
+             .sessionFolder(let sid, _),
+             .sessionAttachment(let sid, _, _):
+            return sid == sessionID
+        default:
+            return false
+        }
+    }
 }
 
 /// Sheets over everything.
@@ -381,6 +392,23 @@ final class AppModel {
         if case .session(let id) = path.last { return id }
         if path.isEmpty, case .session(let id) = root { return id }
         return nil
+    }
+    /// Whether the page currently in front shows a trailing side panel beside its conversation.
+    var trailingPanelOpen: Bool {
+        guard let id = visibleSessionID, session(id)?.isHerConversation != true else { return false }
+        let files = sessionFiles.model(id, api: api)
+        return files.panelOpen || files.backgroundPanelOpen
+    }
+    /// Pops any narrow-screen file, folder or attachment pages of `sessionID` from the top of the stack
+    /// once a wide screen's side panel takes them over.
+    func popSessionPreviews(for sessionID: String) {
+        var trimmed = path
+        while let last = trimmed.last, last.isSessionPreview(for: sessionID) {
+            trimmed.removeLast()
+        }
+        if trimmed != path {
+            path = trimmed
+        }
     }
     var accountPresented = false {
         didSet {

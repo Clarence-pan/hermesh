@@ -14,7 +14,7 @@ struct MainView: View {
 
     var body: some View {
         @Bindable var model = model
-        SideMenu(model: model, open: $model.drawerOpen, panAnywhere: model.path.isEmpty)
+        SideMenu(model: model, open: $model.drawerOpen, panAnywhere: model.path.isEmpty, trailingPanel: model.trailingPanelOpen)
             .environment(\.screenWidth, screenWidth)
             .ignoresSafeArea(edges: model.isDemo ? [.top, .horizontal] : .all)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { screenWidth = $0 }
@@ -171,6 +171,7 @@ private struct SideMenu: UIViewControllerRepresentable {
     let model: AppModel
     @Binding var open: Bool
     let panAnywhere: Bool
+    let trailingPanel: Bool
 
     func makeUIViewController(context: Context) -> DuoTabController {
         let physical = DuoTabController.testPhysicalVerticalBar || windowHasPhysicalVerticalBar()
@@ -195,6 +196,7 @@ private struct SideMenu: UIViewControllerRepresentable {
         c.onWidth = { model.menuWidth = $0 }
         c.set(width: model.menuWidth)
         c.set(rail: model.menuRail)
+        c.set(panel: trailingPanel)
         c.set(open: open)
 
         tbc.onPick = { id in
@@ -445,6 +447,7 @@ final class SideMenuController: UIViewController, UIGestureRecognizerDelegate {
     /// shared, as last worked out.
     private var besideWidth = besideStart
     private var railChosen = false
+    private var panelBeside = false
     private var layout: WideLayout?
     private var verticalBars = false
     private var physicalVerticalBars = false
@@ -611,7 +614,11 @@ final class SideMenuController: UIViewController, UIGestureRecognizerDelegate {
         travel = arrangement == .cover ? b.width + 24 : width
         // The rail keeps its width clear of the screen's leading safe area (the island, on its side).
         let railFull = railWidth + view.safeAreaInsets.left
-        let wide = arrangement == .beside ? wideLayout(width: b.width, menu: besideWidth, expanded: !railChosen) : nil
+        let physical = currentPhysicalVerticalBars
+        let bars = DuoTabController.testDuoTabs || physical
+        let wide = arrangement == .beside
+            ? wideLayout(width: b.width, menu: besideWidth, expanded: !railChosen, panel: panelBeside, fold: bars)
+            : nil
         let railed = wide?.rail == true
         if !railed { peek = false }
         let pageX = wide == nil ? 0 : railed ? railFull : besideWidth
@@ -653,8 +660,6 @@ final class SideMenuController: UIViewController, UIGestureRecognizerDelegate {
         } else {
             menu.view.isHidden = !isOpen && moving == nil
         }
-        let physical = currentPhysicalVerticalBars
-        let bars = DuoTabController.testDuoTabs || physical
         if wide != layout || bars != verticalBars || physical != physicalVerticalBars {
             layout = wide
             verticalBars = bars
@@ -715,6 +720,26 @@ final class SideMenuController: UIViewController, UIGestureRecognizerDelegate {
         hideKeyboard()
         railChosen = rail
         slide()
+    }
+
+    /// Whether the visible page shows a trailing side panel beside its conversation: the menu yields to its rail
+    /// where there isn't room for all three, and expands back once the panel goes (unless the owner shrank it).
+    func set(panel: Bool) {
+        guard panel != panelBeside else { return }
+        let wasRailed = layout?.rail == true
+        panelBeside = panel
+        guard arrangement == .beside else {
+            view.setNeedsLayout()
+            return
+        }
+        let bars = DuoTabController.testDuoTabs || currentPhysicalVerticalBars
+        let next = wideLayout(width: view.bounds.width, menu: besideWidth, expanded: !railChosen, panel: panel, fold: bars)
+        if next.rail != wasRailed {
+            hideKeyboard()
+            slide()
+        } else if next != layout {
+            view.setNeedsLayout()
+        }
     }
 
     /// Beside the page, moves the menu, its rail and the page to where the layout now has them.

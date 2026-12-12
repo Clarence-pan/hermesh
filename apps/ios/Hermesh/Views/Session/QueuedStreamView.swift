@@ -366,7 +366,6 @@ struct QueuedStreamView: View {
         if attachmentOpensInApp(att) {
             if model.wide != nil, !sessionID.isEmpty {
                 model.sessionFiles.model(sessionID, api: model.api).openTab(run: "", path: att.name, attachment: att)
-                model.menuRail = true
             } else {
                 model.path.append(.sessionAttachment(sessionID, machineID, att))
             }
