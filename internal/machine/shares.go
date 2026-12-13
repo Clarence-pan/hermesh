@@ -261,11 +261,15 @@ func (n *Machine) loadShares() {
 }
 
 // visitorStatus is what a visitor learns of the machine: what it is called,
-// what kind of computer it is and which Hermesh it runs. Nothing of its
-// agents, sessions, health or network.
+// what kind of computer it is, which Hermesh it runs and where its direct
+// doors are. Nothing of its agents, sessions or health.
 func (n *Machine) visitorStatus() *machinev1.MachineStatus {
 	kind, _ := hostDevice()
-	return &machinev1.MachineStatus{Name: n.Name(), ProtocolVersion: transport.ProtocolVersion, Version: Version, DeviceKind: kind}
+	st := &machinev1.MachineStatus{Name: n.Name(), ProtocolVersion: transport.ProtocolVersion, Version: Version, DeviceKind: kind}
+	// The direct doors let a visitor in as the relay does, so someone on the
+	// same office network need not go round through the relay.
+	st.DirectAddrs, st.DirectQuicAddrs = n.directStatusAddrs()
+	return st
 }
 
 // visitorProjects names the projects of the sessions shared with a visitor:

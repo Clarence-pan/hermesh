@@ -124,7 +124,7 @@ type conn struct {
 func (w *shareWorld) dial(via string, key *identity.SoftwareKey, creds *identityv1.Credentials) (*conn, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	w.t.Cleanup(cancel)
-	client := w.connect(func(server net.Conn) { w.n.serveTunnel(ctx, server, via, false) })
+	client := w.connect(func(server net.Conn) { w.n.serveTunnel(ctx, server, via, via == directTCP) })
 	tr := identity.NewTrust(w.a.ownerID)
 	if _, err := tr.AcceptRootChain(w.a.chain); err != nil {
 		return nil, err
@@ -150,6 +150,9 @@ func (w *shareWorld) dial(via string, key *identity.SoftwareKey, creds *identity
 }
 
 // connect is the client end of a loopback connection whose other end serve gets.
+// directTCP is the direct door's via, as serveDirect passes it.
+const directTCP = "direct TCP, not through the relay"
+
 func (w *shareWorld) connect(serve func(net.Conn)) net.Conn {
 	w.t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -526,6 +529,9 @@ func TestVisitorRefused(t *testing.T) {
 		"a key b's cert does not name":  {"", other, w.visitorCreds(w.share("x9", id, nil))},
 		"by this computer's own door":   {"from this computer, not through the relay", w.b.device, w.visitorCreds(w.share("x10", id, nil))},
 		"b's device without a share":    {"", w.b.device, &identityv1.Credentials{RootChain: w.b.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: w.b.cert}}},
+		"directly, without a share":     {directTCP, w.b.device, &identityv1.Credentials{RootChain: w.b.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: w.b.cert}}},
+		"directly, another person":      {directTCP, c.device, &identityv1.Credentials{RootChain: c.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: c.cert}, Share: w.share("x11", id, nil)}},
+		"directly, expired":             {directTCP, w.b.device, w.visitorCreds(w.share("x12", id, func(s *identityv1.Share) { s.ExpiresAt = timestamppb.New(time.Now().Add(-time.Hour)) }))},
 	} {
 		if _, err := w.dial(tc.via, tc.key, tc.creds); err == nil {
 			t.Errorf("%s: let in", name)
@@ -537,19 +543,19 @@ func TestVisitorRefused(t *testing.T) {
 	}
 	w.mustVisit(w.share("ok", id, nil))
 
-	// The direct door is the owner's alone.
-	client := w.connect(func(server net.Conn) { w.n.serveTunnel(bg, server, "direct TCP, not through the relay", true) })
-	tr := identity.NewTrust(w.a.ownerID)
-	tr.AcceptRootChain(w.a.chain)
-	ctx, cancel := context.WithTimeout(bg, 5*time.Second)
-	defer cancel()
-	creds := w.visitorCreds(w.share("x11", id, nil))
-	if tc, _, err := transport.ClientHandshake(ctx, client, w.b.device.CryptoSigner(), func() *identityv1.Credentials { return creds }, tr, w.n.machineID); err == nil {
-		if hc, err := transport.NewTunnelClient(tc); err == nil {
-			if _, err := machinev1connect.NewMachineServiceClient(hc, "https://machine").GetInfo(ctx, &machinev1.GetInfoRequest{}); err == nil {
-				t.Fatal("a visitor was let in by the direct door")
-			}
-		}
+	// The direct door lets b in under a good share, to the shared session alone.
+	v, err := w.dial(directTCP, w.b.device, w.visitorCreds(w.share("direct", id, nil)))
+	if err != nil {
+		t.Fatalf("a visitor was refused by the direct door: %v", err)
+	}
+	if _, err := v.session.GetSession(bg, &sessionv1.GetSessionRequest{SessionId: id}); err != nil {
+		t.Fatalf("the shared session, directly: %v", err)
+	}
+	// And is told where the direct doors are, as the owner's devices are.
+	own := w.n.Status()
+	if st, err := v.machine.GetInfo(bg, &machinev1.GetInfoRequest{}); err != nil ||
+		!slices.Equal(st.Status.GetDirectAddrs(), own.DirectAddrs) || !slices.Equal(st.Status.GetDirectQuicAddrs(), own.DirectQuicAddrs) {
+		t.Fatalf("a visitor is not told where the direct doors are (%v)", err)
 	}
 }
 
@@ -850,5 +856,53 @@ func TestSessionPresence(t *testing.T) {
 	// An agent's feed carries no one.
 	if l := w.n.presenceFor(&Principal{Kind: PrincipalClient, ClientID: "c_test", Grant: &identityv1.Grant{ProjectIds: []string{"*"}}}); len(l.Sessions) != 0 {
 		t.Fatalf("an agent's list = %v", l)
+	}
+}
+
+// The direct QUIC door lets a visitor in under a good share, as the TCP one does.
+func TestVisitorByDirectQUIC(t *testing.T) {
+	w := newShareWorld(t, nil)
+	id := w.start("hello")
+	w.wait(id, idle)
+	ctx, cancel := context.WithCancel(bg)
+	t.Cleanup(cancel)
+	ep, err := transport.ListenQUICEndpointVisitors("udp4", "127.0.0.1:0", w.n.currentKey().CryptoSigner(), w.n.credentials, w.n.currentTrust(), w.n.visitorTrust, w.n.acceptDirectQUIC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { ep.Close() })
+	go func() {
+		for {
+			qc, err := ep.Accept(ctx)
+			if err != nil {
+				return
+			}
+			go w.n.serveQUICTunnel(ctx, qc, "direct QUIC, not through the relay")
+		}
+	}()
+	tr := identity.NewTrust(w.a.ownerID)
+	if _, err := tr.AcceptRootChain(w.a.chain); err != nil {
+		t.Fatal(err)
+	}
+	dial := func(creds *identityv1.Credentials) (sessionv1connect.SessionServiceClient, error) {
+		dctx, dcancel := context.WithTimeout(ctx, 5*time.Second)
+		defer dcancel()
+		h3, _, err := transport.DialQUIC(dctx, ep.Addr().String(), w.b.device.CryptoSigner(), func() *identityv1.Credentials { return creds }, tr, w.n.machineID)
+		if err != nil {
+			return nil, err
+		}
+		t.Cleanup(func() { h3.Close() })
+		s := sessionv1connect.NewSessionServiceClient(h3, "https://machine")
+		_, err = s.GetSession(dctx, &sessionv1.GetSessionRequest{SessionId: id})
+		return s, err
+	}
+	if _, err := dial(w.visitorCreds(w.share("q1", id, nil))); err != nil {
+		t.Fatalf("a visitor was refused by the direct QUIC door: %v", err)
+	}
+	if _, err := dial(&identityv1.Credentials{RootChain: w.b.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: w.b.cert}}); err == nil {
+		t.Fatal("b's device without a share was let in by the direct QUIC door")
+	}
+	if _, err := dial(w.visitorCreds(w.share("q2", id, func(s *identityv1.Share) { s.ExpiresAt = timestamppb.New(time.Now().Add(-time.Hour)) }))); err == nil {
+		t.Fatal("an expired share was let in by the direct QUIC door")
 	}
 }

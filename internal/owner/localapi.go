@@ -845,6 +845,10 @@ func (l *localService) CreateShareInvite(ctx context.Context, req *localv1.Creat
 	return l.o().CreateShareInvite(ctx, req.MachineId, req.SessionId)
 }
 
+func (l *localService) InviteShareByEmail(ctx context.Context, req *localv1.InviteShareByEmailRequest) (*localv1.InviteShareByEmailResponse, error) {
+	return l.o().InviteShareByEmail(ctx, req.MachineId, req.SessionId, req.Email, req.Locale)
+}
+
 func (l *localService) ApproveShareRequest(ctx context.Context, req *localv1.ApproveShareRequestRequest) (*localv1.ApproveShareRequestResponse, error) {
 	id, err := l.o().ApproveShareRequest(ctx, req.OfferId)
 	if err != nil {

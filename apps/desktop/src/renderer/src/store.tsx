@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { clone } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
-import type { Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, Unreachable, Wake } from "@hermesh/proto/local";
+import type { Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, Sharing, Unreachable, Wake } from "@hermesh/proto/local";
 import { MigrationPhase } from "@hermesh/proto/local";
 import type { ConnectMethod } from "@hermesh/ui";
 import { RewindMode, SessionSchema, SessionStatus, type AttachmentRef, type ModelSelection, type Session } from "@hermesh/proto/session";
@@ -44,6 +44,8 @@ export type Data = {
   projectsUnreachable: Unreachable[];
   pairings: PairingDetails[];
   devices: Device[];
+  /** What this owner shares and is shared (docs/collaboration.md); undefined until it comes. */
+  sharing: Sharing | undefined;
 };
 
 export type Selection =
@@ -113,6 +115,10 @@ export type Sheet =
   // Without an account (docs/cold-start-prd.md §6.2): what needs one says so first; then signing in.
   | { kind: "needSignIn"; what: "newGrant" | "addMachine" | "enterCode" }
   | { kind: "signIn"; way: "official" | "own" | "join" | "another"; link?: string; then?: "addDevice" }
+  // Sharing a session with another person (docs/collaboration.md §3): its owner's panel, an invite opened here, an observer's list of who is here.
+  | { kind: "share"; machineId: string; sessionId: string; title: string }
+  | { kind: "shareAccept"; url: string }
+  | { kind: "shareWho"; sessionId: string }
   | {
       kind: "migrate";
       sessionId: string;
@@ -305,8 +311,8 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
   useEffect(() => noteRelay(relayUp), [relayUp]);
   useEffect(() => syncKnownPrsFromSessions(world.sessions), [world.sessions]);
   const data = useMemo<Data>(
-    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, projectsUnreachable: unreachable, pairings: world.pairings, devices: world.devices }),
-    [status, world.clients, world.machines, world.projects, unreachable, world.pairings, world.devices],
+    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, projectsUnreachable: unreachable, pairings: world.pairings, devices: world.devices, sharing: world.sharing }),
+    [status, world.clients, world.machines, world.projects, unreachable, world.pairings, world.devices, world.sharing],
   );
   const [pendingArchived, setPendingArchivedState] = useState<Record<string, { archived: boolean; at: Date }>>({});
   const awaitingCleanup = useRef(new Map<string, string>());

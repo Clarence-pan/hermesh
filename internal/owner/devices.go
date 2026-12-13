@@ -992,7 +992,7 @@ func (o *Owner) Leave(ctx context.Context, forceLocal bool) error {
 
 	o.mu.Lock()
 	o.ownerID, o.relayURL, o.rootPub, o.trust, o.device, o.deviceCert, o.relayInfo, o.removed = "", "", nil, nil, nil, nil, nil, false
-	o.mcpURL, o.avatarURL, o.accountName = "", "", ""
+	o.mcpURL, o.avatarURL, o.accountName, o.accountEmail = "", "", "", ""
 	o.signedOut, o.account = false, ""
 	o.lastMachines, o.lastClients, o.seen = nil, nil, ""
 	o.machineCerts = nil

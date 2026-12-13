@@ -1,0 +1,135 @@
+{
+  "menu": {
+    "share": "Share…",
+    "remove": "Remove This Share…"
+  },
+  "role": {
+    "owner": "Owner",
+    "observer": "Observer"
+  },
+  "you": "{{name}} (you)",
+  "online": "Online",
+  "lastSeen": "Viewed {{when}}",
+  "notOpened": "Hasn’t opened it yet",
+  "presence": {
+    "some": "{{count}} online",
+    "none": "Nobody online"
+  },
+  "panel": {
+    "title": "Share “{{title}}”",
+    "sub": "Observers see this session’s whole conversation, command output and code changes. They can’t send messages or do anything.",
+    "remove": "Remove",
+    "requests": "Requests",
+    "asks": "{{name}} asks to observe",
+    "confirm": "Confirm…",
+    "decline": "Decline",
+    "invite": "Invite an Observer…",
+    "link": "Invite Link",
+    "copy": "Copy Link",
+    "copied": "Copied",
+    "qr": "QR Code",
+    "hideQr": "Hide QR Code",
+    "waiting_one": "Waiting for them to open it · valid for {{count}} day, works once",
+    "waiting_other": "Waiting for them to open it · valid for {{count}} days, works once",
+    "hint": "Each link invites one person, and you confirm after they accept.",
+    "signing": "Approve sharing with {{name}} in the Hermesh Authorization window.",
+    "approved": "Shared with {{name}}",
+    "declined": "Declined {{name}}’s request"
+  },
+  "nick": {
+    "title": "They’ll see your nickname",
+    "body": "Your nickname and picture come from your Hermesh account and are shown only to people you share with or invite. You can change it later in Settings › Account & Devices.",
+    "placeholder": "Nickname",
+    "continue": "Continue"
+  },
+  "revoke": {
+    "title": "Stop sharing with “{{name}}”?",
+    "body": "They can no longer see this session, and what their devices saved of it is cleared. What they already saw can’t be taken back.",
+    "button": "Stop Sharing",
+    "done": "Stopped sharing with {{name}}"
+  },
+  "accept": {
+    "title": "{{name}} invites you to observe a session",
+    "fromCenter": "The name and picture come from their Hermesh account.",
+    "body": "Once you accept, {{name}} confirms on their device. You see nothing until then. While you watch, the people who can see this session see your nickname, picture and whether you’re online.",
+    "seen": "They’ll see",
+    "nickNote": "You can change your nickname. They’ll also see your picture, how you sign in and your email address, partly hidden.",
+    "later": "Not Now",
+    "button": "Accept",
+    "waitingTitle": "Waiting for {{name}} to confirm",
+    "waitingBody": "Once they confirm, the session appears under Shared with Me in the sidebar.",
+    "ok": "OK",
+    "loading": "Checking this link…",
+    "failedTitle": "This invite can’t be opened",
+    "gone": "This link was used by someone else, withdrawn, or has expired. Ask them for a new one."
+  },
+  "sidebar": {
+    "group": "Shared with Me",
+    "pendingTitle": "{{name}}’s session",
+    "pendingSub": "Waiting for {{name}} to confirm",
+    "offline": "Offline"
+  },
+  "who": {
+    "title": "Who’s Here",
+    "sub": "The people who can see this session, and who has it open now.",
+    "foot": "Everyone on this list sees the same session."
+  },
+  "observer": {
+    "chip": "Observing Only",
+    "bar": "Observing only",
+    "barText": "This is {{name}}’s session. You can’t send messages.",
+    "offline": "{{name}}’s {{machine}} is offline. This is what was last read.",
+    "goneTitle": "{{name}} stopped sharing this session",
+    "goneBody": "What this device saved of it is cleared. To see it again, {{name}} needs to invite you again.",
+    "goneOk": "OK",
+    "waitsFor": "Waiting for {{name}}",
+    "onlyOwner": "Only {{name}} can answer."
+  },
+  "remove": {
+    "title": "Remove this share?",
+    "body": "You can no longer see this session, and what this device saved of it is cleared. To see it again, {{name}} needs to invite you again.",
+    "button": "Remove",
+    "done": "Removed the share"
+  },
+  "settings": {
+    "nickname": "Nickname",
+    "nicknameEmpty": "Not set",
+    "nicknameNote": "What the people you share sessions with see. Your picture comes from how you sign in.",
+    "edit": "Edit",
+    "save": "Save",
+    "mine": "Shared by Me",
+    "mineNone": "You don’t share any sessions. Share one from its ⋯ menu.",
+    "sessions_one": "{{count}} session",
+    "sessions_other": "{{count}} sessions",
+    "stopAll": "Stop Sharing All",
+    "withMeNone": "Nobody shares a session with you."
+  },
+  "notice": {
+    "title": "{{name}} asks to observe a session",
+    "body": "Confirm or decline in the session’s share panel."
+  },
+  "attention": {
+    "asks": "{{name}} asks to observe “{{title}}”",
+    "open": "Review",
+    "invited": "{{name}} invited you to observe a session",
+    "invitedDetail": "Sent to your email address. They confirm after you accept."
+  },
+  "email": {
+    "head": "Invite by email",
+    "placeholder": "Their email address",
+    "send": "Send invite",
+    "note": "The email shows them your address, {{email}}, and your name.",
+    "sent": "Invite sent to {{email}}",
+    "already": "{{email}} was already invited and hasn't accepted yet",
+    "took": "Accepted the invite sent to {{email}}",
+    "waitingHead": "Invited by email",
+    "waiting_one": "Waiting for them to accept · valid {{count}} more day",
+    "waiting_other": "Waiting for them to accept · valid {{count}} more days",
+    "withdraw": "Withdraw",
+    "withdrawn": "Withdrew the invite to {{email}}",
+    "tooMany": "You've sent too many email invites for now. Wait until people accept them or they expire, or try again tomorrow.",
+    "bad": "Enter one email address.",
+    "paused": "Invites by email are unavailable right now. Invite with a link instead.",
+    "stopped": "Invites by email are turned off for your account. Invite with a link instead."
+  }
+}

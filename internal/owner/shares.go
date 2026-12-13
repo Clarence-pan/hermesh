@@ -63,6 +63,8 @@ type shareInvite struct {
 	MachineID string    `json:"machine"`
 	SessionID string    `json:"session"`
 	Expires   time.Time `json:"expires"`
+	// The address the center emailed the link to; "" for a link given by hand.
+	Email string `json:"email,omitempty"`
 }
 
 // sharePending is a share link this device accepted, until its maker answers.
@@ -147,6 +149,9 @@ type sharing struct {
 	// declining: the requests this device is refusing by itself (a proof
 	// that does not match the invite), so each is refused once.
 	declining map[string]bool
+	// forMe is the email invites to this account's address, as the relay
+	// lists them.
+	forMe []*relayv1.EmailInviteForMe
 }
 
 // sharedMachine is a machine of another owner with sessions shared with this one.
@@ -183,7 +188,7 @@ func (s *sharing) forget() {
 	s.stop()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.mine, s.held = nil, map[string][]string{}
+	s.mine, s.held, s.forMe = nil, map[string][]string{}, nil
 	clear(s.with)
 	clear(s.trusts)
 	clear(s.presence)
@@ -414,6 +419,7 @@ func (s *sharing) setWith(ctx context.Context, l *relayv1.ListSharedWithMeRespon
 		}
 	}
 	s.with = next
+	s.forMe = l.GetEmailInvites()
 	// An answered invite is no longer waiting.
 	pending := slices.DeleteFunc(s.pendings(), func(p sharePending) bool {
 		for _, m := range next {
@@ -431,6 +437,7 @@ func (s *sharing) setWith(ctx context.Context, l *relayv1.ListSharedWithMeRespon
 		if c := o.liveClient(); c != nil {
 			c.Forget(id)
 		}
+		o.saveDirectAddrs(id, nil) // where it was is no business of this device's now
 	}
 	// What this device kept of a session that is no longer shared goes with it.
 	for _, g := range gone {
@@ -471,8 +478,14 @@ func (s *sharing) followOnce(ctx context.Context, machineID string, m *sharedMac
 	defer stream.Close()
 	began := false
 	for stream.Receive() {
-		began = true
 		u := stream.Msg()
+		if u.Status != nil {
+			s.o.saveDirectAddrs(machineID, combineDirectAddrs(u.Status.DirectQuicAddrs, u.Status.DirectAddrs))
+			if !began {
+				go s.o.upgradeShared(ctx, machineID)
+			}
+		}
+		began = true
 		s.mu.Lock()
 		if s.with[machineID] != m {
 			// Replaced meanwhile: what it holds was carried over.
@@ -494,6 +507,29 @@ func (s *sharing) followOnce(ctx context.Context, machineID string, m *sharedMac
 		s.o.rep.kick()
 	}
 	return began
+}
+
+// upgradeShared moves a shared machine reached through the relay onto one
+// of its direct doors, once its Watch named them: on the same office
+// network the two need not go round through the relay. Network changes
+// later go through peer.Client.UpgradeToDirect as for this owner's own.
+func (o *Owner) upgradeShared(ctx context.Context, machineID string) {
+	c, d := o.liveClient(), o.dialer()
+	if c == nil || d == nil {
+		return
+	}
+	if path, _, alive := c.MachineTunnel(machineID); !alive || path != "relay" {
+		return
+	}
+	addrs := o.directAddrs(machineID)
+	if len(addrs) == 0 {
+		return
+	}
+	dctx, cancel := context.WithTimeout(ctx, 1500*time.Millisecond)
+	defer cancel()
+	if n, err := d.DialDirect(dctx, machineID, addrs); err == nil {
+		c.AdoptDirect(machineID, n)
+	}
 }
 
 // stop ends every follow (the replica's sources stopped).
@@ -610,8 +646,9 @@ func localPerson(p *relayv1.Person) *localv1.SharePerson {
 func (s *sharing) state() *localv1.Sharing {
 	o := s.o
 	o.mu.Lock()
-	out := &localv1.Sharing{Available: o.relayInfo.GetSharing(), AccountName: o.accountName}
+	out := &localv1.Sharing{Available: o.relayInfo.GetSharing(), AccountName: o.accountName, ByEmail: o.relayInfo.GetShareByEmail(), AccountEmail: o.accountEmail}
 	me, avatar := o.ownerID, o.avatarURL
+	relayURL, console := o.relayURL, o.relayInfo.GetConsoleUrl()
 	lm := o.localMachine
 	o.mu.Unlock()
 	if !out.Available {
@@ -639,7 +676,7 @@ func (s *sharing) state() *localv1.Sharing {
 		if err != nil || req.RequesterOwnerId != r.Requester.GetOwnerId() {
 			continue
 		}
-		lr := &localv1.ShareRequest{OfferId: req.OfferId, Requester: localPerson(r.Requester), ExpiresAt: r.ExpiresAt}
+		lr := &localv1.ShareRequest{OfferId: req.OfferId, Requester: localPerson(r.Requester), ExpiresAt: r.ExpiresAt, Email: r.Email}
 		if i := slices.IndexFunc(invites, func(i shareInvite) bool { return i.OfferID == req.OfferId }); i >= 0 {
 			inv := invites[i]
 			if !hmac.Equal(req.Proof, identity.ShareProof(inv.Key, req.OfferId, me, req.RequesterOwnerId)) {
@@ -648,6 +685,20 @@ func (s *sharing) state() *localv1.Sharing {
 			lr.Here, lr.MachineId, lr.SessionId = true, inv.MachineID, inv.SessionID
 		}
 		out.Requests = append(out.Requests, lr)
+	}
+	for _, e := range s.mine.GetEmailInvites() {
+		li := &localv1.EmailInvite{OfferId: e.OfferId, Email: e.Email, ExpiresAt: e.ExpiresAt}
+		if i := slices.IndexFunc(invites, func(i shareInvite) bool { return i.OfferID == e.OfferId }); i >= 0 {
+			li.Here, li.MachineId, li.SessionId = true, invites[i].MachineID, invites[i].SessionID
+		}
+		out.EmailInvites = append(out.EmailInvites, li)
+	}
+	for _, e := range s.forMe {
+		if e.GetSharer().GetOwnerId() == me || slices.ContainsFunc(pending, func(p sharePending) bool { return p.OfferID == e.OfferId }) {
+			continue
+		}
+		link := ShareLink{RelayURL: relayURL, OwnerID: e.Sharer.OwnerId, OfferID: e.OfferId, Key: e.Key, Console: console}
+		out.InvitesForMe = append(out.InvitesForMe, &localv1.InviteForMe{OfferId: e.OfferId, Sharer: localPerson(e.Sharer), Link: link.String(), ExpiresAt: e.ExpiresAt})
 	}
 	for id, m := range s.with {
 		sharer := localPerson(m.sharer)
@@ -696,6 +747,8 @@ func (s *sharing) state() *localv1.Sharing {
 	slices.SortFunc(out.Requests, func(a, b *localv1.ShareRequest) int { return cmp.Compare(a.OfferId, b.OfferId) })
 	slices.SortFunc(out.SharedWithMe, func(a, b *localv1.SharedSession) int { return cmp.Compare(a.ShareId, b.ShareId) })
 	slices.SortFunc(out.Pending, func(a, b *localv1.PendingShare) int { return cmp.Compare(a.OfferId, b.OfferId) })
+	slices.SortFunc(out.EmailInvites, func(a, b *localv1.EmailInvite) int { return cmp.Compare(a.Email, b.Email) })
+	slices.SortFunc(out.InvitesForMe, func(a, b *localv1.InviteForMe) int { return cmp.Compare(a.OfferId, b.OfferId) })
 	slices.SortFunc(out.Presence, func(a, b *localv1.SessionPresence) int { return cmp.Compare(a.SessionId, b.SessionId) })
 	return out
 }
@@ -727,30 +780,39 @@ func (o *Owner) sharingReady() error {
 	return nil
 }
 
-// CreateShareInvite makes a link that lets one person ask to observe a
-// session of this owner's.
-func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID string) (*localv1.CreateShareInviteResponse, error) {
+// newShareLink is a new link of this owner's to a session: its id and key.
+func (o *Owner) newShareLink(machineID, sessionID string) (ShareLink, error) {
 	if err := o.sharingReady(); err != nil {
-		return nil, err
+		return ShareLink{}, err
 	}
 	if machineID == "" || sessionID == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("which session, on which machine"))
+		return ShareLink{}, connect.NewError(connect.CodeInvalidArgument, errors.New("which session, on which machine"))
 	}
 	if o.shr.isShared(machineID) {
-		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you; only its owner shares it"))
+		return ShareLink{}, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you; only its owner shares it"))
 	}
 	o.mu.Lock()
 	link := ShareLink{RelayURL: o.relayURL, OwnerID: o.ownerID, Console: o.relayInfo.GetConsoleUrl()}
 	named := o.accountName != ""
 	o.mu.Unlock()
 	if !named {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose the name others see you by first"))
+		return ShareLink{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose the name others see you by first"))
 	}
 	link.Key = make([]byte, 32)
 	if _, err := rand.Read(link.Key); err != nil {
-		return nil, err
+		return ShareLink{}, err
 	}
 	link.OfferID = "of_" + identity.RandomCode(20)
+	return link, nil
+}
+
+// CreateShareInvite makes a link that lets one person ask to observe a
+// session of this owner's.
+func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID string) (*localv1.CreateShareInviteResponse, error) {
+	link, err := o.newShareLink(machineID, sessionID)
+	if err != nil {
+		return nil, err
+	}
 	// The relay takes requests only with an offer it was told of.
 	ctl, _, err := o.control(ctx)
 	if err != nil {
@@ -763,6 +825,36 @@ func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID stri
 	until := off.ExpiresAt.AsTime()
 	o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID, Expires: until}))
 	return &localv1.CreateShareInviteResponse{Link: link.String(), ExpiresAt: timestamppb.New(until)}, nil
+}
+
+// InviteShareByEmail has the center email a new link to an address. It
+// is approved like any link, on this device. Whether the address is
+// anyone's at the center is not told.
+func (o *Owner) InviteShareByEmail(ctx context.Context, machineID, sessionID, email, locale string) (*localv1.InviteShareByEmailResponse, error) {
+	link, err := o.newShareLink(machineID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	o.mu.Lock()
+	byEmail := o.relayInfo.GetShareByEmail()
+	o.mu.Unlock()
+	if !byEmail {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this server sends no invites by email; share a link instead"))
+	}
+	ctl, _, err := o.control(ctx)
+	if err != nil {
+		return nil, err
+	}
+	res, err := ctl.InviteShareByEmail(ctx, &relayv1.InviteShareByEmailRequest{OfferId: link.OfferID, Key: link.Key, Email: email, Locale: locale})
+	if err != nil {
+		return nil, err
+	}
+	if !res.Already {
+		o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID,
+			Expires: res.ExpiresAt.AsTime(), Email: strings.ToLower(strings.TrimSpace(email))}))
+	}
+	o.rep.kick()
+	return &localv1.InviteShareByEmailResponse{ExpiresAt: res.ExpiresAt, Already: res.Already}, nil
 }
 
 // ApproveShareRequest signs the share a request asks for and publishes it.

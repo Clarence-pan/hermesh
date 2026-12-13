@@ -258,22 +258,24 @@ func (n *Machine) tunnelPrincipal(sub *identity.Subject) *Principal {
 // serveTunnel serves an agent or an owner device over raw, a tunnel the
 // relay spliced or, with via non-empty, a local or direct connection
 // (serveLocal / serveDirect): the end-to-end handshake, then their calls.
-func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, ownerOnly bool) {
+// The direct door (direct) lets in the owner's devices and the people
+// sessions are shared with, nothing else.
+func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, direct bool) {
 	defer raw.Close()
 	trust := n.currentTrust()
 	if trust == nil {
 		return
 	}
 	hsStart := time.Now()
-	// A person a session is shared with comes through the relay only: never
-	// by the door of this computer's own agents, nor by a direct one.
+	// A person a session is shared with comes through the relay or by the
+	// direct door, never by the door of this computer's own agents.
 	var visitor func(string) *identity.Trust
-	if via == "" {
+	if via == "" || direct {
 		visitor = n.visitorTrust
 	}
 	tc, sub, err := transport.ServerHandshakeVisitors(ctx, raw, n.currentKey().CryptoSigner(), n.credentials, trust, visitor, func(s *identity.Subject) error {
-		if ownerOnly && s.Kind != identity.SubjectOwnerDevice {
-			return errors.New("direct tunnel requires owner device")
+		if direct && s.Kind != identity.SubjectOwnerDevice && s.Kind != identity.SubjectVisitor {
+			return errors.New("direct tunnel requires owner device or a share")
 		}
 		switch s.Kind {
 		case identity.SubjectClient:
@@ -306,26 +308,29 @@ func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, own
 	}()
 	if p.Kind == PrincipalVisitor {
 		n.saveShares() // the chain the handshake brought, if it is longer
-		via = "a visitor, under share " + p.Share.GetShareId()
+		if via != "" {
+			via += ", "
+		}
+		via += "a visitor, under share " + p.Share.GetShareId()
 	}
 	n.audit.Log(AuditRecord{Kind: "tunnel", Subject: p.ID(), Decision: "allow", Detail: via})
 	transport.ServeH2(context.WithValue(ctx, principalKey{}, p), tc, n.handler())
 }
 
-// serveQUICTunnel serves an owner device over a direct E2E QUIC/HTTP3 connection.
-func (n *Machine) serveQUICTunnel(ctx context.Context, qconn *quic.Conn, via string, ownerOnly bool) {
+// serveQUICTunnel serves an owner device, or a person a session is shared
+// with, over a direct E2E QUIC/HTTP3 connection.
+func (n *Machine) serveQUICTunnel(ctx context.Context, qconn *quic.Conn, via string) {
 	defer func() { _ = qconn.CloseWithError(0, "done") }()
 	trust := n.currentTrust()
 	if trust == nil {
 		return
 	}
-	sub, err := transport.VerifiedQUICSubject(trust, qconn)
+	sub, err := transport.VerifiedQUICSubjectVisitors(trust, n.visitorTrust, qconn)
+	if err == nil {
+		err = n.acceptDirectQUIC(sub)
+	}
 	if err != nil {
 		n.audit.Log(AuditRecord{Kind: "tunnel", Decision: "deny", Reason: err.Error(), Detail: via})
-		return
-	}
-	if ownerOnly && sub.Kind != identity.SubjectOwnerDevice {
-		n.audit.Log(AuditRecord{Kind: "tunnel", Decision: "deny", Reason: "direct QUIC tunnel requires owner device", Detail: via})
 		return
 	}
 	mTunnels.Add(1)
@@ -343,6 +348,10 @@ func (n *Machine) serveQUICTunnel(ctx context.Context, qconn *quic.Conn, via str
 		delete(n.tunnels, t)
 		n.mu.Unlock()
 	}()
+	if p.Kind == PrincipalVisitor {
+		n.saveShares() // the chain the handshake brought, if it is longer
+		via += ", a visitor, under share " + p.Share.GetShareId()
+	}
 	n.audit.Log(AuditRecord{Kind: "tunnel", Subject: p.ID(), Decision: "allow", Detail: via})
 	baseHandler := n.handler()
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

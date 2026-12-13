@@ -23,6 +23,7 @@ type Backend struct {
 	pairings map[string]*relay.Pairing
 	shares   map[string]*share // by sharer + "/" + share id
 	offers   map[string]*relay.ShareOffer
+	credit   map[string]int // by sharer: email invites approved
 }
 
 type owner struct {
@@ -48,7 +49,7 @@ var (
 )
 
 func New() *Backend {
-	return &Backend{owners: map[string]*owner{}, pairings: map[string]*relay.Pairing{}, shares: map[string]*share{}, offers: map[string]*relay.ShareOffer{}}
+	return &Backend{owners: map[string]*owner{}, pairings: map[string]*relay.Pairing{}, shares: map[string]*share{}, offers: map[string]*relay.ShareOffer{}, credit: map[string]int{}}
 }
 
 func (b *Backend) RelayID() (string, error) { return "r_test", nil }
@@ -301,7 +302,7 @@ func (b *Backend) AskShareOffer(sharerID, offerID, requesterID string, request *
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	o := b.offers[sharerID+"/"+offerID]
-	if o == nil || !now.Before(o.ExpiresAt) || (o.RequesterID != "" && o.RequesterID != requesterID) {
+	if o == nil || !now.Before(o.ExpiresAt) || o.Closed != "" || (o.RequesterID != "" && o.RequesterID != requesterID) {
 		return false, nil
 	}
 	o.RequesterID, o.Request = requesterID, request
@@ -322,6 +323,42 @@ func (b *Backend) ShareOffers(sharerID string, now time.Time) ([]*relay.ShareOff
 	return out, nil
 }
 
+func (b *Backend) CloseShareOffer(sharerID, offerID, why string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if o := b.offers[sharerID+"/"+offerID]; o != nil {
+		o.Closed, o.Key = why, nil
+	}
+	return nil
+}
+
+func (b *Backend) ShareInvitesTo(email string, now time.Time) ([]*relay.ShareOffer, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []*relay.ShareOffer
+	for _, o := range b.offers {
+		if o.Email == email && o.Closed == "" && o.RequesterID == "" && now.Before(o.ExpiresAt) {
+			cp := *o
+			out = append(out, &cp)
+		}
+	}
+	slices.SortFunc(out, func(x, y *relay.ShareOffer) int { return x.ExpiresAt.Compare(y.ExpiresAt) })
+	return out, nil
+}
+
+func (b *Backend) ShareInviteCredit(ownerID string) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.credit[ownerID], nil
+}
+
+func (b *Backend) AddShareInviteCredit(ownerID string) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.credit[ownerID]++
+	return nil
+}
+
 func (b *Backend) DeleteShareOffer(sharerID, offerID string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -337,6 +374,7 @@ func (b *Backend) DeleteShareOffersOf(ownerID string) error {
 			delete(b.offers, k)
 		}
 	}
+	delete(b.credit, ownerID)
 	return nil
 }
 

@@ -55,6 +55,10 @@ export function MainWindow() {
       window.hermesh?.onLink((url, another) => {
         const l = parseAppLink(url);
         if (!l) return;
+        if (l.kind === "share") {
+          set({ sheet: { kind: "shareAccept", url: l.url } });
+          return;
+        }
         if (l.kind === "wake") {
           local.openWakeLink({ code: l.code }).then((o) => {
             const c = clients.current.find((x) => x.clientId === o.clientId);

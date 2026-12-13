@@ -23,7 +23,9 @@ export type Command =
   /** The Her entry at an environment: `her:<machine id>` (a notification's). */
   | `her:${string}`
   /** Opens Remote Desktop for an environment in the main window: `screen:<machine id>`. */
-  | `screen:${string}`;
+  | `screen:${string}`
+  /** A request to observe a session, answered in its share panel: `share:<session id>` (a notification's, docs/collaboration.md §3.1). */
+  | `share:${string}`;
 
 export type ScreenStreamEvent =
   | { sessionKey: string; kind: "video"; key: boolean; data: Uint8Array }

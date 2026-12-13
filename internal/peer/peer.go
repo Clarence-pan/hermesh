@@ -84,8 +84,8 @@ type Dialer struct {
 }
 
 // SharedMachine is how a machine of another owner is reached: through the
-// relay only, verified against that owner's root chain instead of this
-// one's, with the share among the credentials.
+// relay or by its direct doors, verified against that owner's root chain
+// instead of this one's, with the share among the credentials.
 type SharedMachine struct {
 	SharerOwnerID string
 	Trust         *identity.Trust
@@ -849,6 +849,10 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 	}
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	creds, trust := d.Credentials, d.Trust
+	if sm := d.shared(machineID); sm != nil {
+		creds, trust = sm.Credentials, sm.Trust
+	}
 
 	type res struct {
 		n    *Machine
@@ -897,7 +901,7 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 			defer dcancel()
 			started := time.Now()
 			if quicAddr, isQUIC := strings.CutPrefix(addr, "quic://"); isQUIC {
-				h3, sub, err := transport.DialQUIC(dctx, quicAddr, d.Key.CryptoSigner(), d.Credentials, d.Trust, machineID)
+				h3, sub, err := transport.DialQUIC(dctx, quicAddr, d.Key.CryptoSigner(), creds, trust, machineID)
 				if err != nil {
 					ch <- res{err: err}
 					return
@@ -916,7 +920,7 @@ func (d *Dialer) DialDirect(ctx context.Context, machineID string, addrs []strin
 				ch <- res{err: err}
 				return
 			}
-			tc, sub, err := transport.ClientHandshake(dctx, raw, d.Key.CryptoSigner(), d.Credentials, d.Trust, machineID)
+			tc, sub, err := transport.ClientHandshake(dctx, raw, d.Key.CryptoSigner(), creds, trust, machineID)
 			if err != nil {
 				raw.Close()
 				ch <- res{err: err}
@@ -1129,23 +1133,20 @@ func (c *Client) dialMachine(ctx context.Context, machineID string) (*Machine, e
 	c.mu.Lock()
 	gen := c.gen
 	c.mu.Unlock()
-	if c.d.shared(machineID) != nil {
-		// Another owner's machine lets a visitor in through the relay only.
-		rn, conn, err := c.openRelayTunnel(ctx, machineID)
-		if err != nil {
-			return nil, err
+	// Another owner's machine is never in this process, on this computer's
+	// own door or behind a linked device: only its direct doors and the
+	// relay let a visitor in.
+	if c.d.shared(machineID) == nil {
+		n := c.machineInProcess(ctx, machineID)
+		if n == nil {
+			n = c.machineHere(ctx, machineID)
 		}
-		return c.storeMachine(machineID, gen, conn, rn)
-	}
-	n := c.machineInProcess(ctx, machineID)
-	if n == nil {
-		n = c.machineHere(ctx, machineID)
-	}
-	if n == nil {
-		n = c.machineByLink(ctx, machineID)
-	}
-	if n != nil {
-		return c.storeMachine(machineID, gen, nil, n)
+		if n == nil {
+			n = c.machineByLink(ctx, machineID)
+		}
+		if n != nil {
+			return c.storeMachine(machineID, gen, nil, n)
+		}
 	}
 	var addrs []string
 	if c.d.Direct != nil {
@@ -1329,7 +1330,8 @@ func (c *Client) UpgradeToDirect(ctx context.Context, preferLAN bool) []string {
 					return
 				}
 			}
-			if !cd.cur.direct && c.d.Role == relayv1.Role_ROLE_OWNER {
+			// Punching asks the machine to send packets: its owner's devices only.
+			if !cd.cur.direct && c.d.Role == relayv1.Role_ROLE_OWNER && c.d.shared(cd.id) == nil {
 				pctx, cancel := context.WithTimeout(ctx, 3500*time.Millisecond)
 				dn := c.dialPunchedQUIC(pctx, cd.id, cd.cur)
 				cancel()

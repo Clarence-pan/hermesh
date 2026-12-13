@@ -22,7 +22,8 @@
     "grants": "授权",
     "account": "账号与设备",
     "envs": "环境",
-    "accountOnly": "账号"
+    "accountOnly": "账号",
+    "share": "共享"
   },
   "expiringSoon": "{{count}} 个快到期",
   "back": "返回{{page}}",

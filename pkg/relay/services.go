@@ -27,7 +27,7 @@ type publicService struct{ s *Server }
 func (p *publicService) GetInfo(ctx context.Context, req *relayv1.GetInfoRequest) (*relayv1.GetInfoResponse, error) {
 	s := p.s
 	resp := &relayv1.GetInfoResponse{RelayId: s.relayID, ProtocolVersion: transport.ProtocolVersion, Hosted: s.cfg.Hosted, ConsoleUrl: s.cfg.ConsoleURL,
-		Sharing: s.shareStore() != nil}
+		Sharing: s.shareStore() != nil, ShareByEmail: s.shareStore() != nil && s.cfg.MailShareInvite != nil}
 	if owner := s.singleOwner(); owner != "" {
 		resp.OwnerId, resp.Claimed = owner, true
 		if t, err := s.tenantFor(owner); err == nil {
@@ -730,6 +730,9 @@ func (o *ownerControl) GetAccount(ctx context.Context, _ *relayv1.GetAccountRequ
 	}
 	if o.s.cfg.AccountName != nil {
 		res.Name = o.s.cfg.AccountName(peerFrom(ctx).t.ownerID)
+	}
+	if o.s.cfg.AccountEmail != nil {
+		res.Email = o.s.cfg.AccountEmail(peerFrom(ctx).t.ownerID)
 	}
 	return res, nil
 }

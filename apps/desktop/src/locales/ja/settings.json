@@ -22,7 +22,8 @@
     "grants": "アクセス権",
     "account": "アカウントとデバイス",
     "envs": "環境",
-    "accountOnly": "アカウント"
+    "accountOnly": "アカウント",
+    "share": "共有"
   },
   "expiringSoon": "{{count}} 件がまもなく期限切れ",
   "back": "{{page}} に戻る",

@@ -22,7 +22,8 @@
     "grants": "Access",
     "account": "Account & Devices",
     "envs": "Environments",
-    "accountOnly": "Account"
+    "accountOnly": "Account",
+    "share": "Sharing"
   },
   "expiringSoon": "{{count}} expiring soon",
   "back": "Back to {{page}}",

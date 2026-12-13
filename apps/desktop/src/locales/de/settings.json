@@ -22,7 +22,8 @@
     "grants": "Zugriff",
     "account": "Konto & Geräte",
     "envs": "Umgebungen",
-    "accountOnly": "Konto"
+    "accountOnly": "Konto",
+    "share": "Freigaben"
   },
   "expiringSoon": "{{count}} läuft bald ab",
   "back": "Zurück zu {{page}}",

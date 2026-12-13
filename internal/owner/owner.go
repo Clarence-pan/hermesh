@@ -94,6 +94,7 @@ type Owner struct {
 	mcpURL        string       // the relay's own MCP address, with its key (GetMCP)
 	avatarURL     string       // the account's picture on a center (fetchAccount)
 	accountName   string       // the name others see the account by (fetchAccount)
+	accountEmail  string       // the account's address as verified (fetchAccount)
 	join          *pendingJoin // this device asking to join an owner
 	// byCode: machine and device requests the person looked up by their
 	// code here.
@@ -1252,7 +1253,7 @@ func (o *Owner) fetchAccount() {
 		return
 	}
 	o.mu.Lock()
-	o.avatarURL, o.accountName = res.AvatarUrl, res.Name
+	o.avatarURL, o.accountName, o.accountEmail = res.AvatarUrl, res.Name, res.Email
 	renamed := res.Account != "" && res.Account != o.account
 	if renamed {
 		o.account = res.Account

@@ -11,6 +11,7 @@ import { EnvironmentBadge, Icon } from "../icons";
 import { copy } from "../settings/common";
 import { openRemoteDesktop } from "../screen/ScreenPanel";
 import { canShowRemoteDesktopInMenu } from "../screenModel";
+import { sharedSession } from "../share/model";
 import { grantLabel, machineName } from "../Sidebar";
 import { useStore } from "../store";
 
@@ -37,10 +38,12 @@ export function Inspector({
   const m = st.machines.find((x) => x.machineId === s.machineId);
   const here = m?.local === true;
   const trustedDevice = st.status?.initialized === true && st.status.machineOnly !== true;
+  // Someone else's session shared with this person: their machine is not one to set or reach.
+  const shared = sharedSession(st.sharing, s.sessionId);
   // A trusted device sets every machine; a machine only, its own.
-  const settings = here || trustedDevice;
-  const canRemote = canShowRemoteDesktopInMenu(m, trustedDevice);
-  const machine = here ? t("thisMac") : machineName(st, s.machineId);
+  const settings = !shared && (here || trustedDevice);
+  const canRemote = !shared && canShowRemoteDesktopInMenu(m, trustedDevice);
+  const machine = here ? t("thisMac") : shared ? shared.machineName || s.machineId : machineName(st, s.machineId);
   const projectPath = st.projects.find((p) => p.machineId === s.machineId && p.projectId === s.projectId)?.path ?? "";
   const worktreePath = s.workspaceStrategy?.worktreePath ?? "";
   const path = worktreePath || projectPath;

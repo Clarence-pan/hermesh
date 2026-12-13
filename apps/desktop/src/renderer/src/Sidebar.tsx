@@ -29,6 +29,9 @@ import { openRemoteDesktop } from "./screen/ScreenPanel";
 import { canShowRemoteDesktopInMenu } from "./screenModel";
 import { continueOnMenuEntry, continueOnNativeMenuItem, isMigrationActivePhase, migrationDropBadgeText, preflightForDesktop, type MigrationJob } from "./migration";
 import { useNow, useStore, type Store } from "./store";
+import { SharedWithMe } from "./share/SharedList";
+import { canShare } from "./share/model";
+import { openSharePanel } from "./commands";
 import { forgetSessionDraft } from "./session/draftMemory";
 import { accountFootModel, type AccountFootModel } from "./accountFoot";
 import { clearStarArchive, noteStarArchive } from "./starModel";
@@ -1046,6 +1049,7 @@ function Sessions({ now }: { now: Date }) {
           </div>
           );
         })}
+        <SharedWithMe />
         {!st.sessionsLoaded ? null : moreSessions ? (
           anyTruncated ? (
             <div className="endrow">
@@ -1479,6 +1483,7 @@ async function sessionMenu(st: Store, s: Session) {
     { separator: true },
     ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: i18n.t(s.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin") }] : []),
     ...(isChannelPlace(s) ? [] : [{ id: "rename", label: i18n.t("common:sessionMenu.rename") }]),
+    ...(canShare(st.sharing) && !isHerConversation(s) ? [{ id: "share", label: i18n.t("share:menu.share") }] : []),
     { id: archived ? "unarchive" : "archive", label: archived ? i18n.t("common:sessionMenu.unarchive") : archiveMenuLabel(st, s), enabled: archived || canArchive(st, s) },
     { separator: true },
     { id: "copy", label: i18n.t("common:sessionMenu.copyId") },
@@ -1493,6 +1498,8 @@ async function sessionMenu(st: Store, s: Session) {
     case "pin":
     case "unpin":
       return togglePin(st, s);
+    case "share":
+      return openSharePanel(st, s.sessionId);
     case "rename":
       return st.set({ renaming: s.sessionId });
     case "archive":
@@ -1532,6 +1539,7 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
     ...(continueOn ? [continueOn, null] : []),
     ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: t(s.pinned ? "sessionMenu.unpin" : "sessionMenu.pin"), run: () => togglePin(store.current, s) }] : []),
     ...(isChannelPlace(s) ? [] : [{ id: "rename", label: t("sessionMenu.rename"), run: () => store.current.set({ renaming: s.sessionId }) }]),
+    ...(canShare(st.sharing) && !isHerConversation(s) ? [{ id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) }] : []),
     archived
       ? { id: "unarchive", label: t("sessionMenu.unarchive"), run: () => unarchive(store.current, s) }
       : { id: "archive", label: archiveMenuLabel(st, s), run: () => archive(store.current, s), disabled: !canArchive(st, s), title: waits ? t("sessionMenu.stillRunning") : undefined },

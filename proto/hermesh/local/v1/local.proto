@@ -239,6 +239,9 @@ service LocalService {
   rpc ApproveShareRequest(ApproveShareRequestRequest) returns (ApproveShareRequestResponse);
   rpc DeclineShareRequest(DeclineShareRequestRequest) returns (DeclineShareRequestResponse);
   rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  // InviteShareByEmail has the center email a link to an address instead
+  // (Sharing.by_email); DeclineShareRequest withdraws one nobody took.
+  rpc InviteShareByEmail(InviteShareByEmailRequest) returns (InviteShareByEmailResponse);
   // The other person: PreviewShareInvite says who made a link, as the
   // center knows them; AcceptShareInvite asks them for the share;
   // DropShare leaves one.
@@ -302,6 +305,32 @@ message Sharing {
   repeated PendingShare pending = 6;
   // Who has each shared session open now, of either kind.
   repeated SessionPresence presence = 7;
+  // Invites can go by email, and this account's own address (which the
+  // email shows the other person).
+  bool by_email = 8;
+  string account_email = 9;
+  // This owner's email invites nobody took yet.
+  repeated EmailInvite email_invites = 10;
+  // Email invites to this account's address that nobody took yet.
+  repeated InviteForMe invites_for_me = 11;
+}
+
+message EmailInvite {
+  string offer_id = 1;
+  string email = 2;
+  google.protobuf.Timestamp expires_at = 3;
+  // Made on this device, which alone approves whoever takes it.
+  bool here = 4;
+  string machine_id = 5;
+  string session_id = 6;
+}
+
+message InviteForMe {
+  string offer_id = 1;
+  SharePerson sharer = 2;
+  // The link, to preview and accept as any other.
+  string link = 3;
+  google.protobuf.Timestamp expires_at = 4;
 }
 
 // SharePerson is another person as the center knows their account; who
@@ -334,6 +363,8 @@ message ShareRequest {
   string machine_id = 4;
   string session_id = 5;
   google.protobuf.Timestamp expires_at = 6;
+  // The address the invite was emailed to; "" for a link.
+  string email = 7;
 }
 
 message SharedSession {
@@ -378,6 +409,19 @@ message CreateShareInviteRequest {
 message CreateShareInviteResponse {
   string link = 1;
   google.protobuf.Timestamp expires_at = 2;
+}
+
+message InviteShareByEmailRequest {
+  string machine_id = 1;
+  string session_id = 2;
+  string email = 3;
+  // The language of the email ("en", "zh", "ja", "ko", "de").
+  string locale = 4;
+}
+message InviteShareByEmailResponse {
+  google.protobuf.Timestamp expires_at = 1;
+  // An invite to that address was still waiting: none was sent again.
+  bool already = 2;
 }
 
 message ApproveShareRequestRequest {

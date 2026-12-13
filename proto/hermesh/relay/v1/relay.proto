@@ -110,6 +110,9 @@ message GetInfoResponse {
   // (docs/collaboration.md): a center that serves many owners. A relay of
   // one owner has nobody to share with.
   bool sharing = 10;
+  // Invites to share can also go by email (InviteShareByEmail): the hosted
+  // center sends them.
+  bool share_by_email = 11;
 }
 
 message AckEraseRequest {
@@ -441,6 +444,12 @@ service OwnerControlService {
   rpc ListShares(ListSharesRequest) returns (ListSharesResponse);
   rpc ListSharedWithMe(ListSharedWithMeRequest) returns (ListSharedWithMeResponse);
   rpc DropShare(DropShareRequest) returns (DropShareResponse);
+  // InviteShareByEmail: the sharer has the relay email the link to an
+  // address (docs/collaboration.md §4.10). It is an offer like OfferShare's,
+  // but its key goes to the relay, which puts the link in the email; who
+  // takes it is whoever received it, and the sharer still approves them.
+  // Unimplemented where GetInfoResponse.share_by_email is false.
+  rpc InviteShareByEmail(InviteShareByEmailRequest) returns (InviteShareByEmailResponse);
   // SetAccountName changes the name others see the caller's account by.
   rpc SetAccountName(SetAccountNameRequest) returns (SetAccountNameResponse);
 }
@@ -641,6 +650,23 @@ message LookupShareOfferResponse {
   google.protobuf.Timestamp expires_at = 2;
 }
 
+message InviteShareByEmailRequest {
+  // Made by the sharer's device, as for OfferShare, with the link's key.
+  string offer_id = 1;
+  bytes key = 2;
+  string email = 3;
+  // The language the email is written in ("en", "zh", "ja", "ko", "de"):
+  // the sharer's; the other person's is not known.
+  string locale = 4;
+}
+message InviteShareByEmailResponse {
+  google.protobuf.Timestamp expires_at = 1;
+  // An invite of the caller's to that address is still waiting: nothing
+  // was sent, and offer_id is that one's.
+  bool already = 2;
+  string offer_id = 3;
+}
+
 message RequestShareRequest {
   // Signed ShareRequest, by the caller's device key.
   hermesh.identity.v1.Signed request = 1;
@@ -664,6 +690,16 @@ message ListSharesRequest {}
 message ListSharesResponse {
   repeated ShareEntry shares = 1;
   repeated PendingShareRequest requests = 2;
+  // The caller's email invites nobody took yet.
+  repeated EmailShareInvite email_invites = 3;
+}
+
+// EmailShareInvite is an invite sent by email, as its sharer sees it:
+// waiting, whether or not the email reached anyone.
+message EmailShareInvite {
+  string offer_id = 1;
+  string email = 2;
+  google.protobuf.Timestamp expires_at = 3;
 }
 
 // ShareEntry is a share the caller made, and who it is with.
@@ -677,11 +713,23 @@ message PendingShareRequest {
   hermesh.identity.v1.Signed request = 1;
   Person requester = 2;
   google.protobuf.Timestamp expires_at = 3;
+  // The address the invite was emailed to; "" for a link.
+  string email = 4;
 }
 
 message ListSharedWithMeRequest {}
 message ListSharedWithMeResponse {
   repeated SharedWithMe shares = 1;
+  // Email invites to the caller's account address that nobody took yet:
+  // the link, as the email has it.
+  repeated EmailInviteForMe email_invites = 2;
+}
+
+message EmailInviteForMe {
+  Person sharer = 1;
+  string offer_id = 2;
+  bytes key = 3;
+  google.protobuf.Timestamp expires_at = 4;
 }
 
 // SharedWithMe is a share made with the caller, and what it takes to
@@ -766,6 +814,9 @@ message GetAccountResponse {
   // The name others see the account by ("" for none, and on a self-hosted
   // relay).
   string name = 3;
+  // The account's address as verified ("" for none): what an invite by
+  // email shows the other person.
+  string email = 4;
 }
 
 message GetMCPRequest {}

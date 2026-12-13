@@ -2,10 +2,12 @@ package relay_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -33,16 +35,48 @@ type world struct {
 	rs   *relay.Server
 	url  string
 	name map[string]string // each owner's account name
+
+	mu     sync.Mutex
+	email  map[string]string // each owner's account address
+	mails  []relay.ShareInviteMail
+	refuse map[string]bool // addresses that refuse invites
 }
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
-	w := &world{t: t, st: relaytest.New(), name: map[string]string{}}
+	w := &world{t: t, st: relaytest.New(), name: map[string]string{}, email: map[string]string{}, refuse: map[string]bool{}}
 	rs, err := relay.New(relay.Config{Backend: w.st, Hosted: true,
 		AccountName:     func(id string) string { return w.name[id] },
 		AccountAvatar:   func(id string) string { return "https://avatars.test/" + id },
 		AccountHint:     func(id string) string { return "x***@example.com" },
 		AccountProvider: func(string) string { return "github" },
+		AccountEmail: func(id string) string {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			return w.email[id]
+		},
+		OwnerByEmail: func(email string) string {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			for id, e := range w.email {
+				if strings.EqualFold(e, email) {
+					return id
+				}
+			}
+			return ""
+		},
+		MailShareInvite: func(_ context.Context, m relay.ShareInviteMail) (bool, error) {
+			w.mu.Lock()
+			defer w.mu.Unlock()
+			if m.To == "broken@example.com" {
+				return false, connect.NewError(connect.CodeUnavailable, errors.New("invites by email are paused"))
+			}
+			if w.refuse[m.To] {
+				return false, nil
+			}
+			w.mails = append(w.mails, m)
+			return true, nil
+		},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -605,7 +639,7 @@ func TestNoSharingOnASelfHostedRelay(t *testing.T) {
 	srv := httptest.NewServer(rs.Handler())
 	defer srv.Close()
 	info, err := relayv1connect.NewRelayPublicServiceClient(srv.Client(), srv.URL).GetInfo(bg, &relayv1.GetInfoRequest{})
-	if err != nil || info.Sharing {
+	if err != nil || info.Sharing || info.ShareByEmail {
 		t.Fatalf("GetInfo = %v, %v", info, err)
 	}
 	w := newWorld(t)

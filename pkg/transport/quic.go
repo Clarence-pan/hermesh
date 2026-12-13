@@ -89,6 +89,14 @@ func quicConfig() *quic.Config {
 // direct QUIC/HTTP3 listener. Peer verification is pinned to trust.
 func QUICServerConfig(key crypto.Signer, creds CredentialsFunc, trust *identity.Trust,
 	accept func(*identity.Subject) error) (*tls.Config, *quic.Config) {
+	return QUICServerConfigVisitors(key, creds, trust, nil, accept)
+}
+
+// QUICServerConfigVisitors is QUICServerConfig on a listener that also lets
+// in a person the owner shared a session with, verified as
+// ServerHandshakeVisitors does; with visitor nil such a peer is refused.
+func QUICServerConfigVisitors(key crypto.Signer, creds CredentialsFunc, trust *identity.Trust,
+	visitor func(ownerID string) *identity.Trust, accept func(*identity.Subject) error) (*tls.Config, *quic.Config) {
 	tlsCfg := &tls.Config{
 		MinVersion: tls.VersionTLS13,
 		ClientAuth: tls.RequireAnyClientCert,
@@ -101,7 +109,7 @@ func QUICServerConfig(key crypto.Signer, creds CredentialsFunc, trust *identity.
 			return &cert, nil
 		},
 		VerifyPeerCertificate: func(rawCerts [][]byte, _ [][]*x509.Certificate) error {
-			s, err := VerifyPeer(trust, rawCerts)
+			s, err := verifyPeerOrVisitor(trust, visitor, rawCerts)
 			if err != nil {
 				return err
 			}
@@ -154,11 +162,18 @@ func (e *QUICEndpoint) Close() error {
 // and starts a QUIC/HTTP3 listener that also supports WritePunch.
 func ListenQUICEndpoint(network, addr string, key crypto.Signer, creds CredentialsFunc, trust *identity.Trust,
 	accept func(*identity.Subject) error) (*QUICEndpoint, error) {
+	return ListenQUICEndpointVisitors(network, addr, key, creds, trust, nil, accept)
+}
+
+// ListenQUICEndpointVisitors is ListenQUICEndpoint with visitors let in as
+// QUICServerConfigVisitors does.
+func ListenQUICEndpointVisitors(network, addr string, key crypto.Signer, creds CredentialsFunc, trust *identity.Trust,
+	visitor func(ownerID string) *identity.Trust, accept func(*identity.Subject) error) (*QUICEndpoint, error) {
 	pc, err := net.ListenPacket(network, addr)
 	if err != nil {
 		return nil, err
 	}
-	tlsCfg, qCfg := QUICServerConfig(key, creds, trust, accept)
+	tlsCfg, qCfg := QUICServerConfigVisitors(key, creds, trust, visitor, accept)
 	tr := &quic.Transport{Conn: pc}
 	ln, err := tr.Listen(tlsCfg, qCfg)
 	if err != nil {
@@ -179,6 +194,12 @@ func ListenQUIC(addr string, key crypto.Signer, creds CredentialsFunc, trust *id
 // VerifiedQUICSubject extracts and verifies the peer Subject from an
 // already-established QUIC connection's TLS certificates.
 func VerifiedQUICSubject(trust *identity.Trust, conn *quic.Conn) (*identity.Subject, error) {
+	return VerifiedQUICSubjectVisitors(trust, nil, conn)
+}
+
+// VerifiedQUICSubjectVisitors is VerifiedQUICSubject that also verifies a
+// visitor, as QUICServerConfigVisitors does.
+func VerifiedQUICSubjectVisitors(trust *identity.Trust, visitor func(ownerID string) *identity.Trust, conn *quic.Conn) (*identity.Subject, error) {
 	certs := conn.ConnectionState().TLS.PeerCertificates
 	if len(certs) == 0 {
 		return nil, errors.New("missing peer certificate")
@@ -187,7 +208,7 @@ func VerifiedQUICSubject(trust *identity.Trust, conn *quic.Conn) (*identity.Subj
 	for i, c := range certs {
 		raw[i] = c.Raw
 	}
-	return VerifyPeer(trust, raw)
+	return verifyPeerOrVisitor(trust, visitor, raw)
 }
 
 // ServeH3 serves HTTP/3 on an established QUIC connection until it closes or

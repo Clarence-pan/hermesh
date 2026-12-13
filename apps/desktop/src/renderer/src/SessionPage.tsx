@@ -157,6 +157,8 @@ import { FilesHomeContext, type FilesHome } from "./session/files/files";
 import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
+import { canShare, personName, sharedSession } from "./share/model";
+import { Faces, ObserverBar, SharedGone, useFaces } from "./share/Share";
 import type { PermissionMode } from "@hermesh/her-protocol";
 import { environments } from "./her/environments";
 import { noteHerMode, peekHerMode } from "./her/connection";
@@ -312,11 +314,31 @@ export function SessionPage() {
   const { t } = useTranslation("thread");
   const ts = useTranslation("session").t;
   const tc = useTranslation("common").t;
+  const tsh = useTranslation("share").t;
   const st = useStore();
   const sel = st.selection;
   const activeSessionId = sel.kind === "session" ? sel.id : undefined;
   useNoticeTarget(activeSessionId && !st.sheet && !st.searching && !st.peek ? `session:${activeSessionId}` : undefined);
-  const listedSession = activeSessionId ? st.sessions.find((x) => x.sessionId === activeSessionId) : undefined;
+  // A session another owner shares with this one (docs/collaboration.md §3.2): watched only, and as the sharing state last read it.
+  const shared = sharedSession(st.sharing, activeSessionId);
+  const observing = Boolean(shared);
+  const sharerName = personName(shared?.sharer);
+  const listedSession = activeSessionId ? st.sessions.find((x) => x.sessionId === activeSessionId) ?? shared?.session : undefined;
+  const faces = useFaces(activeSessionId);
+  // Shared while open, then no longer: its owner stopped sharing it, or this device removed it.
+  const [goneShare, setGoneShare] = useState<{ id: string; name: string } | null>(null);
+  const openShared = useRef<{ id: string; name: string } | null>(null);
+  /** The share this device is removing itself: not news to show. */
+  const dropping = useRef("");
+  useEffect(() => {
+    const was = openShared.current;
+    if (shared && activeSessionId) openShared.current = { id: activeSessionId, name: sharerName };
+    else if (was && was.id === activeSessionId && st.sharing && dropping.current !== was.id) {
+      openShared.current = null;
+      setGoneShare(was);
+    } else openShared.current = null;
+  }, [shared, activeSessionId, sharerName, st.sharing]);
+  const gone = goneShare && goneShare.id === activeSessionId ? goneShare : null;
 
   const [projection, setProjection] = useState<SessionProjection | null>(() =>
     activeSessionId ? keptProjections.get(activeSessionId) ?? null : null,
@@ -621,7 +643,7 @@ export function SessionPage() {
   const effectiveMachineId = activeSessionId ? currentSession?.machineId ?? machineId : machineId;
   const effectiveProjectId = activeSessionId ? currentSession?.projectId ?? projectId : projectId;
   const targetMachine = st.machines.find((m) => m.machineId === effectiveMachineId);
-  const machineOnline = targetMachine ? targetMachine.online || targetMachine.local : true;
+  const machineOnline = shared ? shared.online : targetMachine ? targetMachine.online || targetMachine.local : true;
 
   // A new session's project's branches, read from its folder on the machine (only the owner's devices can): read
   // again as the page opens, the project changes, or the branch menu opens, since changes made outside Hermesh aren't pushed.
@@ -2361,7 +2383,7 @@ export function SessionPage() {
             className="no-drag"
             data-testid="thread-title"
             title={shownSessionTitle}
-            onDoubleClick={() => setRenamingSessionId(currentSession.sessionId)}
+            onDoubleClick={() => !observing && setRenamingSessionId(currentSession.sessionId)}
           >
             {shownSessionTitle}
           </h2>
@@ -2372,13 +2394,23 @@ export function SessionPage() {
         )}
         {activeSessionId && currentSession && (
           <span className="th-where" data-testid="session-where">
-            <Icon name={targetMachine?.local ? "laptop" : "server"} />
-            {targetMachine?.machineName ?? currentSession.machineId}
+            <Icon name={shared ? "persons" : targetMachine?.local ? "laptop" : "server"} />
+            {shared && `${sharerName} · `}
+            {shared ? shared.machineName || currentSession.machineId : targetMachine?.machineName ?? currentSession.machineId}
             {" · "}
             {currentSession.projectId === SCRATCH_PROJECT ? t("launch.scratch") : currentSession.projectId}
           </span>
         )}
       </div>
+      {activeSessionId && (
+        <Faces
+          faces={faces}
+          onOpen={() =>
+            st.set({ sheet: shared ? { kind: "shareWho", sessionId: activeSessionId } : { kind: "share", machineId: currentSession?.machineId ?? "", sessionId: activeSessionId, title: shownSessionTitle } })
+          }
+        />
+      )}
+      {observing && <span className="share-chip" data-testid="observer-chip">{tsh("observer.chip")}</span>}
       {activeSessionId && allBgTasks.length > 0 && !background && (
         <button
           type="button"
@@ -2429,14 +2461,50 @@ export function SessionPage() {
           data-testid="toolbar-panel-btn"
           onClick={() => {
             if (st.screenMachineId) st.set({ screenMachineId: null });
-            const hasChanges = (currentSession?.progress?.diffStat?.filesChanged ?? 0) > 0;
+            const hasChanges = observing || (currentSession?.progress?.diffStat?.filesChanged ?? 0) > 0;
             setPanelOpen(panelOf(activeSessionId), true, hasChanges);
           }}
         >
           <Icon name="panelRight" />
         </button>
       )}
-      {moreMenu && activeSessionId && currentSession && (() => {
+      {moreMenu && activeSessionId && currentSession && shared && (
+        <PopMenu
+          label={t("sessionMenu.more", { ns: "common" })}
+          items={[
+            {
+              id: "removeShare",
+              label: tsh("menu.remove"),
+              danger: true,
+              run: () =>
+                st.set({
+                  sheet: {
+                    kind: "confirm",
+                    title: tsh("remove.title"),
+                    message: tsh("remove.body", { name: sharerName }),
+                    button: tsh("remove.button"),
+                    done: tsh("remove.done"),
+                    run: async () => {
+                      dropping.current = activeSessionId;
+                      try {
+                        await local.dropShare({ shareId: shared.shareId });
+                      } catch (e) {
+                        dropping.current = "";
+                        throw e;
+                      }
+                      st.set({ selection: { kind: "overview" } });
+                    },
+                  },
+                }),
+            },
+          ]}
+          anchor={moreMenu.anchor}
+          keyboard={moreMenu.keyboard}
+          align="right"
+          onClose={() => setMoreMenu(null)}
+        />
+      )}
+      {moreMenu && activeSessionId && currentSession && !shared && (() => {
         const trustedDevice = Boolean(st.status?.initialized) && !st.status?.machineOnly;
         const canRemote = canShowRemoteDesktopInMenu(targetMachine, trustedDevice);
         const waits = !archived && isArchivable(currentSession) && !canArchive(st, currentSession);
@@ -2470,6 +2538,17 @@ export function SessionPage() {
             label: t("sessionMenu.rename", { ns: "common" }),
             run: () => setRenamingSessionId(currentSession.sessionId),
           },
+          // Another person may observe it (docs/collaboration.md §3.1); not Her's conversations.
+          ...(!isHerSession && canShare(st.sharing)
+            ? [
+                {
+                  id: "share",
+                  label: tsh("menu.share"),
+                  icon: "persons",
+                  run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
+                },
+              ]
+            : []),
           ...(!isHerSession && (currentSession.progress?.turnCount ?? 0) > 0
             ? [
                 {
@@ -2595,6 +2674,23 @@ export function SessionPage() {
   const pendingMigTargetName =
     st.machines.find((m) => m.machineId === pendingMigTargetId)?.machineName ||
     pendingMigTargetId;
+
+  if (gone && !shared) {
+    return (
+      <div className="spage">
+        <div className="scol">
+          <GlassBar className="ctool drag" flat>{header}</GlassBar>
+          <SharedGone
+            name={gone.name}
+            onOk={() => {
+              setGoneShare(null);
+              st.set({ selection: { kind: "overview" } });
+            }}
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`spage ${filesOpen || background ? "bgopen" : ""}`}>
@@ -2731,7 +2827,12 @@ export function SessionPage() {
                   }
                   head={
                     <>
-                      {archived && session && (
+                      {shared && !shared.online && (
+                        <div className="share-stale" data-testid="observer-offline">
+                          {tsh("observer.offline", { name: sharerName, machine: shared.machineName || shared.machineId })}
+                        </div>
+                      )}
+                      {archived && session && !observing && (
                         <div className="anote">
                           <Icon name="archive" className="sm" />
                           {ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
@@ -2771,7 +2872,18 @@ export function SessionPage() {
                       </>
                     )
                   }
-                  control={archived ? undefined : (onHeight) => (
+                  control={observing ? (onHeight) => (
+                    <ComposerZone onHeight={onHeight}>
+                      {pendingReq && session && (
+                        <div className="share-req" data-testid="observer-request">
+                          <div className="share-req-lab">{tsh("observer.waitsFor", { name: sharerName })}</div>
+                          <fieldset disabled className="share-ro">{requestCard}</fieldset>
+                          <div className="share-req-note">{tsh("observer.onlyOwner", { name: sharerName })}</div>
+                        </div>
+                      )}
+                      <ObserverBar name={sharerName} />
+                    </ComposerZone>
+                  ) : archived ? undefined : (onHeight) => (
                     <ComposerZone onHeight={onHeight}>
                       {queueCard}
                       {requestCard}
@@ -2837,8 +2949,8 @@ export function SessionPage() {
           </div>
         )}
       </div>
-      {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={handleStopBackgroundTask} />}
-      {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} />}
+      {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
+      {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} />}
     </div>
   );
 }

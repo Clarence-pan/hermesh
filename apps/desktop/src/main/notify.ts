@@ -20,7 +20,7 @@ import {
   type MachineUpdateWatchState,
   type NoticeSnapshot,
 } from "@hermesh/core";
-import { LocalService, type Client, type GetStatusResponse, type Machine, type PairingDetails } from "@hermesh/proto/local";
+import { LocalService, type Client, type GetStatusResponse, type Machine, type PairingDetails, type ShareRequest } from "@hermesh/proto/local";
 import { HerLatestKind } from "@hermesh/proto/machine";
 import { ActorKind, SessionService, SessionStatus, type Session } from "@hermesh/proto/session";
 import { app, BrowserWindow, nativeTheme, Notification } from "electron";
@@ -256,6 +256,24 @@ function noticePairings() {
   for (const code of previous) if (!now.has(code)) withdraw(pairingId(code));
 }
 
+// A request to observe a session, once, on the device that made its link (only it can confirm, docs/collaboration.md §3.1).
+const shareRequestId = (offerId: string) => `share-${offerId}`;
+let notifiedShareRequests = new Set<string>();
+
+function noticeShareRequests(requests: ShareRequest[]) {
+  const previous = notifiedShareRequests;
+  const here = requests.filter((r) => r.here);
+  const now = new Set(here.map((r) => r.offerId));
+  notifiedShareRequests = now;
+  for (const r of here) {
+    if (previous.has(r.offerId) || viewingNoticeTarget(`share:${r.sessionId}`)) continue;
+    const s = world.sessions.find((x) => x.sessionId === r.sessionId);
+    const name = r.requester?.name || (r.requester?.ownerId ?? "").slice(0, 8);
+    post(shareRequestId(r.offerId), i18n.t("share:notice.title", { name }), s ? displayTitle(s) : "", i18n.t("share:notice.body"), `share:${r.sessionId}`, { icon: noticeIcon({ kind: "shield" }) });
+  }
+  for (const id of previous) if (!now.has(id)) withdraw(shareRequestId(id));
+}
+
 let machineUpdatesSeen = new Map<string, MachineUpdateWatchState>();
 let machineUpdateFailures = new Set<string>();
 let machineUpdatesSeenStatus = new Set<string>();
@@ -360,6 +378,7 @@ export function watch() {
             guardNotice(noticeMachineUpdates);
           }
           if (w.pairings !== before.pairings) guardNotice(noticePairings);
+          if (w.sharing !== before.sharing) guardNotice(() => noticeShareRequests(w.sharing?.requests ?? []));
           if (w !== before) changed();
         }
       } catch (e) {

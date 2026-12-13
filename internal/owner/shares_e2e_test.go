@@ -38,11 +38,14 @@ type shareLab struct {
 	url   string
 	mu    sync.Mutex
 	names map[string]string
+	// emails is each account's address; mails the invites the center sent.
+	emails map[string]string
+	mails  []relay.ShareInviteMail
 }
 
 func newShareLab(t *testing.T) *shareLab {
 	t.Helper()
-	l := &shareLab{t: t, st: relaytest.New(), names: map[string]string{}}
+	l := &shareLab{t: t, st: relaytest.New(), names: map[string]string{}, emails: map[string]string{}}
 	rs, err := relay.New(relay.Config{Backend: l.st, Hosted: true,
 		AccountName:   func(id string) string { l.mu.Lock(); defer l.mu.Unlock(); return l.names[id] },
 		AccountAvatar: func(id string) string { return "https://avatars.test/" + id },
@@ -51,6 +54,23 @@ func newShareLab(t *testing.T) *shareLab {
 			defer l.mu.Unlock()
 			l.names[id] = strings.TrimSpace(name)
 			return l.names[id], nil
+		},
+		AccountEmail: func(id string) string { l.mu.Lock(); defer l.mu.Unlock(); return l.emails[id] },
+		OwnerByEmail: func(email string) string {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			for id, e := range l.emails {
+				if e == email {
+					return id
+				}
+			}
+			return ""
+		},
+		MailShareInvite: func(_ context.Context, m relay.ShareInviteMail) (bool, error) {
+			l.mu.Lock()
+			defer l.mu.Unlock()
+			l.mails = append(l.mails, m)
+			return true, nil
 		},
 	})
 	if err != nil {
@@ -235,6 +255,7 @@ func (p *labOwner) newMachineToStop() (m *machine.Machine, shared, private strin
 func (l *shareLab) share(a, b *labDevice, machineID, session string) string {
 	l.t.Helper()
 	bg := context.Background()
+	l.ready(a, b)
 	inv, err := a.local.CreateShareInvite(bg, &localv1.CreateShareInviteRequest{MachineId: machineID, SessionId: session})
 	if err != nil {
 		l.t.Fatal(err)
@@ -599,5 +620,166 @@ func TestShareLink(t *testing.T) {
 		if _, err := ParseShareLink(bad); err == nil {
 			t.Fatalf("%q read as a share link", bad)
 		}
+	}
+}
+
+// The other person reaches the shared machine by its direct door, as its
+// owner's devices do on the same network, and loses that when the share ends.
+func TestSharedMachineReachedDirectly(t *testing.T) {
+	l := newShareLab(t)
+	bg := context.Background()
+	an, bo := l.newOwner("An"), l.newOwner("Bo")
+	m, shared, _ := an.newMachine()
+	if st := m.Status(); len(st.DirectAddrs)+len(st.DirectQuicAddrs) == 0 {
+		t.Skip("this computer has no address for a direct door")
+	}
+	a, b := an.newDevice(), bo.newDevice()
+	shareID := l.share(a, b, m.MachineID(), shared)
+	l.eventually("Bo sees the shared session", func() bool {
+		s := b.state().SharedWithMe
+		return len(s) == 1 && s[0].Online
+	})
+	path := func() string {
+		c := b.d.owner().liveClient()
+		if c == nil {
+			return ""
+		}
+		p, _, alive := c.MachineTunnel(m.MachineID())
+		if !alive {
+			return ""
+		}
+		return p
+	}
+	l.eventually("Bo's device reaches An's machine directly", func() bool { return path() != "" && path() != "relay" })
+	if got, err := b.sessions.GetSession(bg, &sessionv1.GetSessionRequest{SessionId: shared}); err != nil || got.Projection.GetItems()[0].Text != "what Shared plan says" {
+		t.Fatalf("Bo reads the session directly: %v %v", got, err)
+	}
+
+	if _, err := a.local.RevokeShare(bg, &localv1.RevokeShareRequest{ShareId: shareID}); err != nil {
+		t.Fatal(err)
+	}
+	l.eventually("the direct tunnel is cut, and where the machine was forgotten", func() bool {
+		return path() == "" && len(b.d.owner().directAddrs(m.MachineID())) == 0
+	})
+	if _, err := b.sessions.GetSession(bg, &sessionv1.GetSessionRequest{SessionId: shared}); err == nil {
+		t.Fatal("Bo reads the session after the share ended")
+	}
+}
+
+// ready waits until the devices know their center lets them share: a
+// link opened before is refused as another server's.
+func (l *shareLab) ready(ds ...*labDevice) {
+	l.t.Helper()
+	l.eventually("the center's sharing known", func() bool {
+		return !slices.ContainsFunc(ds, func(d *labDevice) bool { return !d.state().Available })
+	})
+}
+
+// mailedLink is the link the center put in its last invite to an address.
+func (l *shareLab) mailedLink(to string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for i := len(l.mails) - 1; i >= 0; i-- {
+		if m := l.mails[i]; m.To == to {
+			return ShareLink{RelayURL: l.url, OwnerID: m.SharerID, OfferID: m.OfferID, Key: m.Key}.String()
+		}
+	}
+	l.t.Fatalf("no invite was mailed to %s", to)
+	return ""
+}
+
+// An invite by email: someone whose account has the address finds it in
+// the app; someone who has the email (forwarded, or another account) takes
+// it by its link; either way the sharer sees which address it went to,
+// and approves on the device that sent it.
+func TestShareByEmail(t *testing.T) {
+	l := newShareLab(t)
+	bg := context.Background()
+	an, bo, cy := l.newOwner("An"), l.newOwner("Bo"), l.newOwner("Cy")
+	l.mu.Lock()
+	l.emails[an.ownerID], l.emails[bo.ownerID], l.emails[cy.ownerID] = "an@example.com", "bo@example.com", "cy.personal@example.com"
+	l.mu.Unlock()
+	m, shared, _ := an.newMachine()
+	a, b, c := an.newDevice(), bo.newDevice(), cy.newDevice()
+	l.ready(a, b, c)
+	l.eventually("email invites offered", func() bool { return a.state().ByEmail && a.state().AccountEmail == "an@example.com" })
+
+	inv, err := a.local.InviteShareByEmail(bg, &localv1.InviteShareByEmailRequest{MachineId: m.MachineID(), SessionId: shared, Email: "Bo@Example.com", Locale: "zh"})
+	if err != nil || inv.Already {
+		t.Fatalf("invite: %v %v", inv, err)
+	}
+	l.eventually("a's invite listed", func() bool {
+		e := a.state().EmailInvites
+		return len(e) == 1 && e[0].Email == "bo@example.com" && e[0].Here && e[0].SessionId == shared
+	})
+	if again, err := a.local.InviteShareByEmail(bg, &localv1.InviteShareByEmailRequest{MachineId: m.MachineID(), SessionId: shared, Email: "bo@example.com"}); err != nil || !again.Already {
+		t.Fatalf("again: %v %v", again, err)
+	}
+
+	// Bo's account has the address: the invite is in Bo's app.
+	var link string
+	l.eventually("bo's invite", func() bool {
+		f := b.state().InvitesForMe
+		if len(f) == 1 && f[0].Sharer.GetName() == "An" {
+			link = f[0].Link
+		}
+		return link != ""
+	})
+	if pv, err := b.local.PreviewShareInvite(bg, &localv1.PreviewShareInviteRequest{Link: link}); err != nil || pv.Sharer.GetName() != "An" {
+		t.Fatalf("preview: %v %v", pv, err)
+	}
+	if _, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: link}); err != nil {
+		t.Fatal(err)
+	}
+	var offer string
+	l.eventually("bo's request, from the email", func() bool {
+		for _, r := range a.state().Requests {
+			if r.Here && r.Email == "bo@example.com" && r.Requester.GetName() == "Bo" {
+				offer = r.OfferId
+			}
+		}
+		return offer != "" && len(a.state().EmailInvites) == 0
+	})
+	l.eventually("taken, out of bo's invites", func() bool { return len(b.state().InvitesForMe) == 0 })
+	if _, err := a.local.ApproveShareRequest(bg, &localv1.ApproveShareRequestRequest{OfferId: offer}); err != nil {
+		t.Fatal(err)
+	}
+	l.eventually("shared with bo", func() bool { return len(b.state().SharedWithMe) == 1 })
+
+	// An address no account has: whoever has the email takes it, under any
+	// account, and An sees who did and for which address.
+	if _, err := a.local.InviteShareByEmail(bg, &localv1.InviteShareByEmailRequest{MachineId: m.MachineID(), SessionId: shared, Email: "cy@work.example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: l.mailedLink("cy@work.example.com")}); err != nil {
+		t.Fatal(err)
+	}
+	l.eventually("cy's request", func() bool {
+		return slices.ContainsFunc(a.state().Requests, func(r *localv1.ShareRequest) bool {
+			return r.Here && r.Email == "cy@work.example.com" && r.Requester.GetName() == "Cy"
+		})
+	})
+
+	// Withdrawn: gone from An's list, and the link no longer opens.
+	if _, err := a.local.InviteShareByEmail(bg, &localv1.InviteShareByEmailRequest{MachineId: m.MachineID(), SessionId: shared, Email: "dee@example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	var dee string
+	l.eventually("dee's invite", func() bool {
+		for _, e := range a.state().EmailInvites {
+			if e.Email == "dee@example.com" {
+				dee = e.OfferId
+			}
+		}
+		return dee != ""
+	})
+	if _, err := a.local.DeclineShareRequest(bg, &localv1.DeclineShareRequestRequest{OfferId: dee}); err != nil {
+		t.Fatal(err)
+	}
+	l.eventually("withdrawn", func() bool {
+		return !slices.ContainsFunc(a.state().EmailInvites, func(e *localv1.EmailInvite) bool { return e.Email == "dee@example.com" })
+	})
+	if _, err := c.local.PreviewShareInvite(bg, &localv1.PreviewShareInviteRequest{Link: l.mailedLink("dee@example.com")}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("a withdrawn invite opens: %v", err)
 	}
 }

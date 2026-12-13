@@ -3,8 +3,11 @@ package relay
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"net"
+	netmail "net/mail"
 	"slices"
+	"strings"
 	"time"
 
 	"connectrpc.com/connect"
@@ -39,14 +42,28 @@ type ShareStore interface {
 	// PutShareOffer stores a new offer, asked with by nobody yet; one of
 	// the same sharer and id already there stays as it is.
 	PutShareOffer(o *ShareOffer) error
-	// AskShareOffer records request as requesterID's, on an unexpired offer
-	// that nobody else asked with (asking again replaces one's own): false
-	// when there is no such offer. In one step, so one offer is one person's.
+	// AskShareOffer records request as requesterID's, on an unexpired offer,
+	// not closed, that nobody else asked with (asking again replaces one's
+	// own): false when there is no such offer. In one step, so one offer is
+	// one person's.
 	AskShareOffer(sharerID, offerID, requesterID string, request *identityv1.Signed, now time.Time) (bool, error)
-	// ShareOffers is the unexpired offers of sharerID, oldest first.
+	// ShareOffers is the unexpired offers of sharerID, closed ones too,
+	// oldest first.
 	ShareOffers(sharerID string, now time.Time) ([]*ShareOffer, error)
 	DeleteShareOffer(sharerID, offerID string) error
-	// DeleteShareOffersOf deletes the offers an owner made or asked with.
+	// CloseShareOffer keeps an offer until it expires, but nobody may ask
+	// with it any more, and forgets its key; why is ShareOfferWithdrawn or
+	// ShareOfferRefused.
+	CloseShareOffer(sharerID, offerID, why string) error
+	// ShareInvitesTo is the unexpired email invites to an address that are
+	// neither closed nor asked with, oldest first.
+	ShareInvitesTo(email string, now time.Time) ([]*ShareOffer, error)
+	// ShareInviteCredit is how many email invites of an owner's it approved,
+	// ever; AddShareInviteCredit counts one more.
+	ShareInviteCredit(ownerID string) (int, error)
+	AddShareInviteCredit(ownerID string) error
+	// DeleteShareOffersOf deletes the offers an owner made or asked with,
+	// and its credit.
 	DeleteShareOffersOf(ownerID string) error
 	PurgeShareOffers(now time.Time) error
 }
@@ -67,6 +84,27 @@ type ShareOffer struct {
 	// identityv1.ShareRequest): "" and nil until someone asks.
 	RequesterID string
 	Request     *identityv1.Signed
+	// Email is the address an invite was emailed to ("" for a link), and
+	// Key the link's key, which the email carries (kept while it is open).
+	Email string
+	Key   []byte
+	// Closed is why nobody may ask with it any more ("" while one may).
+	Closed string
+}
+
+// Why an offer was closed.
+const (
+	ShareOfferWithdrawn = "withdrawn" // by its sharer
+	ShareOfferRefused   = "refused"   // the address refuses invites (not told to the sharer)
+)
+
+// ShareInviteMail is an email invite for the center to send: the link is
+// its own, made from these.
+type ShareInviteMail struct {
+	SharerID, OfferID string
+	Key               []byte
+	To, Locale        string
+	ExpiresAt         time.Time
 }
 
 const (
@@ -76,7 +114,19 @@ const (
 	maxShareOffers = 50
 	// shareCallsPerMinute bounds the lookups and requests one owner makes.
 	shareCallsPerMinute = 10
+	// An owner's email invites that nobody took yet are bounded, not how
+	// many it sends (docs/collaboration.md §4.10.2): first emailInvitesFirst,
+	// emailInviteCredit more for each it approved, up to emailInvitesMost.
+	// One that is taken stops counting; one withdrawn or refused counts
+	// until it expires.
+	emailInvitesFirst = 10
+	emailInviteCredit = 2
+	emailInvitesMost  = 50
 )
+
+func emailInviteQuota(credit int) int {
+	return min(emailInvitesFirst+emailInviteCredit*credit, emailInvitesMost)
+}
 
 // EventShares: what an owner shares changed, or the root chain of someone
 // it shares with.
@@ -467,7 +517,7 @@ func (s *Server) offerFor(sharerID, offerID, ownerID string) (*ShareOffer, error
 		return nil, err
 	}
 	for _, o := range offers {
-		if o.OfferID == offerID && (o.RequesterID == "" || o.RequesterID == ownerID) {
+		if o.OfferID == offerID && o.Closed == "" && (o.RequesterID == "" || o.RequesterID == ownerID) {
 			return o, nil
 		}
 	}
@@ -565,12 +615,13 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 		return nil, err
 	}
 	var asked *identityv1.Signed
+	emailed := false
 	for _, o := range offers {
 		if o.OfferID == req.OfferId && o.Request != nil {
 			if o.RequesterID != with {
 				return nil, errf(connect.CodeInvalidArgument, "share: not with the person who asked")
 			}
-			asked = o.Request
+			asked, emailed = o.Request, o.Email != ""
 		}
 	}
 	if asked == nil {
@@ -581,6 +632,11 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	}
 	if err := ss.DeleteShareOffer(t.ownerID, req.OfferId); err != nil {
 		return nil, err
+	}
+	if emailed {
+		if err := ss.AddShareInviteCredit(t.ownerID); err != nil {
+			s.log.Warn("counting an approved email invite", "owner", t.ownerID, "err", err)
+		}
 	}
 	s.sharesChangedEverywhere(t)
 	// The person it is with, and those the same session is shared with,
@@ -595,7 +651,24 @@ func (o *ownerControl) DeclineShareRequest(ctx context.Context, req *relayv1.Dec
 	if ss == nil {
 		return nil, errNoSharing
 	}
-	if err := ss.DeleteShareOffer(t.ownerID, req.OfferId); err != nil {
+	// An email invite nobody took is withdrawn, and counts until it would
+	// have expired: its email is out already.
+	offers, err := ss.ShareOffers(t.ownerID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	i := slices.IndexFunc(offers, func(o *ShareOffer) bool { return o.OfferID == req.OfferId })
+	if i >= 0 && offers[i].Email != "" && offers[i].RequesterID == "" {
+		err = ss.CloseShareOffer(t.ownerID, req.OfferId, ShareOfferWithdrawn)
+		if s.cfg.OwnerByEmail != nil {
+			if id := s.cfg.OwnerByEmail(offers[i].Email); id != "" {
+				defer s.wakeOwnerID(id) // it leaves their list
+			}
+		}
+	} else {
+		err = ss.DeleteShareOffer(t.ownerID, req.OfferId)
+	}
+	if err != nil {
 		return nil, err
 	}
 	s.wakeOwnerID(t.ownerID)
@@ -624,10 +697,14 @@ func (s *Server) listShares(t *tenant) (*relayv1.ListSharesResponse, error) {
 		return nil, err
 	}
 	for _, w := range offers {
+		if w.Email != "" && w.RequesterID == "" && w.Closed != ShareOfferWithdrawn {
+			// Refused ones too: the sharer is not told that the address refuses.
+			out.EmailInvites = append(out.EmailInvites, &relayv1.EmailShareInvite{OfferId: w.OfferID, Email: w.Email, ExpiresAt: timestamppb.New(w.ExpiresAt)})
+		}
 		if w.Request == nil {
 			continue
 		}
-		out.Requests = append(out.Requests, &relayv1.PendingShareRequest{Request: w.Request, Requester: s.person(w.RequesterID, true), ExpiresAt: timestamppb.New(w.ExpiresAt)})
+		out.Requests = append(out.Requests, &relayv1.PendingShareRequest{Request: w.Request, Requester: s.person(w.RequesterID, true), ExpiresAt: timestamppb.New(w.ExpiresAt), Email: w.Email})
 	}
 	// In a set order, so an unchanged list compares equal.
 	slices.SortFunc(out.Shares, func(a, b *relayv1.ShareEntry) int { return bytes.Compare(a.Share.GetBody(), b.Share.GetBody()) })
@@ -704,7 +781,110 @@ func (s *Server) listSharedWith(ownerID string) (*relayv1.ListSharedWithMeRespon
 		out.Shares = append(out.Shares, e)
 	}
 	slices.SortFunc(out.Shares, func(a, b *relayv1.SharedWithMe) int { return bytes.Compare(a.Share.GetBody(), b.Share.GetBody()) })
+	// Email invites to the owner's own address: the account shows it was
+	// theirs when they signed in with it.
+	if s.cfg.AccountEmail != nil {
+		if email, err := cleanEmail(s.cfg.AccountEmail(ownerID)); err == nil {
+			invites, err := s.shareStore().ShareInvitesTo(email, time.Now())
+			if err != nil {
+				return nil, err
+			}
+			for _, o := range invites {
+				if o.SharerID != ownerID {
+					out.EmailInvites = append(out.EmailInvites, &relayv1.EmailInviteForMe{Sharer: s.person(o.SharerID, false), OfferId: o.OfferID, Key: o.Key, ExpiresAt: timestamppb.New(o.ExpiresAt)})
+				}
+			}
+		}
+	}
 	return out, nil
+}
+
+// cleanEmail is an address as invites are kept by: bare and in lower case.
+func cleanEmail(s string) (string, error) {
+	s = strings.TrimSpace(s)
+	a, err := netmail.ParseAddress(s)
+	if err != nil || a.Name != "" || a.Address != s || len(s) > 254 {
+		return "", errf(connect.CodeInvalidArgument, "not an email address")
+	}
+	return strings.ToLower(s), nil
+}
+
+func (o *ownerControl) InviteShareByEmail(ctx context.Context, req *relayv1.InviteShareByEmailRequest) (*relayv1.InviteShareByEmailResponse, error) {
+	s, t := o.s, peerFrom(ctx).t
+	ss := s.shareStore()
+	if ss == nil || s.cfg.MailShareInvite == nil {
+		return nil, errf(connect.CodeUnimplemented, "this relay sends no invites by email; share a link instead")
+	}
+	if req.OfferId == "" || len(req.OfferId) > 64 || len(req.Key) < 16 || len(req.Key) > 64 {
+		return nil, errf(connect.CodeInvalidArgument, "share offer: a bad id or key")
+	}
+	to, err := cleanEmail(req.Email)
+	if err != nil {
+		return nil, err
+	}
+	// No rate: a team lead may invite a dozen at once. The invites waiting
+	// bound it, and the center bounds addresses a day.
+	if s.cfg.AccountName == nil || s.cfg.AccountName(t.ownerID) == "" {
+		return nil, errf(connect.CodeFailedPrecondition, "choose the name others see you by first")
+	}
+	// The email names its sender by address: a name is anyone's to choose.
+	mine := ""
+	if s.cfg.AccountEmail != nil {
+		mine, _ = cleanEmail(s.cfg.AccountEmail(t.ownerID))
+	}
+	if mine == "" {
+		return nil, errf(connect.CodeFailedPrecondition, "your account has no email address to send invites from")
+	}
+	if mine == to {
+		return nil, errf(connect.CodeInvalidArgument, "this is your own address")
+	}
+	now := time.Now()
+	ss.PurgeShareOffers(now)
+	offers, err := ss.ShareOffers(t.ownerID, now)
+	if err != nil {
+		return nil, err
+	}
+	waiting := 0
+	for _, off := range offers {
+		if off.Email == "" || off.RequesterID != "" {
+			continue
+		}
+		waiting++
+		// Not again to the same address; a refused one looks the same.
+		if off.Email == to && off.Closed != ShareOfferWithdrawn {
+			return &relayv1.InviteShareByEmailResponse{ExpiresAt: timestamppb.New(off.ExpiresAt), Already: true, OfferId: off.OfferID}, nil
+		}
+	}
+	if len(offers) >= maxShareOffers {
+		return nil, errf(connect.CodeResourceExhausted, "too many share links are waiting to be used")
+	}
+	credit, err := ss.ShareInviteCredit(t.ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if waiting >= emailInviteQuota(credit) {
+		return nil, connect.NewError(connect.CodeResourceExhausted, fmt.Errorf("%d of your email invites are waiting to be taken; send more once they are taken or expire", waiting))
+	}
+	off := &ShareOffer{SharerID: t.ownerID, OfferID: req.OfferId, ExpiresAt: now.Add(ShareOfferTTL), Email: to, Key: req.Key}
+	if err := ss.PutShareOffer(off); err != nil {
+		return nil, err
+	}
+	sent, err := s.cfg.MailShareInvite(ctx, ShareInviteMail{SharerID: t.ownerID, OfferID: off.OfferID, Key: off.Key, To: to, Locale: req.Locale, ExpiresAt: off.ExpiresAt})
+	if err != nil {
+		ss.DeleteShareOffer(t.ownerID, off.OfferID)
+		return nil, err
+	}
+	if !sent {
+		if err := ss.CloseShareOffer(t.ownerID, off.OfferID, ShareOfferRefused); err != nil {
+			return nil, err
+		}
+	} else if s.cfg.OwnerByEmail != nil {
+		if id := s.cfg.OwnerByEmail(to); id != "" {
+			s.wakeOwnerID(id)
+		}
+	}
+	s.wakeOwnerID(t.ownerID)
+	return &relayv1.InviteShareByEmailResponse{ExpiresAt: timestamppb.New(off.ExpiresAt), OfferId: off.OfferID}, nil
 }
 
 func (o *ownerControl) DropShare(ctx context.Context, req *relayv1.DropShareRequest) (*relayv1.DropShareResponse, error) {

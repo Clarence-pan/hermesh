@@ -179,6 +179,9 @@ const (
 	// OwnerControlServiceDropShareProcedure is the fully-qualified name of the OwnerControlService's
 	// DropShare RPC.
 	OwnerControlServiceDropShareProcedure = "/hermesh.relay.v1.OwnerControlService/DropShare"
+	// OwnerControlServiceInviteShareByEmailProcedure is the fully-qualified name of the
+	// OwnerControlService's InviteShareByEmail RPC.
+	OwnerControlServiceInviteShareByEmailProcedure = "/hermesh.relay.v1.OwnerControlService/InviteShareByEmail"
 	// OwnerControlServiceSetAccountNameProcedure is the fully-qualified name of the
 	// OwnerControlService's SetAccountName RPC.
 	OwnerControlServiceSetAccountNameProcedure = "/hermesh.relay.v1.OwnerControlService/SetAccountName"
@@ -863,6 +866,12 @@ type OwnerControlServiceClient interface {
 	ListShares(context.Context, *v1.ListSharesRequest) (*v1.ListSharesResponse, error)
 	ListSharedWithMe(context.Context, *v1.ListSharedWithMeRequest) (*v1.ListSharedWithMeResponse, error)
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
+	// InviteShareByEmail: the sharer has the relay email the link to an
+	// address (docs/collaboration.md §4.10). It is an offer like OfferShare's,
+	// but its key goes to the relay, which puts the link in the email; who
+	// takes it is whoever received it, and the sharer still approves them.
+	// Unimplemented where GetInfoResponse.share_by_email is false.
+	InviteShareByEmail(context.Context, *v1.InviteShareByEmailRequest) (*v1.InviteShareByEmailResponse, error)
 	// SetAccountName changes the name others see the caller's account by.
 	SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error)
 }
@@ -1070,6 +1079,12 @@ func NewOwnerControlServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(ownerControlServiceMethods.ByName("DropShare")),
 			connect.WithClientOptions(opts...),
 		),
+		inviteShareByEmail: connect.NewClient[v1.InviteShareByEmailRequest, v1.InviteShareByEmailResponse](
+			httpClient,
+			baseURL+OwnerControlServiceInviteShareByEmailProcedure,
+			connect.WithSchema(ownerControlServiceMethods.ByName("InviteShareByEmail")),
+			connect.WithClientOptions(opts...),
+		),
 		setAccountName: connect.NewClient[v1.SetAccountNameRequest, v1.SetAccountNameResponse](
 			httpClient,
 			baseURL+OwnerControlServiceSetAccountNameProcedure,
@@ -1113,6 +1128,7 @@ type ownerControlServiceClient struct {
 	listShares          *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
 	listSharedWithMe    *connect.Client[v1.ListSharedWithMeRequest, v1.ListSharedWithMeResponse]
 	dropShare           *connect.Client[v1.DropShareRequest, v1.DropShareResponse]
+	inviteShareByEmail  *connect.Client[v1.InviteShareByEmailRequest, v1.InviteShareByEmailResponse]
 	setAccountName      *connect.Client[v1.SetAccountNameRequest, v1.SetAccountNameResponse]
 }
 
@@ -1400,6 +1416,15 @@ func (c *ownerControlServiceClient) DropShare(ctx context.Context, req *v1.DropS
 	return nil, err
 }
 
+// InviteShareByEmail calls hermesh.relay.v1.OwnerControlService.InviteShareByEmail.
+func (c *ownerControlServiceClient) InviteShareByEmail(ctx context.Context, req *v1.InviteShareByEmailRequest) (*v1.InviteShareByEmailResponse, error) {
+	response, err := c.inviteShareByEmail.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SetAccountName calls hermesh.relay.v1.OwnerControlService.SetAccountName.
 func (c *ownerControlServiceClient) SetAccountName(ctx context.Context, req *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error) {
 	response, err := c.setAccountName.CallUnary(ctx, connect.NewRequest(req))
@@ -1496,6 +1521,12 @@ type OwnerControlServiceHandler interface {
 	ListShares(context.Context, *v1.ListSharesRequest) (*v1.ListSharesResponse, error)
 	ListSharedWithMe(context.Context, *v1.ListSharedWithMeRequest) (*v1.ListSharedWithMeResponse, error)
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
+	// InviteShareByEmail: the sharer has the relay email the link to an
+	// address (docs/collaboration.md §4.10). It is an offer like OfferShare's,
+	// but its key goes to the relay, which puts the link in the email; who
+	// takes it is whoever received it, and the sharer still approves them.
+	// Unimplemented where GetInfoResponse.share_by_email is false.
+	InviteShareByEmail(context.Context, *v1.InviteShareByEmailRequest) (*v1.InviteShareByEmailResponse, error)
 	// SetAccountName changes the name others see the caller's account by.
 	SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error)
 }
@@ -1699,6 +1730,12 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 		connect.WithSchema(ownerControlServiceMethods.ByName("DropShare")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ownerControlServiceInviteShareByEmailHandler := connect.NewUnaryHandlerSimple(
+		OwnerControlServiceInviteShareByEmailProcedure,
+		svc.InviteShareByEmail,
+		connect.WithSchema(ownerControlServiceMethods.ByName("InviteShareByEmail")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ownerControlServiceSetAccountNameHandler := connect.NewUnaryHandlerSimple(
 		OwnerControlServiceSetAccountNameProcedure,
 		svc.SetAccountName,
@@ -1771,6 +1808,8 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 			ownerControlServiceListSharedWithMeHandler.ServeHTTP(w, r)
 		case OwnerControlServiceDropShareProcedure:
 			ownerControlServiceDropShareHandler.ServeHTTP(w, r)
+		case OwnerControlServiceInviteShareByEmailProcedure:
+			ownerControlServiceInviteShareByEmailHandler.ServeHTTP(w, r)
 		case OwnerControlServiceSetAccountNameProcedure:
 			ownerControlServiceSetAccountNameHandler.ServeHTTP(w, r)
 		default:
@@ -1908,6 +1947,10 @@ func (UnimplementedOwnerControlServiceHandler) ListSharedWithMe(context.Context,
 
 func (UnimplementedOwnerControlServiceHandler) DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.DropShare is not implemented"))
+}
+
+func (UnimplementedOwnerControlServiceHandler) InviteShareByEmail(context.Context, *v1.InviteShareByEmailRequest) (*v1.InviteShareByEmailResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.InviteShareByEmail is not implemented"))
 }
 
 func (UnimplementedOwnerControlServiceHandler) SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error) {
