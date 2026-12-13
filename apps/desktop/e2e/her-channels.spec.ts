@@ -200,6 +200,14 @@ test("Her's chat channels: the card, the pages, adding one, and the places' conv
   await expect(asked).toContainText("这周什么时候发版？");
   await expect(asked).not.toContainText("消息号");
   await expect(asked).not.toContainText("<background>");
+  // Its time and buttons sit beside the bubble, not beside the wider line of who asked, and level with the bubble's foot.
+  await asked.hover();
+  const said = (await asked.locator(".bub").boundingBox())!;
+  const acts = (await asked.locator(".msg-in").boundingBox())!;
+  expect(said.x - (acts.x + acts.width)).toBeGreaterThanOrEqual(4);
+  expect(said.x - (acts.x + acts.width)).toBeLessThan(10);
+  expect(Math.abs(acts.y + acts.height - (said.y + said.height))).toBeLessThan(1);
+  await snap(page, "channels-message-actions");
   const earlier = asked.locator(".um-bg");
   await expect(earlier).not.toHaveAttribute("open");
   await earlier.locator("summary").click();

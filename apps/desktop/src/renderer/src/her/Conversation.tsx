@@ -551,7 +551,7 @@ function BotChat({ bot, conv, op, state, waiting, onWaiting }: {
   return (
     <Replying.Provider value={replying}>
       <div className="cscroll" ref={scrollRef} onScroll={onScroll} onWheel={touch} onTouchMove={touch} onKeyDown={touch} onPointerDown={hold}>
-        <div className="dbody" ref={body} style={{ paddingBottom: dock + 40 }}>
+        <div className="dbody" ref={body} style={{ paddingBottom: dock + 40, "--dock": `${dock}px` } as CSSProperties}>
           {view?.before && (
             <div className="tdiv earlier">
               {paging ? <span className="mini-spin" aria-label={t("chat.loadingEarlier")} /> : <button className="link" onClick={earlier}>{t("chat.earlier")}</button>}
@@ -633,6 +633,18 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
   // One a chat channel brought says where and who first, and may end with the group's talk before it (docs/her-channels.md §6.8).
   const from = channelMessage(raw.text);
   const said = from ? { ...raw, text: from.text } : raw;
+  // The time and buttons go beside the bubble, or beside the files of a message with no words.
+  const bubble = said.text !== "" || (item.replies?.length ?? 0) > 0;
+  const attached = (item.images.length > 0 || said.files.length > 0) && (
+    <div className="um-att">
+      {item.images.map((im, i) => (
+        <Tile key={i} name={t("chat.image")} src={`data:${im.mime_type};base64,${im.data}`} />
+      ))}
+      {said.files.map((f) => (
+        <Tile key={f} name={baseName(f)} views={previews(f)} onOpen={previews(f) ? () => setShown(f) : undefined} />
+      ))}
+    </div>
+  );
   return (
     <>
       {line}
@@ -643,31 +655,24 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
             <span>{from.where}</span>
           </div>
         )}
-        {(item.images.length > 0 || said.files.length > 0) && (
-          <div className="um-att">
-            {item.images.map((im, i) => (
-              <Tile key={i} name={t("chat.image")} src={`data:${im.mime_type};base64,${im.data}`} />
-            ))}
-            {said.files.map((f) => (
-              <Tile key={f} name={baseName(f)} views={previews(f)} onOpen={previews(f) ? () => setShown(f) : undefined} />
-            ))}
-          </div>
-        )}
+        {bubble && attached}
         {shown && <FilePreview scope={scope} path={shown} name={baseName(shown)} onSave={() => void save(shown, baseName(shown))} onClose={() => setShown(null)} />}
-        <OwnBubble text={said.text} replies={item.replies} />
+        <div className="uline">
+          {bubble ? <OwnBubble text={said.text} replies={item.replies} /> : attached}
+          <div className="msg-act">
+            <div className="msg-in">
+              <MessageTime at={item.ts} />
+              {said.text !== "" && <ReplyButton quote={() => quoteOf(item.key, true, said.text)} />}
+              <CopyButton text={said.text} />
+            </div>
+          </div>
+        </div>
         {from?.background && (
           <details className="um-bg">
             <summary>{t("ch.earlier")}</summary>
             <div className="um-bg-t sel-text">{from.background}</div>
           </details>
         )}
-        <div className="msg-act">
-          <span className="msg-meta">
-            <MessageTime at={item.ts} />
-          </span>
-          {said.text !== "" && <ReplyButton quote={() => quoteOf(item.key, true, said.text)} />}
-          <CopyButton text={said.text} />
-        </div>
       </div>
     </>
   );
@@ -808,7 +813,7 @@ function CopyButton({ text }: { text: string }) {
 
 type SentItem = Extract<BotItem, { kind: "bot" | "attachment" | "question" | "card" }>;
 
-/** A message from the assistant: what it sent, with its time and buttons beside it on hover; `after`, under it. */
+/** A message from the assistant: what it sent, with its time and buttons on its right on hover; `after`, under it. */
 function BotMessage({ item, fresh, line, copy, after, children }: { item: SentItem; fresh: boolean; line: ReactNode; copy?: string; after?: ReactNode; children: ReactNode }) {
   const { t } = useTranslation("her");
   const her = useHer();
@@ -821,21 +826,21 @@ function BotMessage({ item, fresh, line, copy, after, children }: { item: SentIt
           <div className="bline">
             {children}
             <div className="msg-act">
-              <span className="msg-meta">
+              <div className="msg-in">
                 <MessageTime at={item.ts} />
-              </span>
-              {copy && <ReplyButton quote={() => quoteOf(item.key, false, copy)} />}
-              {copy !== undefined && <CopyButton text={copy} />}
-              {source && (
-                <button
-                  className="tb"
-                  aria-label={t("routines.fromRoutine", { name: source.name })}
-                  title={t("routines.fromRoutine", { name: source.name })}
-                  onClick={() => her.setPanel({ kind: "routines", route: { routine: source.routine_id, run: source.run_id } })}
-                >
-                  <Icon name="clock" className="sm" />
-                </button>
-              )}
+                {copy && <ReplyButton quote={() => quoteOf(item.key, false, copy)} />}
+                {copy !== undefined && <CopyButton text={copy} />}
+                {source && (
+                  <button
+                    className="tb"
+                    aria-label={t("routines.fromRoutine", { name: source.name })}
+                    title={t("routines.fromRoutine", { name: source.name })}
+                    onClick={() => her.setPanel({ kind: "routines", route: { routine: source.routine_id, run: source.run_id } })}
+                  >
+                    <Icon name="clock" className="sm" />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
           {after}
