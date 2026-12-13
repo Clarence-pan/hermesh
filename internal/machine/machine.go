@@ -120,9 +120,13 @@ type Machine struct {
 	machineCert   *identityv1.Signed
 	machineName   string
 	revocations   *identityv1.RevocationList
-	grants        []*identityv1.Grant         // the grants that cover this machine (grants.go)
-	health        []*machinev1.MachineProblem // what keeps it from working (health.go)
-	healthAt      time.Time                   // when it was read
+	grants        []*identityv1.Grant          // the grants that cover this machine (grants.go)
+	shares        map[string]*identityv1.Share // the shares of its sessions the relay sent, verified (shares.go)
+	sharesSigned  []*identityv1.Signed         // those shares as signed, to store
+	visitors      map[string]*identity.Trust   // each visitor's own root chain, by their owner id (shares.go)
+	shareSeen     map[string]int64             // when the person of each share last had its session open
+	health        []*machinev1.MachineProblem  // what keeps it from working (health.go)
+	healthAt      time.Time                    // when it was read
 	paused        bool
 	infos         map[string]rt.Info       // what the last check of each coding agent found
 	checked       time.Time                // when the last check of all of them ended
@@ -329,6 +333,7 @@ func (n *Machine) loadState() error {
 	p, _ := n.st.Get(kPaused)
 	n.paused = string(p) == "1"
 	n.loadGrants()
+	n.loadShares()
 	n.loadHerGrant()
 	return nil
 }
@@ -1041,6 +1046,9 @@ func (n *Machine) applyRevocations(r *identityv1.RevocationList) {
 		if t.principal.Kind == PrincipalClient && n.grantProblemLocked(t.principal.Grant) != nil {
 			close = append(close, t)
 		}
+		if t.principal.Kind == PrincipalVisitor && n.shareProblemLocked(t.principal.Share) != nil {
+			close = append(close, t)
+		}
 	}
 	n.mu.Unlock()
 	n.st.SetProto(kRevocations, cur)
@@ -1055,7 +1063,8 @@ func (n *Machine) applyRevocations(r *identityv1.RevocationList) {
 		}
 	}
 	n.checkHerGrant()
-	n.audit.Log(AuditRecord{Kind: "revocations", Detail: fmt.Sprintf("grants=%v machines=%v min=%v", cur.RevokedGrantIds, cur.RevokedMachineIds, cur.MinGrantVersions)})
+	n.audit.Log(AuditRecord{Kind: "revocations", Detail: fmt.Sprintf("grants=%v machines=%v min=%v shares=%v min_shares=%v", cur.RevokedGrantIds, cur.RevokedMachineIds, cur.MinGrantVersions, cur.RevokedShareIds, cur.MinShareVersions)})
+	n.changes().kick()
 }
 
 func (n *Machine) clientsForGrant(grantID string) []string {
@@ -1107,6 +1116,15 @@ func mergeRevocations(cur, in *identityv1.RevocationList) {
 	for k, v := range in.MinGrantVersions {
 		if v > cur.MinGrantVersions[k] {
 			cur.MinGrantVersions[k] = v
+		}
+	}
+	add(&cur.RevokedShareIds, in.RevokedShareIds)
+	for k, v := range in.MinShareVersions {
+		if cur.MinShareVersions == nil {
+			cur.MinShareVersions = map[string]uint64{}
+		}
+		if v > cur.MinShareVersions[k] {
+			cur.MinShareVersions[k] = v
 		}
 	}
 }

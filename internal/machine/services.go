@@ -57,6 +57,15 @@ func (s *machineSessionService) WatchSessions(ctx context.Context, req *sessionv
 	return s.n.sessions.WatchSessions(ctx, s.n.sessionPrincipal(ctx), req.IncludeArchived, send)
 }
 
+// SubscribeSession, for a visitor, also notes when they stopped watching.
+func (s *machineSessionService) SubscribeSession(ctx context.Context, req *sessionv1.SubscribeSessionRequest, stream *connect.ServerStream[sessionv1.SessionEvent]) error {
+	if p := principalFrom(ctx); p != nil && p.Kind == PrincipalVisitor && slices.Contains(p.visitorSessions(), req.SessionId) {
+		s.n.audit.Log(AuditRecord{Kind: "share_view", Subject: p.ID(), Decision: "allow", Detail: "session " + req.SessionId + " under share " + p.Share.GetShareId()})
+		defer s.n.visitorLeft(p, req.SessionId)
+	}
+	return s.SessionServiceHandler.SubscribeSession(ctx, req, stream)
+}
+
 type machineService struct{ n *Machine }
 
 func (s *machineService) GetInfo(ctx context.Context, req *machinev1.GetInfoRequest) (*machinev1.GetInfoResponse, error) {
@@ -65,6 +74,8 @@ func (s *machineService) GetInfo(ctx context.Context, req *machinev1.GetInfoRequ
 	// first check), or wait for a new one when the person asked (Check
 	// Again).
 	switch {
+	case principalFrom(ctx).Kind == PrincipalVisitor:
+		// A visitor learns the machine's name and version, and starts nothing on it.
 	case req.Recheck && principalFrom(ctx).Kind == PrincipalOwner:
 		var done <-chan struct{}
 		if req.Limits {
@@ -113,6 +124,9 @@ func (s *machineService) ListProjects(ctx context.Context, _ *machinev1.ListProj
 // projects lists the projects p may see; with base, each one's base branch
 // (a git call per project).
 func (s *machineService) projects(ctx context.Context, p *Principal, base bool) (*machinev1.ListProjectsResponse, error) {
+	if p.Kind == PrincipalVisitor {
+		return s.n.visitorProjects(ctx, p), nil
+	}
 	projects, err := s.n.st.Projects()
 	if err != nil {
 		return nil, err

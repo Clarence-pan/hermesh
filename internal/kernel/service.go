@@ -210,6 +210,10 @@ func (s *Service) DownloadBlob(ctx context.Context, req *sessionv1.DownloadBlobR
 		}
 		return &sessionv1.DownloadBlobResponse{Data: data, Name: name, MimeType: mime, SizeBytes: uint64(len(data))}, nil
 	}
+	if p != nil && !s.engine.canReadBlob(p, req.BlobSha256) {
+		// As for content that is not there: no telling what the machine holds.
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("blob not found"))
+	}
 	data, name, mime, err := s.engine.Store().GetBlob(req.BlobSha256)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("blob not found"))

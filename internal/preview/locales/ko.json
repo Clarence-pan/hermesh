@@ -158,5 +158,12 @@
   "Update network proxy for %s (%s)": "%[1]s의 네트워크 프록시 업데이트 (%[2]s)",
   "Proxy: %s": "프록시: %s",
   "Update Hermesh on %s": "%s의 Hermesh 업데이트",
-  "Downloads and installs the latest signed Hermesh release on this environment.": "이 환경에 서명된 최신 Hermesh 릴리스를 다운로드하여 설치합니다."
+  "Downloads and installs the latest signed Hermesh release on this environment.": "이 환경에 서명된 최신 Hermesh 릴리스를 다운로드하여 설치합니다.",
+  "Person: %s": "상대: %s",
+  "Session: %s": "세션: %s",
+  "Role: observer (read only)": "역할: 관찰자(읽기 전용)",
+  "Share a session with “%s”": "세션을 “%s”와(과) 공유",
+  "They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time.": "상대는 이 세션의 전체 내용(대화, 명령 출력, 코드 변경)을 실시간으로 볼 수 있습니다. 메시지를 보내거나 무엇도 변경할 수 없습니다. 언제든지 공유를 중지할 수 있습니다.",
+  "Approve only if you know this person.": "아는 사람일 때만 승인하세요.",
+  "a kind of share this signer doesn't know": "이 서명 앱이 알지 못하는 종류의 공유"
 }

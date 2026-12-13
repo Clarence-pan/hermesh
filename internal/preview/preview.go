@@ -188,6 +188,15 @@ func card(r *localv1.SigningRequest, h Hints, reissue bool, w words) (Card, erro
 			return Card{}, err
 		}
 		return admin(m, h, r.Type, w)
+	case identity.MessageType(&identityv1.Share{}):
+		m := &identityv1.Share{}
+		if err := strict(r, m); err != nil {
+			return Card{}, err
+		}
+		if identity.ShareSupported(m) != nil {
+			return Card{}, &Refused{r.Type, "a kind of share this signer doesn't know"}
+		}
+		return shareCard(m, h, w), nil
 	case identity.MessageType(&identityv1.EraseOrder{}):
 		m := &identityv1.EraseOrder{}
 		if err := strict(r, m); err != nil {
@@ -286,6 +295,24 @@ func root(c *identityv1.RootCert, h Hints, confirmed bool, w words) Card {
 			Why: w.f("Nothing reaches your machines by MCP any more: every MCP connection is disconnected. Agents connected by the CLI are not affected.")}
 	}
 	return Card{Title: w.f("Update your list of trusted devices"), Lines: lines, Why: w.f("The list above becomes your trusted devices.")}
+}
+
+// shareCard tells a share of one session with another person
+// (docs/collaboration.md §4.3). The person's name is the one signed.
+func shareCard(s *identityv1.Share, h Hints, w words) Card {
+	lines := []string{w.f("Person: %s", s.GetPersonOwnerId()), w.f("Session: %s", s.GetSessionId())}
+	if name, ok := h.MachineNames[s.MachineId]; ok {
+		lines = append(lines, w.f("Machines: %s", name))
+	} else {
+		lines = append(lines, w.f("Machine ID: %s", s.MachineId))
+	}
+	lines = append(lines, w.f("Role: observer (read only)"))
+	if s.ExpiresAt != nil {
+		lines = append(lines, w.f("Expires: %s", s.ExpiresAt.AsTime().Local().Format(w.f(time.DateOnly))))
+	}
+	return Card{Title: w.f("Share a session with “%s”", cmpOr(s.GranteeLabel, s.GetPersonOwnerId())), Lines: lines,
+		Why:     w.f("They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time."),
+		Warning: w.f("Approve only if you know this person.")}
 }
 
 func machineCard(m *identityv1.MachineCert, h Hints, reissue, confirmed bool, w words) Card {

@@ -123,6 +123,9 @@ func (o *Owner) resolveMachineForSession(ctx context.Context, sessionID string) 
 			return lm.Sessions(), lm.MachineID(), nil
 		}
 	}
+	if id := o.shr.machineOf(sessionID); id != "" {
+		return nil, id, nil // another owner's, shared with this one
+	}
 	var cachedMachine string
 	if qErr := o.st.db.QueryRow(`SELECT machine_id FROM sessions_cache WHERE session_id = ?`, sessionID).Scan(&cachedMachine); qErr == nil && cachedMachine != "" {
 		if eng, mid := o.localEngineFor(cachedMachine); eng != nil {
@@ -559,6 +562,9 @@ func (o *Owner) cacheSession(sess *sessionv1.Session, proj *sessionv1.SessionPro
 			sess.SessionId, sess.MachineId, archived, updatedMs, sb,
 		)
 	}
+	if o.shr.isShared(sess.MachineId) {
+		return // another owner's: kept to read, never among this owner's sessions
+	}
 	if o.rep != nil {
 		o.rep.sessionWritten(sess.SessionId, sess, false)
 		o.rep.broadcastLocalSessionChange([]*sessionv1.Session{machine.BasicSession(sess)}, nil)
@@ -608,7 +614,7 @@ func (o *Owner) cachedSessions(includeArchived bool) []*sessionv1.Session {
 		var b []byte
 		if rows.Scan(&b) == nil {
 			s := &sessionv1.Session{}
-			if proto.Unmarshal(b, s) == nil {
+			if proto.Unmarshal(b, s) == nil && !o.shr.isShared(s.MachineId) {
 				out = append(out, s)
 			}
 		}
@@ -2718,6 +2724,8 @@ func (s *ownerSessionService) DeleteSession(ctx context.Context, req *sessionv1.
 	if err != nil {
 		return nil, err
 	}
+	// A deleted session is shared with nobody.
+	defer o.revokeSharesOf(req.SessionId)
 	if eng != nil {
 		if err := eng.DeleteSession(ctx, o.ownerPrincipal(), req.SessionId); err != nil {
 			return nil, err

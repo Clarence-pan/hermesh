@@ -206,6 +206,10 @@ public nonisolated enum Hermesh_Session_V1_ActorKind: SwiftProtobuf.Enum, Swift.
   case externalAgent // = 3
   case subagent // = 4
   case system // = 5
+
+  /// Another person the owner shared a session with (docs/collaboration.md):
+  /// id is that person's owner id, label the name the share carries.
+  case person // = 6
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -220,6 +224,7 @@ public nonisolated enum Hermesh_Session_V1_ActorKind: SwiftProtobuf.Enum, Swift.
     case 3: self = .externalAgent
     case 4: self = .subagent
     case 5: self = .system
+    case 6: self = .person
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -232,6 +237,7 @@ public nonisolated enum Hermesh_Session_V1_ActorKind: SwiftProtobuf.Enum, Swift.
     case .externalAgent: return 3
     case .subagent: return 4
     case .system: return 5
+    case .person: return 6
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -244,6 +250,7 @@ public nonisolated enum Hermesh_Session_V1_ActorKind: SwiftProtobuf.Enum, Swift.
     .externalAgent,
     .subagent,
     .system,
+    .person,
   ]
 
 }
@@ -6910,7 +6917,7 @@ nonisolated extension Hermesh_Session_V1_FailureKind: SwiftProtobuf._ProtoNamePr
 }
 
 nonisolated extension Hermesh_Session_V1_ActorKind: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ACTOR_KIND_UNSPECIFIED\0\u{1}ACTOR_KIND_OWNER\0\u{1}ACTOR_KIND_HER\0\u{1}ACTOR_KIND_EXTERNAL_AGENT\0\u{1}ACTOR_KIND_SUBAGENT\0\u{1}ACTOR_KIND_SYSTEM\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0ACTOR_KIND_UNSPECIFIED\0\u{1}ACTOR_KIND_OWNER\0\u{1}ACTOR_KIND_HER\0\u{1}ACTOR_KIND_EXTERNAL_AGENT\0\u{1}ACTOR_KIND_SUBAGENT\0\u{1}ACTOR_KIND_SYSTEM\0\u{1}ACTOR_KIND_PERSON\0")
 }
 
 nonisolated extension Hermesh_Session_V1_InteractionMode: SwiftProtobuf._ProtoNameProviding {

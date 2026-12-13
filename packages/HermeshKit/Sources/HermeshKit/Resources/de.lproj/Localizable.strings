@@ -211,3 +211,9 @@
 "Update network proxy for %@ (%@)" = "Netzwerk-Proxy für %1$@ aktualisieren (%2$@)";
 "Update Hermesh on %@" = "Hermesh auf %@ aktualisieren";
 "Downloads and installs the latest signed Hermesh release on this environment." = "Lädt die neueste signierte Hermesh-Version herunter und installiert sie auf dieser Umgebung.";
+"Share a session with “%@”" = "Eine Sitzung mit „%@“ teilen";
+"Role: observer (read only)" = "Rolle: Beobachter (nur Lesen)";
+"Person: %@" = "Person: %@";
+"Session: %@" = "Sitzung: %@";
+"Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time." = "Nach der Genehmigung kann die Person diese Sitzung vollständig und live mitlesen: die Unterhaltung, Befehlsausgaben und Codeänderungen. Sie kann keine Nachrichten senden und nichts ändern. Du kannst das Teilen jederzeit beenden.";
+"Approve only if you know this person." = "Nur genehmigen, wenn du diese Person kennst.";

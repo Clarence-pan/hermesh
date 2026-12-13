@@ -222,3 +222,9 @@
 "Update network proxy for %@ (%@)" = "%1$@의 네트워크 프록시 업데이트 (%2$@)";
 "Update Hermesh on %@" = "%@의 Hermesh 업데이트";
 "Downloads and installs the latest signed Hermesh release on this environment." = "이 환경에 서명된 최신 Hermesh 릴리스를 다운로드하여 설치합니다.";
+"Share a session with “%@”" = "세션을 “%@”와(과) 공유";
+"Role: observer (read only)" = "역할: 관찰자(읽기 전용)";
+"Person: %@" = "상대: %@";
+"Session: %@" = "세션: %@";
+"Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time." = "승인하면 상대는 이 세션의 전체 내용(대화, 명령 출력, 코드 변경)을 실시간으로 볼 수 있습니다. 메시지를 보내거나 무엇도 변경할 수 없습니다. 언제든지 공유를 중지할 수 있습니다.";
+"Approve only if you know this person." = "아는 사람일 때만 승인하세요.";

@@ -11,6 +11,7 @@ import "hermesh/session/v1/session.proto";
 service MachineService {
   rpc GetInfo(GetInfoRequest) returns (GetInfoResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
@@ -22,6 +23,7 @@ service MachineService {
   // knows the watch is in place.
   rpc Watch(WatchRequest) returns (stream WatchResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   // PullWork sends the work this machine counted that changed since
   // after, for the keys the caller may read: whole hours, keys and
@@ -70,6 +72,38 @@ message WatchResponse {
   google.protobuf.Timestamp sent_at = 9;
   // Every message: where the machine's counts of work are (PullWork).
   uint64 work_seq = 10;
+  // Who the watcher's shared sessions are shared with and who has each open
+  // now (docs/collaboration.md §3.4): the whole list, in the first message
+  // and whenever it changed (unset: as before).
+  SessionPresenceList presence = 11;
+}
+
+message SessionPresenceList {
+  repeated SessionPresence sessions = 1;
+}
+
+// SessionPresence is one shared session's people: who can see it besides
+// its owner, and who has it open now (an event stream of it, on any
+// device). The owner's devices get every shared session; a person a session
+// is shared with gets the sessions shared with them.
+message SessionPresence {
+  string session_id = 1;
+  // The owner has it open.
+  bool owner_online = 2;
+  // The people it is shared with. A person watching finds themself in it.
+  repeated SessionViewer viewers = 3;
+}
+
+message SessionViewer {
+  // The person's owner id.
+  string owner_id = 1;
+  // The name their share carries: what the owner saw when signing.
+  string label = 2;
+  bool online = 3;
+  // To the owner's devices only: the share, and when the person last had
+  // the session open (unset: never, or it is open now).
+  string share_id = 4;
+  google.protobuf.Timestamp last_seen = 5;
 }
 
 message PullWorkRequest {

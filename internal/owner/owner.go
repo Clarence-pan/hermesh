@@ -67,6 +67,9 @@ type Owner struct {
 	// rep is this device's copy of the owner's world, which the List
 	// calls answer from (replica.go).
 	rep *replica
+	// shr: the sessions shared with other people, and theirs with this
+	// owner (shares.go).
+	shr *sharing
 	// iceServers are the relay's STUN and TURN servers, kept for Computer
 	// Control (screen.go).
 	iceServers screen.Servers
@@ -90,6 +93,7 @@ type Owner struct {
 	relayInfo     *relayv1.GetInfoResponse
 	mcpURL        string       // the relay's own MCP address, with its key (GetMCP)
 	avatarURL     string       // the account's picture on a center (fetchAccount)
+	accountName   string       // the name others see the account by (fetchAccount)
 	join          *pendingJoin // this device asking to join an owner
 	// byCode: machine and device requests the person looked up by their
 	// code here.
@@ -291,6 +295,7 @@ func openProfile(cfg Config, hub *signHub) (*Owner, error) {
 		sessionSubs: map[chan *sessionv1.WatchSessionsResponse]struct{}{},
 	}
 	o.rep = newReplica(o)
+	o.shr = newSharing(o)
 	return o, o.load()
 }
 
@@ -1247,7 +1252,7 @@ func (o *Owner) fetchAccount() {
 		return
 	}
 	o.mu.Lock()
-	o.avatarURL = res.AvatarUrl
+	o.avatarURL, o.accountName = res.AvatarUrl, res.Name
 	renamed := res.Account != "" && res.Account != o.account
 	if renamed {
 		o.account = res.Account
@@ -1540,6 +1545,7 @@ func (o *Owner) dialerLocked() *peer.Dialer {
 				o.recoverTunnel(c, machineID, err)
 			}
 		},
+		Shared: o.shr.dial,
 	}
 }
 

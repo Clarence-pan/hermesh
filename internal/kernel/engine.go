@@ -22,6 +22,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
+	optionsv1 "github.com/hermeshai/hermesh/gen/go/hermesh/options/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/kernel/catalog"
 	"github.com/hermeshai/hermesh/internal/kernel/policy"
@@ -56,6 +57,34 @@ type Principal struct {
 	TaskVisibility    identityv1.TaskVisibility
 	CanApproveRequest bool
 	CanManageProvider bool
+	// A person the owner shared sessions with (VisitorPrincipal): the
+	// sessions it may see, and nothing else of the machine.
+	AllowedSessions []string
+	// ReadOnly callers reach no RPC marked ACCESS_WRITE (ReadOnlyDenied).
+	ReadOnly bool
+}
+
+// VisitorPrincipal is another person observing the sessions the owner shared
+// with them (docs/collaboration.md): it sees those sessions and changes
+// nothing. ownerID is that person's owner id, label the name their share
+// carries.
+func VisitorPrincipal(ownerID, label string, sessions []string) *Principal {
+	return &Principal{
+		Actor:           &sessionv1.Actor{Kind: sessionv1.ActorKind_ACTOR_KIND_PERSON, Id: ownerID, Label: label},
+		AllowedSessions: sessions,
+		ReadOnly:        true,
+	}
+}
+
+// ReadOnlyDenied is the error for a read-only caller of an RPC whose access
+// is not ACCESS_READ (unmarked ones included), else nil. The doors already
+// keep such a caller to the RPCs marked for it; this is the second check,
+// by a different mark, so that one RPC marked wrongly is not a way to write.
+func ReadOnlyDenied(p *Principal, access optionsv1.Access) error {
+	if p != nil && p.ReadOnly && access != optionsv1.Access_ACCESS_READ {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("read only"))
+	}
+	return nil
 }
 
 func OwnerPrincipal(deviceID, label string) *Principal {
@@ -138,6 +167,10 @@ func (p *Principal) canViewSession(s *sessionv1.Session) bool {
 	}
 	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER || p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER {
 		return true
+	}
+	// A person sees the sessions shared with them, whatever their project.
+	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		return slices.Contains(p.AllowedSessions, s.GetSessionId())
 	}
 	if !p.allowsProject(s.ProjectId) {
 		return false
@@ -357,6 +390,7 @@ type shellSub struct {
 
 type sessionSub struct {
 	actorID string
+	kind    sessionv1.ActorKind
 	ch      chan *sessionv1.SessionEvent
 }
 
@@ -2344,6 +2378,25 @@ func (e *Engine) newSessionID() string {
 		return "s_" + p + "_" + strings.ToLower(ulid.Make().String())
 	}
 	return newID("s")
+}
+
+// Viewers reports who has sessionID open now, by their SubscribeSession
+// streams: whether the owner does, on any device, and the owner ids of the
+// people it is shared with who do.
+func (e *Engine) Viewers(sessionID string) (owner bool, people []string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for sub := range e.sessionSubs[sessionID] {
+		switch sub.kind {
+		case sessionv1.ActorKind_ACTOR_KIND_OWNER:
+			owner = true
+		case sessionv1.ActorKind_ACTOR_KIND_PERSON:
+			if !slices.Contains(people, sub.actorID) {
+				people = append(people, sub.actorID)
+			}
+		}
+	}
+	return owner, people
 }
 
 // Following reports whether actorID currently has an active SubscribeSession stream on sessionID.
@@ -11483,6 +11536,11 @@ func (e *Engine) GetSession(_ context.Context, p *Principal, sessionID string) (
 	}
 	normalizeLegacyQuotaItems(proj)
 	e.annotatePendingMigration(proj.Session)
+	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		// How the agent's own conversation is resumed is not part of what is shared.
+		proj.ProviderSessions = nil
+		return proj, nil
+	}
 	for _, ps := range proj.ProviderSessions {
 		ps.ProcessAlive = e.sup.Get(ps.ProviderSessionId) != nil
 	}
@@ -12144,6 +12202,7 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 
 	sub := &sessionSub{
 		actorID: p.Actor.GetId(),
+		kind:    p.Actor.GetKind(),
 		ch:      make(chan *sessionv1.SessionEvent, 256),
 	}
 	e.mu.Lock()

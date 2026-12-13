@@ -202,6 +202,9 @@ const (
 	ActorKind_ACTOR_KIND_EXTERNAL_AGENT ActorKind = 3
 	ActorKind_ACTOR_KIND_SUBAGENT       ActorKind = 4
 	ActorKind_ACTOR_KIND_SYSTEM         ActorKind = 5
+	// Another person the owner shared a session with (docs/collaboration.md):
+	// id is that person's owner id, label the name the share carries.
+	ActorKind_ACTOR_KIND_PERSON ActorKind = 6
 )
 
 // Enum value maps for ActorKind.
@@ -213,6 +216,7 @@ var (
 		3: "ACTOR_KIND_EXTERNAL_AGENT",
 		4: "ACTOR_KIND_SUBAGENT",
 		5: "ACTOR_KIND_SYSTEM",
+		6: "ACTOR_KIND_PERSON",
 	}
 	ActorKind_value = map[string]int32{
 		"ACTOR_KIND_UNSPECIFIED":    0,
@@ -221,6 +225,7 @@ var (
 		"ACTOR_KIND_EXTERNAL_AGENT": 3,
 		"ACTOR_KIND_SUBAGENT":       4,
 		"ACTOR_KIND_SYSTEM":         5,
+		"ACTOR_KIND_PERSON":         6,
 	}
 )
 
@@ -16947,14 +16952,15 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x14FAILURE_KIND_UNKNOWN\x10\x10\x12\x1c\n" +
 	"\x18FAILURE_KIND_INTERRUPTED\x10\x11\x12%\n" +
 	"!FAILURE_KIND_BASE_REF_UNAVAILABLE\x10\x12\x12\x1a\n" +
-	"\x16FAILURE_KIND_WORKSPACE\x10\x13*\xa0\x01\n" +
+	"\x16FAILURE_KIND_WORKSPACE\x10\x13*\xb7\x01\n" +
 	"\tActorKind\x12\x1a\n" +
 	"\x16ACTOR_KIND_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10ACTOR_KIND_OWNER\x10\x01\x12\x12\n" +
 	"\x0eACTOR_KIND_HER\x10\x02\x12\x1d\n" +
 	"\x19ACTOR_KIND_EXTERNAL_AGENT\x10\x03\x12\x17\n" +
 	"\x13ACTOR_KIND_SUBAGENT\x10\x04\x12\x15\n" +
-	"\x11ACTOR_KIND_SYSTEM\x10\x05*i\n" +
+	"\x11ACTOR_KIND_SYSTEM\x10\x05\x12\x15\n" +
+	"\x11ACTOR_KIND_PERSON\x10\x06*i\n" +
 	"\x0fInteractionMode\x12 \n" +
 	"\x1cINTERACTION_MODE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15INTERACTION_MODE_CODE\x10\x01\x12\x19\n" +
@@ -17128,28 +17134,28 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x14MigrationSessionKind\x12&\n" +
 	"\"MIGRATION_SESSION_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMIGRATION_SESSION_KIND_CODING\x10\x01\x12+\n" +
-	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\xe7(\n" +
+	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\xff(\n" +
 	"\x0eSessionService\x12j\n" +
 	"\rListProviders\x12(.hermesh.session.v1.ListProvidersRequest\x1a).hermesh.session.v1.ListProvidersResponse\"\x04\x88\xb5\x18\x01\x12\x85\x01\n" +
 	"\x16UpsertProviderInstance\x121.hermesh.session.v1.UpsertProviderInstanceRequest\x1a2.hermesh.session.v1.UpsertProviderInstanceResponse\"\x04\x88\xb5\x18\x02\x12\x85\x01\n" +
 	"\x16RemoveProviderInstance\x121.hermesh.session.v1.RemoveProviderInstanceRequest\x1a2.hermesh.session.v1.RemoveProviderInstanceResponse\"\x04\x88\xb5\x18\x02\x12g\n" +
-	"\fStartSession\x12'.hermesh.session.v1.StartSessionRequest\x1a(.hermesh.session.v1.StartSessionResponse\"\x04\x88\xb5\x18\x02\x12a\n" +
+	"\fStartSession\x12'.hermesh.session.v1.StartSessionRequest\x1a(.hermesh.session.v1.StartSessionResponse\"\x04\x88\xb5\x18\x02\x12e\n" +
 	"\n" +
-	"GetSession\x12%.hermesh.session.v1.GetSessionRequest\x1a&.hermesh.session.v1.GetSessionResponse\"\x04\x88\xb5\x18\x01\x12g\n" +
-	"\fListSessions\x12'.hermesh.session.v1.ListSessionsRequest\x1a(.hermesh.session.v1.ListSessionsResponse\"\x04\x88\xb5\x18\x01\x12m\n" +
+	"GetSession\x12%.hermesh.session.v1.GetSessionRequest\x1a&.hermesh.session.v1.GetSessionResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12k\n" +
+	"\fListSessions\x12'.hermesh.session.v1.ListSessionsRequest\x1a(.hermesh.session.v1.ListSessionsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12m\n" +
 	"\x0eSearchSessions\x12).hermesh.session.v1.SearchSessionsRequest\x1a*.hermesh.session.v1.SearchSessionsResponse\"\x04\x88\xb5\x18\x01\x12l\n" +
-	"\rWatchSessions\x12(.hermesh.session.v1.WatchSessionsRequest\x1a).hermesh.session.v1.WatchSessionsResponse\"\x04\x88\xb5\x18\x010\x01\x12i\n" +
-	"\x10SubscribeSession\x12+.hermesh.session.v1.SubscribeSessionRequest\x1a .hermesh.session.v1.SessionEvent\"\x04\x88\xb5\x18\x010\x01\x12p\n" +
+	"\rWatchSessions\x12(.hermesh.session.v1.WatchSessionsRequest\x1a).hermesh.session.v1.WatchSessionsResponse\"\x04\x88\xb5\x18\x010\x01\x12m\n" +
+	"\x10SubscribeSession\x12+.hermesh.session.v1.SubscribeSessionRequest\x1a .hermesh.session.v1.SessionEvent\"\b\x88\xb5\x18\x01\x90\xb5\x18\x010\x01\x12p\n" +
 	"\x0fDispatchMessage\x12*.hermesh.session.v1.DispatchMessageRequest\x1a+.hermesh.session.v1.DispatchMessageResponse\"\x04\x88\xb5\x18\x02\x12m\n" +
 	"\x0eDeliverMessage\x12).hermesh.session.v1.DeliverMessageRequest\x1a*.hermesh.session.v1.DeliverMessageResponse\"\x04\x88\xb5\x18\x02\x12s\n" +
 	"\x10InterruptSession\x12+.hermesh.session.v1.InterruptSessionRequest\x1a,.hermesh.session.v1.InterruptSessionResponse\"\x04\x88\xb5\x18\x02\x12y\n" +
 	"\x12StopBackgroundTask\x12-.hermesh.session.v1.StopBackgroundTaskRequest\x1a..hermesh.session.v1.StopBackgroundTaskResponse\"\x04\x88\xb5\x18\x02\x12d\n" +
 	"\vManageQueue\x12&.hermesh.session.v1.ManageQueueRequest\x1a'.hermesh.session.v1.ManageQueueResponse\"\x04\x88\xb5\x18\x02\x12j\n" +
 	"\rUpdateSession\x12(.hermesh.session.v1.UpdateSessionRequest\x1a).hermesh.session.v1.UpdateSessionResponse\"\x04\x88\xb5\x18\x02\x12\x82\x01\n" +
-	"\x15RespondRuntimeRequest\x120.hermesh.session.v1.RespondRuntimeRequestRequest\x1a1.hermesh.session.v1.RespondRuntimeRequestResponse\"\x04\x88\xb5\x18\x02\x12p\n" +
-	"\x0fListCheckpoints\x12*.hermesh.session.v1.ListCheckpointsRequest\x1a+.hermesh.session.v1.ListCheckpointsResponse\"\x04\x88\xb5\x18\x01\x12y\n" +
-	"\x12RollbackCheckpoint\x12-.hermesh.session.v1.RollbackCheckpointRequest\x1a..hermesh.session.v1.RollbackCheckpointResponse\"\x04\x88\xb5\x18\x02\x12X\n" +
-	"\aGetDiff\x12\".hermesh.session.v1.GetDiffRequest\x1a#.hermesh.session.v1.GetDiffResponse\"\x04\x88\xb5\x18\x01\x12d\n" +
+	"\x15RespondRuntimeRequest\x120.hermesh.session.v1.RespondRuntimeRequestRequest\x1a1.hermesh.session.v1.RespondRuntimeRequestResponse\"\x04\x88\xb5\x18\x02\x12t\n" +
+	"\x0fListCheckpoints\x12*.hermesh.session.v1.ListCheckpointsRequest\x1a+.hermesh.session.v1.ListCheckpointsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12y\n" +
+	"\x12RollbackCheckpoint\x12-.hermesh.session.v1.RollbackCheckpointRequest\x1a..hermesh.session.v1.RollbackCheckpointResponse\"\x04\x88\xb5\x18\x02\x12\\\n" +
+	"\aGetDiff\x12\".hermesh.session.v1.GetDiffRequest\x1a#.hermesh.session.v1.GetDiffResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12d\n" +
 	"\vForkSession\x12&.hermesh.session.v1.ForkSessionRequest\x1a'.hermesh.session.v1.ForkSessionResponse\"\x04\x88\xb5\x18\x02\x12j\n" +
 	"\rDeleteSession\x12(.hermesh.session.v1.DeleteSessionRequest\x1a).hermesh.session.v1.DeleteSessionResponse\"\x04\x88\xb5\x18\x02\x12\x85\x01\n" +
 	"\x16ListImportableSessions\x121.hermesh.session.v1.ListImportableSessionsRequest\x1a2.hermesh.session.v1.ListImportableSessionsResponse\"\x04\x88\xb5\x18\x01\x12j\n" +
@@ -17159,8 +17165,8 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\rStopImportJob\x12(.hermesh.session.v1.StopImportJobRequest\x1a\x1d.hermesh.session.v1.ImportJob\"\x04\x88\xb5\x18\x02\x12j\n" +
 	"\rSetAutoImport\x12(.hermesh.session.v1.SetAutoImportRequest\x1a).hermesh.session.v1.SetAutoImportResponse\"\x04\x88\xb5\x18\x02\x12a\n" +
 	"\n" +
-	"UploadBlob\x12%.hermesh.session.v1.UploadBlobRequest\x1a&.hermesh.session.v1.UploadBlobResponse\"\x04\x88\xb5\x18\x02\x12g\n" +
-	"\fDownloadBlob\x12'.hermesh.session.v1.DownloadBlobRequest\x1a(.hermesh.session.v1.DownloadBlobResponse\"\x04\x88\xb5\x18\x01\x12a\n" +
+	"UploadBlob\x12%.hermesh.session.v1.UploadBlobRequest\x1a&.hermesh.session.v1.UploadBlobResponse\"\x04\x88\xb5\x18\x02\x12k\n" +
+	"\fDownloadBlob\x12'.hermesh.session.v1.DownloadBlobRequest\x1a(.hermesh.session.v1.DownloadBlobResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12a\n" +
 	"\n" +
 	"ListOutbox\x12%.hermesh.session.v1.ListOutboxRequest\x1a&.hermesh.session.v1.ListOutboxResponse\"\x04\x88\xb5\x18\x01\x12g\n" +
 	"\fResolveFiles\x12'.hermesh.session.v1.ResolveFilesRequest\x1a(.hermesh.session.v1.ResolveFilesResponse\"\x04\x88\xb5\x18\x01\x12^\n" +

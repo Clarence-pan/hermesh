@@ -114,6 +114,7 @@ object SigningPreview {
     const val GRANT = "hermesh.identity.v1.Grant"
     const val ADMIN_COMMAND = "hermesh.identity.v1.AdminCommand"
     const val ERASE_ORDER = "hermesh.identity.v1.EraseOrder"
+    const val SHARE = "hermesh.identity.v1.Share"
 
     fun signingInput(type: String, body: ByteArray): ByteArray =
         "hermesh-sig-v1\u0000".toByteArray() + type.toByteArray() + byteArrayOf(0) + body
@@ -270,6 +271,15 @@ object SigningPreview {
                 if (r.confirmed) c.copy(code = null) else c
             }
             ADMIN_COMMAND -> describeAdmin(strict(r, Identity.AdminCommand.parser()), hints)
+            SHARE -> {
+                val s = strict(r, Identity.Share.parser())
+                // Only what this version can tell in full: one session, with one person, to observe.
+                if (s.granteeCase != Identity.Share.GranteeCase.PERSON_OWNER_ID || s.personOwnerId.isEmpty() ||
+                    s.resourceCase != Identity.Share.ResourceCase.SESSION_ID || s.sessionId.isEmpty() ||
+                    s.role != Identity.ShareRole.SHARE_ROLE_OBSERVER || s.viaTeamId.isNotEmpty()
+                ) throw Refusal.Unsupported(r.type)
+                describeShare(s, hints)
+            }
             ERASE_ORDER -> {
                 val e = strict(r, Identity.EraseOrder.parser())
                 Card(r.type, title = kitL("Erase everything in your Hermesh"), who = "", lines = emptyList(),
@@ -350,6 +360,17 @@ object SigningPreview {
             lines = listOf(id, kitL("Fingerprint: %@", fingerprint(m.machinePublicKey.toByteArray()))),
             why = kitL("Once approved, this machine becomes yours, and agents you grant access can start tasks and run commands on it. Approve only if you know this machine; you can remove it later from the machine list."),
             warning = kitL("If the verification code doesn’t match, this isn’t the machine in front of you."))
+    }
+
+    private fun describeShare(s: Identity.Share, hints: Hints): Card {
+        val name = s.granteeLabel.ifEmpty { s.personOwnerId }
+        val lines = mutableListOf(kitL("Role: observer (read only)"))
+        if (s.hasExpiresAt()) lines += kitL("Expires: %@", Formats.dateTime(s.expiresAt.seconds))
+        return Card(SHARE, title = kitL("Share a session with “%@”", name), who = "", lines = lines,
+            rows = listOf(CardRow(CardRow.Kind.Machine, hints.machineNames[s.machineId] ?: s.machineId)),
+            why = kitL("Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time."),
+            warning = kitL("Approve only if you know this person."),
+            ids = listOf(kitL("Person: %@", s.personOwnerId), kitL("Session: %@", s.sessionId), kitL("Machine ID: %@", s.machineId)))
     }
 
     private fun describeGrant(g: Identity.Grant, hints: Hints, reissue: Boolean): Card {

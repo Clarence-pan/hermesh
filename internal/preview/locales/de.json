@@ -158,5 +158,12 @@
   "Update network proxy for %s (%s)": "Netzwerk-Proxy für %s aktualisieren (%s)",
   "Proxy: %s": "Proxy: %s",
   "Update Hermesh on %s": "Hermesh auf %s aktualisieren",
-  "Downloads and installs the latest signed Hermesh release on this environment.": "Lädt die neueste signierte Hermesh-Version herunter und installiert sie auf dieser Umgebung."
+  "Downloads and installs the latest signed Hermesh release on this environment.": "Lädt die neueste signierte Hermesh-Version herunter und installiert sie auf dieser Umgebung.",
+  "Person: %s": "Person: %s",
+  "Session: %s": "Sitzung: %s",
+  "Role: observer (read only)": "Rolle: Beobachter (nur Lesen)",
+  "Share a session with “%s”": "Eine Sitzung mit „%s“ teilen",
+  "They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time.": "Die Person kann diese Sitzung vollständig und live mitlesen: die Unterhaltung, Befehlsausgaben und Codeänderungen. Sie kann keine Nachrichten senden und nichts ändern. Du kannst das Teilen jederzeit beenden.",
+  "Approve only if you know this person.": "Nur genehmigen, wenn du diese Person kennst.",
+  "a kind of share this signer doesn't know": "eine Art von Freigabe, die dieser Signierer nicht kennt"
 }

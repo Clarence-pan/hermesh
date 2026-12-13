@@ -524,6 +524,41 @@
     "refused": true
   },
   {
+    "name": "a session shared with a person",
+    "requests": [
+      {
+        "type": "hermesh.identity.v1.Share",
+        "body": "CgNvX3gSBHNoXzEYASICQm8qA21fMTABQgYIwKH32gZSA29feWIHc19hYmNfMQ=="
+      }
+    ],
+    "hints": {
+      "machineNames": {
+        "m_1": "vps-1"
+      }
+    },
+    "cards": [
+      {
+        "shows": [
+          "Bo",
+          "o_y",
+          "s_abc_1",
+          "vps-1"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "refused: a share in a role it doesn't know",
+    "requests": [
+      {
+        "type": "hermesh.identity.v1.Share",
+        "body": "CgNvX3gSBHNoXzEYASICQm8qA21fMTBjQgYIwKH32gZSA29feWIHc19hYmNfMQ=="
+      }
+    ],
+    "hints": {},
+    "refused": true
+  },
+  {
     "name": "refused: what would be signed isn't what is shown",
     "requests": [
       {

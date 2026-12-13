@@ -58,7 +58,7 @@ func (d *Device) LocalHandler() http.Handler {
 	mux := http.NewServeMux()
 	opts := connect.WithInterceptors(localMetricsInterceptor{}, connect.UnaryInterceptorFunc(d.kickAfterWrites))
 	mux.Handle(localv1connect.NewLocalServiceHandler(&localService{d: d}, opts))
-	mux.Handle(sessionv1connect.NewSessionServiceHandler(&ownerSessionService{d: d}, opts))
+	mux.Handle(sessionv1connect.NewSessionServiceHandler(&ownerSessionService{d: d}, opts, connect.WithInterceptors(connect.UnaryInterceptorFunc(d.refuseSharedWrites))))
 	return mux
 }
 
@@ -839,4 +839,40 @@ func (l *localService) MigrateSession(ctx context.Context, req *localv1.MigrateS
 
 func (l *localService) CancelSessionMigration(ctx context.Context, req *localv1.CancelSessionMigrationRequest) (*localv1.CancelSessionMigrationResponse, error) {
 	return l.o().CancelSessionMigration(ctx, req)
+}
+
+func (l *localService) CreateShareInvite(ctx context.Context, req *localv1.CreateShareInviteRequest) (*localv1.CreateShareInviteResponse, error) {
+	return l.o().CreateShareInvite(ctx, req.MachineId, req.SessionId)
+}
+
+func (l *localService) ApproveShareRequest(ctx context.Context, req *localv1.ApproveShareRequestRequest) (*localv1.ApproveShareRequestResponse, error) {
+	id, err := l.o().ApproveShareRequest(ctx, req.OfferId)
+	if err != nil {
+		return nil, err
+	}
+	return &localv1.ApproveShareRequestResponse{ShareId: id}, nil
+}
+
+func (l *localService) DeclineShareRequest(ctx context.Context, req *localv1.DeclineShareRequestRequest) (*localv1.DeclineShareRequestResponse, error) {
+	return &localv1.DeclineShareRequestResponse{}, l.o().DeclineShareRequest(ctx, req.OfferId)
+}
+
+func (l *localService) RevokeShare(ctx context.Context, req *localv1.RevokeShareRequest) (*localv1.RevokeShareResponse, error) {
+	return &localv1.RevokeShareResponse{}, l.o().RevokeShare(ctx, req.ShareId)
+}
+
+func (l *localService) AcceptShareInvite(ctx context.Context, req *localv1.AcceptShareInviteRequest) (*localv1.AcceptShareInviteResponse, error) {
+	return l.o().AcceptShareInvite(ctx, req.Link)
+}
+
+func (l *localService) DropShare(ctx context.Context, req *localv1.DropShareRequest) (*localv1.DropShareResponse, error) {
+	return &localv1.DropShareResponse{}, l.o().DropShare(ctx, req.ShareId)
+}
+
+func (l *localService) SetAccountName(ctx context.Context, req *localv1.SetAccountNameRequest) (*localv1.SetAccountNameResponse, error) {
+	name, err := l.o().SetAccountName(ctx, req.Name)
+	if err != nil {
+		return nil, err
+	}
+	return &localv1.SetAccountNameResponse{Name: name}, nil
 }

@@ -25,9 +25,11 @@ service SessionService {
   }
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc SearchSessions(SearchSessionsRequest) returns (SearchSessionsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
@@ -37,6 +39,7 @@ service SessionService {
   }
   rpc SubscribeSession(SubscribeSessionRequest) returns (stream SessionEvent) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
 
   rpc DispatchMessage(DispatchMessageRequest) returns (DispatchMessageResponse) {
@@ -65,12 +68,14 @@ service SessionService {
 
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc RollbackCheckpoint(RollbackCheckpointRequest) returns (RollbackCheckpointResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
   rpc GetDiff(GetDiffRequest) returns (GetDiffResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ForkSession(ForkSessionRequest) returns (ForkSessionResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
@@ -107,6 +112,7 @@ service SessionService {
   }
   rpc DownloadBlob(DownloadBlobRequest) returns (DownloadBlobResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ListOutbox(ListOutboxRequest) returns (ListOutboxResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
@@ -226,6 +232,9 @@ enum ActorKind {
   ACTOR_KIND_EXTERNAL_AGENT = 3;
   ACTOR_KIND_SUBAGENT = 4;
   ACTOR_KIND_SYSTEM = 5;
+  // Another person the owner shared a session with (docs/collaboration.md):
+  // id is that person's owner id, label the name the share carries.
+  ACTOR_KIND_PERSON = 6;
 }
 
 message Actor {

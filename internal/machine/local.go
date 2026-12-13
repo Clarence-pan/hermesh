@@ -187,6 +187,12 @@ func (l *Local) Diff(ctx context.Context, req *sessionv1.GetDiffRequest) (*sessi
 // WorkSeq is where this machine's work counts are (work.go).
 func (l *Local) WorkSeq() int64 { return l.n.st.WorkSeq() }
 
+// SessionPresence is who the machine's shared sessions are shared with and
+// who has each open now, as its owner's devices are told (shares.go).
+func (l *Local) SessionPresence() *machinev1.SessionPresenceList {
+	return l.n.presenceFor(&Principal{Kind: PrincipalOwner})
+}
+
 // CountWork adds up this machine's work counts over a range (work.go), in
 // process: the owner device it runs on reads them here, never copies them.
 func (l *Local) CountWork(ctx context.Context, a workstats.Ask) (sessions, turns []workstats.Row, keys map[int64]WorkKey, err error) {

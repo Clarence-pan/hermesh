@@ -150,6 +150,10 @@ func makeVectors(t *testing.T) []vector {
 	unknownField.Body = protowire.AppendVarint(protowire.AppendTag(unknownField.Body, 999, protowire.VarintType), 1)
 	mismatch := req(grant)
 	mismatch.Message = identity.SigningInput(mismatch.Type, []byte("other"))
+	share := func(role identityv1.ShareRole) *identityv1.Share {
+		return &identityv1.Share{OwnerId: "o_x", ShareId: "sh_1", Version: 1, Grantee: &identityv1.Share_PersonOwnerId{PersonOwnerId: "o_y"}, GranteeLabel: "Bo",
+			MachineId: "m_1", Resource: &identityv1.Share_SessionId{SessionId: "s_abc_1"}, Role: role, NotBefore: in30}
+	}
 
 	return []vector{
 		{Name: "a personal agent asks to connect", Requests: []vectorRequest{req(grant)}, Hints: vectorHints{MachineNames: machines},
@@ -206,6 +210,9 @@ func makeVectors(t *testing.T) []vector {
 			Hints: vectorHints{MachineNames: machines}, Cards: []vectorCard{{Shows: []string{"github", "vps-1"}}}},
 		{Name: "refused: an approval mode it doesn't know", Requests: []vectorRequest{req(admin(&identityv1.AdminCommand{Command: &identityv1.AdminCommand_SetHerAssistantMode{
 			SetHerAssistantMode: &identityv1.SetHerAssistantMode{BotId: "bot-7", PermissionMode: "yolo"}}}))}, Refused: true},
+		{Name: "a session shared with a person", Requests: []vectorRequest{req(share(identityv1.ShareRole_SHARE_ROLE_OBSERVER))}, Hints: vectorHints{MachineNames: machines},
+			Cards: []vectorCard{{Shows: []string{"Bo", "o_y", "s_abc_1", "vps-1"}}}},
+		{Name: "refused: a share in a role it doesn't know", Requests: []vectorRequest{req(share(99))}, Refused: true},
 		{Name: "refused: what would be signed isn't what is shown", Requests: []vectorRequest{mismatch}, Refused: true},
 		{Name: "refused: a field this version doesn't know", Requests: []vectorRequest{unknownField}, Refused: true},
 		{Name: "refused: a kind of request it doesn't know", Requests: []vectorRequest{req(&identityv1.RevocationList{OwnerId: "o_x"})}, Refused: true},

@@ -293,6 +293,51 @@ public nonisolated enum Hermesh_Identity_V1_RuntimeMode: SwiftProtobuf.Enum, Swi
 
 }
 
+/// ShareRole is what a person a session is shared with may do in it
+/// (docs/collaboration.md). A machine refuses a role it does not know.
+public nonisolated enum Hermesh_Identity_V1_ShareRole: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+
+  /// Reads the session: its conversation, command output and code changes.
+  /// Writes nothing.
+  case observer // = 1
+
+  /// Reserved: also sends messages. Machines refuse it for now.
+  case collaborator // = 2
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .observer
+    case 2: self = .collaborator
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .observer: return 1
+    case .collaborator: return 2
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hermesh_Identity_V1_ShareRole] = [
+    .unspecified,
+    .observer,
+    .collaborator,
+  ]
+
+}
+
 public nonisolated enum Hermesh_Identity_V1_ProxyMode: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
 
@@ -766,6 +811,192 @@ public nonisolated struct Hermesh_Identity_V1_Grant: @unchecked Sendable {
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// Share lets another person (another owner) into one of this owner's
+/// sessions (docs/collaboration.md): signed by a root key of the sharer.
+/// For a given share_id, machines only accept the highest version they have
+/// seen (and never below min_share_versions). A machine refuses a share
+/// whose grantee, resource or role it does not support, so that a later
+/// kind of share is never let in by an older machine as something else.
+public nonisolated struct Hermesh_Identity_V1_Share: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The sharer.
+  public var ownerID: String = String()
+
+  public var shareID: String = String()
+
+  public var version: UInt64 = 0
+
+  /// The name the sharer saw when signing (the grantee's nickname at its
+  /// center): for display and audit, it identifies nobody.
+  public var granteeLabel: String = String()
+
+  /// Exactly one machine.
+  public var machineID: String = String()
+
+  public var role: Hermesh_Identity_V1_ShareRole = .unspecified
+
+  /// Reserved: the team this share was made through.
+  public var viaTeamID: String = String()
+
+  public var notBefore: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_notBefore ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_notBefore = newValue}
+  }
+  /// Returns true if `notBefore` has been explicitly set.
+  public var hasNotBefore: Bool {self._notBefore != nil}
+  /// Clears the value of `notBefore`. Subsequent reads from it will return its default value.
+  public mutating func clearNotBefore() {self._notBefore = nil}
+
+  /// Unset: the share does not expire; revoking it ends it.
+  public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_expiresAt = newValue}
+  }
+  /// Returns true if `expiresAt` has been explicitly set.
+  public var hasExpiresAt: Bool {self._expiresAt != nil}
+  /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
+  public mutating func clearExpiresAt() {self._expiresAt = nil}
+
+  /// The oneofs have the highest numbers, in order: Go writes a oneof after
+  /// the other fields and Swift writes fields by number, and a signer that
+  /// parses what it signs must get the same bytes back (SigningPreview).
+  public var grantee: Hermesh_Identity_V1_Share.OneOf_Grantee? = nil
+
+  /// The owner id of the person shared with: any of that owner's trusted
+  /// devices, by its own root chain.
+  public var personOwnerID: String {
+    get {
+      if case .personOwnerID(let v)? = grantee {return v}
+      return String()
+    }
+    set {grantee = .personOwnerID(newValue)}
+  }
+
+  /// Reserved. Machines refuse it for now.
+  public var teamID: String {
+    get {
+      if case .teamID(let v)? = grantee {return v}
+      return String()
+    }
+    set {grantee = .teamID(newValue)}
+  }
+
+  public var resource: Hermesh_Identity_V1_Share.OneOf_Resource? = nil
+
+  public var sessionID: String {
+    get {
+      if case .sessionID(let v)? = resource {return v}
+      return String()
+    }
+    set {resource = .sessionID(newValue)}
+  }
+
+  /// Reserved. Machines refuse them for now.
+  public var projectID: String {
+    get {
+      if case .projectID(let v)? = resource {return v}
+      return String()
+    }
+    set {resource = .projectID(newValue)}
+  }
+
+  public var wholeMachine: Bool {
+    get {
+      if case .wholeMachine(let v)? = resource {return v}
+      return false
+    }
+    set {resource = .wholeMachine(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  /// The oneofs have the highest numbers, in order: Go writes a oneof after
+  /// the other fields and Swift writes fields by number, and a signer that
+  /// parses what it signs must get the same bytes back (SigningPreview).
+  public nonisolated enum OneOf_Grantee: Equatable, Sendable {
+    /// The owner id of the person shared with: any of that owner's trusted
+    /// devices, by its own root chain.
+    case personOwnerID(String)
+    /// Reserved. Machines refuse it for now.
+    case teamID(String)
+
+  }
+
+  public nonisolated enum OneOf_Resource: Equatable, Sendable {
+    case sessionID(String)
+    /// Reserved. Machines refuse them for now.
+    case projectID(String)
+    case wholeMachine(Bool)
+
+  }
+
+  public init() {}
+
+  fileprivate var _notBefore: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// ShareRequest is what a person who opened a share invite link sends the
+/// sharer: who they are, by their own root chain, and proof that they hold
+/// the link. Signed by the requester's device key, which requester_device_cert
+/// certifies under requester_chain.
+public nonisolated struct Hermesh_Identity_V1_ShareRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Names the invite, from the link.
+  public var offerID: String = String()
+
+  public var sharerOwnerID: String = String()
+
+  public var requesterOwnerID: String = String()
+
+  public var requesterChain: Hermesh_Identity_V1_RootChain {
+    get {_requesterChain ?? Hermesh_Identity_V1_RootChain()}
+    set {_requesterChain = newValue}
+  }
+  /// Returns true if `requesterChain` has been explicitly set.
+  public var hasRequesterChain: Bool {self._requesterChain != nil}
+  /// Clears the value of `requesterChain`. Subsequent reads from it will return its default value.
+  public mutating func clearRequesterChain() {self._requesterChain = nil}
+
+  public var requesterDeviceCert: Hermesh_Identity_V1_Signed {
+    get {_requesterDeviceCert ?? Hermesh_Identity_V1_Signed()}
+    set {_requesterDeviceCert = newValue}
+  }
+  /// Returns true if `requesterDeviceCert` has been explicitly set.
+  public var hasRequesterDeviceCert: Bool {self._requesterDeviceCert != nil}
+  /// Clears the value of `requesterDeviceCert`. Subsequent reads from it will return its default value.
+  public mutating func clearRequesterDeviceCert() {self._requesterDeviceCert = nil}
+
+  /// HMAC-SHA256 under the invite's key of offer_id, sharer_owner_id and
+  /// requester_owner_id (identity.ShareProof). The key travels only in the
+  /// link, never through the relay, so the relay can neither make a request
+  /// for another owner nor move this one to another invite.
+  public var proof: Data = Data()
+
+  public var createdAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_createdAt = newValue}
+  }
+  /// Returns true if `createdAt` has been explicitly set.
+  public var hasCreatedAt: Bool {self._createdAt != nil}
+  /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
+  public mutating func clearCreatedAt() {self._createdAt = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _requesterChain: Hermesh_Identity_V1_RootChain? = nil
+  fileprivate var _requesterDeviceCert: Hermesh_Identity_V1_Signed? = nil
+  fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
 /// EraseOrder is the owner's order to erase Hermesh everywhere
@@ -1397,6 +1628,11 @@ public nonisolated struct Hermesh_Identity_V1_RevocationList: Sendable {
 
   public var minGrantVersions: Dictionary<String,UInt64> = [:]
 
+  /// Shares (docs/collaboration.md), as grants above.
+  public var revokedShareIds: [String] = []
+
+  public var minShareVersions: Dictionary<String,UInt64> = [:]
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1449,6 +1685,19 @@ public nonisolated struct Hermesh_Identity_V1_Credentials: Sendable {
     set {subject = .deviceCert(newValue)}
   }
 
+  /// A person visiting a machine of another owner (docs/collaboration.md):
+  /// the Share that owner signed for them. root_chain and device_cert are
+  /// then the visitor's own, checked against the share's person_owner_id.
+  /// Only in an end-to-end handshake with that machine, never to a relay.
+  public var share: Hermesh_Identity_V1_Signed {
+    get {_share ?? Hermesh_Identity_V1_Signed()}
+    set {_share = newValue}
+  }
+  /// Returns true if `share` has been explicitly set.
+  public var hasShare: Bool {self._share != nil}
+  /// Clears the value of `share`. Subsequent reads from it will return its default value.
+  public mutating func clearShare() {self._share = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public nonisolated enum OneOf_Subject: Equatable, Sendable {
@@ -1461,6 +1710,7 @@ public nonisolated struct Hermesh_Identity_V1_Credentials: Sendable {
   public init() {}
 
   fileprivate var _rootChain: Hermesh_Identity_V1_RootChain? = nil
+  fileprivate var _share: Hermesh_Identity_V1_Signed? = nil
 }
 
 /// ContactCard names one of the owner's agents, for the others to write to
@@ -1744,6 +1994,10 @@ nonisolated extension Hermesh_Identity_V1_TaskVisibility: SwiftProtobuf._ProtoNa
 
 nonisolated extension Hermesh_Identity_V1_RuntimeMode: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0RUNTIME_MODE_UNSPECIFIED\0\u{1}RUNTIME_MODE_SUPERVISED\0\u{1}RUNTIME_MODE_AUTO_EDITS\0\u{1}RUNTIME_MODE_AUTO\0\u{1}RUNTIME_MODE_FULL_ACCESS\0")
+}
+
+nonisolated extension Hermesh_Identity_V1_ShareRole: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SHARE_ROLE_UNSPECIFIED\0\u{1}SHARE_ROLE_OBSERVER\0\u{1}SHARE_ROLE_COLLABORATOR\0")
 }
 
 nonisolated extension Hermesh_Identity_V1_ProxyMode: SwiftProtobuf._ProtoNameProviding {
@@ -2358,6 +2612,212 @@ nonisolated extension Hermesh_Identity_V1_Grant: SwiftProtobuf.Message, SwiftPro
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Identity_V1_Share: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".Share"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{3}share_id\0\u{1}version\0\u{3}grantee_label\0\u{3}machine_id\0\u{1}role\0\u{3}via_team_id\0\u{3}not_before\0\u{3}expires_at\0\u{3}person_owner_id\0\u{3}team_id\0\u{3}session_id\0\u{3}project_id\0\u{3}whole_machine\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.ownerID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.shareID) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.version) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.granteeLabel) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.machineID) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.role) }()
+      case 7: try { try decoder.decodeSingularStringField(value: &self.viaTeamID) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._notBefore) }()
+      case 9: try { try decoder.decodeSingularMessageField(value: &self._expiresAt) }()
+      case 10: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.grantee != nil {try decoder.handleConflictingOneOf()}
+          self.grantee = .personOwnerID(v)
+        }
+      }()
+      case 11: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.grantee != nil {try decoder.handleConflictingOneOf()}
+          self.grantee = .teamID(v)
+        }
+      }()
+      case 12: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.resource != nil {try decoder.handleConflictingOneOf()}
+          self.resource = .sessionID(v)
+        }
+      }()
+      case 13: try {
+        var v: String?
+        try decoder.decodeSingularStringField(value: &v)
+        if let v = v {
+          if self.resource != nil {try decoder.handleConflictingOneOf()}
+          self.resource = .projectID(v)
+        }
+      }()
+      case 14: try {
+        var v: Bool?
+        try decoder.decodeSingularBoolField(value: &v)
+        if let v = v {
+          if self.resource != nil {try decoder.handleConflictingOneOf()}
+          self.resource = .wholeMachine(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.ownerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.ownerID, fieldNumber: 1)
+    }
+    if !self.shareID.isEmpty {
+      try visitor.visitSingularStringField(value: self.shareID, fieldNumber: 2)
+    }
+    if self.version != 0 {
+      try visitor.visitSingularUInt64Field(value: self.version, fieldNumber: 3)
+    }
+    if !self.granteeLabel.isEmpty {
+      try visitor.visitSingularStringField(value: self.granteeLabel, fieldNumber: 4)
+    }
+    if !self.machineID.isEmpty {
+      try visitor.visitSingularStringField(value: self.machineID, fieldNumber: 5)
+    }
+    if self.role != .unspecified {
+      try visitor.visitSingularEnumField(value: self.role, fieldNumber: 6)
+    }
+    if !self.viaTeamID.isEmpty {
+      try visitor.visitSingularStringField(value: self.viaTeamID, fieldNumber: 7)
+    }
+    try { if let v = self._notBefore {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
+    try { if let v = self._expiresAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    } }()
+    switch self.grantee {
+    case .personOwnerID?: try {
+      guard case .personOwnerID(let v)? = self.grantee else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 10)
+    }()
+    case .teamID?: try {
+      guard case .teamID(let v)? = self.grantee else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 11)
+    }()
+    case nil: break
+    }
+    switch self.resource {
+    case .sessionID?: try {
+      guard case .sessionID(let v)? = self.resource else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 12)
+    }()
+    case .projectID?: try {
+      guard case .projectID(let v)? = self.resource else { preconditionFailure() }
+      try visitor.visitSingularStringField(value: v, fieldNumber: 13)
+    }()
+    case .wholeMachine?: try {
+      guard case .wholeMachine(let v)? = self.resource else { preconditionFailure() }
+      try visitor.visitSingularBoolField(value: v, fieldNumber: 14)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Identity_V1_Share, rhs: Hermesh_Identity_V1_Share) -> Bool {
+    if lhs.ownerID != rhs.ownerID {return false}
+    if lhs.shareID != rhs.shareID {return false}
+    if lhs.version != rhs.version {return false}
+    if lhs.granteeLabel != rhs.granteeLabel {return false}
+    if lhs.machineID != rhs.machineID {return false}
+    if lhs.role != rhs.role {return false}
+    if lhs.viaTeamID != rhs.viaTeamID {return false}
+    if lhs._notBefore != rhs._notBefore {return false}
+    if lhs._expiresAt != rhs._expiresAt {return false}
+    if lhs.grantee != rhs.grantee {return false}
+    if lhs.resource != rhs.resource {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Identity_V1_ShareRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ShareRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}offer_id\0\u{3}sharer_owner_id\0\u{3}requester_owner_id\0\u{3}requester_chain\0\u{3}requester_device_cert\0\u{1}proof\0\u{3}created_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.offerID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.sharerOwnerID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.requesterOwnerID) }()
+      case 4: try { try decoder.decodeSingularMessageField(value: &self._requesterChain) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._requesterDeviceCert) }()
+      case 6: try { try decoder.decodeSingularBytesField(value: &self.proof) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.offerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.offerID, fieldNumber: 1)
+    }
+    if !self.sharerOwnerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sharerOwnerID, fieldNumber: 2)
+    }
+    if !self.requesterOwnerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.requesterOwnerID, fieldNumber: 3)
+    }
+    try { if let v = self._requesterChain {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 4)
+    } }()
+    try { if let v = self._requesterDeviceCert {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    if !self.proof.isEmpty {
+      try visitor.visitSingularBytesField(value: self.proof, fieldNumber: 6)
+    }
+    try { if let v = self._createdAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Identity_V1_ShareRequest, rhs: Hermesh_Identity_V1_ShareRequest) -> Bool {
+    if lhs.offerID != rhs.offerID {return false}
+    if lhs.sharerOwnerID != rhs.sharerOwnerID {return false}
+    if lhs.requesterOwnerID != rhs.requesterOwnerID {return false}
+    if lhs._requesterChain != rhs._requesterChain {return false}
+    if lhs._requesterDeviceCert != rhs._requesterDeviceCert {return false}
+    if lhs.proof != rhs.proof {return false}
+    if lhs._createdAt != rhs._createdAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3495,7 +3955,7 @@ nonisolated extension Hermesh_Identity_V1_SetNetworkProxy: SwiftProtobuf.Message
 
 nonisolated extension Hermesh_Identity_V1_RevocationList: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".RevocationList"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{3}revoked_grant_ids\0\u{3}revoked_machine_ids\0\u{3}min_grant_versions\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{3}revoked_grant_ids\0\u{3}revoked_machine_ids\0\u{3}min_grant_versions\0\u{3}revoked_share_ids\0\u{3}min_share_versions\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3507,6 +3967,8 @@ nonisolated extension Hermesh_Identity_V1_RevocationList: SwiftProtobuf.Message,
       case 2: try { try decoder.decodeRepeatedStringField(value: &self.revokedGrantIds) }()
       case 3: try { try decoder.decodeRepeatedStringField(value: &self.revokedMachineIds) }()
       case 4: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufUInt64>.self, value: &self.minGrantVersions) }()
+      case 5: try { try decoder.decodeRepeatedStringField(value: &self.revokedShareIds) }()
+      case 6: try { try decoder.decodeMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufUInt64>.self, value: &self.minShareVersions) }()
       default: break
       }
     }
@@ -3525,6 +3987,12 @@ nonisolated extension Hermesh_Identity_V1_RevocationList: SwiftProtobuf.Message,
     if !self.minGrantVersions.isEmpty {
       try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufUInt64>.self, value: self.minGrantVersions, fieldNumber: 4)
     }
+    if !self.revokedShareIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.revokedShareIds, fieldNumber: 5)
+    }
+    if !self.minShareVersions.isEmpty {
+      try visitor.visitMapField(fieldType: SwiftProtobuf._ProtobufMap<SwiftProtobuf.ProtobufString,SwiftProtobuf.ProtobufUInt64>.self, value: self.minShareVersions, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3533,6 +4001,8 @@ nonisolated extension Hermesh_Identity_V1_RevocationList: SwiftProtobuf.Message,
     if lhs.revokedGrantIds != rhs.revokedGrantIds {return false}
     if lhs.revokedMachineIds != rhs.revokedMachineIds {return false}
     if lhs.minGrantVersions != rhs.minGrantVersions {return false}
+    if lhs.revokedShareIds != rhs.revokedShareIds {return false}
+    if lhs.minShareVersions != rhs.minShareVersions {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3540,7 +4010,7 @@ nonisolated extension Hermesh_Identity_V1_RevocationList: SwiftProtobuf.Message,
 
 nonisolated extension Hermesh_Identity_V1_Credentials: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Credentials"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}machine_cert\0\u{1}grant\0\u{3}device_cert\0\u{3}root_chain\0\u{3}machine_name\0\u{b}root_cert\0\u{c}\u{1}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{4}\u{2}machine_cert\0\u{1}grant\0\u{3}device_cert\0\u{3}root_chain\0\u{3}machine_name\0\u{1}share\0\u{b}root_cert\0\u{c}\u{1}\u{1}")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3589,6 +4059,7 @@ nonisolated extension Hermesh_Identity_V1_Credentials: SwiftProtobuf.Message, Sw
       }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._rootChain) }()
       case 6: try { try decoder.decodeSingularStringField(value: &self.machineName) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._share) }()
       default: break
       }
     }
@@ -3620,6 +4091,9 @@ nonisolated extension Hermesh_Identity_V1_Credentials: SwiftProtobuf.Message, Sw
     if !self.machineName.isEmpty {
       try visitor.visitSingularStringField(value: self.machineName, fieldNumber: 6)
     }
+    try { if let v = self._share {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3627,6 +4101,7 @@ nonisolated extension Hermesh_Identity_V1_Credentials: SwiftProtobuf.Message, Sw
     if lhs._rootChain != rhs._rootChain {return false}
     if lhs.machineName != rhs.machineName {return false}
     if lhs.subject != rhs.subject {return false}
+    if lhs._share != rhs._share {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

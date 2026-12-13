@@ -298,6 +298,7 @@ func (r *replica) stopLocked(s *sources) {
 	s.cancel()
 	r.src, r.stopped = nil, s
 	r.o.keepHeldAt(s)
+	r.o.shr.stop()
 }
 
 // pause stops the sources, as the iPhone app does when it leaves the front:
@@ -502,6 +503,12 @@ func (r *replica) watchOwner(s *sources, answer chan struct{}, onFirst func()) (
 		var pairings []*localv1.PairingDetails
 		if u.Pairings != nil {
 			pairings = r.o.pairingsFrom(u.Pairings)
+		}
+		if u.Shares != nil {
+			r.o.shr.setMine(u.Shares)
+		}
+		if u.SharedWithMe != nil {
+			r.o.shr.setWith(s.ctx, u.SharedWithMe)
 		}
 		var evict, probe []string
 		r.mu.Lock()
@@ -959,6 +966,9 @@ func (r *replica) machineChanged(s *sources, f *feed, machineID string, m *machi
 	}
 	r.kickLocked()
 	r.mu.Unlock()
+	if m.Presence != nil {
+		r.o.shr.setPresence(machineID, m.Presence)
+	}
 	if haveStatus {
 		r.o.saveDirectAddrs(machineID, directAddrs)
 	}

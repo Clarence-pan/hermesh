@@ -158,5 +158,12 @@
   "Update network proxy for %s (%s)": "更新 %[1]s 的网络代理（%[2]s）",
   "Proxy: %s": "代理服务器：%s",
   "Update Hermesh on %s": "升级%s上的 Hermesh",
-  "Downloads and installs the latest signed Hermesh release on this environment.": "下载并在该环境上安装最新签名的 Hermesh 版本。"
+  "Downloads and installs the latest signed Hermesh release on this environment.": "下载并在该环境上安装最新签名的 Hermesh 版本。",
+  "Person: %s": "对方：%s",
+  "Session: %s": "会话：%s",
+  "Role: observer (read only)": "角色：观察者（只读）",
+  "Share a session with “%s”": "把一个会话共享给“%s”",
+  "They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time.": "对方能实时看到这个会话的全部内容：对话、命令输出和代码改动。对方不能发消息，也不能改动任何东西。你可以随时停止共享。",
+  "Approve only if you know this person.": "只有认识对方才批准。",
+  "a kind of share this signer doesn't know": "这个签名器不认识这种共享"
 }

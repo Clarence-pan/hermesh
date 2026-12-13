@@ -15,14 +15,19 @@ import (
 
 	"connectrpc.com/connect"
 	"github.com/quic-go/quic-go"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
 
 	"github.com/hermeshai/hermesh/gen/go/hermesh/her/v1/herv1connect"
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1/machinev1connect"
+	optionsv1 "github.com/hermeshai/hermesh/gen/go/hermesh/options/v1"
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1/relayv1connect"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/screen/v1/screenv1connect"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/session/v1/sessionv1connect"
+	"github.com/hermeshai/hermesh/internal/kernel"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/transport"
 )
@@ -190,6 +195,8 @@ func (n *Machine) handleUpdate(u *relayv1.MachineUpdate) {
 		n.acceptSyncTargets(v.SyncTargets)
 	case *relayv1.MachineUpdate_Grants:
 		n.acceptGrants(v.Grants)
+	case *relayv1.MachineUpdate_Shares:
+		n.acceptShares(v.Shares)
 	}
 }
 
@@ -238,6 +245,13 @@ func (n *Machine) tunnelPrincipal(sub *identity.Subject) *Principal {
 		n.rememberClient(sub.ID, sub.Grant)
 		return &Principal{Kind: PrincipalClient, ClientID: sub.ID, Grant: sub.Grant}
 	}
+	if sub.Kind == identity.SubjectVisitor {
+		sh := sub.Share
+		return &Principal{Kind: PrincipalVisitor, Share: sh, sessions: func() []string { return n.visitorSessions(sh) }}
+	}
+	if sub.Kind != identity.SubjectOwnerDevice {
+		return nil
+	}
 	return &Principal{Kind: PrincipalOwner}
 }
 
@@ -251,12 +265,21 @@ func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, own
 		return
 	}
 	hsStart := time.Now()
-	tc, sub, err := transport.ServerHandshake(ctx, raw, n.currentKey().CryptoSigner(), n.credentials, trust, func(s *identity.Subject) error {
+	// A person a session is shared with comes through the relay only: never
+	// by the door of this computer's own agents, nor by a direct one.
+	var visitor func(string) *identity.Trust
+	if via == "" {
+		visitor = n.visitorTrust
+	}
+	tc, sub, err := transport.ServerHandshakeVisitors(ctx, raw, n.currentKey().CryptoSigner(), n.credentials, trust, visitor, func(s *identity.Subject) error {
 		if ownerOnly && s.Kind != identity.SubjectOwnerDevice {
 			return errors.New("direct tunnel requires owner device")
 		}
-		if s.Kind == identity.SubjectClient {
+		switch s.Kind {
+		case identity.SubjectClient:
 			return n.checkGrant(s.Grant)
+		case identity.SubjectVisitor:
+			return n.acceptVisitor(s.Share)
 		}
 		return nil
 	})
@@ -269,6 +292,9 @@ func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, own
 	mTunnels.Add(1)
 	defer mTunnels.Add(-1)
 	p := n.tunnelPrincipal(sub)
+	if p == nil {
+		return
+	}
 	t := &tunnel{principal: p, conn: tc}
 	n.mu.Lock()
 	n.tunnels[t] = struct{}{}
@@ -278,6 +304,10 @@ func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, own
 		delete(n.tunnels, t)
 		n.mu.Unlock()
 	}()
+	if p.Kind == PrincipalVisitor {
+		n.saveShares() // the chain the handshake brought, if it is longer
+		via = "a visitor, under share " + p.Share.GetShareId()
+	}
 	n.audit.Log(AuditRecord{Kind: "tunnel", Subject: p.ID(), Decision: "allow", Detail: via})
 	transport.ServeH2(context.WithValue(ctx, principalKey{}, p), tc, n.handler())
 }
@@ -301,6 +331,9 @@ func (n *Machine) serveQUICTunnel(ctx context.Context, qconn *quic.Conn, via str
 	mTunnels.Add(1)
 	defer mTunnels.Add(-1)
 	p := n.tunnelPrincipal(sub)
+	if p == nil {
+		return
+	}
 	t := &tunnel{principal: p, conn: quicCloser{qconn}}
 	n.mu.Lock()
 	n.tunnels[t] = struct{}{}
@@ -338,12 +371,24 @@ var errUnauthenticated = errors.New("unauthenticated")
 
 // authInterceptor re-checks the caller's grant on every request (it may
 // have been revoked since the tunnel opened) and keeps admin RPCs, Her's and
-// the screen's to the owner.
+// the screen's to the owner. A visitor's share is re-checked too, and a
+// visitor reaches only the RPCs marked for it (visitorMay).
 func (n *Machine) authInterceptor() connect.Interceptor {
-	check := func(ctx context.Context, procedure string) error {
+	check := func(ctx context.Context, spec connect.Spec) error {
+		procedure := spec.Procedure
 		p := principalFrom(ctx)
 		if p == nil {
 			return connect.NewError(connect.CodeUnauthenticated, errUnauthenticated)
+		}
+		switch p.Kind {
+		case PrincipalOwner, PrincipalClient:
+		case PrincipalVisitor:
+			if err := n.checkShare(p.Share); err != nil {
+				return connect.NewError(connect.CodePermissionDenied, err)
+			}
+			return visitorMay(spec)
+		default:
+			return connect.NewError(connect.CodePermissionDenied, errors.New("unknown caller"))
 		}
 		if p.Kind == PrincipalClient {
 			if err := n.checkGrant(p.Grant); err != nil {
@@ -358,19 +403,41 @@ func (n *Machine) authInterceptor() connect.Interceptor {
 	return &interceptor{check: check}
 }
 
+// visitorMay reports whether a person a session is shared with may call an
+// RPC at all: only one whose definition marks it for observers
+// (hermesh.options.v1.share_access), and, checked apart, only one marked
+// ACCESS_READ. An RPC with no mark, or one this build cannot read the marks
+// of, is refused: a new RPC is closed to visitors until someone opens it.
+func visitorMay(spec connect.Spec) error {
+	denied := connect.NewError(connect.CodePermissionDenied, errors.New("not available to a person a session is shared with"))
+	md, ok := spec.Schema.(protoreflect.MethodDescriptor)
+	if !ok {
+		return denied
+	}
+	opts, ok := md.Options().(*descriptorpb.MethodOptions)
+	if !ok || opts == nil {
+		return denied
+	}
+	if a, _ := proto.GetExtension(opts, optionsv1.E_ShareAccess).(optionsv1.ShareAccess); a != optionsv1.ShareAccess_SHARE_ACCESS_OBSERVER {
+		return denied
+	}
+	access, _ := proto.GetExtension(opts, optionsv1.E_Access).(optionsv1.Access)
+	return kernel.ReadOnlyDenied(kernel.VisitorPrincipal("", "", nil), access)
+}
+
 func isAdminProcedure(p string) bool {
 	return strings.HasPrefix(p, "/"+machinev1connect.MachineAdminServiceName+"/") || strings.HasPrefix(p, "/"+herv1connect.HerServiceName+"/") ||
 		strings.HasPrefix(p, "/"+screenv1connect.ScreenServiceName+"/")
 }
 
 type interceptor struct {
-	check func(ctx context.Context, procedure string) error
+	check func(ctx context.Context, spec connect.Spec) error
 }
 
 func (i *interceptor) WrapUnary(next connect.UnaryFunc) connect.UnaryFunc {
 	return func(ctx context.Context, req connect.AnyRequest) (connect.AnyResponse, error) {
 		start := time.Now()
-		if err := i.check(ctx, req.Spec().Procedure); err != nil {
+		if err := i.check(ctx, req.Spec()); err != nil {
 			return nil, err
 		}
 		res, err := next(ctx, req)
@@ -385,7 +452,7 @@ func (i *interceptor) WrapStreamingClient(next connect.StreamingClientFunc) conn
 
 func (i *interceptor) WrapStreamingHandler(next connect.StreamingHandlerFunc) connect.StreamingHandlerFunc {
 	return func(ctx context.Context, conn connect.StreamingHandlerConn) error {
-		if err := i.check(ctx, conn.Spec().Procedure); err != nil {
+		if err := i.check(ctx, conn.Spec()); err != nil {
 			return err
 		}
 		return next(ctx, conn)

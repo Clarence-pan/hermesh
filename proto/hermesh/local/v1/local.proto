@@ -227,6 +227,24 @@ service LocalService {
   // Cross-environment session migration (docs/session-migration.md).
   rpc MigrateSession(MigrateSessionRequest) returns (stream MigrateSessionProgress);
   rpc CancelSessionMigration(CancelSessionMigrationRequest) returns (CancelSessionMigrationResponse);
+
+  // Sharing a session with another person (docs/collaboration.md). What is
+  // shared, asked for and watched comes with Watch (WatchResponse.sharing).
+  //
+  // The sharer: CreateShareInvite makes a link to give to one person; once
+  // that person asked (Sharing.requests), ApproveShareRequest signs the
+  // share (the signer asks) or DeclineShareRequest forgets the request, on
+  // the device that made the link; RevokeShare ends a share.
+  rpc CreateShareInvite(CreateShareInviteRequest) returns (CreateShareInviteResponse);
+  rpc ApproveShareRequest(ApproveShareRequestRequest) returns (ApproveShareRequestResponse);
+  rpc DeclineShareRequest(DeclineShareRequestRequest) returns (DeclineShareRequestResponse);
+  rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  // The other person: AcceptShareInvite asks the link's maker for the
+  // share; DropShare leaves one.
+  rpc AcceptShareInvite(AcceptShareInviteRequest) returns (AcceptShareInviteResponse);
+  rpc DropShare(DropShareRequest) returns (DropShareResponse);
+  // SetAccountName changes the name others see this account by.
+  rpc SetAccountName(SetAccountNameRequest) returns (SetAccountNameResponse);
 }
 
 message WatchRequest {}
@@ -260,6 +278,141 @@ message WatchResponse {
   uint64 work_version = 16;
   // Moves when this device's kept Her state changed: ask GetHerConversation again.
   uint64 her_kept_version = 17;
+  // With reset, and whole whenever it changed.
+  Sharing sharing = 18;
+}
+
+// Sharing is what this device knows of the sessions people share with one
+// another (docs/collaboration.md).
+message Sharing {
+  // The relay lets its owners share (a center of many); otherwise the
+  // rest is empty.
+  bool available = 1;
+  // The name others see this account by ("" for none yet: sharing asks
+  // for one first).
+  string account_name = 2;
+  // What this owner shares, and who asks to be shared with.
+  repeated Share shares = 3;
+  repeated ShareRequest requests = 4;
+  // What others share with this owner, and the invites this device
+  // accepted whose maker has not answered yet.
+  repeated SharedSession shared_with_me = 5;
+  repeated PendingShare pending = 6;
+  // Who has each shared session open now, of either kind.
+  repeated SessionPresence presence = 7;
+}
+
+// SharePerson is another person as the center knows their account; who
+// they are is their owner id.
+message SharePerson {
+  string owner_id = 1;
+  string name = 2;
+  string avatar_url = 3;
+  // Their account's address, masked, and what they sign in with ("github",
+  // "google", "apple", "email"): given with a request only.
+  string account_hint = 4;
+  string provider = 5;
+}
+
+message Share {
+  string share_id = 1;
+  string machine_id = 2;
+  string session_id = 3;
+  SharePerson person = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message ShareRequest {
+  string offer_id = 1;
+  SharePerson requester = 2;
+  // Whether this device made the link the request answers: only it can
+  // tell that the request is from whoever holds the link, so only it
+  // approves. The session is known here alone, too.
+  bool here = 3;
+  string machine_id = 4;
+  string session_id = 5;
+  google.protobuf.Timestamp expires_at = 6;
+}
+
+message SharedSession {
+  string share_id = 1;
+  SharePerson sharer = 2;
+  string machine_id = 3;
+  string machine_name = 4;
+  bool online = 5;
+  string session_id = 6;
+  // The session as last read from the machine (unset until it was).
+  hermesh.session.v1.Session session = 7;
+}
+
+message PendingShare {
+  string offer_id = 1;
+  SharePerson sharer = 2;
+  google.protobuf.Timestamp created_at = 3;
+  google.protobuf.Timestamp expires_at = 4;
+}
+
+// SessionPresence is who a shared session is shared with and who has it
+// open now.
+message SessionPresence {
+  string session_id = 1;
+  bool owner_online = 2;
+  repeated SessionViewer viewers = 3;
+}
+
+message SessionViewer {
+  SharePerson person = 1;
+  bool online = 2;
+  // For the session's owner only: the share, and when the person last had
+  // the session open (unset while online, or never).
+  string share_id = 3;
+  google.protobuf.Timestamp last_seen = 4;
+}
+
+message CreateShareInviteRequest {
+  string machine_id = 1;
+  string session_id = 2;
+}
+message CreateShareInviteResponse {
+  string link = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message ApproveShareRequestRequest {
+  string offer_id = 1;
+}
+message ApproveShareRequestResponse {
+  string share_id = 1;
+}
+
+message DeclineShareRequestRequest {
+  string offer_id = 1;
+}
+message DeclineShareRequestResponse {}
+
+message RevokeShareRequest {
+  string share_id = 1;
+}
+message RevokeShareResponse {}
+
+message AcceptShareInviteRequest {
+  string link = 1;
+}
+message AcceptShareInviteResponse {
+  // Who made the link, as the link names them.
+  string sharer_name = 1;
+}
+
+message DropShareRequest {
+  string share_id = 1;
+}
+message DropShareResponse {}
+
+message SetAccountNameRequest {
+  string name = 1;
+}
+message SetAccountNameResponse {
+  string name = 1;
 }
 
 message ProjectRef {

@@ -343,6 +343,60 @@ func (RuntimeMode) EnumDescriptor() ([]byte, []int) {
 	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{5}
 }
 
+// ShareRole is what a person a session is shared with may do in it
+// (docs/collaboration.md). A machine refuses a role it does not know.
+type ShareRole int32
+
+const (
+	ShareRole_SHARE_ROLE_UNSPECIFIED ShareRole = 0
+	// Reads the session: its conversation, command output and code changes.
+	// Writes nothing.
+	ShareRole_SHARE_ROLE_OBSERVER ShareRole = 1
+	// Reserved: also sends messages. Machines refuse it for now.
+	ShareRole_SHARE_ROLE_COLLABORATOR ShareRole = 2
+)
+
+// Enum value maps for ShareRole.
+var (
+	ShareRole_name = map[int32]string{
+		0: "SHARE_ROLE_UNSPECIFIED",
+		1: "SHARE_ROLE_OBSERVER",
+		2: "SHARE_ROLE_COLLABORATOR",
+	}
+	ShareRole_value = map[string]int32{
+		"SHARE_ROLE_UNSPECIFIED":  0,
+		"SHARE_ROLE_OBSERVER":     1,
+		"SHARE_ROLE_COLLABORATOR": 2,
+	}
+)
+
+func (x ShareRole) Enum() *ShareRole {
+	p := new(ShareRole)
+	*p = x
+	return p
+}
+
+func (x ShareRole) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ShareRole) Descriptor() protoreflect.EnumDescriptor {
+	return file_hermesh_identity_v1_identity_proto_enumTypes[6].Descriptor()
+}
+
+func (ShareRole) Type() protoreflect.EnumType {
+	return &file_hermesh_identity_v1_identity_proto_enumTypes[6]
+}
+
+func (x ShareRole) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ShareRole.Descriptor instead.
+func (ShareRole) EnumDescriptor() ([]byte, []int) {
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{6}
+}
+
 type ProxyMode int32
 
 const (
@@ -384,11 +438,11 @@ func (x ProxyMode) String() string {
 }
 
 func (ProxyMode) Descriptor() protoreflect.EnumDescriptor {
-	return file_hermesh_identity_v1_identity_proto_enumTypes[6].Descriptor()
+	return file_hermesh_identity_v1_identity_proto_enumTypes[7].Descriptor()
 }
 
 func (ProxyMode) Type() protoreflect.EnumType {
-	return &file_hermesh_identity_v1_identity_proto_enumTypes[6]
+	return &file_hermesh_identity_v1_identity_proto_enumTypes[7]
 }
 
 func (x ProxyMode) Number() protoreflect.EnumNumber {
@@ -397,7 +451,7 @@ func (x ProxyMode) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProxyMode.Descriptor instead.
 func (ProxyMode) EnumDescriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{6}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{7}
 }
 
 type AgentSpeed int32
@@ -435,11 +489,11 @@ func (x AgentSpeed) String() string {
 }
 
 func (AgentSpeed) Descriptor() protoreflect.EnumDescriptor {
-	return file_hermesh_identity_v1_identity_proto_enumTypes[7].Descriptor()
+	return file_hermesh_identity_v1_identity_proto_enumTypes[8].Descriptor()
 }
 
 func (AgentSpeed) Type() protoreflect.EnumType {
-	return &file_hermesh_identity_v1_identity_proto_enumTypes[7]
+	return &file_hermesh_identity_v1_identity_proto_enumTypes[8]
 }
 
 func (x AgentSpeed) Number() protoreflect.EnumNumber {
@@ -448,7 +502,7 @@ func (x AgentSpeed) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AgentSpeed.Descriptor instead.
 func (AgentSpeed) EnumDescriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{7}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{8}
 }
 
 // Signed wraps a serialized message together with a signature over
@@ -1306,6 +1360,343 @@ func (x *Grant) GetMaxRuntimeMode() RuntimeMode {
 	return RuntimeMode_RUNTIME_MODE_UNSPECIFIED
 }
 
+// Share lets another person (another owner) into one of this owner's
+// sessions (docs/collaboration.md): signed by a root key of the sharer.
+// For a given share_id, machines only accept the highest version they have
+// seen (and never below min_share_versions). A machine refuses a share
+// whose grantee, resource or role it does not support, so that a later
+// kind of share is never let in by an older machine as something else.
+type Share struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The sharer.
+	OwnerId string `protobuf:"bytes,1,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	ShareId string `protobuf:"bytes,2,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
+	Version uint64 `protobuf:"varint,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The name the sharer saw when signing (the grantee's nickname at its
+	// center): for display and audit, it identifies nobody.
+	GranteeLabel string `protobuf:"bytes,4,opt,name=grantee_label,json=granteeLabel,proto3" json:"grantee_label,omitempty"`
+	// Exactly one machine.
+	MachineId string    `protobuf:"bytes,5,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
+	Role      ShareRole `protobuf:"varint,6,opt,name=role,proto3,enum=hermesh.identity.v1.ShareRole" json:"role,omitempty"`
+	// Reserved: the team this share was made through.
+	ViaTeamId string                 `protobuf:"bytes,7,opt,name=via_team_id,json=viaTeamId,proto3" json:"via_team_id,omitempty"`
+	NotBefore *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=not_before,json=notBefore,proto3" json:"not_before,omitempty"`
+	// Unset: the share does not expire; revoking it ends it.
+	ExpiresAt *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	// The oneofs have the highest numbers, in order: Go writes a oneof after
+	// the other fields and Swift writes fields by number, and a signer that
+	// parses what it signs must get the same bytes back (SigningPreview).
+	//
+	// Types that are valid to be assigned to Grantee:
+	//
+	//	*Share_PersonOwnerId
+	//	*Share_TeamId
+	Grantee isShare_Grantee `protobuf_oneof:"grantee"`
+	// Types that are valid to be assigned to Resource:
+	//
+	//	*Share_SessionId
+	//	*Share_ProjectId
+	//	*Share_WholeMachine
+	Resource      isShare_Resource `protobuf_oneof:"resource"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Share) Reset() {
+	*x = Share{}
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Share) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Share) ProtoMessage() {}
+
+func (x *Share) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Share.ProtoReflect.Descriptor instead.
+func (*Share) Descriptor() ([]byte, []int) {
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *Share) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *Share) GetShareId() string {
+	if x != nil {
+		return x.ShareId
+	}
+	return ""
+}
+
+func (x *Share) GetVersion() uint64 {
+	if x != nil {
+		return x.Version
+	}
+	return 0
+}
+
+func (x *Share) GetGranteeLabel() string {
+	if x != nil {
+		return x.GranteeLabel
+	}
+	return ""
+}
+
+func (x *Share) GetMachineId() string {
+	if x != nil {
+		return x.MachineId
+	}
+	return ""
+}
+
+func (x *Share) GetRole() ShareRole {
+	if x != nil {
+		return x.Role
+	}
+	return ShareRole_SHARE_ROLE_UNSPECIFIED
+}
+
+func (x *Share) GetViaTeamId() string {
+	if x != nil {
+		return x.ViaTeamId
+	}
+	return ""
+}
+
+func (x *Share) GetNotBefore() *timestamppb.Timestamp {
+	if x != nil {
+		return x.NotBefore
+	}
+	return nil
+}
+
+func (x *Share) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
+func (x *Share) GetGrantee() isShare_Grantee {
+	if x != nil {
+		return x.Grantee
+	}
+	return nil
+}
+
+func (x *Share) GetPersonOwnerId() string {
+	if x != nil {
+		if x, ok := x.Grantee.(*Share_PersonOwnerId); ok {
+			return x.PersonOwnerId
+		}
+	}
+	return ""
+}
+
+func (x *Share) GetTeamId() string {
+	if x != nil {
+		if x, ok := x.Grantee.(*Share_TeamId); ok {
+			return x.TeamId
+		}
+	}
+	return ""
+}
+
+func (x *Share) GetResource() isShare_Resource {
+	if x != nil {
+		return x.Resource
+	}
+	return nil
+}
+
+func (x *Share) GetSessionId() string {
+	if x != nil {
+		if x, ok := x.Resource.(*Share_SessionId); ok {
+			return x.SessionId
+		}
+	}
+	return ""
+}
+
+func (x *Share) GetProjectId() string {
+	if x != nil {
+		if x, ok := x.Resource.(*Share_ProjectId); ok {
+			return x.ProjectId
+		}
+	}
+	return ""
+}
+
+func (x *Share) GetWholeMachine() bool {
+	if x != nil {
+		if x, ok := x.Resource.(*Share_WholeMachine); ok {
+			return x.WholeMachine
+		}
+	}
+	return false
+}
+
+type isShare_Grantee interface {
+	isShare_Grantee()
+}
+
+type Share_PersonOwnerId struct {
+	// The owner id of the person shared with: any of that owner's trusted
+	// devices, by its own root chain.
+	PersonOwnerId string `protobuf:"bytes,10,opt,name=person_owner_id,json=personOwnerId,proto3,oneof"`
+}
+
+type Share_TeamId struct {
+	// Reserved. Machines refuse it for now.
+	TeamId string `protobuf:"bytes,11,opt,name=team_id,json=teamId,proto3,oneof"`
+}
+
+func (*Share_PersonOwnerId) isShare_Grantee() {}
+
+func (*Share_TeamId) isShare_Grantee() {}
+
+type isShare_Resource interface {
+	isShare_Resource()
+}
+
+type Share_SessionId struct {
+	SessionId string `protobuf:"bytes,12,opt,name=session_id,json=sessionId,proto3,oneof"`
+}
+
+type Share_ProjectId struct {
+	// Reserved. Machines refuse them for now.
+	ProjectId string `protobuf:"bytes,13,opt,name=project_id,json=projectId,proto3,oneof"`
+}
+
+type Share_WholeMachine struct {
+	WholeMachine bool `protobuf:"varint,14,opt,name=whole_machine,json=wholeMachine,proto3,oneof"`
+}
+
+func (*Share_SessionId) isShare_Resource() {}
+
+func (*Share_ProjectId) isShare_Resource() {}
+
+func (*Share_WholeMachine) isShare_Resource() {}
+
+// ShareRequest is what a person who opened a share invite link sends the
+// sharer: who they are, by their own root chain, and proof that they hold
+// the link. Signed by the requester's device key, which requester_device_cert
+// certifies under requester_chain.
+type ShareRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Names the invite, from the link.
+	OfferId             string     `protobuf:"bytes,1,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
+	SharerOwnerId       string     `protobuf:"bytes,2,opt,name=sharer_owner_id,json=sharerOwnerId,proto3" json:"sharer_owner_id,omitempty"`
+	RequesterOwnerId    string     `protobuf:"bytes,3,opt,name=requester_owner_id,json=requesterOwnerId,proto3" json:"requester_owner_id,omitempty"`
+	RequesterChain      *RootChain `protobuf:"bytes,4,opt,name=requester_chain,json=requesterChain,proto3" json:"requester_chain,omitempty"`
+	RequesterDeviceCert *Signed    `protobuf:"bytes,5,opt,name=requester_device_cert,json=requesterDeviceCert,proto3" json:"requester_device_cert,omitempty"`
+	// HMAC-SHA256 under the invite's key of offer_id, sharer_owner_id and
+	// requester_owner_id (identity.ShareProof). The key travels only in the
+	// link, never through the relay, so the relay can neither make a request
+	// for another owner nor move this one to another invite.
+	Proof         []byte                 `protobuf:"bytes,6,opt,name=proof,proto3" json:"proof,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ShareRequest) Reset() {
+	*x = ShareRequest{}
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ShareRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ShareRequest) ProtoMessage() {}
+
+func (x *ShareRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ShareRequest.ProtoReflect.Descriptor instead.
+func (*ShareRequest) Descriptor() ([]byte, []int) {
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *ShareRequest) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
+	}
+	return ""
+}
+
+func (x *ShareRequest) GetSharerOwnerId() string {
+	if x != nil {
+		return x.SharerOwnerId
+	}
+	return ""
+}
+
+func (x *ShareRequest) GetRequesterOwnerId() string {
+	if x != nil {
+		return x.RequesterOwnerId
+	}
+	return ""
+}
+
+func (x *ShareRequest) GetRequesterChain() *RootChain {
+	if x != nil {
+		return x.RequesterChain
+	}
+	return nil
+}
+
+func (x *ShareRequest) GetRequesterDeviceCert() *Signed {
+	if x != nil {
+		return x.RequesterDeviceCert
+	}
+	return nil
+}
+
+func (x *ShareRequest) GetProof() []byte {
+	if x != nil {
+		return x.Proof
+	}
+	return nil
+}
+
+func (x *ShareRequest) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
 // EraseOrder is the owner's order to erase Hermesh everywhere
 // (docs/erase-everything.md), signed by a root key on one trusted device.
 // Each device, machine and agent of the owner that sees it, and verifies it
@@ -1322,7 +1713,7 @@ type EraseOrder struct {
 
 func (x *EraseOrder) Reset() {
 	*x = EraseOrder{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1334,7 +1725,7 @@ func (x *EraseOrder) String() string {
 func (*EraseOrder) ProtoMessage() {}
 
 func (x *EraseOrder) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[9]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1347,7 +1738,7 @@ func (x *EraseOrder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EraseOrder.ProtoReflect.Descriptor instead.
 func (*EraseOrder) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{9}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *EraseOrder) GetOwnerId() string {
@@ -1391,7 +1782,7 @@ type EraseAck struct {
 
 func (x *EraseAck) Reset() {
 	*x = EraseAck{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1403,7 +1794,7 @@ func (x *EraseAck) String() string {
 func (*EraseAck) ProtoMessage() {}
 
 func (x *EraseAck) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[10]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1416,7 +1807,7 @@ func (x *EraseAck) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EraseAck.ProtoReflect.Descriptor instead.
 func (*EraseAck) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{10}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *EraseAck) GetEraseId() string {
@@ -1481,7 +1872,7 @@ type AdminCommand struct {
 
 func (x *AdminCommand) Reset() {
 	*x = AdminCommand{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1493,7 +1884,7 @@ func (x *AdminCommand) String() string {
 func (*AdminCommand) ProtoMessage() {}
 
 func (x *AdminCommand) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[11]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1506,7 +1897,7 @@ func (x *AdminCommand) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdminCommand.ProtoReflect.Descriptor instead.
 func (*AdminCommand) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{11}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *AdminCommand) GetOwnerId() string {
@@ -1829,7 +2220,7 @@ type UpdateMachine struct {
 
 func (x *UpdateMachine) Reset() {
 	*x = UpdateMachine{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1841,7 +2232,7 @@ func (x *UpdateMachine) String() string {
 func (*UpdateMachine) ProtoMessage() {}
 
 func (x *UpdateMachine) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[12]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1854,7 +2245,7 @@ func (x *UpdateMachine) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMachine.ProtoReflect.Descriptor instead.
 func (*UpdateMachine) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{12}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *UpdateMachine) GetWhenIdle() bool {
@@ -1878,7 +2269,7 @@ type MaintainProvider struct {
 
 func (x *MaintainProvider) Reset() {
 	*x = MaintainProvider{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1890,7 +2281,7 @@ func (x *MaintainProvider) String() string {
 func (*MaintainProvider) ProtoMessage() {}
 
 func (x *MaintainProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[13]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1903,7 +2294,7 @@ func (x *MaintainProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MaintainProvider.ProtoReflect.Descriptor instead.
 func (*MaintainProvider) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{13}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *MaintainProvider) GetRequestId() string {
@@ -1963,7 +2354,7 @@ type AddProject struct {
 
 func (x *AddProject) Reset() {
 	*x = AddProject{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1975,7 +2366,7 @@ func (x *AddProject) String() string {
 func (*AddProject) ProtoMessage() {}
 
 func (x *AddProject) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[14]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1988,7 +2379,7 @@ func (x *AddProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddProject.ProtoReflect.Descriptor instead.
 func (*AddProject) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{14}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *AddProject) GetProjectId() string {
@@ -2043,7 +2434,7 @@ type RemoveProject struct {
 
 func (x *RemoveProject) Reset() {
 	*x = RemoveProject{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2055,7 +2446,7 @@ func (x *RemoveProject) String() string {
 func (*RemoveProject) ProtoMessage() {}
 
 func (x *RemoveProject) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[15]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2068,7 +2459,7 @@ func (x *RemoveProject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveProject.ProtoReflect.Descriptor instead.
 func (*RemoveProject) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{15}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *RemoveProject) GetProjectId() string {
@@ -2104,7 +2495,7 @@ type SetProjectGroup struct {
 
 func (x *SetProjectGroup) Reset() {
 	*x = SetProjectGroup{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2116,7 +2507,7 @@ func (x *SetProjectGroup) String() string {
 func (*SetProjectGroup) ProtoMessage() {}
 
 func (x *SetProjectGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[16]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2129,7 +2520,7 @@ func (x *SetProjectGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetProjectGroup.ProtoReflect.Descriptor instead.
 func (*SetProjectGroup) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{16}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *SetProjectGroup) GetProjectId() string {
@@ -2172,7 +2563,7 @@ type ProjectGroupMember struct {
 
 func (x *ProjectGroupMember) Reset() {
 	*x = ProjectGroupMember{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2184,7 +2575,7 @@ func (x *ProjectGroupMember) String() string {
 func (*ProjectGroupMember) ProtoMessage() {}
 
 func (x *ProjectGroupMember) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[17]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2197,7 +2588,7 @@ func (x *ProjectGroupMember) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProjectGroupMember.ProtoReflect.Descriptor instead.
 func (*ProjectGroupMember) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{17}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ProjectGroupMember) GetProjectId() string {
@@ -2225,7 +2616,7 @@ type SetName struct {
 
 func (x *SetName) Reset() {
 	*x = SetName{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2628,7 @@ func (x *SetName) String() string {
 func (*SetName) ProtoMessage() {}
 
 func (x *SetName) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[18]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2641,7 @@ func (x *SetName) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetName.ProtoReflect.Descriptor instead.
 func (*SetName) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{18}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SetName) GetName() string {
@@ -2269,7 +2660,7 @@ type SetPaused struct {
 
 func (x *SetPaused) Reset() {
 	*x = SetPaused{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2281,7 +2672,7 @@ func (x *SetPaused) String() string {
 func (*SetPaused) ProtoMessage() {}
 
 func (x *SetPaused) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[19]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2294,7 +2685,7 @@ func (x *SetPaused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetPaused.ProtoReflect.Descriptor instead.
 func (*SetPaused) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{19}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *SetPaused) GetPaused() bool {
@@ -2315,7 +2706,7 @@ type SetWorkspacePolicy struct {
 
 func (x *SetWorkspacePolicy) Reset() {
 	*x = SetWorkspacePolicy{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2327,7 +2718,7 @@ func (x *SetWorkspacePolicy) String() string {
 func (*SetWorkspacePolicy) ProtoMessage() {}
 
 func (x *SetWorkspacePolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[20]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2340,7 +2731,7 @@ func (x *SetWorkspacePolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetWorkspacePolicy.ProtoReflect.Descriptor instead.
 func (*SetWorkspacePolicy) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{20}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *SetWorkspacePolicy) GetAutoRelease() bool {
@@ -2361,7 +2752,7 @@ type SetScreenPolicy struct {
 
 func (x *SetScreenPolicy) Reset() {
 	*x = SetScreenPolicy{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2373,7 +2764,7 @@ func (x *SetScreenPolicy) String() string {
 func (*SetScreenPolicy) ProtoMessage() {}
 
 func (x *SetScreenPolicy) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[21]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2386,7 +2777,7 @@ func (x *SetScreenPolicy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetScreenPolicy.ProtoReflect.Descriptor instead.
 func (*SetScreenPolicy) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{21}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SetScreenPolicy) GetEnabled() bool {
@@ -2406,7 +2797,7 @@ type OpenScreen struct {
 
 func (x *OpenScreen) Reset() {
 	*x = OpenScreen{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2418,7 +2809,7 @@ func (x *OpenScreen) String() string {
 func (*OpenScreen) ProtoMessage() {}
 
 func (x *OpenScreen) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[22]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2431,7 +2822,7 @@ func (x *OpenScreen) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use OpenScreen.ProtoReflect.Descriptor instead.
 func (*OpenScreen) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{22}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{24}
 }
 
 // SetHer turns Her on or off for the machine (docs/her-server.md §5.2): on, its
@@ -2449,7 +2840,7 @@ type SetHer struct {
 
 func (x *SetHer) Reset() {
 	*x = SetHer{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[23]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2461,7 +2852,7 @@ func (x *SetHer) String() string {
 func (*SetHer) ProtoMessage() {}
 
 func (x *SetHer) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[23]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2474,7 +2865,7 @@ func (x *SetHer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetHer.ProtoReflect.Descriptor instead.
 func (*SetHer) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{23}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SetHer) GetEnabled() bool {
@@ -2505,7 +2896,7 @@ type SetHerAssistantMode struct {
 
 func (x *SetHerAssistantMode) Reset() {
 	*x = SetHerAssistantMode{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[24]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2517,7 +2908,7 @@ func (x *SetHerAssistantMode) String() string {
 func (*SetHerAssistantMode) ProtoMessage() {}
 
 func (x *SetHerAssistantMode) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[24]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2530,7 +2921,7 @@ func (x *SetHerAssistantMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetHerAssistantMode.ProtoReflect.Descriptor instead.
 func (*SetHerAssistantMode) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{24}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *SetHerAssistantMode) GetBotId() string {
@@ -2566,7 +2957,7 @@ type SetHerCommandConnector struct {
 
 func (x *SetHerCommandConnector) Reset() {
 	*x = SetHerCommandConnector{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[25]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2578,7 +2969,7 @@ func (x *SetHerCommandConnector) String() string {
 func (*SetHerCommandConnector) ProtoMessage() {}
 
 func (x *SetHerCommandConnector) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[25]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2591,7 +2982,7 @@ func (x *SetHerCommandConnector) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetHerCommandConnector.ProtoReflect.Descriptor instead.
 func (*SetHerCommandConnector) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{25}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetHerCommandConnector) GetName() string {
@@ -2648,7 +3039,7 @@ type AgentDefaults struct {
 
 func (x *AgentDefaults) Reset() {
 	*x = AgentDefaults{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[26]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2660,7 +3051,7 @@ func (x *AgentDefaults) String() string {
 func (*AgentDefaults) ProtoMessage() {}
 
 func (x *AgentDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[26]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2673,7 +3064,7 @@ func (x *AgentDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AgentDefaults.ProtoReflect.Descriptor instead.
 func (*AgentDefaults) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{26}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *AgentDefaults) GetAgent() string {
@@ -2717,7 +3108,7 @@ type SetAgentEnabled struct {
 
 func (x *SetAgentEnabled) Reset() {
 	*x = SetAgentEnabled{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[27]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2729,7 +3120,7 @@ func (x *SetAgentEnabled) String() string {
 func (*SetAgentEnabled) ProtoMessage() {}
 
 func (x *SetAgentEnabled) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[27]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2742,7 +3133,7 @@ func (x *SetAgentEnabled) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetAgentEnabled.ProtoReflect.Descriptor instead.
 func (*SetAgentEnabled) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{27}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *SetAgentEnabled) GetAgent() string {
@@ -2780,7 +3171,7 @@ type NetworkProxyConfig struct {
 
 func (x *NetworkProxyConfig) Reset() {
 	*x = NetworkProxyConfig{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[28]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2792,7 +3183,7 @@ func (x *NetworkProxyConfig) String() string {
 func (*NetworkProxyConfig) ProtoMessage() {}
 
 func (x *NetworkProxyConfig) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[28]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2805,7 +3196,7 @@ func (x *NetworkProxyConfig) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NetworkProxyConfig.ProtoReflect.Descriptor instead.
 func (*NetworkProxyConfig) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{28}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *NetworkProxyConfig) GetMode() ProxyMode {
@@ -2863,7 +3254,7 @@ type SetNetworkProxy struct {
 
 func (x *SetNetworkProxy) Reset() {
 	*x = SetNetworkProxy{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[29]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2875,7 +3266,7 @@ func (x *SetNetworkProxy) String() string {
 func (*SetNetworkProxy) ProtoMessage() {}
 
 func (x *SetNetworkProxy) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[29]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2888,7 +3279,7 @@ func (x *SetNetworkProxy) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetNetworkProxy.ProtoReflect.Descriptor instead.
 func (*SetNetworkProxy) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{29}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *SetNetworkProxy) GetAgent() string {
@@ -2914,13 +3305,16 @@ type RevocationList struct {
 	RevokedGrantIds   []string               `protobuf:"bytes,2,rep,name=revoked_grant_ids,json=revokedGrantIds,proto3" json:"revoked_grant_ids,omitempty"`
 	RevokedMachineIds []string               `protobuf:"bytes,3,rep,name=revoked_machine_ids,json=revokedMachineIds,proto3" json:"revoked_machine_ids,omitempty"`
 	MinGrantVersions  map[string]uint64      `protobuf:"bytes,4,rep,name=min_grant_versions,json=minGrantVersions,proto3" json:"min_grant_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// Shares (docs/collaboration.md), as grants above.
+	RevokedShareIds  []string          `protobuf:"bytes,5,rep,name=revoked_share_ids,json=revokedShareIds,proto3" json:"revoked_share_ids,omitempty"`
+	MinShareVersions map[string]uint64 `protobuf:"bytes,6,rep,name=min_share_versions,json=minShareVersions,proto3" json:"min_share_versions,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"varint,2,opt,name=value"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *RevocationList) Reset() {
 	*x = RevocationList{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[30]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2932,7 +3326,7 @@ func (x *RevocationList) String() string {
 func (*RevocationList) ProtoMessage() {}
 
 func (x *RevocationList) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[30]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2945,7 +3339,7 @@ func (x *RevocationList) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevocationList.ProtoReflect.Descriptor instead.
 func (*RevocationList) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{30}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *RevocationList) GetOwnerId() string {
@@ -2976,6 +3370,20 @@ func (x *RevocationList) GetMinGrantVersions() map[string]uint64 {
 	return nil
 }
 
+func (x *RevocationList) GetRevokedShareIds() []string {
+	if x != nil {
+		return x.RevokedShareIds
+	}
+	return nil
+}
+
+func (x *RevocationList) GetMinShareVersions() map[string]uint64 {
+	if x != nil {
+		return x.MinShareVersions
+	}
+	return nil
+}
+
 // Credentials are embedded in the E2E TLS certificate extension and in the
 // relay admission hello.
 type Credentials struct {
@@ -2990,14 +3398,19 @@ type Credentials struct {
 	//	*Credentials_MachineCert
 	//	*Credentials_Grant
 	//	*Credentials_DeviceCert
-	Subject       isCredentials_Subject `protobuf_oneof:"subject"`
+	Subject isCredentials_Subject `protobuf_oneof:"subject"`
+	// A person visiting a machine of another owner (docs/collaboration.md):
+	// the Share that owner signed for them. root_chain and device_cert are
+	// then the visitor's own, checked against the share's person_owner_id.
+	// Only in an end-to-end handshake with that machine, never to a relay.
+	Share         *Signed `protobuf:"bytes,7,opt,name=share,proto3" json:"share,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *Credentials) Reset() {
 	*x = Credentials{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[31]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3009,7 +3422,7 @@ func (x *Credentials) String() string {
 func (*Credentials) ProtoMessage() {}
 
 func (x *Credentials) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[31]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3022,7 +3435,7 @@ func (x *Credentials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Credentials.ProtoReflect.Descriptor instead.
 func (*Credentials) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{31}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *Credentials) GetRootChain() *RootChain {
@@ -3073,6 +3486,13 @@ func (x *Credentials) GetDeviceCert() *Signed {
 	return nil
 }
 
+func (x *Credentials) GetShare() *Signed {
+	if x != nil {
+		return x.Share
+	}
+	return nil
+}
+
 type isCredentials_Subject interface {
 	isCredentials_Subject()
 }
@@ -3115,7 +3535,7 @@ type ContactCard struct {
 
 func (x *ContactCard) Reset() {
 	*x = ContactCard{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[32]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3127,7 +3547,7 @@ func (x *ContactCard) String() string {
 func (*ContactCard) ProtoMessage() {}
 
 func (x *ContactCard) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[32]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3140,7 +3560,7 @@ func (x *ContactCard) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContactCard.ProtoReflect.Descriptor instead.
 func (*ContactCard) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{32}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *ContactCard) GetOwnerId() string {
@@ -3206,7 +3626,7 @@ type InboxRegistration struct {
 
 func (x *InboxRegistration) Reset() {
 	*x = InboxRegistration{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[33]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3218,7 +3638,7 @@ func (x *InboxRegistration) String() string {
 func (*InboxRegistration) ProtoMessage() {}
 
 func (x *InboxRegistration) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[33]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3231,7 +3651,7 @@ func (x *InboxRegistration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InboxRegistration.ProtoReflect.Descriptor instead.
 func (*InboxRegistration) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{33}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *InboxRegistration) GetOwnerId() string {
@@ -3284,7 +3704,7 @@ type Contact struct {
 
 func (x *Contact) Reset() {
 	*x = Contact{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[34]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3296,7 +3716,7 @@ func (x *Contact) String() string {
 func (*Contact) ProtoMessage() {}
 
 func (x *Contact) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[34]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3309,7 +3729,7 @@ func (x *Contact) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Contact.ProtoReflect.Descriptor instead.
 func (*Contact) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{34}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *Contact) GetCard() *Signed {
@@ -3358,7 +3778,7 @@ type SyncRegistration struct {
 
 func (x *SyncRegistration) Reset() {
 	*x = SyncRegistration{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[35]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3370,7 +3790,7 @@ func (x *SyncRegistration) String() string {
 func (*SyncRegistration) ProtoMessage() {}
 
 func (x *SyncRegistration) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[35]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3383,7 +3803,7 @@ func (x *SyncRegistration) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncRegistration.ProtoReflect.Descriptor instead.
 func (*SyncRegistration) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{35}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *SyncRegistration) GetOwnerId() string {
@@ -3428,7 +3848,7 @@ type WrappedKey struct {
 
 func (x *WrappedKey) Reset() {
 	*x = WrappedKey{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[36]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3440,7 +3860,7 @@ func (x *WrappedKey) String() string {
 func (*WrappedKey) ProtoMessage() {}
 
 func (x *WrappedKey) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[36]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3453,7 +3873,7 @@ func (x *WrappedKey) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WrappedKey.ProtoReflect.Descriptor instead.
 func (*WrappedKey) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{36}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *WrappedKey) GetDeviceKeyId() string {
@@ -3495,7 +3915,7 @@ type DeltaEnvelope struct {
 
 func (x *DeltaEnvelope) Reset() {
 	*x = DeltaEnvelope{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[37]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3507,7 +3927,7 @@ func (x *DeltaEnvelope) String() string {
 func (*DeltaEnvelope) ProtoMessage() {}
 
 func (x *DeltaEnvelope) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[37]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3520,7 +3940,7 @@ func (x *DeltaEnvelope) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeltaEnvelope.ProtoReflect.Descriptor instead.
 func (*DeltaEnvelope) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{37}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *DeltaEnvelope) GetOwnerId() string {
@@ -3595,7 +4015,7 @@ type CreateFolder struct {
 
 func (x *CreateFolder) Reset() {
 	*x = CreateFolder{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[38]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3607,7 +4027,7 @@ func (x *CreateFolder) String() string {
 func (*CreateFolder) ProtoMessage() {}
 
 func (x *CreateFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[38]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3620,7 +4040,7 @@ func (x *CreateFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFolder.ProtoReflect.Descriptor instead.
 func (*CreateFolder) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{38}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *CreateFolder) GetParent() string {
@@ -3655,7 +4075,7 @@ type SetMaxRuntimeMode struct {
 
 func (x *SetMaxRuntimeMode) Reset() {
 	*x = SetMaxRuntimeMode{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[39]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3667,7 +4087,7 @@ func (x *SetMaxRuntimeMode) String() string {
 func (*SetMaxRuntimeMode) ProtoMessage() {}
 
 func (x *SetMaxRuntimeMode) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[39]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3680,7 +4100,7 @@ func (x *SetMaxRuntimeMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMaxRuntimeMode.ProtoReflect.Descriptor instead.
 func (*SetMaxRuntimeMode) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{39}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *SetMaxRuntimeMode) GetMode() RuntimeMode {
@@ -3771,7 +4191,40 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"\fclient_image\x18\x11 \x01(\fR\vclientImage\x12$\n" +
 	"\x0eher_machine_id\x18\x12 \x01(\tR\fherMachineId\x12J\n" +
 	"\x10max_runtime_mode\x18\x13 \x01(\x0e2 .hermesh.identity.v1.RuntimeModeR\x0emaxRuntimeModeJ\x04\b\n" +
-	"\x10\vR\x06preset\"{\n" +
+	"\x10\vR\x06preset\"\xaa\x04\n" +
+	"\x05Share\x12\x19\n" +
+	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12\x19\n" +
+	"\bshare_id\x18\x02 \x01(\tR\ashareId\x12\x18\n" +
+	"\aversion\x18\x03 \x01(\x04R\aversion\x12#\n" +
+	"\rgrantee_label\x18\x04 \x01(\tR\fgranteeLabel\x12\x1d\n" +
+	"\n" +
+	"machine_id\x18\x05 \x01(\tR\tmachineId\x122\n" +
+	"\x04role\x18\x06 \x01(\x0e2\x1e.hermesh.identity.v1.ShareRoleR\x04role\x12\x1e\n" +
+	"\vvia_team_id\x18\a \x01(\tR\tviaTeamId\x129\n" +
+	"\n" +
+	"not_before\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tnotBefore\x129\n" +
+	"\n" +
+	"expires_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12(\n" +
+	"\x0fperson_owner_id\x18\n" +
+	" \x01(\tH\x00R\rpersonOwnerId\x12\x19\n" +
+	"\ateam_id\x18\v \x01(\tH\x00R\x06teamId\x12\x1f\n" +
+	"\n" +
+	"session_id\x18\f \x01(\tH\x01R\tsessionId\x12\x1f\n" +
+	"\n" +
+	"project_id\x18\r \x01(\tH\x01R\tprojectId\x12%\n" +
+	"\rwhole_machine\x18\x0e \x01(\bH\x01R\fwholeMachineB\t\n" +
+	"\agranteeB\n" +
+	"\n" +
+	"\bresource\"\xea\x02\n" +
+	"\fShareRequest\x12\x19\n" +
+	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12&\n" +
+	"\x0fsharer_owner_id\x18\x02 \x01(\tR\rsharerOwnerId\x12,\n" +
+	"\x12requester_owner_id\x18\x03 \x01(\tR\x10requesterOwnerId\x12G\n" +
+	"\x0frequester_chain\x18\x04 \x01(\v2\x1e.hermesh.identity.v1.RootChainR\x0erequesterChain\x12O\n" +
+	"\x15requester_device_cert\x18\x05 \x01(\v2\x1b.hermesh.identity.v1.SignedR\x13requesterDeviceCert\x12\x14\n" +
+	"\x05proof\x18\x06 \x01(\fR\x05proof\x129\n" +
+	"\n" +
+	"created_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"{\n" +
 	"\n" +
 	"EraseOrder\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12\x19\n" +
@@ -3888,15 +4341,20 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"bypassList\"h\n" +
 	"\x0fSetNetworkProxy\x12\x14\n" +
 	"\x05agent\x18\x01 \x01(\tR\x05agent\x12?\n" +
-	"\x06config\x18\x02 \x01(\v2'.hermesh.identity.v1.NetworkProxyConfigR\x06config\"\xb5\x02\n" +
+	"\x06config\x18\x02 \x01(\v2'.hermesh.identity.v1.NetworkProxyConfigR\x06config\"\x8f\x04\n" +
 	"\x0eRevocationList\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12*\n" +
 	"\x11revoked_grant_ids\x18\x02 \x03(\tR\x0frevokedGrantIds\x12.\n" +
 	"\x13revoked_machine_ids\x18\x03 \x03(\tR\x11revokedMachineIds\x12g\n" +
-	"\x12min_grant_versions\x18\x04 \x03(\v29.hermesh.identity.v1.RevocationList.MinGrantVersionsEntryR\x10minGrantVersions\x1aC\n" +
+	"\x12min_grant_versions\x18\x04 \x03(\v29.hermesh.identity.v1.RevocationList.MinGrantVersionsEntryR\x10minGrantVersions\x12*\n" +
+	"\x11revoked_share_ids\x18\x05 \x03(\tR\x0frevokedShareIds\x12g\n" +
+	"\x12min_share_versions\x18\x06 \x03(\v29.hermesh.identity.v1.RevocationList.MinShareVersionsEntryR\x10minShareVersions\x1aC\n" +
 	"\x15MinGrantVersionsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xc2\x02\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\x1aC\n" +
+	"\x15MinShareVersionsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\x04R\x05value:\x028\x01\"\xf5\x02\n" +
 	"\vCredentials\x12=\n" +
 	"\n" +
 	"root_chain\x18\x05 \x01(\v2\x1e.hermesh.identity.v1.RootChainR\trootChain\x12!\n" +
@@ -3904,7 +4362,8 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"\fmachine_cert\x18\x02 \x01(\v2\x1b.hermesh.identity.v1.SignedH\x00R\vmachineCert\x123\n" +
 	"\x05grant\x18\x03 \x01(\v2\x1b.hermesh.identity.v1.SignedH\x00R\x05grant\x12>\n" +
 	"\vdevice_cert\x18\x04 \x01(\v2\x1b.hermesh.identity.v1.SignedH\x00R\n" +
-	"deviceCertB\t\n" +
+	"deviceCert\x121\n" +
+	"\x05share\x18\a \x01(\v2\x1b.hermesh.identity.v1.SignedR\x05shareB\t\n" +
 	"\asubjectJ\x04\b\x01\x10\x02R\troot_cert\"\xd2\x01\n" +
 	"\vContactCard\x12\x19\n" +
 	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12\x1b\n" +
@@ -3979,7 +4438,11 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"\x17RUNTIME_MODE_SUPERVISED\x10\x01\x12\x1b\n" +
 	"\x17RUNTIME_MODE_AUTO_EDITS\x10\x02\x12\x15\n" +
 	"\x11RUNTIME_MODE_AUTO\x10\x03\x12\x1c\n" +
-	"\x18RUNTIME_MODE_FULL_ACCESS\x10\x04*l\n" +
+	"\x18RUNTIME_MODE_FULL_ACCESS\x10\x04*]\n" +
+	"\tShareRole\x12\x1a\n" +
+	"\x16SHARE_ROLE_UNSPECIFIED\x10\x00\x12\x17\n" +
+	"\x13SHARE_ROLE_OBSERVER\x10\x01\x12\x1b\n" +
+	"\x17SHARE_ROLE_COLLABORATOR\x10\x02*l\n" +
 	"\tProxyMode\x12\x1a\n" +
 	"\x16PROXY_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11PROXY_MODE_SYSTEM\x10\x01\x12\x15\n" +
@@ -4004,8 +4467,8 @@ func file_hermesh_identity_v1_identity_proto_rawDescGZIP() []byte {
 	return file_hermesh_identity_v1_identity_proto_rawDescData
 }
 
-var file_hermesh_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 8)
-var file_hermesh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 42)
+var file_hermesh_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_hermesh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
 var file_hermesh_identity_v1_identity_proto_goTypes = []any{
 	(SignatureAlgorithm)(0),        // 0: hermesh.identity.v1.SignatureAlgorithm
 	(CustodialPolicy)(0),           // 1: hermesh.identity.v1.CustodialPolicy
@@ -4013,114 +4476,126 @@ var file_hermesh_identity_v1_identity_proto_goTypes = []any{
 	(Workspace)(0),                 // 3: hermesh.identity.v1.Workspace
 	(TaskVisibility)(0),            // 4: hermesh.identity.v1.TaskVisibility
 	(RuntimeMode)(0),               // 5: hermesh.identity.v1.RuntimeMode
-	(ProxyMode)(0),                 // 6: hermesh.identity.v1.ProxyMode
-	(AgentSpeed)(0),                // 7: hermesh.identity.v1.AgentSpeed
-	(*Signed)(nil),                 // 8: hermesh.identity.v1.Signed
-	(*RootKey)(nil),                // 9: hermesh.identity.v1.RootKey
-	(*RootCert)(nil),               // 10: hermesh.identity.v1.RootCert
-	(*RootChain)(nil),              // 11: hermesh.identity.v1.RootChain
-	(*OwnerDeviceCert)(nil),        // 12: hermesh.identity.v1.OwnerDeviceCert
-	(*PushRegistration)(nil),       // 13: hermesh.identity.v1.PushRegistration
-	(*PairingRequest)(nil),         // 14: hermesh.identity.v1.PairingRequest
-	(*MachineCert)(nil),            // 15: hermesh.identity.v1.MachineCert
-	(*Grant)(nil),                  // 16: hermesh.identity.v1.Grant
-	(*EraseOrder)(nil),             // 17: hermesh.identity.v1.EraseOrder
-	(*EraseAck)(nil),               // 18: hermesh.identity.v1.EraseAck
-	(*AdminCommand)(nil),           // 19: hermesh.identity.v1.AdminCommand
-	(*UpdateMachine)(nil),          // 20: hermesh.identity.v1.UpdateMachine
-	(*MaintainProvider)(nil),       // 21: hermesh.identity.v1.MaintainProvider
-	(*AddProject)(nil),             // 22: hermesh.identity.v1.AddProject
-	(*RemoveProject)(nil),          // 23: hermesh.identity.v1.RemoveProject
-	(*SetProjectGroup)(nil),        // 24: hermesh.identity.v1.SetProjectGroup
-	(*ProjectGroupMember)(nil),     // 25: hermesh.identity.v1.ProjectGroupMember
-	(*SetName)(nil),                // 26: hermesh.identity.v1.SetName
-	(*SetPaused)(nil),              // 27: hermesh.identity.v1.SetPaused
-	(*SetWorkspacePolicy)(nil),     // 28: hermesh.identity.v1.SetWorkspacePolicy
-	(*SetScreenPolicy)(nil),        // 29: hermesh.identity.v1.SetScreenPolicy
-	(*OpenScreen)(nil),             // 30: hermesh.identity.v1.OpenScreen
-	(*SetHer)(nil),                 // 31: hermesh.identity.v1.SetHer
-	(*SetHerAssistantMode)(nil),    // 32: hermesh.identity.v1.SetHerAssistantMode
-	(*SetHerCommandConnector)(nil), // 33: hermesh.identity.v1.SetHerCommandConnector
-	(*AgentDefaults)(nil),          // 34: hermesh.identity.v1.AgentDefaults
-	(*SetAgentEnabled)(nil),        // 35: hermesh.identity.v1.SetAgentEnabled
-	(*NetworkProxyConfig)(nil),     // 36: hermesh.identity.v1.NetworkProxyConfig
-	(*SetNetworkProxy)(nil),        // 37: hermesh.identity.v1.SetNetworkProxy
-	(*RevocationList)(nil),         // 38: hermesh.identity.v1.RevocationList
-	(*Credentials)(nil),            // 39: hermesh.identity.v1.Credentials
-	(*ContactCard)(nil),            // 40: hermesh.identity.v1.ContactCard
-	(*InboxRegistration)(nil),      // 41: hermesh.identity.v1.InboxRegistration
-	(*Contact)(nil),                // 42: hermesh.identity.v1.Contact
-	(*SyncRegistration)(nil),       // 43: hermesh.identity.v1.SyncRegistration
-	(*WrappedKey)(nil),             // 44: hermesh.identity.v1.WrappedKey
-	(*DeltaEnvelope)(nil),          // 45: hermesh.identity.v1.DeltaEnvelope
-	(*CreateFolder)(nil),           // 46: hermesh.identity.v1.CreateFolder
-	(*SetMaxRuntimeMode)(nil),      // 47: hermesh.identity.v1.SetMaxRuntimeMode
-	nil,                            // 48: hermesh.identity.v1.SetHerCommandConnector.EnvEntry
-	nil,                            // 49: hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
-	(*timestamppb.Timestamp)(nil),  // 50: google.protobuf.Timestamp
+	(ShareRole)(0),                 // 6: hermesh.identity.v1.ShareRole
+	(ProxyMode)(0),                 // 7: hermesh.identity.v1.ProxyMode
+	(AgentSpeed)(0),                // 8: hermesh.identity.v1.AgentSpeed
+	(*Signed)(nil),                 // 9: hermesh.identity.v1.Signed
+	(*RootKey)(nil),                // 10: hermesh.identity.v1.RootKey
+	(*RootCert)(nil),               // 11: hermesh.identity.v1.RootCert
+	(*RootChain)(nil),              // 12: hermesh.identity.v1.RootChain
+	(*OwnerDeviceCert)(nil),        // 13: hermesh.identity.v1.OwnerDeviceCert
+	(*PushRegistration)(nil),       // 14: hermesh.identity.v1.PushRegistration
+	(*PairingRequest)(nil),         // 15: hermesh.identity.v1.PairingRequest
+	(*MachineCert)(nil),            // 16: hermesh.identity.v1.MachineCert
+	(*Grant)(nil),                  // 17: hermesh.identity.v1.Grant
+	(*Share)(nil),                  // 18: hermesh.identity.v1.Share
+	(*ShareRequest)(nil),           // 19: hermesh.identity.v1.ShareRequest
+	(*EraseOrder)(nil),             // 20: hermesh.identity.v1.EraseOrder
+	(*EraseAck)(nil),               // 21: hermesh.identity.v1.EraseAck
+	(*AdminCommand)(nil),           // 22: hermesh.identity.v1.AdminCommand
+	(*UpdateMachine)(nil),          // 23: hermesh.identity.v1.UpdateMachine
+	(*MaintainProvider)(nil),       // 24: hermesh.identity.v1.MaintainProvider
+	(*AddProject)(nil),             // 25: hermesh.identity.v1.AddProject
+	(*RemoveProject)(nil),          // 26: hermesh.identity.v1.RemoveProject
+	(*SetProjectGroup)(nil),        // 27: hermesh.identity.v1.SetProjectGroup
+	(*ProjectGroupMember)(nil),     // 28: hermesh.identity.v1.ProjectGroupMember
+	(*SetName)(nil),                // 29: hermesh.identity.v1.SetName
+	(*SetPaused)(nil),              // 30: hermesh.identity.v1.SetPaused
+	(*SetWorkspacePolicy)(nil),     // 31: hermesh.identity.v1.SetWorkspacePolicy
+	(*SetScreenPolicy)(nil),        // 32: hermesh.identity.v1.SetScreenPolicy
+	(*OpenScreen)(nil),             // 33: hermesh.identity.v1.OpenScreen
+	(*SetHer)(nil),                 // 34: hermesh.identity.v1.SetHer
+	(*SetHerAssistantMode)(nil),    // 35: hermesh.identity.v1.SetHerAssistantMode
+	(*SetHerCommandConnector)(nil), // 36: hermesh.identity.v1.SetHerCommandConnector
+	(*AgentDefaults)(nil),          // 37: hermesh.identity.v1.AgentDefaults
+	(*SetAgentEnabled)(nil),        // 38: hermesh.identity.v1.SetAgentEnabled
+	(*NetworkProxyConfig)(nil),     // 39: hermesh.identity.v1.NetworkProxyConfig
+	(*SetNetworkProxy)(nil),        // 40: hermesh.identity.v1.SetNetworkProxy
+	(*RevocationList)(nil),         // 41: hermesh.identity.v1.RevocationList
+	(*Credentials)(nil),            // 42: hermesh.identity.v1.Credentials
+	(*ContactCard)(nil),            // 43: hermesh.identity.v1.ContactCard
+	(*InboxRegistration)(nil),      // 44: hermesh.identity.v1.InboxRegistration
+	(*Contact)(nil),                // 45: hermesh.identity.v1.Contact
+	(*SyncRegistration)(nil),       // 46: hermesh.identity.v1.SyncRegistration
+	(*WrappedKey)(nil),             // 47: hermesh.identity.v1.WrappedKey
+	(*DeltaEnvelope)(nil),          // 48: hermesh.identity.v1.DeltaEnvelope
+	(*CreateFolder)(nil),           // 49: hermesh.identity.v1.CreateFolder
+	(*SetMaxRuntimeMode)(nil),      // 50: hermesh.identity.v1.SetMaxRuntimeMode
+	nil,                            // 51: hermesh.identity.v1.SetHerCommandConnector.EnvEntry
+	nil,                            // 52: hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
+	nil,                            // 53: hermesh.identity.v1.RevocationList.MinShareVersionsEntry
+	(*timestamppb.Timestamp)(nil),  // 54: google.protobuf.Timestamp
 }
 var file_hermesh_identity_v1_identity_proto_depIdxs = []int32{
 	0,  // 0: hermesh.identity.v1.Signed.alg:type_name -> hermesh.identity.v1.SignatureAlgorithm
-	9,  // 1: hermesh.identity.v1.RootCert.root_keys:type_name -> hermesh.identity.v1.RootKey
-	50, // 2: hermesh.identity.v1.RootCert.issued_at:type_name -> google.protobuf.Timestamp
+	10, // 1: hermesh.identity.v1.RootCert.root_keys:type_name -> hermesh.identity.v1.RootKey
+	54, // 2: hermesh.identity.v1.RootCert.issued_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: hermesh.identity.v1.RootCert.custodial_policy:type_name -> hermesh.identity.v1.CustodialPolicy
-	8,  // 4: hermesh.identity.v1.RootChain.certs:type_name -> hermesh.identity.v1.Signed
-	50, // 5: hermesh.identity.v1.OwnerDeviceCert.issued_at:type_name -> google.protobuf.Timestamp
-	50, // 6: hermesh.identity.v1.PushRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	9,  // 4: hermesh.identity.v1.RootChain.certs:type_name -> hermesh.identity.v1.Signed
+	54, // 5: hermesh.identity.v1.OwnerDeviceCert.issued_at:type_name -> google.protobuf.Timestamp
+	54, // 6: hermesh.identity.v1.PushRegistration.issued_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: hermesh.identity.v1.PairingRequest.kind:type_name -> hermesh.identity.v1.PairingKind
-	50, // 8: hermesh.identity.v1.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
-	50, // 9: hermesh.identity.v1.MachineCert.issued_at:type_name -> google.protobuf.Timestamp
+	54, // 8: hermesh.identity.v1.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
+	54, // 9: hermesh.identity.v1.MachineCert.issued_at:type_name -> google.protobuf.Timestamp
 	4,  // 10: hermesh.identity.v1.Grant.task_visibility:type_name -> hermesh.identity.v1.TaskVisibility
-	50, // 11: hermesh.identity.v1.Grant.not_before:type_name -> google.protobuf.Timestamp
-	50, // 12: hermesh.identity.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
+	54, // 11: hermesh.identity.v1.Grant.not_before:type_name -> google.protobuf.Timestamp
+	54, // 12: hermesh.identity.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
 	5,  // 13: hermesh.identity.v1.Grant.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
-	50, // 14: hermesh.identity.v1.EraseOrder.issued_at:type_name -> google.protobuf.Timestamp
-	8,  // 15: hermesh.identity.v1.EraseAck.device_cert:type_name -> hermesh.identity.v1.Signed
-	50, // 16: hermesh.identity.v1.AdminCommand.expires_at:type_name -> google.protobuf.Timestamp
-	22, // 17: hermesh.identity.v1.AdminCommand.add_project:type_name -> hermesh.identity.v1.AddProject
-	23, // 18: hermesh.identity.v1.AdminCommand.remove_project:type_name -> hermesh.identity.v1.RemoveProject
-	27, // 19: hermesh.identity.v1.AdminCommand.set_paused:type_name -> hermesh.identity.v1.SetPaused
-	26, // 20: hermesh.identity.v1.AdminCommand.set_name:type_name -> hermesh.identity.v1.SetName
-	34, // 21: hermesh.identity.v1.AdminCommand.set_agent_defaults:type_name -> hermesh.identity.v1.AgentDefaults
-	31, // 22: hermesh.identity.v1.AdminCommand.set_her:type_name -> hermesh.identity.v1.SetHer
-	32, // 23: hermesh.identity.v1.AdminCommand.set_her_assistant_mode:type_name -> hermesh.identity.v1.SetHerAssistantMode
-	33, // 24: hermesh.identity.v1.AdminCommand.set_her_command_connector:type_name -> hermesh.identity.v1.SetHerCommandConnector
-	46, // 25: hermesh.identity.v1.AdminCommand.create_folder:type_name -> hermesh.identity.v1.CreateFolder
-	47, // 26: hermesh.identity.v1.AdminCommand.set_max_runtime_mode:type_name -> hermesh.identity.v1.SetMaxRuntimeMode
-	28, // 27: hermesh.identity.v1.AdminCommand.set_workspace_policy:type_name -> hermesh.identity.v1.SetWorkspacePolicy
-	21, // 28: hermesh.identity.v1.AdminCommand.maintain_provider:type_name -> hermesh.identity.v1.MaintainProvider
-	29, // 29: hermesh.identity.v1.AdminCommand.set_screen_policy:type_name -> hermesh.identity.v1.SetScreenPolicy
-	30, // 30: hermesh.identity.v1.AdminCommand.open_screen:type_name -> hermesh.identity.v1.OpenScreen
-	35, // 31: hermesh.identity.v1.AdminCommand.set_agent_enabled:type_name -> hermesh.identity.v1.SetAgentEnabled
-	37, // 32: hermesh.identity.v1.AdminCommand.set_network_proxy:type_name -> hermesh.identity.v1.SetNetworkProxy
-	20, // 33: hermesh.identity.v1.AdminCommand.update_machine:type_name -> hermesh.identity.v1.UpdateMachine
-	24, // 34: hermesh.identity.v1.AdminCommand.set_project_group:type_name -> hermesh.identity.v1.SetProjectGroup
-	3,  // 35: hermesh.identity.v1.AddProject.workspace:type_name -> hermesh.identity.v1.Workspace
-	25, // 36: hermesh.identity.v1.SetProjectGroup.members:type_name -> hermesh.identity.v1.ProjectGroupMember
-	48, // 37: hermesh.identity.v1.SetHerCommandConnector.env:type_name -> hermesh.identity.v1.SetHerCommandConnector.EnvEntry
-	7,  // 38: hermesh.identity.v1.AgentDefaults.speed:type_name -> hermesh.identity.v1.AgentSpeed
-	6,  // 39: hermesh.identity.v1.NetworkProxyConfig.mode:type_name -> hermesh.identity.v1.ProxyMode
-	36, // 40: hermesh.identity.v1.SetNetworkProxy.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
-	49, // 41: hermesh.identity.v1.RevocationList.min_grant_versions:type_name -> hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
-	11, // 42: hermesh.identity.v1.Credentials.root_chain:type_name -> hermesh.identity.v1.RootChain
-	8,  // 43: hermesh.identity.v1.Credentials.machine_cert:type_name -> hermesh.identity.v1.Signed
-	8,  // 44: hermesh.identity.v1.Credentials.grant:type_name -> hermesh.identity.v1.Signed
-	8,  // 45: hermesh.identity.v1.Credentials.device_cert:type_name -> hermesh.identity.v1.Signed
-	50, // 46: hermesh.identity.v1.ContactCard.issued_at:type_name -> google.protobuf.Timestamp
-	50, // 47: hermesh.identity.v1.InboxRegistration.issued_at:type_name -> google.protobuf.Timestamp
-	8,  // 48: hermesh.identity.v1.Contact.card:type_name -> hermesh.identity.v1.Signed
-	8,  // 49: hermesh.identity.v1.Contact.device_cert:type_name -> hermesh.identity.v1.Signed
-	8,  // 50: hermesh.identity.v1.Contact.machine_cert:type_name -> hermesh.identity.v1.Signed
-	8,  // 51: hermesh.identity.v1.Contact.registration:type_name -> hermesh.identity.v1.Signed
-	50, // 52: hermesh.identity.v1.SyncRegistration.issued_at:type_name -> google.protobuf.Timestamp
-	44, // 53: hermesh.identity.v1.DeltaEnvelope.keys:type_name -> hermesh.identity.v1.WrappedKey
-	50, // 54: hermesh.identity.v1.DeltaEnvelope.created_at:type_name -> google.protobuf.Timestamp
-	5,  // 55: hermesh.identity.v1.SetMaxRuntimeMode.mode:type_name -> hermesh.identity.v1.RuntimeMode
-	56, // [56:56] is the sub-list for method output_type
-	56, // [56:56] is the sub-list for method input_type
-	56, // [56:56] is the sub-list for extension type_name
-	56, // [56:56] is the sub-list for extension extendee
-	0,  // [0:56] is the sub-list for field type_name
+	6,  // 14: hermesh.identity.v1.Share.role:type_name -> hermesh.identity.v1.ShareRole
+	54, // 15: hermesh.identity.v1.Share.not_before:type_name -> google.protobuf.Timestamp
+	54, // 16: hermesh.identity.v1.Share.expires_at:type_name -> google.protobuf.Timestamp
+	12, // 17: hermesh.identity.v1.ShareRequest.requester_chain:type_name -> hermesh.identity.v1.RootChain
+	9,  // 18: hermesh.identity.v1.ShareRequest.requester_device_cert:type_name -> hermesh.identity.v1.Signed
+	54, // 19: hermesh.identity.v1.ShareRequest.created_at:type_name -> google.protobuf.Timestamp
+	54, // 20: hermesh.identity.v1.EraseOrder.issued_at:type_name -> google.protobuf.Timestamp
+	9,  // 21: hermesh.identity.v1.EraseAck.device_cert:type_name -> hermesh.identity.v1.Signed
+	54, // 22: hermesh.identity.v1.AdminCommand.expires_at:type_name -> google.protobuf.Timestamp
+	25, // 23: hermesh.identity.v1.AdminCommand.add_project:type_name -> hermesh.identity.v1.AddProject
+	26, // 24: hermesh.identity.v1.AdminCommand.remove_project:type_name -> hermesh.identity.v1.RemoveProject
+	30, // 25: hermesh.identity.v1.AdminCommand.set_paused:type_name -> hermesh.identity.v1.SetPaused
+	29, // 26: hermesh.identity.v1.AdminCommand.set_name:type_name -> hermesh.identity.v1.SetName
+	37, // 27: hermesh.identity.v1.AdminCommand.set_agent_defaults:type_name -> hermesh.identity.v1.AgentDefaults
+	34, // 28: hermesh.identity.v1.AdminCommand.set_her:type_name -> hermesh.identity.v1.SetHer
+	35, // 29: hermesh.identity.v1.AdminCommand.set_her_assistant_mode:type_name -> hermesh.identity.v1.SetHerAssistantMode
+	36, // 30: hermesh.identity.v1.AdminCommand.set_her_command_connector:type_name -> hermesh.identity.v1.SetHerCommandConnector
+	49, // 31: hermesh.identity.v1.AdminCommand.create_folder:type_name -> hermesh.identity.v1.CreateFolder
+	50, // 32: hermesh.identity.v1.AdminCommand.set_max_runtime_mode:type_name -> hermesh.identity.v1.SetMaxRuntimeMode
+	31, // 33: hermesh.identity.v1.AdminCommand.set_workspace_policy:type_name -> hermesh.identity.v1.SetWorkspacePolicy
+	24, // 34: hermesh.identity.v1.AdminCommand.maintain_provider:type_name -> hermesh.identity.v1.MaintainProvider
+	32, // 35: hermesh.identity.v1.AdminCommand.set_screen_policy:type_name -> hermesh.identity.v1.SetScreenPolicy
+	33, // 36: hermesh.identity.v1.AdminCommand.open_screen:type_name -> hermesh.identity.v1.OpenScreen
+	38, // 37: hermesh.identity.v1.AdminCommand.set_agent_enabled:type_name -> hermesh.identity.v1.SetAgentEnabled
+	40, // 38: hermesh.identity.v1.AdminCommand.set_network_proxy:type_name -> hermesh.identity.v1.SetNetworkProxy
+	23, // 39: hermesh.identity.v1.AdminCommand.update_machine:type_name -> hermesh.identity.v1.UpdateMachine
+	27, // 40: hermesh.identity.v1.AdminCommand.set_project_group:type_name -> hermesh.identity.v1.SetProjectGroup
+	3,  // 41: hermesh.identity.v1.AddProject.workspace:type_name -> hermesh.identity.v1.Workspace
+	28, // 42: hermesh.identity.v1.SetProjectGroup.members:type_name -> hermesh.identity.v1.ProjectGroupMember
+	51, // 43: hermesh.identity.v1.SetHerCommandConnector.env:type_name -> hermesh.identity.v1.SetHerCommandConnector.EnvEntry
+	8,  // 44: hermesh.identity.v1.AgentDefaults.speed:type_name -> hermesh.identity.v1.AgentSpeed
+	7,  // 45: hermesh.identity.v1.NetworkProxyConfig.mode:type_name -> hermesh.identity.v1.ProxyMode
+	39, // 46: hermesh.identity.v1.SetNetworkProxy.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
+	52, // 47: hermesh.identity.v1.RevocationList.min_grant_versions:type_name -> hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
+	53, // 48: hermesh.identity.v1.RevocationList.min_share_versions:type_name -> hermesh.identity.v1.RevocationList.MinShareVersionsEntry
+	12, // 49: hermesh.identity.v1.Credentials.root_chain:type_name -> hermesh.identity.v1.RootChain
+	9,  // 50: hermesh.identity.v1.Credentials.machine_cert:type_name -> hermesh.identity.v1.Signed
+	9,  // 51: hermesh.identity.v1.Credentials.grant:type_name -> hermesh.identity.v1.Signed
+	9,  // 52: hermesh.identity.v1.Credentials.device_cert:type_name -> hermesh.identity.v1.Signed
+	9,  // 53: hermesh.identity.v1.Credentials.share:type_name -> hermesh.identity.v1.Signed
+	54, // 54: hermesh.identity.v1.ContactCard.issued_at:type_name -> google.protobuf.Timestamp
+	54, // 55: hermesh.identity.v1.InboxRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	9,  // 56: hermesh.identity.v1.Contact.card:type_name -> hermesh.identity.v1.Signed
+	9,  // 57: hermesh.identity.v1.Contact.device_cert:type_name -> hermesh.identity.v1.Signed
+	9,  // 58: hermesh.identity.v1.Contact.machine_cert:type_name -> hermesh.identity.v1.Signed
+	9,  // 59: hermesh.identity.v1.Contact.registration:type_name -> hermesh.identity.v1.Signed
+	54, // 60: hermesh.identity.v1.SyncRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	47, // 61: hermesh.identity.v1.DeltaEnvelope.keys:type_name -> hermesh.identity.v1.WrappedKey
+	54, // 62: hermesh.identity.v1.DeltaEnvelope.created_at:type_name -> google.protobuf.Timestamp
+	5,  // 63: hermesh.identity.v1.SetMaxRuntimeMode.mode:type_name -> hermesh.identity.v1.RuntimeMode
+	64, // [64:64] is the sub-list for method output_type
+	64, // [64:64] is the sub-list for method input_type
+	64, // [64:64] is the sub-list for extension type_name
+	64, // [64:64] is the sub-list for extension extendee
+	0,  // [0:64] is the sub-list for field type_name
 }
 
 func init() { file_hermesh_identity_v1_identity_proto_init() }
@@ -4128,7 +4603,14 @@ func file_hermesh_identity_v1_identity_proto_init() {
 	if File_hermesh_identity_v1_identity_proto != nil {
 		return
 	}
-	file_hermesh_identity_v1_identity_proto_msgTypes[11].OneofWrappers = []any{
+	file_hermesh_identity_v1_identity_proto_msgTypes[9].OneofWrappers = []any{
+		(*Share_PersonOwnerId)(nil),
+		(*Share_TeamId)(nil),
+		(*Share_SessionId)(nil),
+		(*Share_ProjectId)(nil),
+		(*Share_WholeMachine)(nil),
+	}
+	file_hermesh_identity_v1_identity_proto_msgTypes[13].OneofWrappers = []any{
 		(*AdminCommand_AddProject)(nil),
 		(*AdminCommand_RemoveProject)(nil),
 		(*AdminCommand_SetPaused)(nil),
@@ -4148,7 +4630,7 @@ func file_hermesh_identity_v1_identity_proto_init() {
 		(*AdminCommand_UpdateMachine)(nil),
 		(*AdminCommand_SetProjectGroup)(nil),
 	}
-	file_hermesh_identity_v1_identity_proto_msgTypes[31].OneofWrappers = []any{
+	file_hermesh_identity_v1_identity_proto_msgTypes[33].OneofWrappers = []any{
 		(*Credentials_MachineCert)(nil),
 		(*Credentials_Grant)(nil),
 		(*Credentials_DeviceCert)(nil),
@@ -4158,8 +4640,8 @@ func file_hermesh_identity_v1_identity_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hermesh_identity_v1_identity_proto_rawDesc), len(file_hermesh_identity_v1_identity_proto_rawDesc)),
-			NumEnums:      8,
-			NumMessages:   42,
+			NumEnums:      9,
+			NumMessages:   45,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

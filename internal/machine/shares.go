@@ -1,0 +1,379 @@
+package machine
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
+	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
+	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
+	"github.com/hermeshai/hermesh/pkg/identity"
+	"github.com/hermeshai/hermesh/pkg/transport"
+)
+
+// Sessions the owner shared with other people (docs/collaboration.md). A
+// trusted device of such a person, a visitor, connects through the relay and
+// presents the share the owner signed with its own root chain and device
+// cert. It is let in only by what it presents and what this machine has
+// verified; the relay's word counts for nothing.
+//
+// Besides the share a visitor presents, the machine holds the shares the
+// relay sends it (acceptShares), each verified: they say which other
+// sessions the same person may see, and who else a session is shared with.
+
+// kShares: the verified shares and the root chains of the people they are
+// with (relayv1.MachineShares), so that a device a visitor removed stays
+// out across a restart.
+const kShares = "shares"
+
+// maxShareTunnels bounds the connections under one share at a time: a
+// person's few devices, never enough to wear the machine out.
+const maxShareTunnels = 8
+
+// visitorTrust is the Trust for the person ownerID, anchored on that id:
+// the longest chain of theirs this machine has verified. It is never the
+// owner's own trust.
+func (n *Machine) visitorTrust(ownerID string) *identity.Trust {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.visitorTrustLocked(ownerID)
+}
+
+func (n *Machine) visitorTrustLocked(ownerID string) *identity.Trust {
+	if ownerID == "" || ownerID == n.ownerID {
+		return nil
+	}
+	t := n.visitors[ownerID]
+	if t == nil {
+		t = identity.NewTrust(ownerID)
+		if n.visitors == nil {
+			n.visitors = map[string]*identity.Trust{}
+		}
+		n.visitors[ownerID] = t
+	}
+	return t
+}
+
+// shareProblemLocked reports why a verified share may not be used now.
+func (n *Machine) shareProblemLocked(sh *identityv1.Share) error {
+	if err := identity.ShareRevoked(n.revocations, sh); err != nil {
+		return err
+	}
+	if sh.GetMachineId() != n.MachineID() {
+		return errors.New("share is for another machine")
+	}
+	if sh.ExpiresAt != nil && time.Now().After(sh.ExpiresAt.AsTime().Add(identity.ClockSkew)) {
+		return errors.New("share expired")
+	}
+	if sh.GetVersion() < n.grantSeen[shareSeenKey(sh.GetShareId())] {
+		return errors.New("a newer version of this share exists")
+	}
+	return identity.ShareSupported(sh)
+}
+
+// shareSeenKey is where the highest version seen of a share is recorded,
+// beside those of grants.
+func shareSeenKey(shareID string) string { return "share:" + shareID }
+
+// checkShare records the share's version as seen and reports why it may not
+// be used now: revoked, superseded, a version older than one seen (a replay),
+// or of a kind this version does not let in.
+func (n *Machine) checkShare(sh *identityv1.Share) error {
+	key := shareSeenKey(sh.GetShareId())
+	n.mu.Lock()
+	maxSeen, ok := n.grantSeen[key]
+	n.mu.Unlock()
+	if !ok || sh.Version > maxSeen {
+		stored, err := n.st.SeeGrantVersion(key, sh.Version)
+		if err != nil {
+			return err
+		}
+		n.mu.Lock()
+		if cur, ok := n.grantSeen[key]; !ok || stored > cur {
+			n.grantSeen[key] = stored
+		}
+		n.mu.Unlock()
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.shareProblemLocked(sh)
+}
+
+// acceptVisitor decides whether a visitor whose credentials verified may
+// connect now.
+func (n *Machine) acceptVisitor(sh *identityv1.Share) error {
+	if err := n.checkShare(sh); err != nil {
+		return err
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	open := 0
+	for t := range n.tunnels {
+		if t.principal.Kind == PrincipalVisitor && t.principal.Share.GetShareId() == sh.GetShareId() {
+			open++
+		}
+	}
+	if open >= maxShareTunnels {
+		return errors.New("too many connections under this share")
+	}
+	return nil
+}
+
+// visitorSessions is the sessions the person of share presented may see now:
+// that share's, and those of the other shares with the same person that the
+// relay sent and this machine verified. Read on each request, so a share
+// revoked or added since the visitor connected counts at once.
+func (n *Machine) visitorSessions(presented *identityv1.Share) []string {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	var out []string
+	add := func(sh *identityv1.Share) {
+		if sh.GetPersonOwnerId() != presented.GetPersonOwnerId() || n.shareProblemLocked(sh) != nil {
+			return
+		}
+		if id := sh.GetSessionId(); id != "" && !slices.Contains(out, id) {
+			out = append(out, id)
+		}
+	}
+	add(presented)
+	for _, sh := range n.shares {
+		add(sh)
+	}
+	return out
+}
+
+// acceptShares takes the shares the relay holds for this machine, all of
+// them, and the root chains of the people they are with. A share counts only
+// if the owner's root key signed it for this machine; a chain only if it
+// extends the one held for a person a share is with.
+func (n *Machine) acceptShares(in *relayv1.MachineShares) {
+	trust := n.currentTrust()
+	if trust == nil {
+		return
+	}
+	var kept []*identityv1.Signed
+	shares := map[string]*identityv1.Share{}
+	for _, ss := range in.GetShares() {
+		sh, err := trust.VerifyShare(ss, time.Now())
+		if err != nil || sh.MachineId != n.MachineID() || identity.ShareSupported(sh) != nil {
+			continue
+		}
+		if cur := shares[sh.ShareId]; cur != nil && cur.Version >= sh.Version {
+			continue
+		}
+		if n.checkShare(sh) != nil {
+			continue
+		}
+		shares[sh.ShareId] = sh
+		kept = append(kept, ss)
+	}
+	people := map[string]bool{}
+	for _, sh := range shares {
+		people[sh.GetPersonOwnerId()] = true
+	}
+	var changed []string
+	for _, c := range in.GetVisitorChains() {
+		id := identity.ChainOwner(c)
+		if !people[id] {
+			continue
+		}
+		vt := n.visitorTrust(id)
+		if vt == nil {
+			continue
+		}
+		if grew, err := vt.AcceptRootChain(c); err != nil {
+			n.log.Warn("ignored a visitor's root chain", "owner", id, "err", err)
+		} else if grew {
+			changed = append(changed, id)
+		}
+	}
+	n.mu.Lock()
+	n.shares, n.sharesSigned = shares, kept
+	// A visitor whose trusted devices changed connects again, to be checked
+	// against the chain as it is now; one whose share is gone is cut off.
+	var close []*tunnel
+	for t := range n.tunnels {
+		if t.principal.Kind != PrincipalVisitor {
+			continue
+		}
+		if slices.Contains(changed, t.principal.Share.GetPersonOwnerId()) || n.shareProblemLocked(t.principal.Share) != nil {
+			close = append(close, t)
+		}
+	}
+	n.mu.Unlock()
+	n.saveShares()
+	for _, t := range close {
+		t.conn.Close()
+	}
+	for _, id := range changed {
+		n.audit.Log(AuditRecord{Kind: "visitor_chain", Subject: id, Detail: fmt.Sprintf("a visitor's trusted devices changed (root cert v%d)", n.visitorTrust(id).RootVersion())})
+	}
+	n.changes().kick()
+}
+
+// saveShares stores the shares held and every visitor's chain, those of
+// people no share names now too: a device its person removed must not come
+// back with a later share.
+func (n *Machine) saveShares() {
+	n.mu.Lock()
+	out := &relayv1.MachineShares{Shares: n.sharesSigned}
+	for _, vt := range n.visitors {
+		if c := vt.RootChain(); c != nil {
+			out.VisitorChains = append(out.VisitorChains, c)
+		}
+	}
+	n.mu.Unlock()
+	n.st.SetProto(kShares, out)
+}
+
+func (n *Machine) loadShares() {
+	in := &relayv1.MachineShares{}
+	if ok, _ := n.st.GetProto(kShares, in); !ok {
+		return
+	}
+	for _, c := range in.VisitorChains {
+		if vt := n.visitorTrustLocked(identity.ChainOwner(c)); vt != nil {
+			vt.AcceptRootChain(c)
+		}
+	}
+	shares := map[string]*identityv1.Share{}
+	for _, ss := range in.Shares {
+		if sh, err := n.trust.VerifyShare(ss, time.Now()); err == nil && identity.ShareSupported(sh) == nil {
+			shares[sh.ShareId] = sh
+			n.sharesSigned = append(n.sharesSigned, ss)
+			// The highest version seen of it, which a replay of an older one must not undercut.
+			if v, err := n.st.SeeGrantVersion(shareSeenKey(sh.ShareId), sh.Version); err == nil {
+				n.grantSeen[shareSeenKey(sh.ShareId)] = v
+			}
+		}
+	}
+	n.shares = shares
+	if b, _ := n.st.Get(kShareSeen); len(b) > 0 {
+		json.Unmarshal(b, &n.shareSeen)
+	}
+}
+
+// visitorStatus is what a visitor learns of the machine: what it is called,
+// what kind of computer it is and which Hermesh it runs. Nothing of its
+// agents, sessions, health or network.
+func (n *Machine) visitorStatus() *machinev1.MachineStatus {
+	kind, _ := hostDevice()
+	return &machinev1.MachineStatus{Name: n.Name(), ProtocolVersion: transport.ProtocolVersion, Version: Version, DeviceKind: kind}
+}
+
+// visitorProjects names the projects of the sessions shared with a visitor:
+// their ids alone, as each session's own record already gives it. No path,
+// description, repository or count.
+func (n *Machine) visitorProjects(ctx context.Context, p *Principal) *machinev1.ListProjectsResponse {
+	out := &machinev1.ListProjectsResponse{}
+	seen := map[string]bool{}
+	for _, id := range p.visitorSessions() {
+		s, err := n.GetSessionFor(ctx, p, id)
+		if err != nil || seen[s.ProjectId] {
+			continue
+		}
+		seen[s.ProjectId] = true
+		out.Projects = append(out.Projects, &machinev1.Project{ProjectId: s.ProjectId})
+	}
+	slices.SortFunc(out.Projects, func(a, b *machinev1.Project) int { return cmp.Compare(a.ProjectId, b.ProjectId) })
+	return out
+}
+
+// workSeqFor is the change count of the work figures, which a visitor has no part in.
+func (n *Machine) workSeqFor(p *Principal) int64 {
+	if p.Kind == PrincipalVisitor {
+		return 0
+	}
+	return n.st.WorkSeq()
+}
+
+// kShareSeen: when each person last had each shared session open, as JSON
+// {"<share id>": unix seconds}.
+const kShareSeen = "share_seen"
+
+// visitorLeft records that the visitor of p stopped watching a session now.
+func (n *Machine) visitorLeft(p *Principal, sessionID string) {
+	n.mu.Lock()
+	var ids []string
+	for _, sh := range n.shares {
+		if sh.GetPersonOwnerId() == p.Share.GetPersonOwnerId() && sh.GetSessionId() == sessionID {
+			ids = append(ids, sh.ShareId)
+		}
+	}
+	if p.Share.GetSessionId() == sessionID && !slices.Contains(ids, p.Share.GetShareId()) {
+		ids = append(ids, p.Share.GetShareId())
+	}
+	if n.shareSeen == nil {
+		n.shareSeen = map[string]int64{}
+	}
+	for _, id := range ids {
+		n.shareSeen[id] = time.Now().Unix()
+	}
+	// Shares that are gone are forgotten with it.
+	for id := range n.shareSeen {
+		if n.shares[id] == nil && !slices.Contains(ids, id) {
+			delete(n.shareSeen, id)
+		}
+	}
+	b, _ := json.Marshal(n.shareSeen)
+	n.mu.Unlock()
+	n.st.Set(kShareSeen, b)
+	n.changes().kick()
+}
+
+// presenceFor is who p's shared sessions are shared with and who has each
+// open now (docs/collaboration.md §3.4): for the owner's devices every
+// shared session, for a visitor those shared with them, for an agent none.
+// A person is online while one of their devices holds an event stream of
+// the session; the owner likewise.
+func (n *Machine) presenceFor(p *Principal) *machinev1.SessionPresenceList {
+	out := &machinev1.SessionPresenceList{}
+	if n.sessions == nil || p.Kind == PrincipalClient {
+		return out
+	}
+	mine := p.visitorSessions()
+	n.mu.Lock()
+	by := map[string]*machinev1.SessionPresence{}
+	for _, sh := range n.shares {
+		id := sh.GetSessionId()
+		if n.shareProblemLocked(sh) != nil || (p.Kind == PrincipalVisitor && !slices.Contains(mine, id)) {
+			continue
+		}
+		sp := by[id]
+		if sp == nil {
+			sp = &machinev1.SessionPresence{SessionId: id}
+			by[id] = sp
+			out.Sessions = append(out.Sessions, sp)
+		}
+		v := &machinev1.SessionViewer{OwnerId: sh.GetPersonOwnerId(), Label: sh.GetGranteeLabel()}
+		if p.Kind == PrincipalOwner {
+			v.ShareId = sh.ShareId
+			if at := n.shareSeen[sh.ShareId]; at != 0 {
+				v.LastSeen = timestamppb.New(time.Unix(at, 0))
+			}
+		}
+		sp.Viewers = append(sp.Viewers, v)
+	}
+	n.mu.Unlock()
+	for _, sp := range out.Sessions {
+		owner, people := n.sessions.Viewers(sp.SessionId)
+		sp.OwnerOnline = owner
+		for _, v := range sp.Viewers {
+			if v.Online = slices.Contains(people, v.OwnerId); v.Online {
+				v.LastSeen = nil
+			}
+		}
+		slices.SortFunc(sp.Viewers, func(a, b *machinev1.SessionViewer) int {
+			return cmp.Or(cmp.Compare(a.OwnerId, b.OwnerId), cmp.Compare(a.ShareId, b.ShareId))
+		})
+	}
+	slices.SortFunc(out.Sessions, func(a, b *machinev1.SessionPresence) int { return cmp.Compare(a.SessionId, b.SessionId) })
+	return out
+}

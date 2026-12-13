@@ -158,5 +158,12 @@
   "Update network proxy for %s (%s)": "%[1]s のネットワークプロキシを更新（%[2]s）",
   "Proxy: %s": "プロキシ：%s",
   "Update Hermesh on %s": "%s の Hermesh をアップデート",
-  "Downloads and installs the latest signed Hermesh release on this environment.": "この環境に署名済みの最新 Hermesh リリースをダウンロードしてインストールします。"
+  "Downloads and installs the latest signed Hermesh release on this environment.": "この環境に署名済みの最新 Hermesh リリースをダウンロードしてインストールします。",
+  "Person: %s": "相手：%s",
+  "Session: %s": "セッション：%s",
+  "Role: observer (read only)": "役割：オブザーバー（閲覧のみ）",
+  "Share a session with “%s”": "セッションを「%s」と共有",
+  "They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time.": "相手はこのセッションのすべて（会話、コマンドの出力、コードの変更）をリアルタイムで閲覧できます。メッセージの送信や変更はできません。共有はいつでも停止できます。",
+  "Approve only if you know this person.": "相手を知っている場合にのみ承認してください。",
+  "a kind of share this signer doesn't know": "この署名アプリが認識できない種類の共有"
 }

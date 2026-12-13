@@ -120,6 +120,7 @@ public enum SigningPreview {
     public static let grant = "hermesh.identity.v1.Grant"
     public static let adminCommand = "hermesh.identity.v1.AdminCommand"
     public static let eraseOrder = "hermesh.identity.v1.EraseOrder"
+    public static let share = "hermesh.identity.v1.Share"
 
     public static func signingInput(type: String, body: Data) -> Data {
         var d = Data("hermesh-sig-v1\0".utf8)
@@ -262,6 +263,12 @@ public enum SigningPreview {
             return c
         case adminCommand:
             return try describeAdmin(try strict(r, Hermesh_Identity_V1_AdminCommand.self), hints)
+        case share:
+            let s = try strict(r, Hermesh_Identity_V1_Share.self)
+            // Only what this version can tell in full: one session, with one person, to observe.
+            guard case .personOwnerID(let person)? = s.grantee, !person.isEmpty, case .sessionID(let session)? = s.resource, !session.isEmpty,
+                  s.role == .observer, s.viaTeamID.isEmpty else { throw Refusal.unsupported(r.type) }
+            return describeShare(s, person: person, session: session, hints)
         case eraseOrder:
             let e = try strict(r, Hermesh_Identity_V1_EraseOrder.self)
             return Card(type: r.type, title: String(localized: "Erase everything in your Hermesh", bundle: .hermeshKit), who: "", lines: [],
@@ -330,6 +337,22 @@ public enum SigningPreview {
 
     /// A machine cert is the machine's key: its name is a setting, shown
     /// here from hermeshd's list when the machine is already known.
+    /// A session shared with another person (docs/collaboration.md §4.3).
+    /// The person's name is the one signed.
+    private static func describeShare(_ s: Hermesh_Identity_V1_Share, person: String, session: String, _ hints: Hints) -> Card {
+        let name = s.granteeLabel.isEmpty ? person : s.granteeLabel
+        var lines = [String(localized: "Role: observer (read only)", bundle: .hermeshKit)]
+        if s.hasExpiresAt {
+            lines.append(String(localized: "Expires: \(s.expiresAt.date.formatted(date: .abbreviated, time: .shortened))", bundle: .hermeshKit))
+        }
+        return Card(type: share, title: String(localized: "Share a session with “\(name)”", bundle: .hermeshKit), who: "", lines: lines,
+                    rows: [CardRow(kind: .machine, value: hints.machineNames[s.machineID] ?? s.machineID)],
+                    why: String(localized: "Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time.", bundle: .hermeshKit),
+                    warning: String(localized: "Approve only if you know this person.", bundle: .hermeshKit),
+                    ids: [String(localized: "Person: \(person)", bundle: .hermeshKit), String(localized: "Session: \(session)", bundle: .hermeshKit),
+                          String(localized: "Machine ID: \(s.machineID)", bundle: .hermeshKit)])
+    }
+
     private static func describeMachine(_ m: Hermesh_Identity_V1_MachineCert, _ hints: Hints, reissue: Bool) -> Card {
         let type = machineCert
         let id = String(localized: "Machine ID: \(m.machineID)", bundle: .hermeshKit)

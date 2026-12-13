@@ -222,3 +222,9 @@
 "Update network proxy for %@ (%@)" = "更新 %1$@ 的网络代理（%2$@）";
 "Update Hermesh on %@" = "升级 %@ 上的 Hermesh";
 "Downloads and installs the latest signed Hermesh release on this environment." = "下载并在该环境上安装最新签名的 Hermesh 版本。";
+"Share a session with “%@”" = "把一个会话共享给“%@”";
+"Role: observer (read only)" = "角色：观察者（只读）";
+"Person: %@" = "对方：%@";
+"Session: %@" = "会话：%@";
+"Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time." = "批准后，对方能实时看到这个会话的全部内容：对话、命令输出和代码改动。对方不能发消息，也不能改动任何东西。你可以随时停止共享。";
+"Approve only if you know this person." = "只有认识对方才批准。";

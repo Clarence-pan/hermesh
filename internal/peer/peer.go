@@ -77,6 +77,26 @@ type Dialer struct {
 	// dial fails (for example, so Owner can recover a blackholed relay carrier
 	// even if individual short-timeout RPC callers already returned).
 	OnTunnelError func(machineID string, err error)
+	// Shared, when set, says how to reach a machine of another owner who
+	// shares a session with this one (docs/collaboration.md); nil for a
+	// machine that is not.
+	Shared func(machineID string) *SharedMachine
+}
+
+// SharedMachine is how a machine of another owner is reached: through the
+// relay only, verified against that owner's root chain instead of this
+// one's, with the share among the credentials.
+type SharedMachine struct {
+	SharerOwnerID string
+	Trust         *identity.Trust
+	Credentials   func() *identityv1.Credentials
+}
+
+func (d *Dialer) shared(machineID string) *SharedMachine {
+	if d.Shared == nil {
+		return nil
+	}
+	return d.Shared(machineID)
 }
 
 const defaultTunnelTimeout = 20 * time.Second
@@ -1054,13 +1074,17 @@ func (c *Client) openRelayTunnel(ctx context.Context, machineID string) (*Machin
 		return nil, nil, err
 	}
 	started := time.Now()
-	raw, err := conn.OpenTunnel(machineID)
+	open, creds, trust := func() (net.Conn, error) { return conn.OpenTunnel(machineID) }, c.d.Credentials, c.d.Trust
+	if sm := c.d.shared(machineID); sm != nil {
+		open, creds, trust = func() (net.Conn, error) { return conn.OpenSharedTunnel(sm.SharerOwnerID, machineID) }, sm.Credentials, sm.Trust
+	}
+	raw, err := open()
 	if err != nil {
 		return nil, nil, err
 	}
 	hctx, cancel := context.WithTimeout(ctx, c.tunnelTimeout())
 	defer cancel()
-	tc, sub, err := transport.ClientHandshake(hctx, raw, c.d.Key.CryptoSigner(), c.d.Credentials, c.d.Trust, machineID)
+	tc, sub, err := transport.ClientHandshake(hctx, raw, c.d.Key.CryptoSigner(), creds, trust, machineID)
 	if err != nil {
 		raw.Close()
 		err = fmt.Errorf("connect to %s: %w", machineID, conn.Explain(err))
@@ -1105,6 +1129,14 @@ func (c *Client) dialMachine(ctx context.Context, machineID string) (*Machine, e
 	c.mu.Lock()
 	gen := c.gen
 	c.mu.Unlock()
+	if c.d.shared(machineID) != nil {
+		// Another owner's machine lets a visitor in through the relay only.
+		rn, conn, err := c.openRelayTunnel(ctx, machineID)
+		if err != nil {
+			return nil, err
+		}
+		return c.storeMachine(machineID, gen, conn, rn)
+	}
 	n := c.machineInProcess(ctx, machineID)
 	if n == nil {
 		n = c.machineHere(ctx, machineID)
@@ -1155,7 +1187,7 @@ func (c *Client) storeMachine(machineID string, gen int, conn *transport.RelayCo
 		existing.h2.Close()
 	}
 	c.machines[machineID] = n
-	shouldPunch := !n.direct && c.d.Role == relayv1.Role_ROLE_OWNER && c.canAutoPunchLocked(machineID)
+	shouldPunch := !n.direct && c.d.Role == relayv1.Role_ROLE_OWNER && c.d.shared(machineID) == nil && c.canAutoPunchLocked(machineID)
 	if shouldPunch {
 		if c.lastPunch == nil {
 			c.lastPunch = map[string]time.Time{}
