@@ -23,7 +23,7 @@ import {
 import { LocalService, type Client, type GetStatusResponse, type Machine, type PairingDetails } from "@hermesh/proto/local";
 import { HerLatestKind } from "@hermesh/proto/machine";
 import { ActorKind, SessionService, SessionStatus, type Session } from "@hermesh/proto/session";
-import { app, BrowserWindow, nativeTheme, Notification, type NativeImage } from "electron";
+import { app, BrowserWindow, nativeTheme, Notification } from "electron";
 import fs from "node:fs";
 import path from "node:path";
 import { isAppearance, isDarkPalette, isLightPalette, resolvePalette, themeSourceOf, type Palette } from "../shared/appearance";
@@ -31,6 +31,7 @@ import type { Command, Preferences } from "../shared/bridge";
 import { i18n, languages, type Language } from "../shared/i18n";
 import { command } from "./ipc";
 import { noticeIcon } from "./noticeIcon";
+import { createNotifier, guardNotice, type Posted } from "./notifyPost";
 import { socketPath } from "./paths";
 import { platform } from "./platform";
 import { viewingNoticeTarget, syncWindowsAppearance } from "./windows";
@@ -144,51 +145,27 @@ export const lidSleepListeners = new Set<(on: boolean) => void>();
 
 const mac = platform.token === "mac";
 
-export type Posted = { id: string; title: string; subtitle: string; body: string; click(): void };
-export const posted: Posted[] = [];
-const shown = new Map<string, Notification>();
-
-function post(
-  id: string,
-  title: string,
-  subtitle: string,
-  body: string,
-  open: Command,
-  opts: { silent?: boolean; icon?: NativeImage } = {},
-) {
-  withdraw(id);
-  const renderedBody = !mac && subtitle ? `${subtitle}\n${body}` : body;
-  const n = new Notification({
-    id,
-    title,
-    subtitle: mac && subtitle ? subtitle : undefined,
-    body: renderedBody,
-    icon: opts.icon,
-    silent: opts.silent ?? false,
-  });
-  const p: Posted = { id, title, subtitle, body, click: () => command(open) };
-  n.on("click", p.click);
-  shown.set(id, n);
-  posted.push(p);
-  if (posted.length > 50) withdraw(posted[0].id);
-  n.show();
-}
-
-function withdraw(id: string) {
-  shown.get(id)?.close();
-  shown.delete(id);
-  const i = posted.findIndex((x) => x.id === id);
-  if (i >= 0) posted.splice(i, 1);
-}
+export type { Posted };
+const notifier = createNotifier<Command>({
+  mac,
+  createNotification: (opts) => new Notification(opts),
+  onOpen: (open) => command(open),
+});
+export const posted: Posted[] = notifier.posted;
+const { post, withdraw } = notifier;
 
 let seen = new Map<string, NoticeSnapshot>();
 let since: Date | undefined;
 
 function noticeSessions(sessionApi: RpcClient<typeof SessionService>) {
+  const previous = seen;
+  const previousSince = since;
+  const look = new Date();
+  seen = noticeSnapshots(world.sessions);
+  since ??= look;
   const unnamed = i18n.t(world.status?.machineOnly ? "main:anAgent" : "main:disconnectedGrant");
   const grant = (s: Session) => (s.createdBy === "owner" ? i18n.t("common:sidebar.you") : world.clients.find((c) => c.clientId === s.createdBy)?.label ?? unnamed);
-  const look = new Date();
-  for (const n of filterNotices(noticeDiff(seen, world.sessions, grant, since), preferences())) {
+  for (const n of filterNotices(noticeDiff(previous, world.sessions, grant, previousSince), preferences())) {
     const target = `session:${n.sessionId}`;
     if (viewingNoticeTarget(target)) continue;
     const icon =
@@ -242,43 +219,41 @@ function noticeSessions(sessionApi: RpcClient<typeof SessionService>) {
   for (const p of posted.filter((x) => x.id.startsWith("session-question-"))) {
     if (!waitingIds.has(p.id)) withdraw(p.id);
   }
-
-  seen = noticeSnapshots(world.sessions);
-  since ??= look;
 }
 
 let herSeen: Map<string, HerSnapshot> | undefined;
 
 function noticeHer() {
-  if (herSeen) {
-    for (const n of herNotices(herSeen, world.machines)) {
-      const isRequest = n.kind === HerLatestKind.QUESTION || n.kind === HerLatestKind.APPROVAL;
-      const enabled = isRequest ? preferences().notifyHerRequest : preferences().notifyHerReply;
-      if (!enabled || viewingNoticeTarget(`her:${n.machineId}:${n.botId}`)) continue;
-      const icon = !n.botName || n.botName === "Her"
-        ? noticeIcon({ kind: "her", mood: isRequest ? "paw" : "happy" })
-        : undefined;
-      post(`her-${n.machineId}-${n.botId}`, n.title, n.subtitle, n.body, `her:${n.machineId}`, { icon });
-    }
-    for (const m of world.machines) {
-      if (m.her?.enabled && m.her.unread === 0) for (const p of posted.filter((x) => x.id.startsWith(`her-${m.machineId}-`))) withdraw(p.id);
-    }
-  }
+  const previous = herSeen;
   herSeen = herSnapshots(world.machines);
+  if (!previous) return;
+  for (const n of herNotices(previous, world.machines)) {
+    const isRequest = n.kind === HerLatestKind.QUESTION || n.kind === HerLatestKind.APPROVAL;
+    const enabled = isRequest ? preferences().notifyHerRequest : preferences().notifyHerReply;
+    if (!enabled || viewingNoticeTarget(`her:${n.machineId}:${n.botId}`)) continue;
+    const icon = !n.botName || n.botName === "Her"
+      ? noticeIcon({ kind: "her", mood: isRequest ? "paw" : "happy" })
+      : undefined;
+    post(`her-${n.machineId}-${n.botId}`, n.title, n.subtitle, n.body, `her:${n.machineId}`, { icon });
+  }
+  for (const m of world.machines) {
+    if (m.her?.enabled && m.her.unread === 0) for (const p of posted.filter((x) => x.id.startsWith(`her-${m.machineId}-`))) withdraw(p.id);
+  }
 }
 
 const pairingId = (code: string) => `pairing-${code}`;
 let notifiedPairings = new Set<string>();
 
 function noticePairings() {
+  const previous = notifiedPairings;
   const now = new Set(world.pairings.map((p) => p.code));
+  notifiedPairings = now;
   for (const p of world.pairings) {
-    if (notifiedPairings.has(p.code) || viewingNoticeTarget(`pairing:${p.code}`)) continue;
+    if (previous.has(p.code) || viewingNoticeTarget(`pairing:${p.code}`)) continue;
     const n = pairingNotice(p);
     post(pairingId(p.code), n.title, n.subtitle, n.body, `pairing:${p.code}`, { icon: noticeIcon({ kind: "shield" }) });
   }
-  for (const code of notifiedPairings) if (!now.has(code)) withdraw(pairingId(code));
-  notifiedPairings = now;
+  for (const code of previous) if (!now.has(code)) withdraw(pairingId(code));
 }
 
 let machineUpdatesSeen = new Map<string, MachineUpdateWatchState>();
@@ -379,12 +354,12 @@ export function watch() {
           world.machines = w.machines;
           world.sessions = withKnownState(w.sessions, world.machines);
           world.pairings = world.status?.initialized ? w.pairings : [];
-          if (w.sessions !== before.sessions || w.machines !== before.machines) noticeSessions(sessionApi);
+          if (w.sessions !== before.sessions || w.machines !== before.machines) guardNotice(() => noticeSessions(sessionApi));
           if (w.machines !== before.machines) {
-            noticeHer();
-            noticeMachineUpdates();
+            guardNotice(noticeHer);
+            guardNotice(noticeMachineUpdates);
           }
-          if (w.pairings !== before.pairings) noticePairings();
+          if (w.pairings !== before.pairings) guardNotice(noticePairings);
           if (w !== before) changed();
         }
       } catch (e) {
