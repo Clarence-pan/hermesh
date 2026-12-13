@@ -1073,40 +1073,14 @@ extension EnvironmentValues {
     @Entry var screenWidth: CGFloat = 0
 }
 
-/// Beside the expanded menu, in the menu button's place on a root page: the page takes the menu's room, and the menu
-/// shrinks to its rail (whose own button expands it again).
-struct WidenPageButton: View {
-    @Environment(AppModel.self) private var model
-    /// In a page's own bar: a circle of the system's glass, as its other buttons.
-    var glass = false
-
-    var body: some View {
-        Button {
-            model.menuRail = true
-        } label: {
-            if glass {
-                Image(uiImage: sidebarMenuUIImage).frame(width: 44, height: 44)
-                    .glassEffect(.regular.interactive(), in: .circle)
-                    .contentShape(.circle)
-            } else {
-                Image(uiImage: sidebarMenuUIImage)
-            }
-        }
-        .accessibilityLabel("Collapse the menu")
-        .accessibilityIdentifier("menu-hide")
-    }
-}
-
-/// In a root page's bar: the menu button (at the top of the vertical bar on iPhone Duo closed, or top leading
-/// elsewhere); beside the expanded menu, the button that widens the page over it; none beside the menu's rail.
+/// In a root page's bar when the menu is not beside the page (at the top of the vertical bar on iPhone Duo closed,
+/// or top leading elsewhere). Beside the page, the menu and its rail carry their own collapse and expand buttons.
 struct MenuToolbarItem: ToolbarContent {
     @Environment(AppModel.self) private var model
 
     var body: some ToolbarContent {
         if !model.menuBeside {
             ToolbarItem(placement: .topBarLeading) { MenuButton() }
-        } else if model.menuInView {
-            ToolbarItem(placement: .topBarLeading) { WidenPageButton() }
         }
     }
 }

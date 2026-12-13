@@ -268,6 +268,11 @@ final class SidebarUITests: XCTestCase {
             XCTAssertFalse(tabBar.isHittable, "no thumb UITabBar when unfolded beside the page")
             XCTAssertTrue(drawer.buttons["her-place"].exists && drawer.buttons["overview-place"].exists,
                           "Her and Overview return to the left sidebar list when unfolded")
+            let search = drawer.buttons["search"], hide = drawer.buttons["menu-hide"]
+            XCTAssertTrue(search.exists && hide.exists, "Search and Collapse sit in the unfolded sidebar's own top bar")
+            XCTAssertGreaterThan(hide.frame.minX, search.frame.maxX, "Collapse sits to the right of Search in the sidebar header")
+            XCTAssertEqual(hide.frame.midY, search.frame.midY, accuracy: 4, "Collapse aligned horizontally with Search")
+            XCTAssertFalse(app.navigationBars.firstMatch.buttons["menu-hide"].exists, "no Collapse button in Duo's right-edge page navigation bar")
             let account = drawer.buttons["account"]
             let plusNew = drawer.buttons["new-session-place"]
             XCTAssertTrue(account.exists && plusNew.exists, "avatar and Liquid Glass + New sit at the unfolded sidebar's foot")

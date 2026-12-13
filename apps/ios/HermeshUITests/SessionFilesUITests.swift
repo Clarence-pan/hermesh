@@ -205,7 +205,7 @@ extension HermeshUITests {
             tap("side-panel-close")
             XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "the last tab closed puts the panel away")
             XCTAssertTrue(drawer.waitForExistence(timeout: 5), "the menu expands back once the panel goes")
-            XCTAssertTrue(widen.waitForExistence(timeout: 5), "the page's button beside the expanded menu")
+            XCTAssertTrue(widen.waitForExistence(timeout: 5), "the menu's collapse button in the expanded sidebar")
 
             // The session's side panel: its button beside ⋯; opened empty, 项目文件 with sizes.
             tap("session-side-panel", timeout: 10)

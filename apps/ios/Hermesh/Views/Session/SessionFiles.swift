@@ -727,9 +727,6 @@ struct SessionFilePage: View {
                         .truncationMode(.head)
                     }
                 }
-                // Beside the expanded menu (a wide screen), the page takes the menu's room, as a session's does; an
-                // iPhone's page is the screen's already.
-                if model.menuInView { ToolbarItem(placement: .topBarLeading) { WidenPageButton() } }
                 if sourceable {
                     ToolbarItem(placement: .primaryAction) {
                         Button { source.toggle() } label: { Image(systemName: source ? "eye" : "chevron.left.forwardslash.chevron.right") }
@@ -1321,7 +1318,6 @@ struct SessionFolderPage: View {
         }
         .navigationTitle(dir.isEmpty ? String(localized: "Project Files") : fileBaseName(dir))
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { if model.menuInView { ToolbarItem(placement: .topBarLeading) { WidenPageButton() } } }
         .fullScreenCover(item: $lightbox) { SessionImageLightbox(presentation: $0) }
         .onChange(of: model.wide != nil, initial: true) { _, isWide in
             if isWide { absorbIntoSidePanel() }

@@ -986,10 +986,12 @@ struct ViewMenu: View {
     @Environment(AppModel.self) private var model
     /// In the system's bar: its symbol alone, the bar drawing the glass as for its other buttons.
     var inBar = false
+    /// In the sidebar's section heading: a flat, muted icon without Liquid Glass, matching the sidebar's row icons.
+    var plain = false
     var metadata: Binding<Bool>? = nil
 
     var body: some View {
-        // The bar draws its buttons' glass and colour: the plain style only for the menu's own glass.
+        // The bar draws its buttons' glass and colour: the plain style only for the menu's own glass or flat glyph.
         Group {
             if inBar { menu } else { menu.buttonStyle(.plain) }
         }
@@ -1040,6 +1042,12 @@ struct ViewMenu: View {
         } label: {
             if inBar {
                 Image(systemName: "arrow.up.arrow.down")
+            } else if plain {
+                Image(systemName: "arrow.up.arrow.down")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(.rect)
             } else {
                 // The menu's own glass, as its Search beside it, a size smaller: in the text's colour, not the tint.
                 Image(systemName: "arrow.up.arrow.down").font(.subheadline.weight(.semibold)).foregroundStyle(.primary)

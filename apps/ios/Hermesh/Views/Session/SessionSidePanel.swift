@@ -643,7 +643,6 @@ struct SessionAttachmentPage: View {
                     }
                     .lineLimit(1)
                 }
-                if model.menuInView { ToolbarItem(placement: .topBarLeading) { WidenPageButton() } }
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
                         Button("Share…", systemImage: "square.and.arrow.up") {

@@ -631,15 +631,13 @@ private struct HerProgressButton: View {
     private var dot: Color? { marks.waiting > 0 ? .orange : marks.running > 0 ? .accentColor : nil }
 }
 
-/// The menu button, as root pages have it in their bar, on a page that draws its own top (Her's, a session's); beside
-/// the expanded menu, the button that widens the page over it; none beside the menu's rail.
+/// The menu button, as root pages have it in their bar, on a page that draws its own top (Her's, a session's) while
+/// the menu is not beside the page.
 struct GlassMenuButton: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        if model.menuBeside {
-            if model.menuInView { WidenPageButton(glass: true).buttonStyle(.plain) }
-        } else {
+        if !model.menuBeside {
             Button {
                 model.drawerOpen = true
             } label: {

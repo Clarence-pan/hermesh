@@ -49,11 +49,13 @@ final class WideUITests: XCTestCase {
         sleep(1)
         XCTAssertEqual(app.buttons.matching(identifier: "session-info").count, 1, "in the first's place, not over it")
 
-        // The page's own button widens it over the menu, which shrinks to its rail: Her, the overview, search, and
-        // the agents at work.
-        XCTAssertFalse(drawer.buttons["menu-hide"].exists, "not a button of the menu's")
-        XCTAssertLessThan(abs(element("menu-hide").frame.midY - app.buttons["session-info"].frame.midY), 4, "in the page's bar")
-        XCTAssertGreaterThan(element("menu-hide").frame.minX, drawer.frame.maxX, "at the page's leading edge")
+        // The menu's own collapse button sits to the right of search in its top bar and shrinks it to its rail:
+        // Her, the overview, search, and the agents at work.
+        let search = drawer.buttons["search"], hide = drawer.buttons["menu-hide"]
+        XCTAssertTrue(hide.exists, "collapse button belongs to the menu's own top bar")
+        XCTAssertLessThan(abs(hide.frame.midY - search.frame.midY), 4, "on the same row as search")
+        XCTAssertGreaterThan(hide.frame.minX, search.frame.maxX, "to the right of search")
+        XCTAssertLessThanOrEqual(hide.frame.maxX, drawer.frame.maxX, "inside the menu, not on the page")
         tap("menu-hide")
         XCTAssertTrue(rail.waitForExistence(timeout: 5), "the rail")
         XCTAssertTrue(drawer.waitForNonExistence(timeout: 5), "in the menu's place")
@@ -406,6 +408,12 @@ final class WideUITests: XCTestCase {
         scrim.tap()
         XCTAssertTrue(drawer.waitForNonExistence(timeout: 5), "tapping scrim puts peek away")
         XCTAssertTrue(panel.exists && rail.exists, "side panel and rail remain intact after peek")
+
+        tap("rail-expand")
+        XCTAssertTrue(drawer.waitForExistence(timeout: 5), "rail-expand opens floating peek again")
+        tap("menu-hide")
+        XCTAssertTrue(drawer.waitForNonExistence(timeout: 5), "menu-hide inside peek puts floating peek away without setting manual rail")
+        XCTAssertTrue(panel.exists && rail.exists, "side panel and rail remain intact after menu-hide closes peek")
 
         // 3. Navigating to Overview (no trailing panel) re-expands sidebar; returning to Mega session yields back to rail.
         tap("rail-overview")
