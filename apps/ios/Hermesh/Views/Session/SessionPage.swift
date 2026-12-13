@@ -1262,9 +1262,10 @@ struct SessionPage: View {
                                retrying: retryingTurn,
                                chooseProviderLabel: f.kind == .quota ? "Try another Agent" : "Try another model",
                                chooseProvider: recoveryProviders.isEmpty ? nil : {
-                                   focused = false
-                                   pickingContinuation = true
-                                   pickingModel = true
+                                   presentSheetAfterKeyboard {
+                                       pickingContinuation = true
+                                       pickingModel = true
+                                   }
                                },
                                switchFail: swFail,
                                stayOnBranch: (swFail != nil && swFail?.busy == false && canRecoverHere)
@@ -2059,10 +2060,25 @@ struct SessionPage: View {
         }
     }
 
+    /// Dismisses the composer keyboard outside SwiftUI's view update before presenting a sheet,
+    /// avoiding iOS keyboard/sheet presentation deadlocks when triggered from inside `safeAreaBar`.
+    private func presentSheetAfterKeyboard(_ present: @escaping () -> Void) {
+        let keyboardActive = focused || (UIResponder.herFirst is UIKeyInput)
+        focused = false
+        hideKeyboard()
+        guard keyboardActive else {
+            present()
+            return
+        }
+        Task { @MainActor in
+            await Task.yield()
+            present()
+        }
+    }
+
     private var plusButton: some View {
         Button {
-            focused = false
-            attaching = true
+            presentSheetAfterKeyboard { attaching = true }
         } label: {
             Image(systemName: "plus").font(.body.weight(.medium)).frame(width: 36, height: 36)
                 .background(Palette.fill2, in: .circle)
@@ -2108,8 +2124,7 @@ struct SessionPage: View {
             let reasoning = reasoningOf(providers, selection)
             let effortText = reasoning.map { r in levelTitle(r.value, r.choices.first { $0.id == r.value }?.label ?? r.value) }
             Button {
-                focused = false
-                pickingModel = true
+                presentSheetAfterKeyboard { pickingModel = true }
             } label: {
                 HStack(spacing: 6) {
                     if let inst = providerInstance(providers, selection.instanceID) {
@@ -2171,8 +2186,7 @@ struct SessionPage: View {
                 if let branches {
                     let name = place.chosen(branches, switchLocked: inPlaceSwitchLocked)
                     Button {
-                        focused = false
-                        pickingBranch = true
+                        presentSheetAfterKeyboard { pickingBranch = true }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "point.topleft.down.to.point.bottomright.curvepath")
@@ -4068,16 +4082,16 @@ private struct ThinkingSlider: View {
             }
             .font(.subheadline)
             GeometryReader { g in
-                let column = (g.size.width - pad * 2) / CGFloat(levels.count)
+                let column = max(1, (g.size.width - pad * 2) / CGFloat(max(1, levels.count)))
                 let x = dragged ?? CGFloat(chosen) * column
-                let shown = min(max(Int((x / column).rounded()), 0), last)
-                let along = { (px: CGFloat) in min(max(px - pad - column / 2, 0), column * CGFloat(last)) }
+                let shown = min(max(Int((x / column).rounded()), 0), max(0, last))
+                let along = { (px: CGFloat) in min(max(px - pad - column / 2, 0), column * CGFloat(max(0, last))) }
                 ZStack(alignment: .leading) {
                     Capsule().fill(Palette.fill2)
                     Capsule().fill(.clear)
                         .glassEffect(.regular.tint(.white.opacity(scheme == .dark ? 0.16 : 0.85)), in: Capsule())
                         .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
-                        .frame(width: column, height: g.size.height - pad * 2)
+                        .frame(width: column, height: max(1, g.size.height - pad * 2))
                         .scaleEffect(x: dragged == nil ? 1 : 1.14, y: dragged == nil ? 1 : 1.22)
                         .offset(x: pad + x)
                     HStack(spacing: 0) {

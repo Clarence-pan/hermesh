@@ -14,6 +14,7 @@ import {
   QueueOperation,
   RewindMode,
   RunStatus,
+  RuntimeRequestKind,
   SessionProjectionSchema,
   SessionSchema,
   SessionStatus,
@@ -1733,13 +1734,14 @@ export function SessionPage() {
     }
   };
 
+  const isPlanReview = pendingReq?.kind === RuntimeRequestKind.PLAN_REVIEW;
   const requestCard = activeSessionId && session && pendingReq && (
     <SessionRequest
       key={pendingReq.requestId}
       s={session}
       req={pendingReq}
       onResponded={() => setSpoken((n) => n + 1)}
-      onStop={running ? handleStop : undefined}
+      onStop={running && !isPlanReview ? handleStop : undefined}
     />
   );
   const queueCard = activeSessionId && queuedRuns.length > 0 && (
@@ -2772,9 +2774,8 @@ export function SessionPage() {
                   control={archived ? undefined : (onHeight) => (
                     <ComposerZone onHeight={onHeight}>
                       {queueCard}
-                      {requestCard ? (
-                        requestCard
-                      ) : (
+                      {requestCard}
+                      {(!requestCard || isPlanReview) && (
                         <>
                           {slashRow}
                           {session && !isHerSession && !running && !busySend && dispatching === 0 && (

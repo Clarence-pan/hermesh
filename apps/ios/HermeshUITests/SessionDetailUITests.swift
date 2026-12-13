@@ -1704,14 +1704,14 @@ final class PlanReviewFlowUITests: XCTestCase {
         let feedbackField = app.textFields["plan-feedback-text"]
         XCTAssertTrue(feedbackField.waitForExistence(timeout: 5), "inline plan feedback input")
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "keyboard opens on plan feedback input")
-        XCTAssertFalse(app.textFields["thread-composer"].exists, "bottom composer hides while typing plan feedback")
+        XCTAssertFalse(app.descendants(matching: .any)["thread-composer"].firstMatch.exists, "bottom composer hides while typing plan feedback")
         feedbackField.typeText("Keep last generated title offline")
         let sendFeedback = app.buttons["thread-send-plan-feedback"]
         XCTAssertTrue(sendFeedback.wait(for: \.isEnabled, toEqual: true, timeout: 5), "non-empty feedback enables Send Feedback")
 
         app.buttons["thread-cancel-plan-feedback"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "Cancel dismisses keyboard")
-        XCTAssertTrue(app.textFields["thread-composer"].waitForExistence(timeout: 5), "bottom composer returns after Cancel")
+        XCTAssertTrue(app.descendants(matching: .any)["thread-composer"].firstMatch.waitForExistence(timeout: 5), "bottom composer returns after Cancel")
 
         // Tapping Approve & Start settles into the quiet inline receipt.
         XCTAssertTrue(approveBtn.waitForExistence(timeout: 5) && approveBtn.isHittable)
@@ -1720,6 +1720,26 @@ final class PlanReviewFlowUITests: XCTestCase {
         XCTAssertTrue(settled.waitForExistence(timeout: 10), "settled inline plan receipt")
         XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "pending plan review card gone")
         XCTAssertTrue(app.staticTexts["Plan approved"].exists, "approved receipt copy")
+    }
+
+    func testPlanReviewModelSwitchDoesNotFreeze() {
+        let panel = app.descendants(matching: .any)["thread-plan-review"].firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 10), "inline plan review panel")
+
+        let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 5), "composer exists below plan review")
+        composer.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "keyboard opens on composer")
+
+        let modelBtn = app.buttons["thread-model"]
+        XCTAssertTrue(modelBtn.waitForExistence(timeout: 5) && modelBtn.isHittable, "model switcher chip visible")
+        modelBtn.tap()
+
+        let doneBtn = app.buttons["model-done"]
+        XCTAssertTrue(doneBtn.waitForExistence(timeout: 10), "model sheet opens without hanging")
+        doneBtn.tap()
+        XCTAssertTrue(doneBtn.waitForNonExistence(timeout: 5), "model sheet dismisses cleanly")
+        XCTAssertTrue(panel.exists, "plan review card remains visible after model switch")
     }
 }
 
