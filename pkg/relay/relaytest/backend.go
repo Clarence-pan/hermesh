@@ -22,7 +22,7 @@ type Backend struct {
 	owners   map[string]*owner
 	pairings map[string]*relay.Pairing
 	shares   map[string]*share // by sharer + "/" + share id
-	requests map[string]*relay.ShareRequest
+	offers   map[string]*relay.ShareOffer
 }
 
 type owner struct {
@@ -48,7 +48,7 @@ var (
 )
 
 func New() *Backend {
-	return &Backend{owners: map[string]*owner{}, pairings: map[string]*relay.Pairing{}, shares: map[string]*share{}, requests: map[string]*relay.ShareRequest{}}
+	return &Backend{owners: map[string]*owner{}, pairings: map[string]*relay.Pairing{}, shares: map[string]*share{}, offers: map[string]*relay.ShareOffer{}}
 }
 
 func (b *Backend) RelayID() (string, error) { return "r_test", nil }
@@ -287,52 +287,65 @@ func (b *Backend) SharesWith(granteeID string) ([]relay.StoredShare, error) {
 	return b.sharesWhere(func(sh *identityv1.Share) bool { return sh.GetPersonOwnerId() == granteeID }), nil
 }
 
-func (b *Backend) PutShareRequest(r *relay.ShareRequest) error {
+func (b *Backend) PutShareOffer(o *relay.ShareOffer) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	cp := *r
-	b.requests[r.SharerID+"/"+r.OfferID] = &cp
+	if k := o.SharerID + "/" + o.OfferID; b.offers[k] == nil {
+		cp := *o
+		b.offers[k] = &cp
+	}
 	return nil
 }
 
-func (b *Backend) ShareRequests(sharerID string, now time.Time) ([]*relay.ShareRequest, error) {
+func (b *Backend) AskShareOffer(sharerID, offerID, requesterID string, request *identityv1.Signed, now time.Time) (bool, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	var out []*relay.ShareRequest
-	for _, r := range b.requests {
-		if r.SharerID == sharerID && now.Before(r.ExpiresAt) {
-			cp := *r
+	o := b.offers[sharerID+"/"+offerID]
+	if o == nil || !now.Before(o.ExpiresAt) || (o.RequesterID != "" && o.RequesterID != requesterID) {
+		return false, nil
+	}
+	o.RequesterID, o.Request = requesterID, request
+	return true, nil
+}
+
+func (b *Backend) ShareOffers(sharerID string, now time.Time) ([]*relay.ShareOffer, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []*relay.ShareOffer
+	for _, o := range b.offers {
+		if o.SharerID == sharerID && now.Before(o.ExpiresAt) {
+			cp := *o
 			out = append(out, &cp)
 		}
 	}
-	slices.SortFunc(out, func(x, y *relay.ShareRequest) int { return x.ExpiresAt.Compare(y.ExpiresAt) })
+	slices.SortFunc(out, func(x, y *relay.ShareOffer) int { return x.ExpiresAt.Compare(y.ExpiresAt) })
 	return out, nil
 }
 
-func (b *Backend) DeleteShareRequest(sharerID, offerID string) error {
+func (b *Backend) DeleteShareOffer(sharerID, offerID string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	delete(b.requests, sharerID+"/"+offerID)
+	delete(b.offers, sharerID+"/"+offerID)
 	return nil
 }
 
-func (b *Backend) DeleteShareRequestsOf(ownerID string) error {
+func (b *Backend) DeleteShareOffersOf(ownerID string) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for k, r := range b.requests {
-		if r.SharerID == ownerID || r.RequesterID == ownerID {
-			delete(b.requests, k)
+	for k, o := range b.offers {
+		if o.SharerID == ownerID || o.RequesterID == ownerID {
+			delete(b.offers, k)
 		}
 	}
 	return nil
 }
 
-func (b *Backend) PurgeShareRequests(now time.Time) error {
+func (b *Backend) PurgeShareOffers(now time.Time) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	for k, r := range b.requests {
-		if !now.Before(r.ExpiresAt) {
-			delete(b.requests, k)
+	for k, o := range b.offers {
+		if !now.Before(o.ExpiresAt) {
+			delete(b.offers, k)
 		}
 	}
 	return nil

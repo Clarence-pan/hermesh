@@ -861,6 +861,10 @@ func (l *localService) RevokeShare(ctx context.Context, req *localv1.RevokeShare
 	return &localv1.RevokeShareResponse{}, l.o().RevokeShare(ctx, req.ShareId)
 }
 
+func (l *localService) PreviewShareInvite(ctx context.Context, req *localv1.PreviewShareInviteRequest) (*localv1.PreviewShareInviteResponse, error) {
+	return l.o().PreviewShareInvite(ctx, req.Link)
+}
+
 func (l *localService) AcceptShareInvite(ctx context.Context, req *localv1.AcceptShareInviteRequest) (*localv1.AcceptShareInviteResponse, error) {
 	return l.o().AcceptShareInvite(ctx, req.Link)
 }

@@ -420,6 +420,12 @@ service OwnerControlService {
   // Sharing a session with another person (docs/collaboration.md). All of
   // it is unimplemented where GetInfoResponse.sharing is false.
   //
+  // OfferShare: the sharer registers an invite link's offer id as they make
+  // it. Only a registered offer, unexpired and asked with by nobody else,
+  // takes a RequestShare, so nobody can ask anything of an owner who made
+  // no link for them. LookupShareOffer tells whoever holds a link who made
+  // it, as this relay knows them (the link itself names nobody).
+  //
   // RequestShare: the person an invite link was given to asks its sharer
   // for the share. PublishShare: the sharer answers with the share they
   // signed; the relay verifies it, tells the machine and the other person.
@@ -427,6 +433,8 @@ service OwnerControlService {
   // caller shares and is asked for; ListSharedWithMe what others share with
   // the caller. A share ends by Revoke (the sharer) or DropShare (the other
   // person leaving it), which is the same to the machine.
+  rpc OfferShare(OfferShareRequest) returns (OfferShareResponse);
+  rpc LookupShareOffer(LookupShareOfferRequest) returns (LookupShareOfferResponse);
   rpc RequestShare(RequestShareRequest) returns (RequestShareResponse);
   rpc PublishShare(PublishShareRequest) returns (PublishShareResponse);
   rpc DeclineShareRequest(DeclineShareRequestRequest) returns (DeclineShareRequestResponse);
@@ -614,6 +622,25 @@ message Person {
   string provider = 5;
 }
 
+message OfferShareRequest {
+  // Made by the sharer's device, with the key that stays on it.
+  string offer_id = 1;
+}
+message OfferShareResponse {
+  // When the offer, and so the link, stops being good.
+  google.protobuf.Timestamp expires_at = 1;
+}
+
+message LookupShareOfferRequest {
+  string sharer_owner_id = 1;
+  string offer_id = 2;
+}
+message LookupShareOfferResponse {
+  // The sharer's name and picture only.
+  Person sharer = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
 message RequestShareRequest {
   // Signed ShareRequest, by the caller's device key.
   hermesh.identity.v1.Signed request = 1;
@@ -623,7 +650,7 @@ message RequestShareResponse {}
 message PublishShareRequest {
   // Signed Share, by a root key of the caller.
   hermesh.identity.v1.Signed share = 1;
-  // The request it answers, which is then forgotten ("" for none).
+  // The offer whose request it answers, which is then forgotten.
   string offer_id = 2;
 }
 message PublishShareResponse {}

@@ -44,7 +44,8 @@ func newShareLab(t *testing.T) *shareLab {
 	t.Helper()
 	l := &shareLab{t: t, st: relaytest.New(), names: map[string]string{}}
 	rs, err := relay.New(relay.Config{Backend: l.st, Hosted: true,
-		AccountName: func(id string) string { l.mu.Lock(); defer l.mu.Unlock(); return l.names[id] },
+		AccountName:   func(id string) string { l.mu.Lock(); defer l.mu.Unlock(); return l.names[id] },
+		AccountAvatar: func(id string) string { return "https://avatars.test/" + id },
 		SetAccountName: func(id, name string) (string, error) {
 			l.mu.Lock()
 			defer l.mu.Unlock()
@@ -277,14 +278,31 @@ func TestShareSessionBetweenOwners(t *testing.T) {
 	if _, err := a.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
 		t.Fatalf("opening one's own link: %v", err)
 	}
+	// The link names nobody: who made it is what the center says.
+	if strings.Contains(inv.Link, "name=") {
+		t.Fatalf("the link names its maker: %s", inv.Link)
+	}
+	pre, err := b.local.PreviewShareInvite(bg, &localv1.PreviewShareInviteRequest{Link: inv.Link})
+	if err != nil || pre.Sharer.GetName() != "An" || pre.Sharer.GetAvatarUrl() != "https://avatars.test/"+an.ownerID || pre.Sharer.GetOwnerId() != an.ownerID || pre.ExpiresAt == nil {
+		t.Fatalf("previewing: %v %v", pre, err)
+	}
 	acc, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link})
-	if err != nil || acc.SharerName != "An" {
+	if err != nil || acc.Sharer.GetName() != "An" {
 		t.Fatalf("accepting: %v %v", acc, err)
 	}
 	l.eventually("Bo sees that it waits for An", func() bool {
 		p := b.state().Pending
-		return len(p) == 1 && p[0].Sharer.Name == "An" && p[0].Sharer.OwnerId == an.ownerID
+		return len(p) == 1 && p[0].Sharer.Name == "An" && p[0].Sharer.OwnerId == an.ownerID && p[0].Sharer.AvatarUrl == "https://avatars.test/"+an.ownerID
 	})
+	// The link is Bo's now: someone else it reaches can do nothing with it.
+	cy := l.newOwner("Cy").newDevice()
+	l.eventually("Cy ready", func() bool { return cy.state().Available })
+	if _, err := cy.local.PreviewShareInvite(bg, &localv1.PreviewShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("someone else previewing a link Bo used: %v", err)
+	}
+	if _, err := cy.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("someone else accepting a link Bo used: %v", err)
+	}
 	l.eventually("An sees Bo's request, for that session", func() bool {
 		r := a.state().Requests
 		return len(r) == 1 && r[0].Here && r[0].Requester.Name == "Bo" && r[0].Requester.OwnerId == bo.ownerID && r[0].SessionId == shared && r[0].MachineId == m.MachineID()
@@ -410,14 +428,13 @@ func TestShareSessionBetweenOwners(t *testing.T) {
 	if _, err := b.sessions.GetSession(bg, &sessionv1.GetSessionRequest{SessionId: shared}); err == nil {
 		t.Fatal("Bo reads the session after the share ended")
 	}
-	// The link is spent: opening it again asks nothing of An's device that it would approve.
-	if _, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); err != nil {
-		t.Fatal(err)
+	// The link is spent: opening it again asks nothing of An.
+	if _, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("opening a spent link: %v", err)
 	}
-	l.eventually("the request for a spent link is not shown as made here", func() bool {
-		r := a.state().Requests
-		return len(r) == 1 && !r[0].Here
-	})
+	if r := a.state().Requests; len(r) != 0 {
+		t.Fatalf("requests after a spent link: %v", r)
+	}
 }
 
 // While the sharer's machine is off, the other person reads what its
@@ -494,7 +511,14 @@ func TestShareRequestWithoutTheLinkIsDeclined(t *testing.T) {
 	if _, err := a.local.ApproveShareRequest(bg, &localv1.ApproveShareRequestRequest{OfferId: link.OfferID}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("approving it: %v", err)
 	}
-	// The real link still works.
+	// The link is spent: An makes another.
+	if _, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeNotFound {
+		t.Fatalf("the spent link: %v", err)
+	}
+	inv, err = a.local.CreateShareInvite(bg, &localv1.CreateShareInviteRequest{MachineId: m.MachineID(), SessionId: shared})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if _, err := b.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); err != nil {
 		t.Fatal(err)
 	}
@@ -560,11 +584,11 @@ func TestSharedWithMeIsVerified(t *testing.T) {
 }
 
 func TestShareLink(t *testing.T) {
-	l := ShareLink{RelayURL: "https://relay.example", OwnerID: "o_abc", OfferID: "of_1", Name: "An Li", Key: bytes.Repeat([]byte{1}, 32)}
+	l := ShareLink{RelayURL: "https://relay.example", OwnerID: "o_abc", OfferID: "of_1", Key: bytes.Repeat([]byte{1}, 32)}
 	for _, console := range []string{"", "https://hermesh.example"} {
 		l.Console = console
 		got, err := ParseShareLink(l.String())
-		if err != nil || got.RelayURL != l.RelayURL || got.OwnerID != l.OwnerID || got.OfferID != l.OfferID || got.Name != l.Name || !bytes.Equal(got.Key, l.Key) {
+		if err != nil || got.RelayURL != l.RelayURL || got.OwnerID != l.OwnerID || got.OfferID != l.OfferID || !bytes.Equal(got.Key, l.Key) {
 			t.Fatalf("%q -> %+v %v", l.String(), got, err)
 		}
 	}

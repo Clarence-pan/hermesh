@@ -781,6 +781,50 @@ public nonisolated struct Hermesh_Local_V1_RevokeShareResponse: Sendable {
   public init() {}
 }
 
+public nonisolated struct Hermesh_Local_V1_PreviewShareInviteRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var link: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Local_V1_PreviewShareInviteResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Who made the link, as the center knows them: name and picture.
+  public var sharer: Hermesh_Local_V1_SharePerson {
+    get {_sharer ?? Hermesh_Local_V1_SharePerson()}
+    set {_sharer = newValue}
+  }
+  /// Returns true if `sharer` has been explicitly set.
+  public var hasSharer: Bool {self._sharer != nil}
+  /// Clears the value of `sharer`. Subsequent reads from it will return its default value.
+  public mutating func clearSharer() {self._sharer = nil}
+
+  public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_expiresAt = newValue}
+  }
+  /// Returns true if `expiresAt` has been explicitly set.
+  public var hasExpiresAt: Bool {self._expiresAt != nil}
+  /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
+  public mutating func clearExpiresAt() {self._expiresAt = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _sharer: Hermesh_Local_V1_SharePerson? = nil
+  fileprivate var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
 public nonisolated struct Hermesh_Local_V1_AcceptShareInviteRequest: Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
@@ -798,12 +842,27 @@ public nonisolated struct Hermesh_Local_V1_AcceptShareInviteResponse: Sendable {
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
-  /// Who made the link, as the link names them.
+  /// Never set: a link names nobody any more (sharer is who made it). Kept,
+  /// as this package's fields are not deleted.
+  ///
+  /// NOTE: This field was marked as deprecated in the .proto file.
   public var sharerName: String = String()
+
+  /// Who made the link, as the center knows them.
+  public var sharer: Hermesh_Local_V1_SharePerson {
+    get {_sharer ?? Hermesh_Local_V1_SharePerson()}
+    set {_sharer = newValue}
+  }
+  /// Returns true if `sharer` has been explicitly set.
+  public var hasSharer: Bool {self._sharer != nil}
+  /// Clears the value of `sharer`. Subsequent reads from it will return its default value.
+  public mutating func clearSharer() {self._sharer = nil}
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
+
+  fileprivate var _sharer: Hermesh_Local_V1_SharePerson? = nil
 }
 
 public nonisolated struct Hermesh_Local_V1_DropShareRequest: Sendable {
@@ -5548,6 +5607,75 @@ nonisolated extension Hermesh_Local_V1_RevokeShareResponse: SwiftProtobuf.Messag
   }
 }
 
+nonisolated extension Hermesh_Local_V1_PreviewShareInviteRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PreviewShareInviteRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}link\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.link) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.link.isEmpty {
+      try visitor.visitSingularStringField(value: self.link, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Local_V1_PreviewShareInviteRequest, rhs: Hermesh_Local_V1_PreviewShareInviteRequest) -> Bool {
+    if lhs.link != rhs.link {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Local_V1_PreviewShareInviteResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PreviewShareInviteResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}sharer\0\u{3}expires_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._sharer) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._expiresAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._sharer {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._expiresAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Local_V1_PreviewShareInviteResponse, rhs: Hermesh_Local_V1_PreviewShareInviteResponse) -> Bool {
+    if lhs._sharer != rhs._sharer {return false}
+    if lhs._expiresAt != rhs._expiresAt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
 nonisolated extension Hermesh_Local_V1_AcceptShareInviteRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AcceptShareInviteRequest"
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}link\0")
@@ -5580,7 +5708,7 @@ nonisolated extension Hermesh_Local_V1_AcceptShareInviteRequest: SwiftProtobuf.M
 
 nonisolated extension Hermesh_Local_V1_AcceptShareInviteResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".AcceptShareInviteResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sharer_name\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}sharer_name\0\u{1}sharer\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5589,20 +5717,29 @@ nonisolated extension Hermesh_Local_V1_AcceptShareInviteResponse: SwiftProtobuf.
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.sharerName) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._sharer) }()
       default: break
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
     if !self.sharerName.isEmpty {
       try visitor.visitSingularStringField(value: self.sharerName, fieldNumber: 1)
     }
+    try { if let v = self._sharer {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hermesh_Local_V1_AcceptShareInviteResponse, rhs: Hermesh_Local_V1_AcceptShareInviteResponse) -> Bool {
     if lhs.sharerName != rhs.sharerName {return false}
+    if lhs._sharer != rhs._sharer {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

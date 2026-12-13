@@ -155,6 +155,12 @@ const (
 	// OwnerControlServicePullDeltasProcedure is the fully-qualified name of the OwnerControlService's
 	// PullDeltas RPC.
 	OwnerControlServicePullDeltasProcedure = "/hermesh.relay.v1.OwnerControlService/PullDeltas"
+	// OwnerControlServiceOfferShareProcedure is the fully-qualified name of the OwnerControlService's
+	// OfferShare RPC.
+	OwnerControlServiceOfferShareProcedure = "/hermesh.relay.v1.OwnerControlService/OfferShare"
+	// OwnerControlServiceLookupShareOfferProcedure is the fully-qualified name of the
+	// OwnerControlService's LookupShareOffer RPC.
+	OwnerControlServiceLookupShareOfferProcedure = "/hermesh.relay.v1.OwnerControlService/LookupShareOffer"
 	// OwnerControlServiceRequestShareProcedure is the fully-qualified name of the OwnerControlService's
 	// RequestShare RPC.
 	OwnerControlServiceRequestShareProcedure = "/hermesh.relay.v1.OwnerControlService/RequestShare"
@@ -836,6 +842,12 @@ type OwnerControlServiceClient interface {
 	// Sharing a session with another person (docs/collaboration.md). All of
 	// it is unimplemented where GetInfoResponse.sharing is false.
 	//
+	// OfferShare: the sharer registers an invite link's offer id as they make
+	// it. Only a registered offer, unexpired and asked with by nobody else,
+	// takes a RequestShare, so nobody can ask anything of an owner who made
+	// no link for them. LookupShareOffer tells whoever holds a link who made
+	// it, as this relay knows them (the link itself names nobody).
+	//
 	// RequestShare: the person an invite link was given to asks its sharer
 	// for the share. PublishShare: the sharer answers with the share they
 	// signed; the relay verifies it, tells the machine and the other person.
@@ -843,6 +855,8 @@ type OwnerControlServiceClient interface {
 	// caller shares and is asked for; ListSharedWithMe what others share with
 	// the caller. A share ends by Revoke (the sharer) or DropShare (the other
 	// person leaving it), which is the same to the machine.
+	OfferShare(context.Context, *v1.OfferShareRequest) (*v1.OfferShareResponse, error)
+	LookupShareOffer(context.Context, *v1.LookupShareOfferRequest) (*v1.LookupShareOfferResponse, error)
 	RequestShare(context.Context, *v1.RequestShareRequest) (*v1.RequestShareResponse, error)
 	PublishShare(context.Context, *v1.PublishShareRequest) (*v1.PublishShareResponse, error)
 	DeclineShareRequest(context.Context, *v1.DeclineShareRequestRequest) (*v1.DeclineShareRequestResponse, error)
@@ -1008,6 +1022,18 @@ func NewOwnerControlServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(ownerControlServiceMethods.ByName("PullDeltas")),
 			connect.WithClientOptions(opts...),
 		),
+		offerShare: connect.NewClient[v1.OfferShareRequest, v1.OfferShareResponse](
+			httpClient,
+			baseURL+OwnerControlServiceOfferShareProcedure,
+			connect.WithSchema(ownerControlServiceMethods.ByName("OfferShare")),
+			connect.WithClientOptions(opts...),
+		),
+		lookupShareOffer: connect.NewClient[v1.LookupShareOfferRequest, v1.LookupShareOfferResponse](
+			httpClient,
+			baseURL+OwnerControlServiceLookupShareOfferProcedure,
+			connect.WithSchema(ownerControlServiceMethods.ByName("LookupShareOffer")),
+			connect.WithClientOptions(opts...),
+		),
 		requestShare: connect.NewClient[v1.RequestShareRequest, v1.RequestShareResponse](
 			httpClient,
 			baseURL+OwnerControlServiceRequestShareProcedure,
@@ -1079,6 +1105,8 @@ type ownerControlServiceClient struct {
 	getScreenServers    *connect.Client[v1.GetScreenServersRequest, v1.GetScreenServersResponse]
 	registerSync        *connect.Client[v1.RegisterSyncRequest, v1.RegisterSyncResponse]
 	pullDeltas          *connect.Client[v1.PullDeltasRequest, v1.PullDeltasResponse]
+	offerShare          *connect.Client[v1.OfferShareRequest, v1.OfferShareResponse]
+	lookupShareOffer    *connect.Client[v1.LookupShareOfferRequest, v1.LookupShareOfferResponse]
 	requestShare        *connect.Client[v1.RequestShareRequest, v1.RequestShareResponse]
 	publishShare        *connect.Client[v1.PublishShareRequest, v1.PublishShareResponse]
 	declineShareRequest *connect.Client[v1.DeclineShareRequestRequest, v1.DeclineShareRequestResponse]
@@ -1300,6 +1328,24 @@ func (c *ownerControlServiceClient) PullDeltas(ctx context.Context, req *v1.Pull
 	return nil, err
 }
 
+// OfferShare calls hermesh.relay.v1.OwnerControlService.OfferShare.
+func (c *ownerControlServiceClient) OfferShare(ctx context.Context, req *v1.OfferShareRequest) (*v1.OfferShareResponse, error) {
+	response, err := c.offerShare.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// LookupShareOffer calls hermesh.relay.v1.OwnerControlService.LookupShareOffer.
+func (c *ownerControlServiceClient) LookupShareOffer(ctx context.Context, req *v1.LookupShareOfferRequest) (*v1.LookupShareOfferResponse, error) {
+	response, err := c.lookupShareOffer.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // RequestShare calls hermesh.relay.v1.OwnerControlService.RequestShare.
 func (c *ownerControlServiceClient) RequestShare(ctx context.Context, req *v1.RequestShareRequest) (*v1.RequestShareResponse, error) {
 	response, err := c.requestShare.CallUnary(ctx, connect.NewRequest(req))
@@ -1429,6 +1475,12 @@ type OwnerControlServiceHandler interface {
 	// Sharing a session with another person (docs/collaboration.md). All of
 	// it is unimplemented where GetInfoResponse.sharing is false.
 	//
+	// OfferShare: the sharer registers an invite link's offer id as they make
+	// it. Only a registered offer, unexpired and asked with by nobody else,
+	// takes a RequestShare, so nobody can ask anything of an owner who made
+	// no link for them. LookupShareOffer tells whoever holds a link who made
+	// it, as this relay knows them (the link itself names nobody).
+	//
 	// RequestShare: the person an invite link was given to asks its sharer
 	// for the share. PublishShare: the sharer answers with the share they
 	// signed; the relay verifies it, tells the machine and the other person.
@@ -1436,6 +1488,8 @@ type OwnerControlServiceHandler interface {
 	// caller shares and is asked for; ListSharedWithMe what others share with
 	// the caller. A share ends by Revoke (the sharer) or DropShare (the other
 	// person leaving it), which is the same to the machine.
+	OfferShare(context.Context, *v1.OfferShareRequest) (*v1.OfferShareResponse, error)
+	LookupShareOffer(context.Context, *v1.LookupShareOfferRequest) (*v1.LookupShareOfferResponse, error)
 	RequestShare(context.Context, *v1.RequestShareRequest) (*v1.RequestShareResponse, error)
 	PublishShare(context.Context, *v1.PublishShareRequest) (*v1.PublishShareResponse, error)
 	DeclineShareRequest(context.Context, *v1.DeclineShareRequestRequest) (*v1.DeclineShareRequestResponse, error)
@@ -1597,6 +1651,18 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 		connect.WithSchema(ownerControlServiceMethods.ByName("PullDeltas")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ownerControlServiceOfferShareHandler := connect.NewUnaryHandlerSimple(
+		OwnerControlServiceOfferShareProcedure,
+		svc.OfferShare,
+		connect.WithSchema(ownerControlServiceMethods.ByName("OfferShare")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ownerControlServiceLookupShareOfferHandler := connect.NewUnaryHandlerSimple(
+		OwnerControlServiceLookupShareOfferProcedure,
+		svc.LookupShareOffer,
+		connect.WithSchema(ownerControlServiceMethods.ByName("LookupShareOffer")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ownerControlServiceRequestShareHandler := connect.NewUnaryHandlerSimple(
 		OwnerControlServiceRequestShareProcedure,
 		svc.RequestShare,
@@ -1689,6 +1755,10 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 			ownerControlServiceRegisterSyncHandler.ServeHTTP(w, r)
 		case OwnerControlServicePullDeltasProcedure:
 			ownerControlServicePullDeltasHandler.ServeHTTP(w, r)
+		case OwnerControlServiceOfferShareProcedure:
+			ownerControlServiceOfferShareHandler.ServeHTTP(w, r)
+		case OwnerControlServiceLookupShareOfferProcedure:
+			ownerControlServiceLookupShareOfferHandler.ServeHTTP(w, r)
 		case OwnerControlServiceRequestShareProcedure:
 			ownerControlServiceRequestShareHandler.ServeHTTP(w, r)
 		case OwnerControlServicePublishShareProcedure:
@@ -1806,6 +1876,14 @@ func (UnimplementedOwnerControlServiceHandler) RegisterSync(context.Context, *v1
 
 func (UnimplementedOwnerControlServiceHandler) PullDeltas(context.Context, *v1.PullDeltasRequest) (*v1.PullDeltasResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.PullDeltas is not implemented"))
+}
+
+func (UnimplementedOwnerControlServiceHandler) OfferShare(context.Context, *v1.OfferShareRequest) (*v1.OfferShareResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.OfferShare is not implemented"))
+}
+
+func (UnimplementedOwnerControlServiceHandler) LookupShareOffer(context.Context, *v1.LookupShareOfferRequest) (*v1.LookupShareOfferResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.LookupShareOffer is not implemented"))
 }
 
 func (UnimplementedOwnerControlServiceHandler) RequestShare(context.Context, *v1.RequestShareRequest) (*v1.RequestShareResponse, error) {

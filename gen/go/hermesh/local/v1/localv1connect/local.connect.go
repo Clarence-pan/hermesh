@@ -281,6 +281,9 @@ const (
 	// LocalServiceRevokeShareProcedure is the fully-qualified name of the LocalService's RevokeShare
 	// RPC.
 	LocalServiceRevokeShareProcedure = "/hermesh.local.v1.LocalService/RevokeShare"
+	// LocalServicePreviewShareInviteProcedure is the fully-qualified name of the LocalService's
+	// PreviewShareInvite RPC.
+	LocalServicePreviewShareInviteProcedure = "/hermesh.local.v1.LocalService/PreviewShareInvite"
 	// LocalServiceAcceptShareInviteProcedure is the fully-qualified name of the LocalService's
 	// AcceptShareInvite RPC.
 	LocalServiceAcceptShareInviteProcedure = "/hermesh.local.v1.LocalService/AcceptShareInvite"
@@ -505,8 +508,10 @@ type LocalServiceClient interface {
 	ApproveShareRequest(context.Context, *v1.ApproveShareRequestRequest) (*v1.ApproveShareRequestResponse, error)
 	DeclineShareRequest(context.Context, *v1.DeclineShareRequestRequest) (*v1.DeclineShareRequestResponse, error)
 	RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error)
-	// The other person: AcceptShareInvite asks the link's maker for the
-	// share; DropShare leaves one.
+	// The other person: PreviewShareInvite says who made a link, as the
+	// center knows them; AcceptShareInvite asks them for the share;
+	// DropShare leaves one.
+	PreviewShareInvite(context.Context, *v1.PreviewShareInviteRequest) (*v1.PreviewShareInviteResponse, error)
 	AcceptShareInvite(context.Context, *v1.AcceptShareInviteRequest) (*v1.AcceptShareInviteResponse, error)
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
 	// SetAccountName changes the name others see this account by.
@@ -1058,6 +1063,12 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("RevokeShare")),
 			connect.WithClientOptions(opts...),
 		),
+		previewShareInvite: connect.NewClient[v1.PreviewShareInviteRequest, v1.PreviewShareInviteResponse](
+			httpClient,
+			baseURL+LocalServicePreviewShareInviteProcedure,
+			connect.WithSchema(localServiceMethods.ByName("PreviewShareInvite")),
+			connect.WithClientOptions(opts...),
+		),
 		acceptShareInvite: connect.NewClient[v1.AcceptShareInviteRequest, v1.AcceptShareInviteResponse](
 			httpClient,
 			baseURL+LocalServiceAcceptShareInviteProcedure,
@@ -1170,6 +1181,7 @@ type localServiceClient struct {
 	approveShareRequest      *connect.Client[v1.ApproveShareRequestRequest, v1.ApproveShareRequestResponse]
 	declineShareRequest      *connect.Client[v1.DeclineShareRequestRequest, v1.DeclineShareRequestResponse]
 	revokeShare              *connect.Client[v1.RevokeShareRequest, v1.RevokeShareResponse]
+	previewShareInvite       *connect.Client[v1.PreviewShareInviteRequest, v1.PreviewShareInviteResponse]
 	acceptShareInvite        *connect.Client[v1.AcceptShareInviteRequest, v1.AcceptShareInviteResponse]
 	dropShare                *connect.Client[v1.DropShareRequest, v1.DropShareResponse]
 	setAccountName           *connect.Client[v1.SetAccountNameRequest, v1.SetAccountNameResponse]
@@ -1956,6 +1968,15 @@ func (c *localServiceClient) RevokeShare(ctx context.Context, req *v1.RevokeShar
 	return nil, err
 }
 
+// PreviewShareInvite calls hermesh.local.v1.LocalService.PreviewShareInvite.
+func (c *localServiceClient) PreviewShareInvite(ctx context.Context, req *v1.PreviewShareInviteRequest) (*v1.PreviewShareInviteResponse, error) {
+	response, err := c.previewShareInvite.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // AcceptShareInvite calls hermesh.local.v1.LocalService.AcceptShareInvite.
 func (c *localServiceClient) AcceptShareInvite(ctx context.Context, req *v1.AcceptShareInviteRequest) (*v1.AcceptShareInviteResponse, error) {
 	response, err := c.acceptShareInvite.CallUnary(ctx, connect.NewRequest(req))
@@ -2197,8 +2218,10 @@ type LocalServiceHandler interface {
 	ApproveShareRequest(context.Context, *v1.ApproveShareRequestRequest) (*v1.ApproveShareRequestResponse, error)
 	DeclineShareRequest(context.Context, *v1.DeclineShareRequestRequest) (*v1.DeclineShareRequestResponse, error)
 	RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error)
-	// The other person: AcceptShareInvite asks the link's maker for the
-	// share; DropShare leaves one.
+	// The other person: PreviewShareInvite says who made a link, as the
+	// center knows them; AcceptShareInvite asks them for the share;
+	// DropShare leaves one.
+	PreviewShareInvite(context.Context, *v1.PreviewShareInviteRequest) (*v1.PreviewShareInviteResponse, error)
 	AcceptShareInvite(context.Context, *v1.AcceptShareInviteRequest) (*v1.AcceptShareInviteResponse, error)
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
 	// SetAccountName changes the name others see this account by.
@@ -2746,6 +2769,12 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("RevokeShare")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServicePreviewShareInviteHandler := connect.NewUnaryHandlerSimple(
+		LocalServicePreviewShareInviteProcedure,
+		svc.PreviewShareInvite,
+		connect.WithSchema(localServiceMethods.ByName("PreviewShareInvite")),
+		connect.WithHandlerOptions(opts...),
+	)
 	localServiceAcceptShareInviteHandler := connect.NewUnaryHandlerSimple(
 		LocalServiceAcceptShareInviteProcedure,
 		svc.AcceptShareInvite,
@@ -2944,6 +2973,8 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceDeclineShareRequestHandler.ServeHTTP(w, r)
 		case LocalServiceRevokeShareProcedure:
 			localServiceRevokeShareHandler.ServeHTTP(w, r)
+		case LocalServicePreviewShareInviteProcedure:
+			localServicePreviewShareInviteHandler.ServeHTTP(w, r)
 		case LocalServiceAcceptShareInviteProcedure:
 			localServiceAcceptShareInviteHandler.ServeHTTP(w, r)
 		case LocalServiceDropShareProcedure:
@@ -3313,6 +3344,10 @@ func (UnimplementedLocalServiceHandler) DeclineShareRequest(context.Context, *v1
 
 func (UnimplementedLocalServiceHandler) RevokeShare(context.Context, *v1.RevokeShareRequest) (*v1.RevokeShareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.RevokeShare is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) PreviewShareInvite(context.Context, *v1.PreviewShareInviteRequest) (*v1.PreviewShareInviteResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.PreviewShareInvite is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) AcceptShareInvite(context.Context, *v1.AcceptShareInviteRequest) (*v1.AcceptShareInviteResponse, error) {

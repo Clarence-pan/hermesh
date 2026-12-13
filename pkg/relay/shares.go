@@ -36,14 +36,19 @@ type ShareStore interface {
 	SharesBy(sharerID string) ([]StoredShare, error)
 	SharesWith(granteeID string) ([]StoredShare, error)
 
-	// PutShareRequest stores a request, in place of one for the same offer.
-	PutShareRequest(r *ShareRequest) error
-	// ShareRequests is the unexpired requests waiting for sharerID, oldest first.
-	ShareRequests(sharerID string, now time.Time) ([]*ShareRequest, error)
-	DeleteShareRequest(sharerID, offerID string) error
-	// DeleteShareRequestsOf deletes the requests an owner made or was sent.
-	DeleteShareRequestsOf(ownerID string) error
-	PurgeShareRequests(now time.Time) error
+	// PutShareOffer stores a new offer, asked with by nobody yet; one of
+	// the same sharer and id already there stays as it is.
+	PutShareOffer(o *ShareOffer) error
+	// AskShareOffer records request as requesterID's, on an unexpired offer
+	// that nobody else asked with (asking again replaces one's own): false
+	// when there is no such offer. In one step, so one offer is one person's.
+	AskShareOffer(sharerID, offerID, requesterID string, request *identityv1.Signed, now time.Time) (bool, error)
+	// ShareOffers is the unexpired offers of sharerID, oldest first.
+	ShareOffers(sharerID string, now time.Time) ([]*ShareOffer, error)
+	DeleteShareOffer(sharerID, offerID string) error
+	// DeleteShareOffersOf deletes the offers an owner made or asked with.
+	DeleteShareOffersOf(ownerID string) error
+	PurgeShareOffers(now time.Time) error
 }
 
 // StoredShare is a signed Share, and the signed ShareRequest it answered
@@ -52,22 +57,25 @@ type StoredShare struct {
 	Share, Request *identityv1.Signed
 }
 
-// ShareRequest is a request waiting for its sharer's answer.
-type ShareRequest struct {
-	SharerID, OfferID, RequesterID string
-	// Request is the requester's signed identityv1.ShareRequest.
-	Request   *identityv1.Signed
-	ExpiresAt time.Time
+// ShareOffer is an invite link its sharer made, as the relay knows it: by
+// its id (the link's key stays on the sharer's device), and, once someone
+// asked with it, their request, waiting for the sharer's answer.
+type ShareOffer struct {
+	SharerID, OfferID string
+	ExpiresAt         time.Time
+	// RequesterID and Request (the requester's signed
+	// identityv1.ShareRequest): "" and nil until someone asks.
+	RequesterID string
+	Request     *identityv1.Signed
 }
 
 const (
-	// ShareRequestTTL is how long a request waits for its sharer.
-	ShareRequestTTL = 7 * 24 * time.Hour
-	// maxShareRequests bounds the requests waiting for one sharer: who
-	// asks is not checked here (only the sharer's device knows the invite).
-	maxShareRequests = 20
-	// shareRequestsPerMinute bounds the requests one owner makes.
-	shareRequestsPerMinute = 10
+	// ShareOfferTTL is how long an invite link is good for.
+	ShareOfferTTL = 7 * 24 * time.Hour
+	// maxShareOffers bounds the unexpired links of one sharer.
+	maxShareOffers = 50
+	// shareCallsPerMinute bounds the lookups and requests one owner makes.
+	shareCallsPerMinute = 10
 )
 
 // EventShares: what an owner shares changed, or the root chain of someone
@@ -348,8 +356,8 @@ func (s *Server) dropShares(ownerID string) {
 		}
 		told[sh.GetPersonOwnerId()] = true
 	}
-	if err := ss.DeleteShareRequestsOf(ownerID); err != nil {
-		s.log.Warn("forgetting a forgotten owner's share requests", "owner", ownerID, "err", err)
+	if err := ss.DeleteShareOffersOf(ownerID); err != nil {
+		s.log.Warn("forgetting a forgotten owner's share offers", "owner", ownerID, "err", err)
 	}
 	for id := range told {
 		s.wakeOwnerID(id)
@@ -424,6 +432,69 @@ func (s *Server) person(ownerID string, full bool) *relayv1.Person {
 
 var errNoSharing = errf(connect.CodeUnimplemented, "this relay serves one owner: there is nobody to share with")
 
+func (o *ownerControl) OfferShare(ctx context.Context, req *relayv1.OfferShareRequest) (*relayv1.OfferShareResponse, error) {
+	s, t := o.s, peerFrom(ctx).t
+	ss := s.shareStore()
+	if ss == nil {
+		return nil, errNoSharing
+	}
+	if req.OfferId == "" || len(req.OfferId) > 64 {
+		return nil, errf(connect.CodeInvalidArgument, "share offer: a bad id")
+	}
+	now := time.Now()
+	ss.PurgeShareOffers(now)
+	offers, err := ss.ShareOffers(t.ownerID, now)
+	if err != nil {
+		return nil, err
+	}
+	if len(offers) >= maxShareOffers {
+		return nil, errf(connect.CodeResourceExhausted, "too many share links are waiting to be used")
+	}
+	expires := now.Add(ShareOfferTTL)
+	if err := ss.PutShareOffer(&ShareOffer{SharerID: t.ownerID, OfferID: req.OfferId, ExpiresAt: expires}); err != nil {
+		return nil, err
+	}
+	return &relayv1.OfferShareResponse{ExpiresAt: timestamppb.New(expires)}, nil
+}
+
+var errNoOffer = errf(connect.CodeNotFound, "this link was used by someone else, withdrawn, or has expired; ask for a new one")
+
+// offerFor is the unexpired offer of sharerID that ownerID may ask with:
+// nobody else's yet. Nil for none, also for an owner not at this center.
+func (s *Server) offerFor(sharerID, offerID, ownerID string) (*ShareOffer, error) {
+	offers, err := s.shareStore().ShareOffers(sharerID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range offers {
+		if o.OfferID == offerID && (o.RequesterID == "" || o.RequesterID == ownerID) {
+			return o, nil
+		}
+	}
+	return nil, nil
+}
+
+func (o *ownerControl) LookupShareOffer(ctx context.Context, req *relayv1.LookupShareOfferRequest) (*relayv1.LookupShareOfferResponse, error) {
+	s, t := o.s, peerFrom(ctx).t
+	if s.shareStore() == nil {
+		return nil, errNoSharing
+	}
+	if !s.shareLimit.Allow(t.ownerID) {
+		return nil, errf(connect.CodeResourceExhausted, "too many share links opened; try again in a minute")
+	}
+	if req.SharerOwnerId == t.ownerID {
+		return nil, errf(connect.CodeFailedPrecondition, "this is your own link")
+	}
+	off, err := s.offerFor(req.SharerOwnerId, req.OfferId, t.ownerID)
+	if err != nil {
+		return nil, err
+	}
+	if off == nil {
+		return nil, errNoOffer
+	}
+	return &relayv1.LookupShareOfferResponse{Sharer: s.person(off.SharerID, false), ExpiresAt: timestamppb.New(off.ExpiresAt)}, nil
+}
+
 func (o *ownerControl) RequestShare(ctx context.Context, req *relayv1.RequestShareRequest) (*relayv1.RequestShareResponse, error) {
 	s, p := o.s, peerFrom(ctx)
 	ss := s.shareStore()
@@ -441,29 +512,15 @@ func (o *ownerControl) RequestShare(ctx context.Context, req *relayv1.RequestSha
 	if !s.shareLimit.Allow(p.t.ownerID) {
 		return nil, errf(connect.CodeResourceExhausted, "too many share requests; try again in a minute")
 	}
-	sharer, err := s.loadTenant(r.SharerOwnerId)
+	// Only with a link its sharer made, and nobody else asked with.
+	ok, err := ss.AskShareOffer(r.SharerOwnerId, r.OfferId, p.t.ownerID, req.Request, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	if sharer == nil {
-		// The link is of another center, or its owner is gone.
-		return nil, errf(connect.CodeNotFound, "the person who made this link is not at this center")
+	if !ok {
+		return nil, errNoOffer
 	}
-	now := time.Now()
-	ss.PurgeShareRequests(now)
-	waiting, err := ss.ShareRequests(sharer.ownerID, now)
-	if err != nil {
-		return nil, err
-	}
-	again := slices.ContainsFunc(waiting, func(w *ShareRequest) bool { return w.OfferID == r.OfferId })
-	if !again && len(waiting) >= maxShareRequests {
-		return nil, errf(connect.CodeResourceExhausted, "too many requests are waiting for this person; ask them to open Hermesh")
-	}
-	if err := ss.PutShareRequest(&ShareRequest{SharerID: sharer.ownerID, OfferID: r.OfferId, RequesterID: p.t.ownerID,
-		Request: req.Request, ExpiresAt: now.Add(ShareRequestTTL)}); err != nil {
-		return nil, err
-	}
-	s.wakeOwnerID(sharer.ownerID)
+	s.wakeOwnerID(r.SharerOwnerId)
 	return &relayv1.RequestShareResponse{}, nil
 }
 
@@ -499,29 +556,31 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	} else if other == nil {
 		return nil, errf(connect.CodeFailedPrecondition, "share: that person is not at this center any more")
 	}
-	// The request it answers is kept with it, for the other person's devices.
+	// Only with the person whose waiting request it answers: naming someone
+	// who never asked would tell the sharer their name and picture
+	// (ListShares), and their devices take no share without their request.
+	// The request is kept with it, for the other person's devices.
+	offers, err := ss.ShareOffers(t.ownerID, time.Now())
+	if err != nil {
+		return nil, err
+	}
 	var asked *identityv1.Signed
-	if req.OfferId != "" {
-		waiting, err := ss.ShareRequests(t.ownerID, time.Now())
-		if err != nil {
-			return nil, err
-		}
-		for _, w := range waiting {
-			if w.OfferID == req.OfferId {
-				if w.RequesterID != with {
-					return nil, errf(connect.CodeInvalidArgument, "share: not with the person who asked")
-				}
-				asked = w.Request
+	for _, o := range offers {
+		if o.OfferID == req.OfferId && o.Request != nil {
+			if o.RequesterID != with {
+				return nil, errf(connect.CodeInvalidArgument, "share: not with the person who asked")
 			}
+			asked = o.Request
 		}
+	}
+	if asked == nil {
+		return nil, errf(connect.CodeFailedPrecondition, "share: answers no request waiting")
 	}
 	if err := ss.PutShare(sh, req.Share, asked); err != nil {
 		return nil, err
 	}
-	if req.OfferId != "" {
-		if err := ss.DeleteShareRequest(t.ownerID, req.OfferId); err != nil {
-			return nil, err
-		}
+	if err := ss.DeleteShareOffer(t.ownerID, req.OfferId); err != nil {
+		return nil, err
 	}
 	s.sharesChangedEverywhere(t)
 	// The person it is with, and those the same session is shared with,
@@ -536,7 +595,7 @@ func (o *ownerControl) DeclineShareRequest(ctx context.Context, req *relayv1.Dec
 	if ss == nil {
 		return nil, errNoSharing
 	}
-	if err := ss.DeleteShareRequest(t.ownerID, req.OfferId); err != nil {
+	if err := ss.DeleteShareOffer(t.ownerID, req.OfferId); err != nil {
 		return nil, err
 	}
 	s.wakeOwnerID(t.ownerID)
@@ -560,11 +619,14 @@ func (s *Server) listShares(t *tenant) (*relayv1.ListSharesResponse, error) {
 	for i, sh := range shares {
 		out.Shares = append(out.Shares, &relayv1.ShareEntry{Share: signed[i], Person: s.person(sh.GetPersonOwnerId(), false)})
 	}
-	waiting, err := s.shareStore().ShareRequests(t.ownerID, time.Now())
+	offers, err := s.shareStore().ShareOffers(t.ownerID, time.Now())
 	if err != nil {
 		return nil, err
 	}
-	for _, w := range waiting {
+	for _, w := range offers {
+		if w.Request == nil {
+			continue
+		}
 		out.Requests = append(out.Requests, &relayv1.PendingShareRequest{Request: w.Request, Requester: s.person(w.RequesterID, true), ExpiresAt: timestamppb.New(w.ExpiresAt)})
 	}
 	// In a set order, so an unchanged list compares equal.

@@ -239,8 +239,10 @@ service LocalService {
   rpc ApproveShareRequest(ApproveShareRequestRequest) returns (ApproveShareRequestResponse);
   rpc DeclineShareRequest(DeclineShareRequestRequest) returns (DeclineShareRequestResponse);
   rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
-  // The other person: AcceptShareInvite asks the link's maker for the
-  // share; DropShare leaves one.
+  // The other person: PreviewShareInvite says who made a link, as the
+  // center knows them; AcceptShareInvite asks them for the share;
+  // DropShare leaves one.
+  rpc PreviewShareInvite(PreviewShareInviteRequest) returns (PreviewShareInviteResponse);
   rpc AcceptShareInvite(AcceptShareInviteRequest) returns (AcceptShareInviteResponse);
   rpc DropShare(DropShareRequest) returns (DropShareResponse);
   // SetAccountName changes the name others see this account by.
@@ -395,12 +397,24 @@ message RevokeShareRequest {
 }
 message RevokeShareResponse {}
 
+message PreviewShareInviteRequest {
+  string link = 1;
+}
+message PreviewShareInviteResponse {
+  // Who made the link, as the center knows them: name and picture.
+  SharePerson sharer = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
 message AcceptShareInviteRequest {
   string link = 1;
 }
 message AcceptShareInviteResponse {
-  // Who made the link, as the link names them.
-  string sharer_name = 1;
+  // Never set: a link names nobody any more (sharer is who made it). Kept,
+  // as this package's fields are not deleted.
+  string sharer_name = 1 [deprecated = true];
+  // Who made the link, as the center knows them.
+  SharePerson sharer = 2;
 }
 
 message DropShareRequest {

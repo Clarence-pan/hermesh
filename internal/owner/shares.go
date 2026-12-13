@@ -50,9 +50,6 @@ import (
 // nothing is ever sent to it but reads.
 
 const (
-	// shareInviteTTL is how long a share link is good for.
-	shareInviteTTL = 7 * 24 * time.Hour
-
 	kShareInvites = "share_invites" // the invites this device made: []shareInvite, in JSON
 	kSharePending = "share_pending" // the invites this device accepted, unanswered: []sharePending, in JSON
 	kShareChains  = "share_chains"  // each sharer's root chain as last verified: {owner id: RootChain}, in JSON
@@ -70,22 +67,26 @@ type shareInvite struct {
 
 // sharePending is a share link this device accepted, until its maker answers.
 type sharePending struct {
-	OfferID  string    `json:"offer"`
-	SharerID string    `json:"sharer"`
-	Name     string    `json:"name"`
-	Created  time.Time `json:"created"`
-	Expires  time.Time `json:"expires"`
+	OfferID  string `json:"offer"`
+	SharerID string `json:"sharer"`
+	// The sharer as the center knew them when this device asked.
+	Name    string    `json:"name"`
+	Avatar  string    `json:"avatar,omitempty"`
+	Created time.Time `json:"created"`
+	Expires time.Time `json:"expires"`
 }
 
-// ShareLink is a share invite as given to the other person.
+// ShareLink is a share invite as given to the other person. It names
+// nobody: who made it is what the center says of its owner id
+// (PreviewShareInvite), not what the link says.
 type ShareLink struct {
-	RelayURL, OwnerID, OfferID, Name string
-	Key                              []byte
+	RelayURL, OwnerID, OfferID string
+	Key                        []byte
 	// The hosted center's console, which serves /s to someone without the app.
 	Console string
 }
 
-// String is https://<console>/s#relay=…&owner=…&offer=…&key=…&name=… (the
+// String is https://<console>/s#relay=…&owner=…&offer=…&key=… (the
 // fragment never reaches the center's server), or hermesh://share?… where
 // there is no console.
 func (l ShareLink) String() string {
@@ -94,9 +95,6 @@ func (l ShareLink) String() string {
 	q.Set("owner", l.OwnerID)
 	q.Set("offer", l.OfferID)
 	q.Set("key", base64.RawURLEncoding.EncodeToString(l.Key))
-	if l.Name != "" {
-		q.Set("name", l.Name)
-	}
 	if u, err := url.Parse(l.Console); err == nil && u.Scheme == "https" && u.Host != "" {
 		return "https://" + u.Host + "/s#" + q.Encode()
 	}
@@ -125,7 +123,7 @@ func ParseShareLink(s string) (ShareLink, error) {
 	if err != nil || len(key) < 16 || q.Get("relay") == "" || q.Get("owner") == "" || q.Get("offer") == "" {
 		return ShareLink{}, bad
 	}
-	return ShareLink{RelayURL: q.Get("relay"), OwnerID: q.Get("owner"), OfferID: q.Get("offer"), Name: q.Get("name"), Key: key, Console: console}, nil
+	return ShareLink{RelayURL: q.Get("relay"), OwnerID: q.Get("owner"), OfferID: q.Get("offer"), Key: key, Console: console}, nil
 }
 
 // sharing is what this device holds of shares, of both kinds.
@@ -664,7 +662,7 @@ func (s *sharing) state() *localv1.Sharing {
 		}
 	}
 	for _, p := range pending {
-		out.Pending = append(out.Pending, &localv1.PendingShare{OfferId: p.OfferID, Sharer: &localv1.SharePerson{OwnerId: p.SharerID, Name: p.Name},
+		out.Pending = append(out.Pending, &localv1.PendingShare{OfferId: p.OfferID, Sharer: &localv1.SharePerson{OwnerId: p.SharerID, Name: p.Name, AvatarUrl: p.Avatar},
 			CreatedAt: timestamppb.New(p.Created), ExpiresAt: timestamppb.New(p.Expires)})
 	}
 	lists := map[string]*machinev1.SessionPresenceList{}
@@ -742,9 +740,10 @@ func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID stri
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you; only its owner shares it"))
 	}
 	o.mu.Lock()
-	link := ShareLink{RelayURL: o.relayURL, OwnerID: o.ownerID, Name: o.accountName, Console: o.relayInfo.GetConsoleUrl()}
+	link := ShareLink{RelayURL: o.relayURL, OwnerID: o.ownerID, Console: o.relayInfo.GetConsoleUrl()}
+	named := o.accountName != ""
 	o.mu.Unlock()
-	if link.Name == "" {
+	if !named {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose the name others see you by first"))
 	}
 	link.Key = make([]byte, 32)
@@ -752,7 +751,16 @@ func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID stri
 		return nil, err
 	}
 	link.OfferID = "of_" + identity.RandomCode(20)
-	until := time.Now().Add(shareInviteTTL)
+	// The relay takes requests only with an offer it was told of.
+	ctl, _, err := o.control(ctx)
+	if err != nil {
+		return nil, err
+	}
+	off, err := ctl.OfferShare(ctx, &relayv1.OfferShareRequest{OfferId: link.OfferID})
+	if err != nil {
+		return nil, err
+	}
+	until := off.ExpiresAt.AsTime()
 	o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID, Expires: until}))
 	return &localv1.CreateShareInviteResponse{Link: link.String(), ExpiresAt: timestamppb.New(until)}, nil
 }
@@ -876,28 +884,59 @@ func (o *Owner) SetAccountName(ctx context.Context, name string) (string, error)
 // ---------------------------------------------------------------------------
 // The other person's calls.
 
-// AcceptShareInvite asks the maker of a share link for the share.
-func (o *Owner) AcceptShareInvite(ctx context.Context, link string) (*localv1.AcceptShareInviteResponse, error) {
-	if err := o.requireInit(); err != nil {
+// PreviewShareInvite says who made a share link, as the center knows them.
+func (o *Owner) PreviewShareInvite(ctx context.Context, link string) (*localv1.PreviewShareInviteResponse, error) {
+	_, off, err := o.lookupShareInvite(ctx, link)
+	if err != nil {
 		return nil, err
 	}
+	return &localv1.PreviewShareInviteResponse{Sharer: localPerson(off.Sharer), ExpiresAt: off.ExpiresAt}, nil
+}
+
+// lookupShareInvite reads a link given to this owner, and asks the relay
+// who made it: a link that is not of this owner's center, or whose offer
+// is gone or someone else's, is refused.
+func (o *Owner) lookupShareInvite(ctx context.Context, link string) (ShareLink, *relayv1.LookupShareOfferResponse, error) {
+	if err := o.requireInit(); err != nil {
+		return ShareLink{}, nil, err
+	}
 	if o.isSignedOut() {
-		return nil, errSignedOut
+		return ShareLink{}, nil, errSignedOut
 	}
 	l, err := ParseShareLink(link)
 	if err != nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, err)
+		return ShareLink{}, nil, connect.NewError(connect.CodeInvalidArgument, err)
 	}
 	o.mu.Lock()
-	me, relayURL, trust, device, cert := o.ownerID, o.relayURL, o.trust, o.device, o.deviceCert
+	me, relayURL := o.ownerID, o.relayURL
 	sharing := o.relayInfo.GetSharing()
 	o.mu.Unlock()
 	if normalizeRelayURL(l.RelayURL) != normalizeRelayURL(relayURL) || !sharing {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this link is from another server; sign in there to open it"))
+		return ShareLink{}, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this link is from another server; sign in there to open it"))
 	}
 	if l.OwnerID == me {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this is your own link; send it to the person you share with"))
+		return ShareLink{}, nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("this is your own link; send it to the person you share with"))
 	}
+	ctl, _, err := o.control(ctx)
+	if err != nil {
+		return ShareLink{}, nil, err
+	}
+	off, err := ctl.LookupShareOffer(ctx, &relayv1.LookupShareOfferRequest{SharerOwnerId: l.OwnerID, OfferId: l.OfferID})
+	if err != nil {
+		return ShareLink{}, nil, err
+	}
+	return l, off, nil
+}
+
+// AcceptShareInvite asks the person who made a link for the share.
+func (o *Owner) AcceptShareInvite(ctx context.Context, link string) (*localv1.AcceptShareInviteResponse, error) {
+	l, off, err := o.lookupShareInvite(ctx, link)
+	if err != nil {
+		return nil, err
+	}
+	o.mu.Lock()
+	me, trust, device, cert := o.ownerID, o.trust, o.device, o.deviceCert
+	o.mu.Unlock()
 	req, err := identity.Sign(&identityv1.ShareRequest{OfferId: l.OfferID, SharerOwnerId: l.OwnerID, RequesterOwnerId: me,
 		RequesterChain: trust.RootChain(), RequesterDeviceCert: cert,
 		Proof: identity.ShareProof(l.Key, l.OfferID, l.OwnerID, me), CreatedAt: timestamppb.Now()}, device)
@@ -911,11 +950,12 @@ func (o *Owner) AcceptShareInvite(ctx context.Context, link string) (*localv1.Ac
 	if _, err := ctl.RequestShare(ctx, &relayv1.RequestShareRequest{Request: req}); err != nil {
 		return nil, err
 	}
-	now := time.Now()
+	sharer := off.Sharer
 	pending := slices.DeleteFunc(o.shr.pendings(), func(p sharePending) bool { return p.OfferID == l.OfferID })
-	o.shr.saveJSON(kSharePending, append(pending, sharePending{OfferID: l.OfferID, SharerID: l.OwnerID, Name: l.Name, Created: now, Expires: now.Add(shareInviteTTL)}))
+	o.shr.saveJSON(kSharePending, append(pending, sharePending{OfferID: l.OfferID, SharerID: l.OwnerID, Name: sharer.GetName(), Avatar: sharer.GetAvatarUrl(),
+		Created: time.Now(), Expires: off.ExpiresAt.AsTime()}))
 	o.rep.kick()
-	return &localv1.AcceptShareInviteResponse{SharerName: l.Name}, nil
+	return &localv1.AcceptShareInviteResponse{Sharer: localPerson(sharer)}, nil
 }
 
 // DropShare leaves a share made with this owner.

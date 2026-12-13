@@ -198,7 +198,7 @@ func New(cfg Config) (*Server, error) {
 	s.noticeLimit = s.newLimiter("notices", noticesPerMinute, time.Minute)
 	s.messageLimit = s.newLimiter("messages", messagesPerMinute, time.Minute)
 	s.pairLimit = s.newLimiter("message-pairs", pairPerHour, time.Hour)
-	s.shareLimit = s.newLimiter("share-requests", shareRequestsPerMinute, time.Minute)
+	s.shareLimit = s.newLimiter("share-calls", shareCallsPerMinute, time.Minute)
 	if s.store == nil {
 		if cfg.Hosted {
 			return nil, errors.New("a hosted relay needs a Backend")
