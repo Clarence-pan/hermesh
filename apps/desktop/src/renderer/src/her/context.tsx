@@ -32,7 +32,7 @@ export type Panel =
   | { kind: "environment" }
   | { kind: "storage" }
   | { kind: "channels" }
-  | { kind: "channelAdd"; channel: "feishu" | "telegram" | "lark" | "feishuByHand" }
+  | { kind: "channelAdd"; channel: "weixin" | "feishu" | "telegram" | "lark" | "feishuByHand" }
   | { kind: "channelAccount"; id: string }
   | { kind: "channelPlace"; account: string; place: string };
 

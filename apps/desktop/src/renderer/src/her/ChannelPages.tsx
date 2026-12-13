@@ -73,7 +73,7 @@ export function ChannelsPage({ onBack, onClose }: { onBack: () => void; onClose:
   const { t } = useTranslation("her");
   const her = useHer();
   const { value, error } = useAccounts();
-  const offer = (channel: "feishu" | "telegram" | "lark", title: string, desc: string) => (
+  const offer = (channel: "weixin" | "feishu" | "telegram" | "lark", title: string, desc: string) => (
     <button className="frow bpn-go" data-testid={`her-channel-add-${channel}`} onClick={() => her.setPanel({ kind: "channelAdd", channel })}>
       <ChannelMark kind={channel} />
       <span className="ft">
@@ -107,6 +107,7 @@ export function ChannelsPage({ onBack, onClose }: { onBack: () => void; onClose:
           <section>
             {some && <h3 className="fhead">{t("ch.available")}</h3>}
             <div className="fgroup">
+              {offer("weixin", t("ch.kind.weixin"), t("ch.offer.weixin"))}
               {offer("feishu", t("ch.kind.feishu"), t("ch.offer.feishu"))}
               {offer("telegram", t("ch.kind.telegram"), t("ch.offer.telegram"))}
               {offer("lark", t("ch.larkName"), t("ch.offer.lark"))}
@@ -146,14 +147,14 @@ function AccountRow({ a }: { a: ChannelAccount }) {
 
 // ---- Adding one ----
 
-export function AddChannelPage({ channel, onClose }: { channel: "feishu" | "telegram" | "lark" | "feishuByHand"; onClose: () => void }) {
+export function AddChannelPage({ channel, onClose }: { channel: "weixin" | "feishu" | "telegram" | "lark" | "feishuByHand"; onClose: () => void }) {
   const { t } = useTranslation("her");
   const her = useHer();
   const back = () => her.setPanel({ kind: "channels" });
   const kind = channel === "feishuByHand" ? "feishu" : channel;
   return (
     <Shell title={t(`ch.addTitle.${kind}`)} back={back} close={onClose} testid={`her-channel-add-${channel}-page`}>
-      {channel === "feishu" ? <Scan /> : channel === "telegram" ? <Token /> : <ByHand kind={channel === "lark" ? "lark" : "feishu"} />}
+      {channel === "weixin" ? <WeixinScan /> : channel === "feishu" ? <Scan /> : channel === "telegram" ? <Token /> : <ByHand kind={channel === "lark" ? "lark" : "feishu"} />}
     </Shell>
   );
 }
@@ -254,6 +255,121 @@ function Scan() {
   );
 }
 
+/**
+ * WeChat by QR: the scanner confirms on the phone (and types the digits WeChat shows, when it asks), and the bot is
+ * theirs at once; their chat with it is Her's main conversation.
+ */
+function WeixinScan() {
+  const { t } = useTranslation("her");
+  const her = useHer();
+  const call = her.call;
+  const [reg, setReg] = useState<{ id: string; url: string } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [code, setCode] = useState("");
+  const [sending, setSending] = useState(false);
+  const last = useRef<Registration["state"]>("waiting");
+  useEffect(() => {
+    let live = true;
+    let id = "";
+    setReg(null);
+    setFailed(null);
+    setCode("");
+    last.current = "waiting";
+    channelCall({ call }, "channels/register", { kind: "weixin" }).then(
+      (r) => {
+        id = r.id;
+        if (live) setReg(r);
+        else
+          void channelCall({ call }, "channels/register_cancel", { id }).catch(() => {
+            // The page is gone: a sign-in nobody waits for ends on its own within minutes.
+          });
+      },
+      (e: unknown) => live && setFailed(errorText(e)),
+    );
+    return () => {
+      live = false;
+      if (id && !["connected", "expired", "blocked", "failed"].includes(last.current))
+        void channelCall({ call }, "channels/register_cancel", { id }).catch(() => {
+          // The page is gone: a sign-in nobody waits for ends on its own within minutes.
+        });
+    };
+  }, [call, attempt]);
+  const read = useCallback(() => channelCall({ call }, "channels/registration", { id: reg!.id }), [call, reg]);
+  const { value: state } = usePoll(reg ? read : null, 1000);
+  if (state) last.current = state.state;
+  if (state?.state === "connected" && state.account_id) return <Made id={state.account_id} />;
+  const again = (
+    <div className="ch-btns">
+      <button className="btn lg primary" onClick={() => setAttempt((n) => n + 1)}>
+        {t("ch.newCode")}
+      </button>
+    </div>
+  );
+  if (failed || state?.state === "failed" || state?.state === "blocked") {
+    return (
+      <div className="form ch-center">
+        <p className="ch-title">{t("ch.wx.failed")}</p>
+        <p className="set-note">{state?.state === "blocked" ? t("ch.wx.blocked") : (failed ?? state?.error)}</p>
+        {again}
+      </div>
+    );
+  }
+  if (state?.state === "expired") {
+    return (
+      <div className="form ch-center">
+        <p className="ch-title">{t("ch.expired")}</p>
+        {again}
+      </div>
+    );
+  }
+  if (state?.state === "need_code" || state?.state === "bad_code") {
+    const send = (e: React.FormEvent) => {
+      e.preventDefault();
+      if (!reg || !code.trim()) return;
+      setSending(true);
+      void her.run(() => channelCall(her, "channels/register_code", { id: reg.id, code: code.trim() })).finally(() => {
+        setSending(false);
+        setCode("");
+      });
+    };
+    return (
+      <form className="form ch-center" onSubmit={send} data-testid="her-channel-wx-code">
+        <p className="ch-title">{t("ch.wx.codeTitle")}</p>
+        <p className={`set-note ch-c ${state.state === "bad_code" ? "warn" : ""}`}>{t(state.state === "bad_code" ? "ch.wx.badCode" : "ch.wx.codeNote")}</p>
+        <input
+          className="ch-digits"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          autoFocus
+          aria-label={t("ch.wx.codeTitle")}
+          value={code}
+          disabled={sending}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 8))}
+        />
+        <div className="ch-btns">
+          <button type="submit" className="btn lg primary" disabled={!code.trim() || sending}>
+            {t("ch.continue")}
+          </button>
+        </div>
+      </form>
+    );
+  }
+  const url = state?.url || reg?.url;
+  const scanned = state?.state === "scanned";
+  return (
+    <div className="form">
+      <div className="ch-qr" data-testid="her-channel-qr">{url ? <QR text={url} /> : <span className="mini-spin" />}</div>
+      <p className="ch-title">{t(scanned ? "ch.wx.scanned" : "ch.wx.scanTitle")}</p>
+      <Steps items={[t("ch.wx.scan1"), t("ch.wx.scan2"), t("ch.wx.scan3")]} />
+      <p className="set-note ch-c" data-testid="her-channel-wx-state">
+        {t(scanned ? "ch.wx.confirming" : "ch.wx.waiting")} <span className="mini-spin" />
+      </p>
+      <p className="set-note">{t("ch.plain", { machine: her.machine.machineName })}</p>
+    </div>
+  );
+}
+
 /** A scan that made an app: connected, with what comes next, or made but not working yet and why. */
 function Made({ id }: { id: string }) {
   const { t } = useTranslation("her");
@@ -295,7 +411,7 @@ function Made({ id }: { id: string }) {
         <Icon name="check" />
       </div>
       <p className="ch-title">{t("ch.done")}</p>
-      <p className="set-note ch-c">{t("ch.greeted", { channel: within(a.kind) })}</p>
+      <p className="set-note ch-c">{a.kind === "weixin" ? t("ch.wx.start") : t("ch.greeted", { channel: within(a.kind) })}</p>
       <Next kind={a.kind} />
       <div className="ch-btns">
         <button className="btn lg primary" onClick={done}>
@@ -323,10 +439,10 @@ function Next({ kind }: { kind: string }) {
       <h3 className="fhead">{t("ch.next")}</h3>
       <div className="fgroup">
         {row(t("ch.next1"), t("ch.next1d"))}
-        {row(t("ch.next2"), t("ch.next2d"))}
-        {row(t("ch.next3"), t("ch.next3d"))}
+        {kind !== "weixin" && row(t("ch.next2"), t("ch.next2d"))}
+        {kind !== "weixin" && row(t("ch.next3"), t("ch.next3d"))}
       </div>
-      <p className="set-note">{t("ch.trust", { channel: within(kind) })}</p>
+      <p className="set-note">{t(kind === "weixin" ? "ch.wx.trust" : "ch.trust", { channel: within(kind) })}</p>
     </section>
   );
 }
@@ -365,8 +481,14 @@ function Token() {
     >
       <Steps items={[t("ch.tg1"), t("ch.tg2")]} />
       <section>
-        <h3 className="fhead">{t("ch.token")}</h3>
-        <SecretInput label={t("ch.token")} placeholder={t("ch.tokenHint")} value={token} disabled={busy} autoFocus onChange={setToken} />
+        <div className="fgroup">
+          <div className="frow">
+            <span className="fl">{t("ch.token")}</span>
+            <span className="ch-in">
+              <SecretInput label={t("ch.token")} placeholder={t("ch.tokenHint")} value={token} disabled={busy} autoFocus onChange={setToken} />
+            </span>
+          </div>
+        </div>
         {error ? <p className="set-note warn ch-err">{error}</p> : <p className="set-note">{t("ch.tokenNote", { machine: her.machine.machineName })}</p>}
       </section>
       <div className="ch-btns">
@@ -585,6 +707,17 @@ export function AccountPage({ id, onClose }: { id: string; onClose: () => void }
             </div>
           </section>
           {a.group_privacy && <p className="set-note warn" data-testid="her-channel-privacy">{t("ch.privacy")}</p>}
+          {a.kind === "weixin" && a.problem === "unauthorized" && (
+            <section>
+              <p className="set-note warn">{t("ch.wx.rescanNote")}</p>
+              <div className="fgroup">
+                <button className="frow bpn-go" data-testid="her-channel-rescan" onClick={() => her.setPanel({ kind: "channelAdd", channel: "weixin" })}>
+                  <span className="fl">{t("ch.wx.rescan")}</span>
+                  <Icon name="chevR" />
+                </button>
+              </div>
+            </section>
+          )}
           {!a.claimed ? (
             <section>
               {code?.code ? <ClaimCode a={a} code={code.code} /> : code?.error ? <p className="set-note warn">{code.error}</p> : <div className="rtn-empty"><span className="mini-spin" /></div>}

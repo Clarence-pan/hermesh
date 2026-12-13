@@ -14,6 +14,7 @@ import (
 	"github.com/hermeshai/hermesh/internal/channel/feishu"
 	"github.com/hermeshai/hermesh/internal/channel/hub"
 	"github.com/hermeshai/hermesh/internal/channel/telegram"
+	"github.com/hermeshai/hermesh/internal/channel/weixin"
 )
 
 // Each channel's adapter, made from an account's credentials (docs/her-channels.md §6.6, §6.7),
@@ -21,13 +22,24 @@ import (
 
 // newChannelAdapter makes the adapter an account runs on. HERMESH_TELEGRAM_API is another
 // address for Telegram's Bot API: a Bot API server of the owner's own, or a test's;
-// HERMESH_FEISHU_OPEN and HERMESH_FEISHU_ACCOUNTS are a test's Feishu.
+// HERMESH_FEISHU_OPEN and HERMESH_FEISHU_ACCOUNTS are a test's Feishu; HERMESH_WEIXIN_API and
+// HERMESH_WEIXIN_CDN a test's WeChat.
 var newChannelAdapter = func(s channelSecret, log *slog.Logger) (channel.Adapter, error) {
 	switch s.Kind {
 	case "telegram":
 		return telegram.New(telegram.Config{Token: s.Token, Base: os.Getenv("HERMESH_TELEGRAM_API"), Logger: log}), nil
 	case "feishu", "lark":
 		return feishu.New(feishu.Config{AppID: s.AppID, AppSecret: s.AppSecret, Brand: s.Kind, OpenBase: os.Getenv("HERMESH_FEISHU_OPEN"), Logger: log}), nil
+	case "weixin":
+		base := s.Base
+		if v := os.Getenv("HERMESH_WEIXIN_API"); v != "" {
+			base = v
+		}
+		cfg := weixin.Config{Token: s.Token, BotID: s.BotID, Owner: s.Owner, Base: base, CDN: os.Getenv("HERMESH_WEIXIN_CDN"), Logger: log, StateKey: weixinState(s.BotID)}
+		if s.store != nil {
+			cfg.Store = s.store
+		}
+		return weixin.New(cfg), nil
 	}
 	return nil, fmt.Errorf("unknown channel %q", s.Kind)
 }
@@ -69,11 +81,21 @@ var beginChannelApp = func(ctx context.Context, kind string) (*channelApp, error
 	return &channelApp{URL: r.URL, Expires: r.Expires, Wait: r.Wait}, nil
 }
 
+// beginWeixinLogin starts signing a WeChat bot in; tests replace it.
+var beginWeixinLogin = func(ctx context.Context) (*weixin.Login, error) {
+	return weixin.Begin(ctx, weixin.LoginConfig{Base: os.Getenv("HERMESH_WEIXIN_API")})
+}
+
 // channelReg is a registration by QR code, as the apps follow it.
 type channelReg struct {
 	cancel context.CancelFunc
-	// State is "waiting", "connected", "expired", "denied" or "failed".
-	State   string `json:"state"`
+	login  *weixin.Login
+	// State is "waiting", "connected", "expired", "denied" or "failed"; for WeChat also
+	// "scanned" (confirm on the phone), "need_code" and "bad_code" (type the digits the phone
+	// shows), and "blocked" (too many wrong digits).
+	State string `json:"state"`
+	// URL is what the code says now: WeChat's changes when an unscanned one is refreshed.
+	URL     string `json:"url,omitempty"`
 	Account string `json:"account_id,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Error   string `json:"error,omitempty"`
@@ -81,6 +103,9 @@ type channelReg struct {
 }
 
 func (c *channelRuntime) register(ctx context.Context, kind string) (any, error) {
+	if kind == "weixin" {
+		return c.registerWeixin(ctx)
+	}
 	if kind != "feishu" && kind != "lark" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("%q apps are not made by scanning a code", kind))
 	}
@@ -165,8 +190,99 @@ func (c *channelRuntime) registration(id string) (any, error) {
 		return nil, connect.NewError(connect.CodeNotFound, fmt.Errorf("no registration %s", id))
 	}
 	view := *reg
-	view.cancel = nil
+	view.cancel, view.login = nil, nil
+	if reg.login != nil && reg.ended.IsZero() {
+		view.State, view.URL = reg.login.State(), reg.login.URL()
+	}
 	return view, nil
+}
+
+// registerWeixin shows a code to scan with WeChat. The bot it signs in is the scanner's: they
+// own the account from the start, with no claim code.
+func (c *channelRuntime) registerWeixin(ctx context.Context) (any, error) {
+	begin, cancel := context.WithTimeout(ctx, 20*time.Second)
+	l, err := beginWeixinLogin(begin)
+	cancel()
+	if err != nil {
+		return nil, err
+	}
+	id := "reg-" + randomID(8)
+	wait, stop := context.WithDeadline(context.Background(), l.Expires().Add(time.Minute))
+	reg := &channelReg{cancel: stop, login: l, State: weixin.Waiting}
+	c.mu.Lock()
+	c.forgetRegistrations()
+	c.regs[id] = reg
+	c.mu.Unlock()
+	go func() {
+		defer stop()
+		account, name, err := c.signedIn(wait, l)
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		reg.ended = time.Now()
+		switch {
+		case err == nil:
+			reg.State, reg.Account, reg.Name = "connected", account, name
+		case errors.Is(err, weixin.ErrExpired) || errors.Is(err, context.DeadlineExceeded):
+			reg.State = "expired"
+		case errors.Is(err, weixin.ErrBlocked):
+			reg.State = "blocked"
+		case errors.Is(err, context.Canceled):
+			reg.State = "failed"
+		default:
+			reg.State, reg.Error = "failed", err.Error()
+			c.n.log.Warn("signing in a WeChat bot", "err", err)
+		}
+	}()
+	return map[string]any{"id": id, "url": l.URL(), "expires": l.Expires()}, nil
+}
+
+// signedIn waits for the scan, then adds the bot as an account the scanner owns, and greets
+// them. Scanning again for a bot already here gives it its new token instead.
+func (c *channelRuntime) signedIn(ctx context.Context, l *weixin.Login) (string, string, error) {
+	cr, err := l.Wait(ctx)
+	if err != nil {
+		return "", "", err
+	}
+	s := channelSecret{Kind: "weixin", Token: cr.Token, BotID: cr.BotID, Owner: cr.Owner, Base: cr.Base}
+	for _, v := range c.hub.List() {
+		if v.Kind != "weixin" {
+			continue
+		}
+		if old, err := c.secret(v.ID); err == nil && old.BotID == cr.BotID {
+			saved, err := c.hub.Saved()
+			if err != nil {
+				return "", "", err
+			}
+			for _, a := range saved {
+				if a.ID == v.ID {
+					return a.ID, a.Name, c.add(a, s)
+				}
+			}
+		}
+	}
+	a := hub.Account{ID: newChannelID("weixin"), Kind: "weixin", Name: "Her", Owner: channel.Person{ID: cr.Owner}}
+	if err := c.add(a, s); err != nil {
+		return "", "", err
+	}
+	if err := c.hub.Welcome(a.ID); err != nil {
+		c.n.log.Warn("greeting the owner", "account", a.ID, "err", err)
+	}
+	return a.ID, a.Name, nil
+}
+
+// registrationCode gives a WeChat sign-in the digits its phone shows.
+func (c *channelRuntime) registrationCode(id, code string) error {
+	c.mu.Lock()
+	reg := c.regs[id]
+	c.mu.Unlock()
+	if reg == nil || reg.login == nil {
+		return connect.NewError(connect.CodeNotFound, fmt.Errorf("no WeChat sign-in %s", id))
+	}
+	if code == "" {
+		return connect.NewError(connect.CodeInvalidArgument, errors.New("no pairing code"))
+	}
+	reg.login.Code(code)
+	return nil
 }
 
 func (c *channelRuntime) cancelRegistration(id string) {

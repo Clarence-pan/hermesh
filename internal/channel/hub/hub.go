@@ -423,8 +423,6 @@ func (a *acct) follow(p *place, conv string) {
 	a.wg.Add(1)
 	go func() {
 		defer a.wg.Done()
-		tick := time.NewTicker(500 * time.Millisecond)
-		defer tick.Stop()
 		for {
 			select {
 			case ev, ok := <-events:
@@ -440,11 +438,6 @@ func (a *acct) follow(p *place, conv string) {
 				}
 				a.mu.Lock()
 				effects := p.r.take(ev, a.now())
-				a.mu.Unlock()
-				a.apply(p, effects)
-			case <-tick.C:
-				a.mu.Lock()
-				effects := p.r.tick(a.now())
 				a.mu.Unlock()
 				a.apply(p, effects)
 			case <-ctx.Done():
@@ -1041,20 +1034,6 @@ func (a *acct) Click(c channel.Click) string {
 	p := a.places[b.Place]
 	isOwner := c.By.ID == owner
 	switch b.Action {
-	case "stop":
-		if !isOwner && c.By.ID != b.Asker {
-			a.mu.Unlock()
-			return "只有提问的人和主人能停止"
-		}
-		b.Closed = true
-		a.save()
-		a.mu.Unlock()
-		go func() {
-			if err := a.h.cfg.Her.Interrupt(a.ctx, conv); err != nil {
-				a.log().Info("stopping Her", "err", err)
-			}
-		}()
-		return "正在停止"
 	case "allow", "deny":
 		if !isOwner {
 			a.mu.Unlock()

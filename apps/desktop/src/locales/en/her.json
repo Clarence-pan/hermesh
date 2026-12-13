@@ -1137,33 +1137,38 @@
     "connected": "Connected",
     "available": "Available",
     "again": "A channel can be connected more than once, such as Feishu for two companies.",
-    "plain": "Feishu's and Telegram's servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on {{machine}} and never pass through Hermesh's servers.",
+    "plain": "Feishu's, Telegram's and WeChat's servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on {{machine}} and never pass through Hermesh's servers.",
     "kind": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "in": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "larkName": "Lark (international)",
     "offer": {
       "feishu": "Scan a QR code to create the app in one step",
       "telegram": "Enter a bot token from @BotFather",
-      "lark": "Create an app in the developer console, then enter it here"
+      "lark": "Create an app in the developer console, then enter it here",
+      "weixin": "Scan a QR code with WeChat to chat with Her there"
     },
     "add": "Connect",
     "addTitle": {
       "feishu": "Connect Feishu",
       "telegram": "Connect Telegram",
-      "lark": "Connect Lark"
+      "lark": "Connect Lark",
+      "weixin": "Connect WeChat"
     },
     "remove": {
       "feishu": "Disconnect Feishu",
       "telegram": "Disconnect Telegram",
-      "lark": "Disconnect Lark"
+      "lark": "Disconnect Lark",
+      "weixin": "Disconnect WeChat"
     },
     "stateConnected": "Connected",
     "stateConnecting": "Connecting",
@@ -1199,6 +1204,24 @@
     "notYet": "Not ready yet",
     "notYetNote": "The app was created. Once the problem is solved (for example, an administrator approves the app), this changes to “Connected” by itself.",
     "later": "Later",
+    "wx": {
+      "scanTitle": "Scan with WeChat",
+      "scan1": "Scan the code above with WeChat on your phone, then confirm on the phone.",
+      "scan2": "Whoever scans becomes Her's owner in WeChat; your WeChat chat with Her is the main conversation here.",
+      "scan3": "In WeChat, Her chats one to one and can't be added to groups.",
+      "waiting": "The QR code is valid for 5 minutes · Waiting for a scan",
+      "scanned": "Scanned",
+      "confirming": "Confirm in WeChat on your phone",
+      "codeTitle": "Enter the Digits on Your Phone",
+      "codeNote": "WeChat on your phone shows a few digits. Enter them here.",
+      "badCode": "Those digits are wrong. Check your phone and enter them again.",
+      "blocked": "Too many wrong digits. Get a new code.",
+      "failed": "Couldn't connect WeChat",
+      "start": "Send Her a message in WeChat to start.",
+      "trust": "Her can do as much in WeChat as on this computer: read files, use your connectors and work in your projects.",
+      "rescan": "Scan Again",
+      "rescanNote": "The WeChat sign-in has expired. Scan again with the same WeChat to restore it; earlier conversations are kept."
+    },
     "tg1": "In Telegram, find @BotFather, send /newbot and name your bot as prompted.",
     "tg2": "Paste the token it gives you below.",
     "token": "Bot token",

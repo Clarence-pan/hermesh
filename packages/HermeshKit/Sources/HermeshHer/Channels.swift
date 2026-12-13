@@ -6,7 +6,7 @@ import Foundation
 
 /// A chat channel her can be on.
 public enum HerChannelKind: String, Sendable, CaseIterable {
-    case feishu, lark, telegram
+    case feishu, lark, telegram, weixin
 }
 
 /// An account on a channel: a Feishu or Lark app, or a Telegram bot (channels/list).
@@ -164,15 +164,19 @@ public enum HerChannelsCard: Equatable, Sendable {
     case on(Int)
 }
 
-/// A Feishu or Lark app being made by a scan (channels/registration).
+/// A Feishu or Lark app being made by a scan, or a WeChat bot signed in by one (channels/registration).
 public struct HerRegistration: Equatable, Sendable {
-    /// "waiting", "connected", "expired", "denied" or "failed".
+    /// "waiting", "connected", "expired", "denied" or "failed"; WeChat's also "scanned" (confirm on the phone),
+    /// "need_code" and "bad_code" (type the digits the phone shows), and "blocked" (too many wrong digits).
     public var state: String
+    /// What WeChat's code says now: it changes when an unscanned one is refreshed.
+    public var url: String?
     public var accountID: String?
     public var error: String?
 
     public init(_ j: JSON) {
         state = j["state"].string ?? "waiting"
+        url = j["url"].text
         accountID = j["account_id"].text
         error = j["error"].text
     }
@@ -227,6 +231,10 @@ public struct HerChannelCalls: Sendable {
     }
     public func registration(_ id: String) async throws -> HerRegistration { HerRegistration(try await call("channels/registration", ["id": .string(id)])) }
     public func cancelRegistration(_ id: String) async throws { _ = try await call("channels/register_cancel", ["id": .string(id)]) }
+    /// The digits WeChat shows on the phone, for a WeChat sign-in that asks for them.
+    public func registrationCode(_ id: String, code: String) async throws {
+        _ = try await call("channels/register_code", ["id": .string(id), "code": .string(code)])
+    }
 }
 
 /// A message a channel brought, apart: where and from whom, what was said, and the group's talk before it.

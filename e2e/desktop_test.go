@@ -72,6 +72,8 @@ type desktopFixture struct {
 	RemoteUpdate *remoteUpdateFixture `json:"remoteUpdate,omitempty"`
 	// Feishu is a fake Feishu's address, where POST /e2e/scan scans its QR code (TestDesktopHerChannels).
 	Feishu string `json:"feishu,omitempty"`
+	// Weixin is a fake WeChat: POST /e2e/scan scans its QR code.
+	Weixin string `json:"weixin,omitempty"`
 	owner  *ownerMac
 }
 

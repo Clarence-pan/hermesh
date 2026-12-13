@@ -11,15 +11,19 @@ import (
 )
 
 // renderer turns one conversation's events into what the place sees (docs/her-channels.md §4.4):
-// a progress message for a turn someone there started, Her's messages, her questions with
-// buttons, approvals for the owner, and the progress message closed when the turn ends.
+// Her's messages, her questions with buttons, and approvals for the owner. Nothing shows a turn
+// is under way but the reaction on the message it answers.
 type renderer struct {
 	kind  string
 	place channel.Place
 	key   string // the place's key
 	// main: the owner's direct chat, which is her main conversation, where turns the owner
 	// starts in the app are not the channel's.
-	main  bool
+	main bool
+	// here (main only): the owner's latest words in the conversation came from this place, so
+	// what wakes Her there, such as a report, is told here too; when they came from the app or
+	// another channel, it is not.
+	here  bool
 	owner channel.Person
 	caps  channel.Capabilities
 	// refs looks up a message handed to Her by its number.
@@ -43,12 +47,6 @@ type turnState struct {
 	asker     string
 	anchor    string
 	anchorKey string
-	progress  string // the progress message's key; "" for none
-	stop      string // its stop button's token
-	step      string
-	dirty     bool
-	lastEdit  time.Time
-	started   time.Time
 }
 
 type userMsg struct {
@@ -103,8 +101,6 @@ type sendArgs struct {
 	} `json:"options"`
 }
 
-const progressEvery = 2 * time.Second
-
 // take is one event, at now.
 func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 	var ev herEv
@@ -113,10 +109,11 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 	}
 	switch ev.Type {
 	case "task_started":
-		r.turn = &turnState{id: ev.TaskID, started: now}
+		r.turn = &turnState{id: ev.TaskID}
 		if ev.Trigger == "mail" {
-			// A report woke her: what she says of it is said here, as news.
-			r.turn.decided, r.turn.show = true, true
+			// A report woke her: what she says of it is said here, as news; in the main
+			// conversation only if the owner last wrote to her here.
+			r.turn.decided, r.turn.show = true, !r.main || r.here
 			return nil
 		}
 		if u := r.user; u != nil {
@@ -143,12 +140,6 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 		if ev.Name == "send_to_user" {
 			return r.send(ev.Args, now)
 		}
-		if t := r.turn; t != nil && t.show {
-			if s := strings.TrimSpace(ev.Title); s != "" {
-				t.step, t.dirty = firstLine(s), true
-				return r.tick(now)
-			}
-		}
 	case "approval_requested":
 		return r.approval("", ev)
 	case "approval_resolved":
@@ -165,25 +156,7 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 			return r.resolved(ev.AgentID, inner)
 		}
 	case "task_completed", "task_failed", "task_interrupted":
-		t := r.turn
 		r.turn = nil
-		if t == nil || t.progress == "" {
-			return nil
-		}
-		out := channel.Out{Kind: channel.Progress, Muted: true}
-		switch ev.Type {
-		case "task_completed":
-			out.Title, out.Text = "已完成", fmt.Sprintf("用时 %s", took(now.Sub(t.started)))
-		case "task_failed":
-			msg := "出了点问题"
-			if ev.Error != nil && strings.TrimSpace(ev.Error.Message) != "" {
-				msg = firstLine(ev.Error.Message)
-			}
-			out.Title, out.Text = "没能完成", msg
-		default:
-			out.Title, out.Text = "已停止", fmt.Sprintf("用时 %s", took(now.Sub(t.started)))
-		}
-		return []effect{{op: &op{Kind: "edit", Key: t.progress, Out: out}, buttons: map[string]*button{t.stop: nil}}}
 	}
 	return nil
 }
@@ -192,33 +165,38 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 // owner's from the app.
 func (r *renderer) userMessage(text string, now time.Time) []effect {
 	t := r.turn
-	_, num, ok := parseHeader(text)
+	w, _, num, ok := parseHeader(text)
 	var rf ref
-	if ok {
+	// In the main conversation the owner's chats on every channel meet, each numbering its own
+	// messages: a message is this place's only if it also came from this channel.
+	if ok && (!r.main || w == where(r.kind, r.place)) {
 		rf, ok = r.refs(num)
+	} else {
+		ok = false
 	}
 	if ok {
+		r.here = true
 		t.asker, t.anchor, t.anchorKey = rf.From, rf.Message, ""
 		if !t.decided {
 			t.decided, t.show = true, true
-			return r.startProgress(now)
-		}
-		return nil
-	}
-	if r.main {
-		// The owner, in the app: their own conversation there.
-		if !t.decided {
-			t.decided = true
 		}
 		return nil
 	}
 	if machineMade.MatchString(text) {
 		// News the machine woke Her with, such as a session's she started from here: what she
-		// makes of it goes to the place, which nobody here asked.
+		// makes of it goes to the place, which nobody here asked; in the main conversation only
+		// if the owner last wrote to her here.
 		if !t.decided {
-			t.decided, t.show = true, true
+			t.decided, t.show = true, !r.main || r.here
 			t.anchor, t.anchorKey = "", ""
-			return r.startProgress(now)
+		}
+		return nil
+	}
+	if r.main {
+		// The owner, in the app or on another channel: their own conversation there.
+		r.here = false
+		if !t.decided {
+			t.decided = true
 		}
 		return nil
 	}
@@ -232,7 +210,6 @@ func (r *renderer) userMessage(text string, now time.Time) []effect {
 	out := []effect{{op: &op{Kind: "send", Key: key, Out: channel.Out{Kind: channel.Notice, Title: title, Text: strings.TrimSpace(text)}}}}
 	if !t.decided {
 		t.decided, t.show = true, true
-		out = append(out, r.startProgress(now)...)
 	}
 	return out
 }
@@ -240,36 +217,6 @@ func (r *renderer) userMessage(text string, now time.Time) []effect {
 // machineMade is a message the machine wrote, not a person: it starts with a tag of its own,
 // such as <session_news …>.
 var machineMade = regexp.MustCompile(`^\s*<[a-z_]+[ >]`)
-
-func (r *renderer) startProgress(now time.Time) []effect {
-	t := r.turn
-	if !r.caps.Edit {
-		return nil
-	}
-	t.progress = "p:" + t.id
-	t.stop = r.token()
-	t.lastEdit = now
-	o := &op{Kind: "send", Key: t.progress, Out: channel.Out{Kind: channel.Progress, Title: "处理中", Text: "正在处理…"}}
-	if r.caps.Buttons {
-		o.Out.Buttons = []channel.Button{{Label: "停止", Token: t.stop, Style: channel.Danger}}
-	}
-	r.quote(o, "")
-	return []effect{{op: o, buttons: map[string]*button{t.stop: {Place: r.key, Action: "stop", Asker: t.asker, Msg: t.progress, Turn: t.id}}}}
-}
-
-// tick edits the progress message when there is news and the last edit is long enough ago.
-func (r *renderer) tick(now time.Time) []effect {
-	t := r.turn
-	if t == nil || !t.dirty || t.progress == "" || now.Sub(t.lastEdit) < progressEvery {
-		return nil
-	}
-	t.dirty, t.lastEdit = false, now
-	out := channel.Out{Kind: channel.Progress, Title: "处理中", Text: "正在：" + t.step}
-	if r.caps.Buttons {
-		out.Buttons = []channel.Button{{Label: "停止", Token: t.stop, Style: channel.Danger}}
-	}
-	return []effect{{op: &op{Kind: "edit", Key: t.progress, Out: out}}}
-}
 
 // quote makes o quote the message it answers: the one Her names (num), else the one the turn
 // is about. In a direct chat there is only one person to answer, and nothing is quoted unless
@@ -419,24 +366,6 @@ func (r *renderer) resolved(agent string, ev herEv) []effect {
 // closeButtons asks for the buttons on the message with key to be closed.
 func closeButtons(key string) map[string]*button {
 	return map[string]*button{"msg:" + key: nil}
-}
-
-func firstLine(s string) string {
-	s = strings.TrimSpace(s)
-	if i := strings.IndexByte(s, '\n'); i >= 0 {
-		s = s[:i]
-	}
-	if r := []rune(s); len(r) > 80 {
-		s = string(r[:80]) + "…"
-	}
-	return s
-}
-
-func took(d time.Duration) string {
-	if d < time.Minute {
-		return fmt.Sprintf("%d 秒", int(d.Seconds()+0.5))
-	}
-	return fmt.Sprintf("%d 分 %d 秒", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 func baseName(p string) string {

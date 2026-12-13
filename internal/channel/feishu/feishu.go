@@ -105,7 +105,7 @@ func New(cfg Config) *Adapter {
 func (a *Adapter) Kind() string { return a.cfg.Brand }
 
 func (a *Adapter) Capabilities() channel.Capabilities {
-	return channel.Capabilities{Edit: true, Buttons: true, Quote: true, Reactions: true, MaxText: 24 * 1024, MaxFile: maxFile}
+	return channel.Capabilities{Edit: true, Buttons: true, Quote: true, Reactions: true, Groups: true, MaxText: 24 * 1024, MaxFile: maxFile}
 }
 
 func (a *Adapter) Self() channel.Person {

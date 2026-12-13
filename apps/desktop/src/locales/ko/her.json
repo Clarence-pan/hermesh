@@ -1103,33 +1103,38 @@
     "connected": "연결됨",
     "available": "연결 가능",
     "again": "같은 채널을 여러 번 연결할 수 있습니다. 예를 들어 두 회사의 Feishu.",
-    "plain": "Feishu와 Telegram의 서버는 이 대화의 내용을 다룹니다. Hermesh의 종단 간 암호화 대화와 다릅니다. 앱 자격 증명은 {{machine}}에 저장되며 Hermesh 서버를 거치지 않습니다.",
+    "plain": "Feishu, Telegram, WeChat의 서버는 이 대화의 내용을 다룹니다. Hermesh의 종단 간 암호화 대화와 다릅니다. 앱 자격 증명은 {{machine}}에 저장되며 Hermesh 서버를 거치지 않습니다.",
     "kind": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "in": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "larkName": "Lark(국제판)",
     "offer": {
       "feishu": "QR 코드를 스캔해 앱을 한 번에 생성",
       "telegram": "@BotFather에서 만든 bot 토큰 입력",
-      "lark": "개발자 콘솔에서 앱을 만든 뒤 입력"
+      "lark": "개발자 콘솔에서 앱을 만든 뒤 입력",
+      "weixin": "WeChat으로 QR 코드를 스캔해 WeChat에서 Her와 대화"
     },
     "add": "연결",
     "addTitle": {
       "feishu": "Feishu 연결",
       "telegram": "Telegram 연결",
-      "lark": "Lark 연결"
+      "lark": "Lark 연결",
+      "weixin": "WeChat 연결"
     },
     "remove": {
       "feishu": "Feishu 연결 해제",
       "telegram": "Telegram 연결 해제",
-      "lark": "Lark 연결 해제"
+      "lark": "Lark 연결 해제",
+      "weixin": "WeChat 연결 해제"
     },
     "stateConnected": "연결됨",
     "stateConnecting": "연결 중",
@@ -1164,6 +1169,24 @@
     "notYet": "아직 사용할 수 없음",
     "notYetNote": "앱이 만들어졌습니다. 문제가 해결되면(예: 관리자가 앱을 승인하면) 자동으로 “연결됨”으로 바뀝니다.",
     "later": "나중에",
+    "wx": {
+      "scanTitle": "WeChat으로 스캔",
+      "scan1": "휴대폰의 WeChat으로 위 코드를 스캔한 다음 휴대폰에서 확인하세요.",
+      "scan2": "스캔한 사람이 WeChat에서 Her의 소유자가 되며, WeChat에서 Her와 나누는 대화가 여기의 기본 대화입니다.",
+      "scan3": "WeChat에서 Her는 일대일로만 대화하며 그룹에 추가할 수 없습니다.",
+      "waiting": "QR 코드는 5분 동안 유효합니다 · 스캔을 기다리는 중",
+      "scanned": "스캔됨",
+      "confirming": "휴대폰의 WeChat에서 확인하세요",
+      "codeTitle": "휴대폰에 표시된 숫자 입력",
+      "codeNote": "휴대폰의 WeChat에 숫자가 표시됩니다. 여기에 입력하세요.",
+      "badCode": "숫자가 맞지 않습니다. 휴대폰을 확인하고 다시 입력하세요.",
+      "blocked": "잘못 입력한 횟수가 너무 많습니다. 새 코드를 받으세요.",
+      "failed": "WeChat을 연결하지 못했습니다",
+      "start": "WeChat에서 Her에게 메시지를 보내면 시작됩니다.",
+      "trust": "WeChat에서 Her는 이 컴퓨터에서와 같은 일을 할 수 있습니다: 파일을 읽고, 커넥터를 사용하고, 프로젝트에서 작업합니다.",
+      "rescan": "다시 스캔",
+      "rescanNote": "WeChat 로그인이 만료되었습니다. 같은 WeChat으로 다시 스캔하면 복구되며 이전 대화는 유지됩니다."
+    },
     "tg1": "Telegram에서 @BotFather를 찾아 /newbot을 보내고 안내에 따라 bot 이름을 정하세요.",
     "tg2": "받은 토큰을 아래에 붙여 넣으세요.",
     "token": "Bot 토큰",

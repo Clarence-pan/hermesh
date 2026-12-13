@@ -32,7 +32,7 @@ func TestAndroidHerChannels(t *testing.T) {
 		t.Skip("set HERMESH_ANDROID_E2E=1 to run the Android app's end-to-end tests")
 	}
 	d, apk := androidBuild(t, "debug")
-	env, fs := newChannelWorld(t)
+	env, fs, _ := newChannelWorld(t)
 	w := env.w
 	// The emulator reaches this computer's loopback as 10.0.2.2: the invite names the relay there.
 	relay, _, err := connaddr.Parse(w.addr)

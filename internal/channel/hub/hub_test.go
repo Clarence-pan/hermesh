@@ -109,34 +109,48 @@ func TestOwnersDirectChatIsHerMainConversation(t *testing.T) {
 	if r := e.sent(kind(channel.Reply))[0]; r.Out.Text != "收到：帮我看看明天的日程" || r.Out.ReplyTo != "" {
 		t.Fatalf("reply: %+v", r)
 	}
-	e.wait("the progress closed", func() bool {
-		return len(e.sent(func(s channeltest.Sent) bool { return s.Op == "edit" && s.Out.Title == "已完成" && s.Out.Muted })) == 1
-	})
-	if rs := e.sent(func(s channeltest.Sent) bool { return s.Op == "react" }); len(rs) != 1 || rs[0].ID != id {
+	e.wait("the reaction", func() bool { return len(e.sent(func(s channeltest.Sent) bool { return s.Op == "react" })) == 1 })
+	if rs := e.sent(func(s channeltest.Sent) bool { return s.Op == "react" }); rs[0].ID != id {
 		t.Fatalf("reactions: %+v", rs)
-	}
-	prog := e.sent(kind(channel.Progress))
-	if len(prog) != 1 || len(prog[0].Out.Buttons) != 1 || prog[0].Out.Buttons[0].Label != "停止" {
-		t.Fatalf("progress: %+v", prog)
 	}
 	if len(e.her.Starts) != 0 {
 		t.Fatalf("a conversation was started for the owner's chat: %+v", e.her.Starts)
 	}
 }
 
+// What wakes Her in her main conversation (a report, a session's news) is told where the owner
+// last wrote to her: on a channel when that was there, else only in the app.
 func TestOwnersAppTurnsStayInTheApp(t *testing.T) {
 	e := newEnv(t, owner)
+	report := func(id, text string) {
+		e.her.Emit("", map[string]any{"type": "task_started", "task_id": id, "trigger": "mail"}, channeltest.Reply(text), map[string]any{"type": "task_completed", "task_id": id})
+	}
 	e.say(ownerD, owner, "你好", false)
 	e.wait("the reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
-	// The owner writes in the app: no header.
-	e.her.Emit("", channeltest.Turn("在 App 里说的话", channeltest.Reply("App 里的回答"))...)
-	// A report wakes her: what she says of it reaches the owner here.
-	e.her.Emit("", map[string]any{"type": "task_started", "task_id": "m1", "trigger": "mail"}, channeltest.Reply("例行任务做完了"), map[string]any{"type": "task_completed", "task_id": "m1"})
+	// Last written here: the report reaches the owner here.
+	report("m1", "例行任务做完了")
 	e.wait("the report", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
-	for _, s := range e.sent(kind(channel.Reply)) {
-		if strings.Contains(s.Out.Text, "App 里的回答") {
-			t.Fatalf("a turn from the app reached the channel: %+v", s)
-		}
+	// A session's news is told here too.
+	e.her.Emit("", channeltest.Turn("<session_news session=\"s1\">做完了</session_news>", channeltest.Reply("编码任务做完了"))...)
+	e.wait("the news", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+	// The owner writes in the app (no header), or on another channel: neither the answer, nor a
+	// report or news after it, come here.
+	e.her.Emit("", channeltest.Turn("在 App 里说的话", channeltest.Reply("App 里的回答"))...)
+	report("m2", "例行任务又做完了")
+	e.her.Emit("", channeltest.Turn("<session_news session=\"s2\">做完了</session_news>", channeltest.Reply("另一个编码任务做完了"))...)
+	e.her.Emit("", channeltest.Turn("[微信单聊 · 来自 主人 · 消息号 m1]\n在微信里说的话", channeltest.Reply("微信里的回答"))...)
+	report("m4", "微信那边的任务做完了")
+	time.Sleep(300 * time.Millisecond)
+	if rs := e.sent(kind(channel.Reply)); len(rs) != 3 {
+		t.Fatalf("after the owner wrote elsewhere, the channel got: %+v", rs[3:])
+	}
+	// Back on the channel: reports come here again.
+	e.say(ownerD, owner, "我回来了", false)
+	e.wait("the reply", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+	report("m3", "发版做完了")
+	e.wait("the report", func() bool { return len(e.sent(kind(channel.Reply))) == 5 })
+	if rs := e.sent(kind(channel.Reply)); rs[4].Out.Text != "发版做完了" {
+		t.Fatalf("the report: %+v", rs[4])
 	}
 }
 
@@ -329,39 +343,19 @@ func TestOnlyTheOwnerApproves(t *testing.T) {
 	}
 }
 
-func TestStopping(t *testing.T) {
+// A turn shows nothing but Her's own messages: no progress message, however many steps it takes.
+func TestOnlyHersMessagesAreSent(t *testing.T) {
 	e := newEnv(t, owner)
 	e.her.Script = func(conv string, p hub.Prompt) []any {
-		return []any{map[string]any{"type": "task_started", "task_id": "t1"}, channeltest.UserMessage(p.Text)}
+		return channeltest.Turn(p.Text, channeltest.Step("读取 README.md"), channeltest.Step("运行 go test"), channeltest.Reply("测试都过了"))
 	}
-	e.say(team, zhou, "跑一遍全部测试", true)
-	e.wait("the progress", func() bool { return len(e.sent(kind(channel.Progress))) == 1 })
-	stop := e.sent(kind(channel.Progress))[0].Out.Buttons[0].Token
-	if note := e.ch.Press(team, "x", wang, stop); note != "只有提问的人和主人能停止" {
-		t.Fatalf("someone else stopping: %q", note)
-	}
-	if note := e.ch.Press(team, "x", zhou, stop); note != "正在停止" {
-		t.Fatalf("the asker stopping: %q", note)
-	}
-	e.wait("stopped", func() bool {
-		return len(e.sent(func(s channeltest.Sent) bool { return s.Op == "edit" && s.Out.Title == "已停止" })) == 1
-	})
-	if len(e.her.Stops) != 1 || e.her.Stops[0] != "conv1" {
-		t.Fatalf("stops: %v", e.her.Stops)
-	}
-}
-
-func TestProgressSteps(t *testing.T) {
-	e := newEnv(t, owner)
-	e.her.Script = func(conv string, p hub.Prompt) []any {
-		return []any{map[string]any{"type": "task_started", "task_id": "t1"}, channeltest.UserMessage(p.Text), channeltest.Step("读取 README.md"), channeltest.Step("运行 go test")}
-	}
-	e.say(ownerD, owner, "看看测试", false)
-	e.wait("a step shown", func() bool {
-		return len(e.sent(func(s channeltest.Sent) bool { return s.Op == "edit" && s.Out.Text == "正在：运行 go test" })) == 1
-	})
-	if n := len(e.sent(func(s channeltest.Sent) bool { return s.Op == "edit" })); n != 1 {
-		t.Fatalf("%d edits; at most one every two seconds", n)
+	e.say(team, zhou, "看看测试", true)
+	e.wait("the reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	time.Sleep(200 * time.Millisecond)
+	for _, s := range e.ch.All() {
+		if s.Op != "react" && !(s.Op == "send" && s.Out.Kind == channel.Reply) {
+			t.Fatalf("sent besides the reply: %+v", s)
+		}
 	}
 }
 
@@ -416,12 +410,12 @@ func TestFollowUpsSteerOthersWait(t *testing.T) {
 	e := newEnv(t, owner)
 	e.her.Script = func(conv string, p hub.Prompt) []any {
 		if strings.Contains(p.Text, "第一") {
-			return []any{map[string]any{"type": "task_started", "task_id": "t1"}, channeltest.UserMessage(p.Text)}
+			return []any{map[string]any{"type": "task_started", "task_id": "t1"}, channeltest.UserMessage(p.Text), channeltest.Reply("在做了")}
 		}
 		return nil
 	}
 	e.say(team, zhou, "第一件事", true)
-	e.wait("the turn running", func() bool { return len(e.sent(kind(channel.Progress))) == 1 })
+	e.wait("the turn running", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
 	e.say(team, zhou, "补充一句", true)
 	e.say(team, wang, "我也有事", true)
 	e.wait("three prompts", func() bool { return len(e.prompts()) == 3 })
@@ -506,9 +500,6 @@ func TestOutboxSurvivesARestart(t *testing.T) {
 	}
 	e.start(owner)
 	e.wait("the reply after the restart", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
-	e.wait("the progress closed", func() bool {
-		return len(e.sent(func(s channeltest.Sent) bool { return s.Op == "edit" && s.Out.Title == "已完成" })) == 1
-	})
 	time.Sleep(200 * time.Millisecond)
 	e.h.Close()
 	before := len(e.ch.All())

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/channel/weixin/weixinfake"
 )
 
 // TestDesktopHerChannels runs the app's chat channel pages and conversations end to end (apps/
@@ -22,19 +23,22 @@ func TestDesktopHerChannels(t *testing.T) {
 	if _, err := exec.LookPath("pnpm"); err != nil {
 		t.Skip("pnpm not installed")
 	}
-	env, fs := newChannelWorld(t)
+	env, fs, wx := newChannelWorld(t)
 	w := env.w
-	herSpec(t, desktopFixture{Socket: w.sock, Sessions: map[string]string{}, CLI: filepath.Join(w.bin, "hermesh"), CLIEnv: w.cliEnv, Feishu: fs.URL(), owner: w}, "her-channels.spec.ts")
+	herSpec(t, desktopFixture{Socket: w.sock, Sessions: map[string]string{}, CLI: filepath.Join(w.bin, "hermesh"), CLIEnv: w.cliEnv, Feishu: fs.URL(), Weixin: wx.URL, owner: w}, "her-channels.spec.ts")
 }
 
 // newChannelWorld is her-server with Her on a fake Telegram and a fake Feishu, as the apps' channel tests have it: a
 // Telegram bot connected and claimed by the owner, the group 前端组 where 王磊 talked and 小周 asked Her, 小周's direct
 // chat, and the group 发版群 where 王磊's question waits for the owner's approval. Feishu is left for the test to scan.
-func newChannelWorld(t *testing.T) (*herEnvironment, *fakeFeishu) {
+func newChannelWorld(t *testing.T) (*herEnvironment, *fakeFeishu, *weixinfake.Fake) {
 	t.Helper()
 	tg := newFakeTelegram(t)
 	fs := newFakeFeishu(t)
-	env := newHerEnvironment(t, "HERMESH_TELEGRAM_API="+tg.URL(), "HERMESH_FEISHU_OPEN="+fs.URL(), "HERMESH_FEISHU_ACCOUNTS="+fs.URL())
+	wx := weixinfake.New()
+	t.Cleanup(wx.Close)
+	env := newHerEnvironment(t, "HERMESH_TELEGRAM_API="+tg.URL(), "HERMESH_FEISHU_OPEN="+fs.URL(), "HERMESH_FEISHU_ACCOUNTS="+fs.URL(),
+		"HERMESH_WEIXIN_API="+wx.URL, "HERMESH_WEIXIN_CDN="+wx.URL+"/c2c")
 	var (
 		owner   = tgUser{ID: 1001, FirstName: "林"}
 		zhou    = tgUser{ID: 2002, FirstName: "小周"}
@@ -75,5 +79,5 @@ func newChannelWorld(t *testing.T) (*herEnvironment, *fakeFeishu) {
 	placeSession(t, env, "前端组")
 	placeSession(t, env, "小周")
 
-	return env, fs
+	return env, fs, wx
 }

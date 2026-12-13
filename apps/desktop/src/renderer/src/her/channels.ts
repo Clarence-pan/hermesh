@@ -4,7 +4,7 @@ import type { Her } from "./context";
 // channels/* calls on Her's own connection; nothing is pushed, so a page open on them reads again
 // every two seconds.
 
-export type ChannelKind = "feishu" | "lark" | "telegram";
+export type ChannelKind = "feishu" | "lark" | "telegram" | "weixin";
 
 export type ChannelAccount = {
   id: string;
@@ -41,7 +41,17 @@ export type ChannelPlace = {
 /** What a Feishu or Lark app made by hand needs, as a scan sets it up: permissions to import, events and callbacks. */
 export type ManualSetup = { scopes: unknown; events: string[]; callbacks: string[] };
 
-export type Registration = { state: "waiting" | "connected" | "expired" | "denied" | "failed"; account_id?: string; name?: string; error?: string };
+/**
+ * A QR registration. WeChat's also passes through scanned (confirm on the phone), need_code and bad_code (type the
+ * digits the phone shows), or ends blocked (too many wrong digits); its url changes when an unscanned code is refreshed.
+ */
+export type Registration = {
+  state: "waiting" | "scanned" | "need_code" | "bad_code" | "connected" | "expired" | "denied" | "blocked" | "failed";
+  url?: string;
+  account_id?: string;
+  name?: string;
+  error?: string;
+};
 
 type Calls = {
   "channels/list": [Record<string, never>, { accounts: ChannelAccount[]; kinds: ChannelKind[]; manual?: ManualSetup }];
@@ -55,9 +65,10 @@ type Calls = {
     { kind: "telegram"; token: string } | { kind: "feishu" | "lark"; app_id: string; app_secret: string },
     { account_id: string; name: string; code: string; until: string },
   ];
-  "channels/register": [{ kind: "feishu" | "lark" }, { id: string; url: string; expires: string }];
+  "channels/register": [{ kind: "feishu" | "lark" | "weixin" }, { id: string; url: string; expires: string }];
   "channels/registration": [{ id: string }, Registration];
   "channels/register_cancel": [{ id: string }, Record<string, never>];
+  "channels/register_code": [{ id: string; code: string }, Record<string, never>];
 };
 
 /** A channels/* call on the environment's connection: hermeshd answers it, not her, so her protocol does not list it. */

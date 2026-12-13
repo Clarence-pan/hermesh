@@ -39,6 +39,8 @@ export type Fixture = {
   remoteUpdate?: { machineId: string; controlURL: string };
   /** A fake Feishu, where POST /e2e/scan scans its QR code (TestDesktopHerChannels). */
   feishu?: string;
+  /** A fake WeChat, where POST /e2e/scan {owner, code} scans its QR code (TestDesktopHerChannels). */
+  weixin?: string;
 };
 
 /** Loaded first in every launch: the app's windows open without taking focus. */

@@ -72,7 +72,7 @@ type personRec struct {
 // button is what a button's token stands for.
 type button struct {
 	Place  string `json:"place"`
-	Action string `json:"action"` // "stop", "answer", "allow", "deny"
+	Action string `json:"action"` // "answer", "allow", "deny"
 	// Label is the answer an "answer" button gives; Text the question it answers.
 	Label string `json:"label,omitempty"`
 	Text  string `json:"text,omitempty"`

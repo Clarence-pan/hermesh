@@ -251,7 +251,7 @@ func (a *acct) claimMessage(m channel.Message) {
 	}
 	key := placeKey(m.Place)
 	a.placeRec(channel.Place{ID: m.From.ID, Kind: channel.DM, Name: m.From.Name})
-	a.enqueue(key, &op{Kind: "send", Key: "welcome", Out: channel.Out{Kind: channel.Notice, Title: "已连接", Text: welcome}})
+	a.enqueue(key, &op{Kind: "send", Key: "welcome", Out: channel.Out{Kind: channel.Notice, Title: "已连接", Text: a.welcome()}})
 	a.save()
 	go func() {
 		p := a.placeRun(key)
@@ -260,8 +260,15 @@ func (a *acct) claimMessage(m channel.Message) {
 	}()
 }
 
-const welcome = "你现在是我的主人。在这里和我说话，跟在 Hermesh 里一样。\n\n" +
-	"把我拉进群，在群里 @ 我，群里的人也能问我。我在群里能做的事和在你的电脑上一样，请只把我拉进信得过的群。"
+// welcome is what the bot says to its owner once it is theirs; where it can be in groups, how
+// to bring it into one too.
+func (a *acct) welcome() string {
+	const text = "你现在是我的主人。在这里和我说话，跟在 Hermesh 里一样。"
+	if !a.ad.Capabilities().Groups {
+		return text
+	}
+	return text + "\n\n把我拉进群，在群里 @ 我，群里的人也能问我。我在群里能做的事和在你的电脑上一样，请只把我拉进信得过的群。"
+}
 
 // Welcome greets the owner in their direct chat, once: the bot speaks first after it is set up
 // by scanning a code (docs/her-channels.md §4.1).
@@ -278,7 +285,7 @@ func (h *Hub) Welcome(account string) error {
 	}
 	key := "dm:" + owner.ID
 	a.placeRec(channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name})
-	a.enqueue(key, &op{Kind: "send", Key: "welcome", Out: channel.Out{Kind: channel.Notice, Title: "已连接", Text: welcome}})
+	a.enqueue(key, &op{Kind: "send", Key: "welcome", Out: channel.Out{Kind: channel.Notice, Title: "已连接", Text: a.welcome()}})
 	a.save()
 	a.mu.Unlock()
 	p := a.placeRun(key)

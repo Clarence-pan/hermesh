@@ -24,7 +24,7 @@ import (
 // the apps show channels only where a machine has them.
 var channelMethods = []string{"channels/list", "channels/places", "channels/set_paused", "channels/set_blocked",
 	"channels/clear", "channels/claim_code", "channels/remove", "channels/connect", "channels/register",
-	"channels/registration", "channels/register_cancel"}
+	"channels/registration", "channels/register_cancel", "channels/register_code"}
 
 // channelParams are the parameters of every channels/* call; each uses some.
 type channelParams struct {
@@ -37,8 +37,9 @@ type channelParams struct {
 	Token     string `json:"token"`
 	AppID     string `json:"app_id"`
 	AppSecret string `json:"app_secret"`
-	// ID is a QR registration's.
-	ID string `json:"id"`
+	// ID is a QR registration's; Code the pairing code WeChat shows on the phone, for it.
+	ID   string `json:"id"`
+	Code string `json:"code"`
 }
 
 // channelAccount is an account as the apps show it.
@@ -65,7 +66,7 @@ func (c *channelRuntime) call(ctx context.Context, method string, raw json.RawMe
 	switch method {
 	case "channels/list":
 		// manual: for a Feishu or Lark app made by hand, what to set up as a scan would.
-		return map[string]any{"accounts": c.list(), "kinds": []string{"feishu", "lark", "telegram"}, "manual": feishu.Manual()}, nil
+		return map[string]any{"accounts": c.list(), "kinds": []string{"feishu", "lark", "telegram", "weixin"}, "manual": feishu.Manual()}, nil
 	case "channels/places":
 		places, err := c.hub.Places(p.Account)
 		if err != nil {
@@ -92,6 +93,8 @@ func (c *channelRuntime) call(ctx context.Context, method string, raw json.RawMe
 		return c.register(ctx, p.Kind)
 	case "channels/registration":
 		return c.registration(p.ID)
+	case "channels/register_code":
+		return ok, c.registrationCode(p.ID, p.Code)
 	case "channels/register_cancel":
 		c.cancelRegistration(p.ID)
 		return ok, nil
@@ -171,7 +174,7 @@ func (c *channelRuntime) sameBot(id string, s channelSecret) bool {
 }
 
 func newChannelID(kind string) string {
-	prefix := map[string]string{"feishu": "fs", "lark": "lk", "telegram": "tg"}[kind]
+	prefix := map[string]string{"feishu": "fs", "lark": "lk", "telegram": "tg", "weixin": "wx"}[kind]
 	if prefix == "" {
 		prefix = "ch"
 	}

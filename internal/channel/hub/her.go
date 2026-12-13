@@ -26,8 +26,6 @@ type Her interface {
 	Follow(ctx context.Context, conv string) (<-chan json.RawMessage, error)
 	// Answer answers an approval Her, or one of her sub-agents (agent), asks for.
 	Answer(ctx context.Context, conv, agent, call string, allow bool) error
-	// Interrupt stops what Her is doing in a conversation.
-	Interrupt(ctx context.Context, conv string) error
 	// Clear clears a conversation: the main one starts again; a place's is deleted.
 	Clear(ctx context.Context, conv string) error
 	// File is where a file Her sends is: send_to_user's path, which may be relative to her folder.
@@ -69,6 +67,8 @@ func channelName(kind string) string {
 		return "Lark"
 	case "telegram":
 		return "Telegram"
+	case "weixin":
+		return "微信"
 	}
 	return kind
 }
@@ -105,13 +105,13 @@ func header(kind string, p channel.Place, from, num string) string {
 
 var headerLine = regexp.MustCompile(`(?m)^\[([^\]\n]+?) ?· 来自 ([^\]\n]+) · 消息号 (m\d+)\]$`)
 
-// parseHeader finds a message's header: who it is from and its number.
-func parseHeader(text string) (from, num string, ok bool) {
+// parseHeader finds a message's header: where it came from, who it is from and its number.
+func parseHeader(text string) (where, from, num string, ok bool) {
 	m := headerLine.FindStringSubmatch(text)
 	if m == nil {
-		return "", "", false
+		return "", "", "", false
 	}
-	return m[2], m[3], true
+	return m[1], m[2], m[3], true
 }
 
 // placeNote is what Her is told of a place, after her system prompt (docs/her-channels.md §5.3,

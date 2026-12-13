@@ -133,6 +133,37 @@ test("Her's chat channels: the card, the pages, adding one, and the places' conv
   await addLark.getByTestId("her-channel-connect").click();
   await expect(addLark.locator(".ch-err")).toBeVisible({ timeout: 30_000 });
   await addLark.getByRole("button", { name: "取消" }).click();
+
+  // WeChat by QR: a scan, the digits WeChat shows on the phone (a wrong try first), and the bot is the scanner's
+  // at once, with nothing about groups.
+  await expect(channels.getByTestId("her-channel-add-weixin")).toContainText("用微信扫码，就能在微信里和 Her 对话");
+  await channels.getByTestId("her-channel-add-weixin").click();
+  const addWx = page.getByTestId("her-channel-add-weixin-page");
+  await expect(addWx.getByTestId("her-channel-qr").locator("svg")).toBeVisible({ timeout: 30_000 });
+  await expect(addWx).toContainText("用微信扫码");
+  await expect(addWx).toContainText("微信里只能和 Her 单聊，不能把它拉进群。");
+  await expect(addWx.getByTestId("her-channel-wx-state")).toContainText("二维码 5 分钟内有效 · 正在等待扫码");
+  await snap(page, "channels-add-weixin");
+  await fetch(`${fixture.weixin}/e2e/scan`, { method: "POST", body: JSON.stringify({ owner: "wx-lin", code: "246810" }) });
+  const digits = addWx.getByTestId("her-channel-wx-code");
+  await expect(digits).toContainText("输入手机上显示的数字", { timeout: 30_000 });
+  await digits.getByLabel("输入手机上显示的数字").fill("111111");
+  await digits.getByRole("button", { name: "继续" }).click();
+  await expect(digits).toContainText("数字不对，请对照手机重新输入。", { timeout: 30_000 });
+  await snap(page, "channels-weixin-code");
+  await digits.getByLabel("输入手机上显示的数字").fill("246810");
+  await digits.getByRole("button", { name: "继续" }).click();
+  const wxMade = addWx.getByTestId("her-channel-made");
+  await expect(wxMade).toContainText("在微信里给 Her 发一句话就能开始。", { timeout: 30_000 });
+  await expect(wxMade).toContainText("和 Her 单聊");
+  await expect(wxMade).not.toContainText("把 Her 拉进群");
+  await snap(page, "channels-weixin-made");
+  await wxMade.getByRole("button", { name: "完成" }).click();
+  await expect(account.getByTestId("her-channel-state")).toHaveText(/^已连接 · \d+ 个场所$/, { timeout: 30_000 });
+  await expect(account.getByTestId("her-channel-places").getByRole("button").first()).toContainText("你单聊 · 主对话");
+  await snap(page, "channels-weixin-account");
+  await account.getByRole("button", { name: "返回" }).click();
+  await expect(connected.getByRole("button", { name: /^微信/ })).toContainText("已连接", { timeout: 30_000 });
   await channels.getByRole("button", { name: "关闭" }).click();
 
   // The places in the session list: the channel's mark, the place's name, channel and kind; the approval waits.

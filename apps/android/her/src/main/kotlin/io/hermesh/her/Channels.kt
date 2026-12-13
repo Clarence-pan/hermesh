@@ -8,7 +8,7 @@ import java.time.Instant
 
 /** A chat channel her can be on. */
 enum class HerChannelKind(val id: String) {
-    Feishu("feishu"), Lark("lark"), Telegram("telegram");
+    Feishu("feishu"), Lark("lark"), Telegram("telegram"), Weixin("weixin");
 
     companion object {
         fun of(id: String?): HerChannelKind? = entries.firstOrNull { it.id == id }
@@ -159,10 +159,14 @@ data class HerChannels(val accounts: List<HerChannelAccount>, val kinds: List<He
     }
 }
 
-/** A Feishu or Lark app being made by a scan (channels/registration): "waiting", "connected", "expired", "denied" or "failed". */
-data class HerRegistration(val state: String, val accountId: String?, val error: String?) {
+/**
+ * A Feishu or Lark app being made by a scan, or a WeChat bot signed in by one (channels/registration): "waiting",
+ * "connected", "expired", "denied" or "failed"; WeChat's also "scanned" (confirm on the phone), "need_code" and
+ * "bad_code" (type the digits the phone shows), and "blocked" (too many wrong digits). url: what WeChat's code says now.
+ */
+data class HerRegistration(val state: String, val accountId: String?, val error: String?, val url: String? = null) {
     companion object {
-        fun of(j: JSON) = HerRegistration(j["state"].string ?: "waiting", j["account_id"].text, j["error"].text)
+        fun of(j: JSON) = HerRegistration(j["state"].string ?: "waiting", j["account_id"].text, j["error"].text, j["url"].text)
     }
 }
 
@@ -193,6 +197,8 @@ class HerChannelCalls(val call: suspend (method: String, params: JSON) -> JSON) 
     }
     suspend fun registration(id: String): HerRegistration = HerRegistration.of(call("channels/registration", JSON.obj("id" to id)))
     suspend fun cancelRegistration(id: String) { call("channels/register_cancel", JSON.obj("id" to id)) }
+    /** The digits WeChat shows on the phone, for a WeChat sign-in that asks for them. */
+    suspend fun registrationCode(id: String, code: String) { call("channels/register_code", JSON.obj("id" to id, "code" to code)) }
 }
 
 /** A message a channel brought, apart: where and from whom, what was said, and the group's talk before it. */

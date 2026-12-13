@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -93,6 +94,7 @@ fun herChannelName(k: HerChannelKind): String = when (k) {
     HerChannelKind.Feishu -> L("Feishu")
     HerChannelKind.Lark -> L("Lark")
     HerChannelKind.Telegram -> L("Telegram")
+    HerChannelKind.Weixin -> L("WeChat")
 }
 
 /** A channel's name inside a sentence ("in Feishu"), spaced as the language wants it. */
@@ -100,6 +102,7 @@ fun herChannelWithin(k: HerChannelKind): String = when (k) {
     HerChannelKind.Feishu -> L("her.channel.in.feishu")
     HerChannelKind.Lark -> L("her.channel.in.lark")
     HerChannelKind.Telegram -> L("her.channel.in.telegram")
+    HerChannelKind.Weixin -> L("her.channel.in.weixin")
 }
 
 /** A session's channel, when it is Her's conversation for a place on one. */
@@ -130,6 +133,7 @@ fun ChannelMark(kind: HerChannelKind, size: Dp = 28.dp) {
         HerChannelKind.Feishu -> "飞" to Color(0xFF3370FF)
         HerChannelKind.Lark -> "L" to Color(0xFF00B3A1)
         HerChannelKind.Telegram -> "T" to Color(0xFF2AABEE)
+        HerChannelKind.Weixin -> "微" to Color(0xFF07C160)
     }
     val name = herChannelName(kind)
     Box(Modifier.size(size).background(color, Rounded(size * 0.26f)).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
@@ -229,13 +233,14 @@ private fun HerChannelsList(chat: HerChat, machine: HerMachine) {
                     if (some) T(L("A channel can be connected more than once, such as Feishu for two companies."))
                     T(
                         L(
-                            "Feishu’s and Telegram’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.",
+                            "Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.",
                             machine.machineName,
                         ),
                     )
                 }
             },
         ) {
+            Offer(HerChannelKind.Weixin, herChannelName(HerChannelKind.Weixin), L("Scan a QR code with WeChat to chat with Her there"), "weixin")
             Offer(HerChannelKind.Feishu, herChannelName(HerChannelKind.Feishu), L("Scan a QR code to create the app in one step"), "feishu")
             Offer(HerChannelKind.Telegram, herChannelName(HerChannelKind.Telegram), L("Enter a bot token from @BotFather"), "telegram")
             Offer(HerChannelKind.Lark, L("Lark (International)"), L("Create an app in the developer console, then enter it here"), "lark")
@@ -266,12 +271,13 @@ private fun AccountRow(a: HerChannelAccount, open: () -> Unit) {
 
 // MARK: - Adding one
 
-/** channel: "feishu", "telegram", "lark" or "feishuByHand". */
+/** channel: "weixin", "feishu", "telegram", "lark" or "feishuByHand". */
 @Composable
 fun HerChannelAddPage(channel: String) {
     HerEnvironmentPage { chat, machine ->
         androidx.compose.runtime.key(chat) {
             when (channel) {
+                "weixin" -> ChannelWeixin(chat, machine)
                 "feishu" -> ChannelScan(chat, machine)
                 "telegram" -> ChannelToken(chat, machine)
                 else -> ChannelByHand(chat, machine, if (channel == "lark") HerChannelKind.Lark else HerChannelKind.Feishu)
@@ -284,6 +290,7 @@ private fun addTitle(kind: HerChannelKind) = when (kind) {
     HerChannelKind.Feishu -> L("Connect Feishu")
     HerChannelKind.Lark -> L("Connect Lark")
     HerChannelKind.Telegram -> L("Connect Telegram")
+    HerChannelKind.Weixin -> L("Connect WeChat")
 }
 
 /** Numbered steps, as the prototype writes them. */
@@ -391,12 +398,124 @@ private fun ChannelScan(chat: HerChat, machine: HerMachine) {
                 section(
                     "by-hand",
                     footer = L(
-                        "Feishu’s and Telegram’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.",
+                        "Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.",
                         machine.machineName,
                     ),
                 ) {
                     ButtonRow(L("Already have a Feishu app? Enter it by hand"), id = "her-channel-by-hand") { model.path = model.path + Route.HerChannelAdd("feishuByHand") }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * WeChat by QR: the scanner confirms on the phone (and types the digits WeChat shows, when it asks), and the bot is
+ * theirs at once; their chat with it is Her's main conversation. The code is a link here, for WeChat on another device.
+ */
+@Composable
+private fun ChannelWeixin(chat: HerChat, machine: HerMachine) {
+    val model = LocalModel.current
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var reg by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var state by remember { mutableStateOf<HerRegistration?>(null) }
+    var failed by remember { mutableStateOf<String?>(null) }
+    var round by remember { mutableIntStateOf(0) }
+    var code by remember { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    val ended = setOf("connected", "expired", "blocked", "failed")
+    LaunchedEffect(round) {
+        reg = null
+        state = null
+        failed = null
+        code = ""
+        val calls = chat.channels
+        val started = try {
+            calls.register(HerChannelKind.Weixin)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            failed = e.message ?: ""
+            return@LaunchedEffect
+        }
+        reg = started
+        try {
+            while (isActive) {
+                val s = attempt { calls.registration(started.first) }
+                if (s != null) {
+                    state = s
+                    if (s.state in ended) return@LaunchedEffect
+                }
+                delay(1000)
+            }
+        } finally {
+            // The page is gone while it waits: a sign-in nobody waits for ends on its own within minutes.
+            if (state?.state !in ended) model.scope.launch { withContext(NonCancellable) { attempt { calls.cancelRegistration(started.first) } } }
+        }
+    }
+    fun send() {
+        val r = reg ?: return
+        val v = code
+        if (v.isEmpty() || sending) return
+        sending = true
+        scope.launch {
+            attempt { chat.channels.registrationCode(r.first, v) }
+            code = ""
+            sending = false
+        }
+    }
+    val s = state
+    val made = s?.accountId
+    if (s?.state == "connected" && made != null) return ChannelMade(chat, made)
+    Page(addTitle(HerChannelKind.Weixin), Modifier.testTag("her-channel-add-weixin-page")) {
+        val again = L("Get a New Code") to { round += 1 }
+        when {
+            failed != null || s?.state == "failed" || s?.state == "blocked" -> item(key = "failed") {
+                Centred(L("Couldn’t Connect WeChat"), notes = listOfNotNull(if (s?.state == "blocked") L("Too many wrong digits. Get a new code.") else failed ?: s?.error), button = again)
+            }
+            s?.state == "expired" -> item(key = "expired") { Centred(L("The QR Code Has Expired"), button = again) }
+            s?.state == "need_code" || s?.state == "bad_code" -> {
+                val wrong = s.state == "bad_code"
+                section("digits", header = L("Enter the Digits on Your Phone"), footerContent = {
+                    T(
+                        if (wrong) L("Those digits are wrong. Check your phone and enter them again.") else L("WeChat on your phone shows a few digits. Enter them here."),
+                        Modifier.testTag("her-channel-wx-note"), color = if (wrong) colors.orange else colors.secondaryLabel,
+                    )
+                }) {
+                    ListRow {
+                        Field(
+                            code, { v -> code = v.filter(Char::isDigit).take(8) }, "123456", Modifier.weight(1f), style = Type.title2,
+                            id = "her-channel-wx-code", keyboard = KeyboardType.NumberPassword, corrections = false, done = ::send, enabled = !sending,
+                        )
+                    }
+                }
+                section("go") {
+                    if (sending) ListRow { Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { ActivityIndicator() } }
+                    else ButtonRow(L("Continue"), id = "her-channel-wx-continue", enabled = code.isNotEmpty(), center = true, medium = true, onClick = ::send)
+                }
+            }
+            else -> {
+                val scanned = s?.state == "scanned"
+                section("steps", header = if (scanned) L("Scanned") else L("Scan with WeChat")) {
+                    Steps(
+                        listOf(
+                            L("Open this page in Hermesh on a computer or another device, scan its code with WeChat on your phone, then confirm on the phone."),
+                            L("Whoever scans becomes Her’s owner in WeChat; your WeChat chat with Her is the main conversation here."),
+                            L("In WeChat, Her chats one to one and can’t be added to groups."),
+                        ),
+                    )
+                }
+                section("link", footerContent = {
+                    Row(Modifier.testTag("her-channel-wx-state"), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        T(if (scanned) L("Confirm in WeChat on your phone") else L("The QR code is valid for 5 minutes · Waiting for a scan"))
+                        ActivityIndicator(size = 12.dp)
+                    }
+                }) {
+                    val url = s?.url ?: reg?.second
+                    ButtonRow(L("Copy Link"), id = "her-channel-copy-link", enabled = url != null, center = true, medium = true) { if (url != null) copyText(context, url, model) }
+                }
+                section("plain", footer = L("Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.", machine.machineName)) {}
             }
         }
     }
@@ -420,7 +539,7 @@ private fun io.hermesh.android.AppModel.openAccount(id: String) {
 private fun ChannelMade(chat: HerChat, id: String) {
     val model = LocalModel.current
     val a = rememberAccount(chat, id)
-    Page(addTitle(HerChannelKind.Feishu)) {
+    Page(addTitle(a?.kind ?: HerChannelKind.Feishu)) {
         when {
             a == null -> item(key = "wait") { Centred(L("Connecting…"), mark = { ActivityIndicator() }) }
             a.problem == null && a.state != "connected" -> item(key = "connecting") { Centred(L("Connecting…"), mark = { ActivityIndicator() }) }
@@ -435,7 +554,7 @@ private fun ChannelMade(chat: HerChat, id: String) {
                     button = L("Later") to { model.path = model.path.dropLast(1) },
                 )
             }
-            else -> done(a.kind, L("Her has sent you a message in %@.", herChannelWithin(a.kind))) { model.openAccount(id) }
+            else -> done(a.kind, if (a.kind == HerChannelKind.Weixin) L("Send Her a message in WeChat to start.") else L("Her has sent you a message in %@.", herChannelWithin(a.kind))) { model.openAccount(id) }
         }
     }
 }
@@ -451,13 +570,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.done(kind: HerChannel
     }
     section(
         "next", header = L("What’s Next"),
-        footer = L(
+        footer = if (kind == HerChannelKind.Weixin) L("Her can do as much in WeChat as on this computer: read files, use your connectors and work in your projects.")
+        else L(
             "Her can do as much in %@ as on this computer: people in a group can have her read files, use your connectors and work in your projects. Only add her to groups you trust.",
             herChannelWithin(kind),
         ),
     ) {
-        for ((t, d) in listOf(
-            L("Chat with Her directly") to L("It is the main conversation here; both sides are the same conversation"),
+        val direct = L("Chat with Her directly") to L("It is the main conversation here; both sides are the same conversation")
+        for ((t, d) in if (kind == HerChannelKind.Weixin) listOf(direct) else listOf(
+            direct,
             L("Add Her to a group") to L("Anyone in it can @ her with a question; each group is its own conversation"),
             L("People in those groups can chat with Her directly") to L("Each person is their own conversation"),
         )) {
@@ -664,6 +785,7 @@ private fun removeTitle(k: HerChannelKind) = when (k) {
     HerChannelKind.Feishu -> L("Disconnect Feishu")
     HerChannelKind.Lark -> L("Disconnect Lark")
     HerChannelKind.Telegram -> L("Disconnect Telegram")
+    HerChannelKind.Weixin -> L("Disconnect WeChat")
 }
 
 @Composable
@@ -717,6 +839,11 @@ private fun HerChannelAccountList(chat: HerChat, machine: HerMachine, id: String
                     T(a.username?.let { "${a.name} · @$it" } ?: a.name, style = Type.body)
                     T(accountLine(a, handle = false), Modifier.testTag("her-channel-state"), style = Type.footnote, color = if (a.look.warns) colors.orange else colors.secondaryLabel)
                 }
+            }
+        }
+        if (a.kind == HerChannelKind.Weixin && a.problem == "unauthorized") {
+            section("rescan", footer = L("The WeChat sign-in has expired. Scan again with the same WeChat to restore it; earlier conversations are kept.")) {
+                ButtonRow(L("Scan Again"), id = "her-channel-rescan", center = true) { model.path = model.path + Route.HerChannelAdd("weixin") }
             }
         }
         if (!a.claimed) {

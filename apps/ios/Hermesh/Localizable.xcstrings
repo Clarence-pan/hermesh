@@ -73673,30 +73673,30 @@
         }
       }
     },
-    "Feishu’s and Telegram’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.": {
+    "Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on %@ and never pass through Hermesh’s servers.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "飞书和 Telegram 的服务器会经手这些对话的内容，这和 Hermesh 里端到端加密的对话不同。应用凭据保存在 %@ 上，不经过 Hermesh 的服务器。"
+            "value": "飞书、Telegram 和微信的服务器会经手这些对话的内容，这和 Hermesh 里端到端加密的对话不同。应用凭据保存在 %@ 上，不经过 Hermesh 的服务器。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Feishu と Telegram のサーバーはこれらの会話の内容を扱います。Hermesh のエンドツーエンド暗号化された会話とは異なります。アプリの認証情報は %@ に保存され、Hermesh のサーバーを経由しません。"
+            "value": "Feishu、Telegram、WeChat のサーバーはこれらの会話の内容を扱います。Hermesh のエンドツーエンド暗号化された会話とは異なります。アプリの認証情報は %@ に保存され、Hermesh のサーバーを経由しません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Feishu와 Telegram의 서버는 이 대화의 내용을 다룹니다. Hermesh의 종단 간 암호화 대화와 다릅니다. 앱 자격 증명은 %@에 저장되며 Hermesh 서버를 거치지 않습니다."
+            "value": "Feishu, Telegram, WeChat의 서버는 이 대화의 내용을 다룹니다. Hermesh의 종단 간 암호화 대화와 다릅니다. 앱 자격 증명은 %@에 저장되며 Hermesh 서버를 거치지 않습니다."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Die Server von Feishu und Telegram verarbeiten den Inhalt dieser Unterhaltungen, anders als die Ende-zu-Ende-verschlüsselten Unterhaltungen in Hermesh. App-Zugangsdaten werden auf %@ gespeichert und laufen nicht über die Server von Hermesh."
+            "value": "Die Server von Feishu, Telegram und WeChat verarbeiten den Inhalt dieser Unterhaltungen, anders als die Ende-zu-Ende-verschlüsselten Unterhaltungen in Hermesh. App-Zugangsdaten werden auf %@ gespeichert und laufen nicht über die Server von Hermesh."
           }
         }
       }
@@ -75437,6 +75437,628 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "WeChat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        }
+      }
+    },
+    "her.channel.in.weixin": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat"
+          }
+        }
+      }
+    },
+    "Disconnect WeChat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开微信"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat を切断"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat 연결 해제"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat trennen"
+          }
+        }
+      }
+    },
+    "Connect WeChat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接入微信"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat を接続"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat 연결"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat verbinden"
+          }
+        }
+      }
+    },
+    "Scan a QR code with WeChat to chat with Her there": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用微信扫码，就能在微信里和 Her 对话"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat で QR コードをスキャンして、WeChat で Her と話す"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat으로 QR 코드를 스캔해 WeChat에서 Her와 대화"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR-Code mit WeChat scannen, um dort mit Her zu chatten"
+          }
+        }
+      }
+    },
+    "Couldn’t Connect WeChat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能接入微信"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat に接続できませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat을 연결하지 못했습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat konnte nicht verbunden werden"
+          }
+        }
+      }
+    },
+    "Too many wrong digits. Get a new code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输错的次数太多，请重新获取二维码。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "間違いが多すぎます。新しいコードを取得してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "잘못 입력한 횟수가 너무 많습니다. 새 코드를 받으세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu viele falsche Ziffern. Hol dir einen neuen Code."
+          }
+        }
+      }
+    },
+    "Scanned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已扫码"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스캔됨"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gescannt"
+          }
+        }
+      }
+    },
+    "Scan with WeChat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用微信扫码"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat でスキャン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat으로 스캔"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit WeChat scannen"
+          }
+        }
+      }
+    },
+    "Scan the code above with WeChat on your phone, then confirm on the phone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用手机微信扫上面的码，然后在手机上确认。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンの WeChat で上のコードをスキャンし、スマートフォンで確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰의 WeChat으로 위 코드를 스캔한 다음 휴대폰에서 확인하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scanne den Code oben mit WeChat auf deinem Telefon und bestätige dann auf dem Telefon."
+          }
+        }
+      }
+    },
+    "Whoever scans becomes Her’s owner in WeChat; your WeChat chat with Her is the main conversation here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫码的人就是 Her 在微信里的主人，和 Her 的微信对话就是这里的主对话。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキャンした人が WeChat での Her のオーナーになり、WeChat での Her との会話がここのメインの会話になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스캔한 사람이 WeChat에서 Her의 소유자가 되며, WeChat에서 Her와 나누는 대화가 여기의 기본 대화입니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer scannt, wird Hers Eigentümer in WeChat; dein WeChat-Chat mit Her ist hier die Hauptunterhaltung."
+          }
+        }
+      }
+    },
+    "In WeChat, Her chats one to one and can’t be added to groups.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信里只能和 Her 单聊，不能把它拉进群。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat では Her と 1 対 1 でのみ話せ、グループには追加できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat에서 Her는 일대일로만 대화하며 그룹에 추가할 수 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In WeChat chattet Her nur einzeln und kann keinen Gruppen hinzugefügt werden."
+          }
+        }
+      }
+    },
+    "Confirm in WeChat on your phone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在手机微信上确认"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンの WeChat で確認してください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰의 WeChat에서 확인하세요"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätige in WeChat auf deinem Telefon"
+          }
+        }
+      }
+    },
+    "The QR code is valid for 5 minutes · Waiting for a scan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "二维码 5 分钟内有效 · 正在等待扫码"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR コードの有効期限は 5 分 · スキャンを待っています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "QR 코드는 5분 동안 유효합니다 · 스캔을 기다리는 중"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der QR-Code ist 5 Minuten gültig · Warte auf einen Scan"
+          }
+        }
+      }
+    },
+    "Enter the Digits on Your Phone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入手机上显示的数字"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンに表示された数字を入力"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰에 표시된 숫자 입력"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ziffern vom Telefon eingeben"
+          }
+        }
+      }
+    },
+    "Those digits are wrong. Check your phone and enter them again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数字不对，请对照手机重新输入。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数字が違います。スマートフォンを確認してもう一度入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "숫자가 맞지 않습니다. 휴대폰을 확인하고 다시 입력하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Ziffern sind falsch. Prüfe dein Telefon und gib sie erneut ein."
+          }
+        }
+      }
+    },
+    "WeChat on your phone shows a few digits. Enter them here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机微信上会显示几位数字，把它填在这里。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スマートフォンの WeChat に数字が表示されます。ここに入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "휴대폰의 WeChat에 숫자가 표시됩니다. 여기에 입력하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat zeigt auf deinem Telefon einige Ziffern an. Gib sie hier ein."
+          }
+        }
+      }
+    },
+    "Send Her a message in WeChat to start.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在微信里给 Her 发一句话就能开始。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat で Her にメッセージを送ると始まります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat에서 Her에게 메시지를 보내면 시작됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schick Her in WeChat eine Nachricht, um zu beginnen."
+          }
+        }
+      }
+    },
+    "Her can do as much in WeChat as on this computer: read files, use your connectors and work in your projects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her 在微信里能做的事和在这台电脑上一样：读文件、用你的连接器、在项目里动手。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat での Her は、このコンピュータと同じことができます：ファイルを読み、コネクタを使い、プロジェクトで作業します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat에서 Her는 이 컴퓨터에서와 같은 일을 할 수 있습니다: 파일을 읽고, 커넥터를 사용하고, 프로젝트에서 작업합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her kann in WeChat so viel tun wie auf diesem Computer: Dateien lesen, deine Connectors nutzen und in deinen Projekten arbeiten."
+          }
+        }
+      }
+    },
+    "Scan Again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新扫码"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "もう一度スキャン"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "다시 스캔"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erneut scannen"
+          }
+        }
+      }
+    },
+    "The WeChat sign-in has expired. Scan again with the same WeChat to restore it; earlier conversations are kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "微信的登录已失效，用同一个微信重新扫码即可恢复，之前的对话都还在。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat のログインが切れました。同じ WeChat でもう一度スキャンすると元に戻ります。これまでの会話は残ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WeChat 로그인이 만료되었습니다. 같은 WeChat으로 다시 스캔하면 복구되며 이전 대화는 유지됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die WeChat-Anmeldung ist abgelaufen. Scanne mit demselben WeChat erneut, um sie wiederherzustellen; frühere Unterhaltungen bleiben erhalten."
+          }
+        }
+      }
+    },
+    "Open this page in Hermesh on a computer or another device, scan its code with WeChat on your phone, then confirm on the phone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在电脑或另一台设备上的 Hermesh 里打开这一页，用手机微信扫那里的码，然后在手机上确认。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コンピュータや別のデバイスの Hermesh でこのページを開き、スマートフォンの WeChat でそのコードをスキャンして、スマートフォンで確認します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "컴퓨터나 다른 기기의 Hermesh에서 이 페이지를 열고, 휴대폰의 WeChat으로 그 코드를 스캔한 다음 휴대폰에서 확인하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne diese Seite in Hermesh auf einem Computer oder einem anderen Gerät, scanne den Code dort mit WeChat auf deinem Telefon und bestätige dann auf dem Telefon."
           }
         }
       }

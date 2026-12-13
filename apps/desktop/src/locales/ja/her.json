@@ -1103,33 +1103,38 @@
     "connected": "接続済み",
     "available": "接続できるもの",
     "again": "同じチャネルを複数回接続できます。たとえば 2 社の Feishu など。",
-    "plain": "Feishu と Telegram のサーバーはこれらの会話の内容を扱います。Hermesh のエンドツーエンド暗号化された会話とは異なります。アプリの認証情報は {{machine}} に保存され、Hermesh のサーバーを経由しません。",
+    "plain": "Feishu、Telegram、WeChat のサーバーはこれらの会話の内容を扱います。Hermesh のエンドツーエンド暗号化された会話とは異なります。アプリの認証情報は {{machine}} に保存され、Hermesh のサーバーを経由しません。",
     "kind": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "in": {
       "feishu": "Feishu",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "WeChat"
     },
     "larkName": "Lark（国際版）",
     "offer": {
       "feishu": "QR コードをスキャンしてアプリを一度に作成",
       "telegram": "@BotFather で作成した bot トークンを入力",
-      "lark": "開発者コンソールでアプリを作成してから入力"
+      "lark": "開発者コンソールでアプリを作成してから入力",
+      "weixin": "WeChat で QR コードをスキャンして、WeChat で Her と話す"
     },
     "add": "接続",
     "addTitle": {
       "feishu": "Feishu を接続",
       "telegram": "Telegram を接続",
-      "lark": "Lark を接続"
+      "lark": "Lark を接続",
+      "weixin": "WeChat を接続"
     },
     "remove": {
       "feishu": "Feishu の接続を解除",
       "telegram": "Telegram の接続を解除",
-      "lark": "Lark の接続を解除"
+      "lark": "Lark の接続を解除",
+      "weixin": "WeChat を切断"
     },
     "stateConnected": "接続済み",
     "stateConnecting": "接続中",
@@ -1164,6 +1169,24 @@
     "notYet": "まだ使えません",
     "notYetNote": "アプリは作成されました。問題が解決すると（たとえば管理者がアプリを承認すると）、自動的に「接続済み」になります。",
     "later": "あとで",
+    "wx": {
+      "scanTitle": "WeChat でスキャン",
+      "scan1": "スマートフォンの WeChat で上のコードをスキャンし、スマートフォンで確認します。",
+      "scan2": "スキャンした人が WeChat での Her のオーナーになり、WeChat での Her との会話がここのメインの会話になります。",
+      "scan3": "WeChat では Her と 1 対 1 でのみ話せ、グループには追加できません。",
+      "waiting": "QR コードの有効期限は 5 分 · スキャンを待っています",
+      "scanned": "スキャンしました",
+      "confirming": "スマートフォンの WeChat で確認してください",
+      "codeTitle": "スマートフォンに表示された数字を入力",
+      "codeNote": "スマートフォンの WeChat に数字が表示されます。ここに入力してください。",
+      "badCode": "数字が違います。スマートフォンを確認してもう一度入力してください。",
+      "blocked": "間違いが多すぎます。新しいコードを取得してください。",
+      "failed": "WeChat に接続できませんでした",
+      "start": "WeChat で Her にメッセージを送ると始まります。",
+      "trust": "WeChat での Her は、このコンピュータと同じことができます：ファイルを読み、コネクタを使い、プロジェクトで作業します。",
+      "rescan": "もう一度スキャン",
+      "rescanNote": "WeChat のログインが切れました。同じ WeChat でもう一度スキャンすると元に戻ります。これまでの会話は残ります。"
+    },
     "tg1": "Telegram で @BotFather を探し、/newbot を送って案内に従って bot に名前を付けます。",
     "tg2": "受け取ったトークンを下に貼り付けます。",
     "token": "Bot トークン",

@@ -46,7 +46,17 @@ type channelSecret struct {
 	AppID     string `json:"app_id,omitempty"`
 	AppSecret string `json:"app_secret,omitempty"`
 	Token     string `json:"token,omitempty"`
+	// A WeChat bot's: its id, who scanned for it, and the gateway it was given.
+	BotID string `json:"bot_id,omitempty"`
+	Owner string `json:"owner,omitempty"`
+	Base  string `json:"base,omitempty"`
+
+	// store keeps what a WeChat bot must still know after a restart (not part of the secret).
+	store hub.Store
 }
+
+// weixinState is where a WeChat bot's adapter keeps its state.
+func weixinState(botID string) string { return "channels/weixin/" + botID }
 
 // startChannels starts the accounts added before.
 func (n *Machine) startChannels() {
@@ -97,6 +107,7 @@ func (c *channelRuntime) run(a hub.Account) error {
 	if err != nil {
 		return err
 	}
+	s.store = c.n.st
 	ad, err := newChannelAdapter(s, c.n.log.With("part", "channels", "account", a.ID))
 	if err != nil {
 		return err
@@ -116,8 +127,12 @@ func (c *channelRuntime) add(a hub.Account, s channelSecret) error {
 }
 
 func (c *channelRuntime) remove(id string) error {
+	s, _ := c.secret(id)
 	if err := c.hub.Remove(id); err != nil {
 		return err
+	}
+	if s.Kind == "weixin" && s.BotID != "" {
+		c.n.st.Delete(weixinState(s.BotID))
 	}
 	c.mu.Lock()
 	delete(c.ads, id)
@@ -291,14 +306,6 @@ func (c channelHer) Answer(ctx context.Context, conv, agent, call string, allow 
 		op = map[string]any{"type": "agent_approval", "agent": agent, "call_id": call, "decision": decision}
 	}
 	return h.ConversationOp(ctx, conv, op)
-}
-
-func (c channelHer) Interrupt(ctx context.Context, conv string) error {
-	h, err := c.n.herHost()
-	if err != nil {
-		return err
-	}
-	return h.ConversationOp(ctx, conv, map[string]any{"type": "interrupt"})
 }
 
 func (c channelHer) Clear(ctx context.Context, conv string) error {

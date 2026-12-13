@@ -81,7 +81,12 @@ func TestHerChannelsTelegram(t *testing.T) {
 	if !strings.Contains(reply.Text, "早上好") {
 		t.Fatalf("the reply: %q", reply.Text)
 	}
-	wait("the progress closed", found(owner.ID, "已完成"))
+	// Her's reply is all that is sent: no progress message before it.
+	for _, s := range tg.SentTo(owner.ID) {
+		if strings.Contains(s.Text, "处理中") || strings.Contains(s.Text, "已完成") {
+			t.Fatalf("a progress message: %q", s.Text)
+		}
+	}
 	stream, opened, _ := openAssistant(t, ctx, env)
 	stream.Close()
 	if !strings.Contains(string(opened.Responses[0].Result), "早上好") {
@@ -204,22 +209,6 @@ func TestHerChannelsTelegram(t *testing.T) {
 	if s := tg.Find(owner.ID, "查到："); !strings.Contains(s.Text, "Telegram群「前端组」") || !strings.Contains(s.Text, "这周谁值班") {
 		t.Fatalf("the search found: %q", s.Text)
 	}
-
-	// 3. Stopping: the asker stops their own turn.
-	tg.Say(group, zhou, "[[mock:slow:600]]", true, 0)
-	var progress *tgSent
-	wait("the stop button", func() bool {
-		for _, s := range tg.SentTo(group.ID) {
-			if strings.Contains(s.Text, "处理中") && len(s.Buttons) == 1 {
-				progress = &s
-				return true
-			}
-		}
-		return false
-	})
-	tg.Press(group, progress.ID, wang, progress.Buttons[0].Data)
-	tg.Press(group, progress.ID, zhou, progress.Buttons[0].Data)
-	wait("stopped", found(group.ID, "已停止"))
 
 	// Pausing a place: Her no longer answers there.
 	before := len(tg.SentTo(group.ID))

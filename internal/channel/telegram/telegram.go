@@ -79,7 +79,7 @@ func New(cfg Config) *Adapter {
 func (a *Adapter) Kind() string { return "telegram" }
 
 func (a *Adapter) Capabilities() channel.Capabilities {
-	return channel.Capabilities{Edit: true, Buttons: true, Quote: true, Reactions: true, MaxText: 12 * 1024, MaxFile: maxUpload}
+	return channel.Capabilities{Edit: true, Buttons: true, Quote: true, Reactions: true, Groups: true, MaxText: 12 * 1024, MaxFile: maxUpload}
 }
 
 func (a *Adapter) Self() channel.Person {

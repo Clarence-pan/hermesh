@@ -24,6 +24,7 @@ func herChannelName(_ k: HerChannelKind) -> String {
     case .feishu: String(localized: "Feishu")
     case .lark: String(localized: "Lark")
     case .telegram: String(localized: "Telegram")
+    case .weixin: String(localized: "WeChat")
     }
 }
 
@@ -33,6 +34,7 @@ func herChannelWithin(_ k: HerChannelKind) -> String {
     case .feishu: String(localized: "her.channel.in.feishu", defaultValue: "Feishu")
     case .lark: String(localized: "her.channel.in.lark", defaultValue: "Lark")
     case .telegram: String(localized: "her.channel.in.telegram", defaultValue: "Telegram")
+    case .weixin: String(localized: "her.channel.in.weixin", defaultValue: "WeChat")
     }
 }
 
@@ -59,6 +61,7 @@ struct ChannelMark: View {
         case .feishu: "飞"
         case .lark: "L"
         case .telegram: "T"
+        case .weixin: "微"
         }
         Text(verbatim: letter)
             .font(.system(size: size * 0.5, weight: .bold))
@@ -142,6 +145,7 @@ private struct HerChannelsList: View {
                     }
                 }
                 Section {
+                    offer(.weixin, title: herChannelName(.weixin), note: String(localized: "Scan a QR code with WeChat to chat with Her there"), add: "weixin")
                     offer(.feishu, title: herChannelName(.feishu), note: String(localized: "Scan a QR code to create the app in one step"), add: "feishu")
                     offer(.telegram, title: herChannelName(.telegram), note: String(localized: "Enter a bot token from @BotFather"), add: "telegram")
                     offer(.lark, title: String(localized: "Lark (International)"), note: String(localized: "Create an app in the developer console, then enter it here"), add: "lark")
@@ -150,7 +154,7 @@ private struct HerChannelsList: View {
                 } footer: {
                     VStack(alignment: .leading, spacing: 8) {
                         if some { Text("A channel can be connected more than once, such as Feishu for two companies.") }
-                        Text("Feishu’s and Telegram’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on \(machine.machineName) and never pass through Hermesh’s servers.")
+                        Text("Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on \(machine.machineName) and never pass through Hermesh’s servers.")
                     }
                 }
                 if !some {
@@ -213,19 +217,29 @@ private struct HerAccountRow: View {
 // MARK: - Adding one
 
 struct HerChannelAddPage: View {
-    /// "feishu", "telegram", "lark" or "feishuByHand".
+    /// "weixin", "feishu", "telegram", "lark" or "feishuByHand".
     let channel: String
 
     var body: some View {
         HerEnvironmentPage { chat, machine in
             switch channel {
+            case "weixin": HerChannelWeixinScan(chat: chat, machine: machine)
             case "feishu": HerChannelScan(chat: chat, machine: machine)
             case "telegram": HerChannelToken(chat: chat, machine: machine)
             default: HerChannelByHand(chat: chat, machine: machine, kind: channel == "lark" ? .lark : .feishu)
             }
         }
-        .navigationTitle(channel == "telegram" ? String(localized: "Connect Telegram") : channel == "lark" ? String(localized: "Connect Lark") : String(localized: "Connect Feishu"))
+        .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var title: String {
+        switch channel {
+        case "weixin": String(localized: "Connect WeChat")
+        case "telegram": String(localized: "Connect Telegram")
+        case "lark": String(localized: "Connect Lark")
+        default: String(localized: "Connect Feishu")
+        }
     }
 }
 
@@ -330,7 +344,7 @@ private struct HerChannelScan: View {
                 Button("Already have a Feishu app? Enter it by hand") { model.path.append(.herChannelAdd("feishuByHand")) }
                     .accessibilityIdentifier("her-channel-by-hand")
             } footer: {
-                Text("Feishu’s and Telegram’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on \(machine.machineName) and never pass through Hermesh’s servers.")
+                Text("Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on \(machine.machineName) and never pass through Hermesh’s servers.")
             }
         }
     }
@@ -369,6 +383,145 @@ private struct HerChannelScan: View {
             try? await Task.sleep(for: .seconds(2))
         }
         // The page is gone while it waits: a scan nobody waits for ends on its own within the hour.
+        Task { try? await calls.cancelRegistration(started.id) }
+    }
+}
+
+/// WeChat by QR: the scanner confirms on the phone (and types the digits WeChat shows, when it asks), and the bot is
+/// theirs at once; their chat with it is Her's main conversation.
+private struct HerChannelWeixinScan: View {
+    let chat: HerChat
+    let machine: HerMachine
+    @State private var reg: (id: String, url: String)?
+    @State private var state: HerRegistration?
+    @State private var failed: String?
+    @State private var attempt = 0
+    @State private var code = ""
+    @State private var sending = false
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        Group {
+            if let id = state?.accountID, state?.state == "connected" {
+                HerChannelMade(chat: chat, machine: machine, id: id)
+            } else if failed != nil || state?.state == "failed" || state?.state == "blocked" {
+                ended(String(localized: "Couldn’t Connect WeChat"),
+                      note: state?.state == "blocked" ? String(localized: "Too many wrong digits. Get a new code.") : failed ?? state?.error)
+            } else if state?.state == "expired" {
+                ended(String(localized: "The QR Code Has Expired"))
+            } else if state?.state == "need_code" || state?.state == "bad_code" {
+                digits(wrong: state?.state == "bad_code")
+            } else {
+                waiting
+            }
+        }
+        .task(id: attempt) { await run() }
+    }
+
+    private var waiting: some View {
+        let scanned = state?.state == "scanned"
+        return List {
+            Section {
+                VStack(spacing: 14) {
+                    Group {
+                        if let url = state?.url ?? reg?.url { HerQRCode(text: url) } else { ProgressView() }
+                    }
+                    .frame(width: 180, height: 180)
+                    .accessibilityIdentifier("her-channel-qr")
+                    Text(scanned ? String(localized: "Scanned") : String(localized: "Scan with WeChat")).font(.title3.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                HerSteps(items: [String(localized: "Scan the code above with WeChat on your phone, then confirm on the phone."),
+                                 String(localized: "Whoever scans becomes Her’s owner in WeChat; your WeChat chat with Her is the main conversation here."),
+                                 String(localized: "In WeChat, Her chats one to one and can’t be added to groups.")])
+            } footer: {
+                VStack(spacing: 10) {
+                    HStack(spacing: 6) {
+                        Text(scanned ? String(localized: "Confirm in WeChat on your phone") : String(localized: "The QR code is valid for 5 minutes · Waiting for a scan"))
+                        ProgressView().controlSize(.mini)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("her-channel-wx-state")
+                    Text("Feishu’s, Telegram’s and WeChat’s servers handle the content of these conversations, unlike end-to-end encrypted conversations in Hermesh. App credentials are stored on \(machine.machineName) and never pass through Hermesh’s servers.")
+                }
+            }
+        }
+    }
+
+    private func digits(wrong: Bool) -> some View {
+        List {
+            Section {
+                VStack(spacing: 10) {
+                    Text("Enter the Digits on Your Phone").font(.title3.weight(.semibold))
+                    Text(wrong ? String(localized: "Those digits are wrong. Check your phone and enter them again.") : String(localized: "WeChat on your phone shows a few digits. Enter them here."))
+                        .font(.subheadline).foregroundStyle(wrong ? Color.orange : Color.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 8)
+                TextField("Enter the Digits on Your Phone", text: $code, prompt: Text(verbatim: "123456"))
+                    .keyboardType(.numberPad).textContentType(.oneTimeCode)
+                    .font(.title2.monospacedDigit().weight(.semibold)).multilineTextAlignment(.center)
+                    .focused($typing)
+                    .disabled(sending)
+                    .onChange(of: code) { _, v in code = String(v.filter(\.isNumber).prefix(8)) }
+                    .accessibilityIdentifier("her-channel-wx-code")
+            }
+            Section {
+                Button { send() } label: { Text("Continue").frame(maxWidth: .infinity) }
+                    .disabled(code.isEmpty || sending)
+                    .accessibilityIdentifier("her-channel-wx-continue")
+            }
+        }
+        .onAppear { typing = true }
+    }
+
+    private func ended(_ title: String, note: String? = nil) -> some View {
+        VStack(spacing: 12) {
+            Text(title).font(.title3.weight(.semibold))
+            if let note { Text(note).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            Button("Get a New Code") { attempt += 1 }
+                .buttonStyle(.borderedProminent).controlSize(.large)
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func send() {
+        guard let reg, !code.isEmpty else { return }
+        let calls = chat.channels
+        let digits = code
+        sending = true
+        Task {
+            try? await calls.registrationCode(reg.id, code: digits)
+            code = ""
+            sending = false
+        }
+    }
+
+    /// Asks for a code, then reads how it stands every second until it ends; one left while waiting is cancelled.
+    private func run() async {
+        reg = nil
+        state = nil
+        failed = nil
+        code = ""
+        let calls = chat.channels
+        let started: (id: String, url: String)
+        do {
+            started = try await calls.register(.weixin)
+        } catch {
+            if !Task.isCancelled { failed = error.localizedDescription }
+            return
+        }
+        reg = started
+        while !Task.isCancelled {
+            if let s = try? await calls.registration(started.id) {
+                state = s
+                if ["connected", "expired", "blocked", "failed"].contains(s.state) { return }
+            }
+            try? await Task.sleep(for: .seconds(1))
+        }
+        // The page is gone while it waits: a sign-in nobody waits for ends on its own within minutes.
         Task { try? await calls.cancelRegistration(started.id) }
     }
 }
@@ -420,7 +573,7 @@ private struct HerChannelMade: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("her-channel-not-yet")
             } else {
-                HerChannelDone(kind: a.kind, note: String(localized: "Her has sent you a message in \(herChannelWithin(a.kind)).")) {
+                HerChannelDone(kind: a.kind, note: a.kind == .weixin ? String(localized: "Send Her a message in WeChat to start.") : String(localized: "Her has sent you a message in \(herChannelWithin(a.kind)).")) {
                     model.path.removeLast()
                     model.path.append(.herChannelAccount(id))
                 }
@@ -448,12 +601,18 @@ private struct HerChannelDone: View {
             }
             Section {
                 row("Chat with Her directly", "It is the main conversation here; both sides are the same conversation")
-                row("Add Her to a group", "Anyone in it can @ her with a question; each group is its own conversation")
-                row("People in those groups can chat with Her directly", "Each person is their own conversation")
+                if kind != .weixin {
+                    row("Add Her to a group", "Anyone in it can @ her with a question; each group is its own conversation")
+                    row("People in those groups can chat with Her directly", "Each person is their own conversation")
+                }
             } header: {
                 Text("What’s Next")
             } footer: {
-                Text("Her can do as much in \(herChannelWithin(kind)) as on this computer: people in a group can have her read files, use your connectors and work in your projects. Only add her to groups you trust.")
+                if kind == .weixin {
+                    Text("Her can do as much in WeChat as on this computer: read files, use your connectors and work in your projects.")
+                } else {
+                    Text("Her can do as much in \(herChannelWithin(kind)) as on this computer: people in a group can have her read files, use your connectors and work in your projects. Only add her to groups you trust.")
+                }
             }
             Section {
                 Button(action: finish) { Text("Done").frame(maxWidth: .infinity) }
@@ -741,6 +900,14 @@ private struct HerChannelAccountList: View {
                             .accessibilityIdentifier("her-channel-privacy")
                     }
                 }
+                if a.kind == .weixin && a.problem == "unauthorized" {
+                    Section {
+                        Button("Scan Again") { model.path.append(.herChannelAdd("weixin")) }
+                            .accessibilityIdentifier("her-channel-rescan")
+                    } footer: {
+                        Text("The WeChat sign-in has expired. Scan again with the same WeChat to restore it; earlier conversations are kept.")
+                    }
+                }
                 if !a.claimed {
                     switch code {
                     case .success(let c): HerClaimCode(a: a, code: c)
@@ -817,6 +984,7 @@ private func herRemoveTitle(_ k: HerChannelKind) -> String {
     case .feishu: String(localized: "Disconnect Feishu")
     case .lark: String(localized: "Disconnect Lark")
     case .telegram: String(localized: "Disconnect Telegram")
+    case .weixin: String(localized: "Disconnect WeChat")
     }
 }
 

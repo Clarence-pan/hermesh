@@ -1103,33 +1103,38 @@
     "connected": "已接入",
     "available": "可接入",
     "again": "同一个渠道可以接入多次，比如两个企业的飞书。",
-    "plain": "飞书和 Telegram 的服务器会经手这些对话的内容，这和 Hermesh 里端到端加密的对话不同。应用凭据保存在 {{machine}} 上，不经过 Hermesh 的服务器。",
+    "plain": "飞书、Telegram 和微信的服务器会经手这些对话的内容，这和 Hermesh 里端到端加密的对话不同。应用凭据保存在 {{machine}} 上，不经过 Hermesh 的服务器。",
     "kind": {
       "feishu": "飞书",
       "lark": "Lark",
-      "telegram": "Telegram"
+      "telegram": "Telegram",
+      "weixin": "微信"
     },
     "in": {
       "feishu": "飞书",
       "lark": " Lark ",
-      "telegram": " Telegram "
+      "telegram": " Telegram ",
+      "weixin": "微信"
     },
     "larkName": "Lark（国际版）",
     "offer": {
       "feishu": "扫码创建应用，一步完成",
       "telegram": "填入在 @BotFather 创建的 bot token",
-      "lark": "在开发者后台创建应用后填入"
+      "lark": "在开发者后台创建应用后填入",
+      "weixin": "用微信扫码，就能在微信里和 Her 对话"
     },
     "add": "接入",
     "addTitle": {
       "feishu": "接入飞书",
       "telegram": "接入 Telegram",
-      "lark": "接入 Lark"
+      "lark": "接入 Lark",
+      "weixin": "接入微信"
     },
     "remove": {
       "feishu": "断开飞书",
       "telegram": "断开 Telegram",
-      "lark": "断开 Lark"
+      "lark": "断开 Lark",
+      "weixin": "断开微信"
     },
     "stateConnected": "已连接",
     "stateConnecting": "正在连接",
@@ -1164,6 +1169,24 @@
     "notYet": "还不能使用",
     "notYetNote": "应用已创建。问题解决之后（比如管理员批准了应用），这里会自己变成“已连接”。",
     "later": "稍后再说",
+    "wx": {
+      "scanTitle": "用微信扫码",
+      "scan1": "用手机微信扫上面的码，然后在手机上确认。",
+      "scan2": "扫码的人就是 Her 在微信里的主人，和 Her 的微信对话就是这里的主对话。",
+      "scan3": "微信里只能和 Her 单聊，不能把它拉进群。",
+      "waiting": "二维码 5 分钟内有效 · 正在等待扫码",
+      "scanned": "已扫码",
+      "confirming": "请在手机微信上确认",
+      "codeTitle": "输入手机上显示的数字",
+      "codeNote": "手机微信上会显示几位数字，把它填在这里。",
+      "badCode": "数字不对，请对照手机重新输入。",
+      "blocked": "输错的次数太多，请重新获取二维码。",
+      "failed": "没能接入微信",
+      "start": "在微信里给 Her 发一句话就能开始。",
+      "trust": "Her 在微信里能做的事和在这台电脑上一样：读文件、用你的连接器、在项目里动手。",
+      "rescan": "重新扫码",
+      "rescanNote": "微信的登录已失效，用同一个微信重新扫码即可恢复，之前的对话都还在。"
+    },
     "tg1": "在 Telegram 里找到 @BotFather，发送 /newbot，按提示给 bot 起名。",
     "tg2": "把它给你的 token 粘贴到下面。",
     "token": "Bot token",

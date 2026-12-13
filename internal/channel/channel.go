@@ -221,6 +221,8 @@ type Capabilities struct {
 	Buttons   bool
 	Quote     bool
 	Reactions bool
+	// Groups: the bot can be in groups (a WeChat bot talks only with its owner).
+	Groups bool
 	// MaxText is the longest Text, in bytes, one message carries; longer goes as a file.
 	MaxText int
 	// MaxFile is the largest file, in bytes, the bot may send.

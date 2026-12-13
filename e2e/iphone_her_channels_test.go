@@ -36,7 +36,7 @@ func TestIPhoneHerChannels(t *testing.T) {
 	if r := run(t, nil, 10*time.Minute, filepath.Join(dir, "scripts", "build-core.sh")); r.code != 0 {
 		t.Fatalf("build core: %+v", r)
 	}
-	env, fs := newChannelWorld(t)
+	env, fs, _ := newChannelWorld(t)
 	w := env.w
 	// The iPhone's control server reads the owner's MCP address: the relay's gateway.
 	w.relayArgs = append(w.relayArgs, "--mcp")

@@ -44,12 +44,11 @@ func TestHerChannelsRealModel(t *testing.T) {
 	tg.AddBot(design, owner)
 
 	// answer waits for the bot's next reply in chat after what it had sent: a message that is not
-	// a progress card, a notice or an approval.
+	// a notice or an approval.
 	replies := func(chat int64) []tgSent {
 		var out []tgSent
 		for _, s := range tg.SentTo(chat) {
-			if s.Buttons == nil && !strings.HasPrefix(s.Text, "处理中") && !strings.HasPrefix(s.Text, "已完成") &&
-				!strings.HasPrefix(s.Text, "已停止") && !strings.HasPrefix(s.Text, "没能完成") && !strings.Contains(s.Text, "（主人）") &&
+			if s.Buttons == nil && !strings.Contains(s.Text, "（主人）") &&
 				!strings.Contains(s.Text, "你现在是我的主人") && !strings.HasPrefix(s.Text, "需要批准") && !strings.HasPrefix(s.Text, "已允许") &&
 				!strings.HasPrefix(s.Text, "已拒绝") {
 				out = append(out, s)
@@ -69,15 +68,15 @@ func TestHerChannelsRealModel(t *testing.T) {
 			}
 		}
 	}
+	// idle waits for the turn's end: nothing more sent for 20 seconds, as no message marks it.
 	idle := func(chat int64) {
 		t.Helper()
+		n, since := len(tg.SentTo(chat)), time.Now()
 		until(chat, 5*time.Minute, "the turn's end", func() bool {
-			for _, s := range tg.SentTo(chat) {
-				if strings.HasPrefix(s.Text, "处理中") {
-					return false
-				}
+			if m := len(tg.SentTo(chat)); m != n {
+				n, since = m, time.Now()
 			}
-			return true
+			return time.Since(since) >= 20*time.Second
 		})
 	}
 	ask := func(chat tgChat, from tgUser, text string, mention bool) (int64, []tgSent) {

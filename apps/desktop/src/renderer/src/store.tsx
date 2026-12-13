@@ -221,7 +221,8 @@ export function errorText(e: unknown): string {
   if (needsUpdate(e)) return i18n.t("common:needsUpdate.text");
   const signKey = signingErrorKey(e);
   if (signKey) return i18n.t(`common:signing.${signKey}`);
-  const raw = e instanceof ConnectError ? e.rawMessage : e instanceof Error ? e.message : String(e);
+  // A Connect error's message starts with its code ("[permission_denied] …"); people see the words only.
+  const raw = e instanceof ConnectError ? e.rawMessage : (e instanceof Error ? e.message : String(e)).replace(/^\[[a-z_]+\] /, "");
   const kept = workspaceKeptError(raw);
   if (kept) return kept.path ? i18n.t("common:workspaceKept.textPath", { path: kept.path }) : i18n.t("common:workspaceKept.text");
   return raw;
