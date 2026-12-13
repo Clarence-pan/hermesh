@@ -839,6 +839,7 @@ struct AddProjectSheet: View {
                     Button { choose(r.path) } label: {
                         FolderLabel(name: folderName(r.path), detail: ([r.path, r.branch] + (r.hasLastCommit ? [agoText(r.lastCommit.date, now: model.now)] : [])).filter { !$0.isEmpty }.joined(separator: " · "), repo: true)
                     }
+                    .tint(.primary)
                     .accessibilityIdentifier("repo-\(r.path)")
                 }
             } else if reposError == nil {
@@ -924,10 +925,11 @@ struct AddProjectSheet: View {
                     Text(detail).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if inPlace == value { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint) }
+                if inPlace == value { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor) }
             }
             .contentShape(Rectangle())
         }
+        .tint(.primary)
         .accessibilityAddTraits(inPlace == value ? .isSelected : [])
         .accessibilityIdentifier(value ? "workspace-in-place" : "workspace-worktree")
     }

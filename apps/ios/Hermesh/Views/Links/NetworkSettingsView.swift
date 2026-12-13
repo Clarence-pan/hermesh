@@ -712,6 +712,7 @@ struct EnvironmentNetworkView: View {
                                 .padding(.vertical, 5)
                                 .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
                             }
+                            .tint(.primary)
                             .disabled(!editable)
                         }
                         .swipeActions(edge: .trailing, allowsFullSwipe: true) {

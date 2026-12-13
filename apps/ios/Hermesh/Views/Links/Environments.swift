@@ -891,9 +891,10 @@ struct ProjectView: View {
             HStack {
                 Text(title).foregroundStyle(.primary)
                 Spacer()
-                if on { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                if on { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
             }
         }
+        .tint(.primary)
         .accessibilityIdentifier(w == .inPlace ? "workspace-in-place" : "workspace-worktree")
     }
 }
@@ -1480,7 +1481,7 @@ struct StorageView: View {
             } label: {
                 HStack(spacing: 10) {
                     Text("Clean Idle Worktrees")
-                        .foregroundStyle(canCleanWt && !isCleaning ? Color.accentColor : .secondary)
+                        .foregroundStyle(canCleanWt && !isCleaning ? .primary : .secondary)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     HStack(spacing: 5) {
@@ -1497,6 +1498,7 @@ struct StorageView: View {
                     .fixedSize(horizontal: true, vertical: false)
                 }
             }
+            .tint(.primary)
             .disabled(!canCleanWt || isCleaning)
             .accessibilityIdentifier("storage-free")
             .confirmationDialog(String(localized: "Clean Up Idle Worktrees"), isPresented: $askingCleanWorktrees, titleVisibility: .visible) {
@@ -1550,8 +1552,8 @@ struct StorageView: View {
                         HStack(spacing: 5) {
                             if canCompactData {
                                 Text(byteText(reclaimDataBytes))
-                                    .font(.subheadline.weight(.medium))
-                                    .foregroundStyle(isCleaning ? Color.secondary : Color.accentColor)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
                                     .monospacedDigit()
                                 Image(systemName: "chevron.right")
                                     .font(.caption.weight(.semibold))
@@ -1568,6 +1570,7 @@ struct StorageView: View {
                         .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .tint(.primary)
                 .disabled(!canCompactData || isCleaning)
                 .accessibilityIdentifier("storage-compact")
                 .confirmationDialog(String(localized: "Clean Cache & Logs"), isPresented: $askingCleanData, titleVisibility: .visible) {
@@ -1685,6 +1688,7 @@ struct StorageView: View {
                         .fixedSize(horizontal: true, vertical: false)
                     }
                 }
+                .tint(.primary)
                 .swipeActions {
                     if !isSelecting {
                         if w.block == .unspecified {

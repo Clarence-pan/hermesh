@@ -3720,7 +3720,7 @@ private struct BranchSheet: View {
                                     }
                                 }
                                 Spacer(minLength: 0)
-                                if n == chosen { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                                if n == chosen { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
                             }
                         }
                         .tint(.primary)
@@ -3887,10 +3887,10 @@ private struct ModelSheet: View {
                 if p.instanceID == herAgent && m.isDefault {
                     Text("Default").font(.caption2).foregroundStyle(.secondary)
                 } else if !m.badge.isEmpty {
-                    Text("New").font(.caption2).foregroundStyle(.tint)
+                    Text("New").font(.caption2).foregroundStyle(Color.accentColor)
                 }
                 Spacer()
-                if selection.instanceID == p.instanceID && selection.model == m.slug { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                if selection.instanceID == p.instanceID && selection.model == m.slug { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
             }
             .contentShape(Rectangle())
         }
@@ -5222,10 +5222,11 @@ private struct RewindSessionSheet: View {
                                     Text(verbatim: label).lineLimit(1).foregroundStyle(.primary)
                                     Spacer()
                                     if opt.turn == activeOption.turn {
-                                        Image(systemName: "checkmark").foregroundStyle(.tint)
+                                        Image(systemName: "checkmark").foregroundStyle(Color.accentColor)
                                     }
                                 }
                             }
+                            .tint(.primary)
                         }
                     }
                 } else if !previewText.isEmpty {
@@ -5336,6 +5337,7 @@ private struct RewindSessionSheet: View {
                 }
             }
         }
+        .tint(.primary)
         .disabled(busy)
     }
 

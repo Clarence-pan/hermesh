@@ -622,7 +622,7 @@ struct ProjectPicker: View {
                                     if scope.projects.contains(key) { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
                                 }
                             }
-                            .foregroundStyle(.primary)
+                            .tint(.primary)
                         }
                     }
                 }
@@ -666,7 +666,7 @@ struct AgentPicker: View {
                                 if scope.agents.contains(a) { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
                             }
                         }
-                        .foregroundStyle(.primary)
+                        .tint(.primary)
                         .accessibilityIdentifier("scope-agent-\(a)")
                     }
                     if listed.isEmpty {
