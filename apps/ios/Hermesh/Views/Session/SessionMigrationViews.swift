@@ -339,9 +339,12 @@ struct SessionRowInteractionOverlay: UIViewRepresentable {
                     Task { await model.setPinned(session, !session.pinned) }
                 })
             }
-            mainItems.append(UIAction(title: String(localized: "Rename"), image: UIImage(systemName: "pencil")) { _ in
-                p.onRename()
-            })
+            // A chat place's conversation is named after the place.
+            if !session.isChannelPlace {
+                mainItems.append(UIAction(title: String(localized: "Rename"), image: UIImage(systemName: "pencil")) { _ in
+                    p.onRename()
+                })
+            }
 
             if session.status == .archived {
                 mainItems.append(UIAction(title: String(localized: "Unarchive"), image: UIImage(systemName: "tray.and.arrow.up")) { _ in

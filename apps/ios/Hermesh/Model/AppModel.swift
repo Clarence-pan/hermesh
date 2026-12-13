@@ -58,6 +58,10 @@ enum Route: Hashable {
     case herConnector(String) // one of them, by name
     case herConnectorTools(String) // the tools of one, by its name
     case herConnectorGroup(String) // the whole of a group the page offers, by its id
+    case herChannels // her chat channels (docs/her-channels.md §4.6)
+    case herChannelAdd(String) // adding one: "feishu", "telegram", "lark" or "feishuByHand"
+    case herChannelAccount(String) // one account, by id
+    case herChannelPlace(String, String) // one place of an account: account id, place key
     case progress // the work Her sent out (docs/her-team.md §15), from her page's top
     case progressAgent(String) // a sub-agent of Her's: its record
     case routines // Her's scheduled tasks, from her page's top
@@ -1338,7 +1342,8 @@ final class AppModel {
 
     /// Where a session is, wherever it is listed: its project and the machine it runs on; a conversation with Her, which has no project, the machine alone.
     func listLine(_ s: Session) -> String {
-        s.isHerConversation ? machineName(s.machineID) : "\(s.projectID) · \(machineName(s.machineID))"
+        if s.isChannelPlace { return herPlaceLine(s, machine: machineName(s.machineID)) }
+        return s.isHerConversation ? machineName(s.machineID) : "\(s.projectID) · \(machineName(s.machineID))"
     }
 
     /// The work a conversation with Her sent, nested in the list or not: archived with it (docs/her-conversations.md D14).

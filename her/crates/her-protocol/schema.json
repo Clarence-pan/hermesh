@@ -1769,6 +1769,17 @@
             "null"
           ]
         },
+        "place": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/BotPlaceParams"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The conversation is a place on a chat channel: a group, or someone's direct chat with the bot (docs/her-channels.md §6.3)."
+        },
         "thinking": {
           "anyOf": [
             {
@@ -1974,6 +1985,24 @@
       },
       "required": [
         "bot_id"
+      ],
+      "type": "object"
+    },
+    "BotPlaceParams": {
+      "description": "A place on a chat channel a conversation is.",
+      "properties": {
+        "label": {
+          "description": "What the place is called where a search of the bot's conversations names it, such as 飞书群「前端组」.",
+          "type": "string"
+        },
+        "note": {
+          "description": "What the bot is told of the place, after its system prompt: who is there, who sees what it sends, how messages name who said them.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "label",
+        "note"
       ],
       "type": "object"
     },

@@ -3,13 +3,14 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
 import {
-  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
+  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isChannelPlace, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
 import { AgentLogo } from "@hermesh/ui";
 import { i18n } from "../../shared/i18n";
 import { GitDeliveryBox } from "./GitDeliveryBox";
+import { ChannelMark } from "./her/ChannelMark";
 import { createHoverController, type HoverCardState, type HoverController, type Rect } from "./hoverIntent";
 import { buildSessionExcerpt } from "./searchModel";
 import { lastProjects, remembered } from "./session/choices";
@@ -54,9 +55,15 @@ export function machineName(st: Store, id: string): string {
   return st.machines.find((m) => m.machineId === id)?.machineName ?? id;
 }
 
-/** Where a session is, wherever it is listed: its project and the machine it runs on; a conversation with Her, which has no project, the machine alone. */
+/**
+ * Where a session is, wherever it is listed: its project and the machine it runs on; a conversation with Her, which
+ * has no project, the machine alone, and one that is a place on a chat channel the channel and the kind of place
+ * first ("飞书 · 群", docs/her-channels.md §4.6).
+ */
 export function placeLine(st: Pick<Store, "machines">, s: Session): string {
   const machine = st.machines.find((m) => m.machineId === s.machineId)?.machineName ?? s.machineId;
+  const src = s.herSource;
+  if (src) return `${i18n.t(`her:ch.kind.${src.channel}`, { defaultValue: src.channel })} · ${i18n.t(src.placeKind === "group" ? "her:ch.group" : "her:ch.dm")} · ${machine}`;
   return isHerConversation(s) ? machine : `${s.projectId} · ${machine}`;
 }
 
@@ -192,6 +199,25 @@ export function unarchive(st: Store, s: Session, done?: string) {
 /** Delete, once confirmed: what goes for good, what stays (the branch), and that a turn in progress is interrupted. */
 export function confirmDelete(st: Store, s: Session) {
   const title = displayTitle(s);
+  // A channel place's conversation: deleting it is clearing the place (D15); Her stays there.
+  const src = s.herSource;
+  if (src) {
+    const within = i18n.t(`her:ch.in.${src.channel}`, { defaultValue: src.channel });
+    st.set({
+      sheet: {
+        kind: "confirm",
+        title: i18n.t("her:ch.clearTitle", { name: title }),
+        message: src.placeKind === "group" ? i18n.t("her:ch.clearNoteGroup", { channel: within }) : i18n.t("her:ch.clearNote"),
+        button: i18n.t("her:ch.clear"),
+        run: () => sessionApi.deleteSession({ sessionId: s.sessionId }).then(() => {
+          forgetSessionDraft(s.sessionId);
+          if (st.selection.kind === "session" && st.selection.id === s.sessionId) st.set({ selection: { kind: "overview" } });
+        }),
+        done: i18n.t("her:ch.cleared"),
+      },
+    });
+    return;
+  }
   const message = [
     i18n.t(s.branch ? "common:sessionMenu.deleteMessage" : "common:sessionMenu.deleteMessageNoBranch", { branch: s.branch }),
     isActive(s) ? i18n.t("common:sessionMenu.deleteRunning") : "",
@@ -1310,7 +1336,8 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       }}
       onDoubleClick={() => {
         hover?.current.dismiss();
-        if (!renaming) store.current.set({ renaming: s.sessionId });
+        // A channel place's title is the place's own.
+        if (!renaming && !isChannelPlace(s)) store.current.set({ renaming: s.sessionId });
       }}
       onKeyDown={(e) => !renaming && e.key === "Enter" && store.current.select(s.sessionId)}
       onContextMenu={(e) => {
@@ -1337,7 +1364,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       )}
       {isHerConversation(s) && (
         <span className="slogo" aria-hidden="true">
-          <AgentLogo agent={s.agent} size={16} />
+          {s.herSource ? <ChannelMark kind={s.herSource.channel} size={16} /> : <AgentLogo agent={s.agent} size={16} />}
         </span>
       )}
       <div className="smain">
@@ -1443,7 +1470,7 @@ async function sessionMenu(st: Store, s: Session) {
     ...(continueOn ? [{ separator: true as const }, continueOn] : []),
     { separator: true },
     ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: i18n.t(s.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin") }] : []),
-    { id: "rename", label: i18n.t("common:sessionMenu.rename") },
+    ...(isChannelPlace(s) ? [] : [{ id: "rename", label: i18n.t("common:sessionMenu.rename") }]),
     { id: archived ? "unarchive" : "archive", label: archived ? i18n.t("common:sessionMenu.unarchive") : archiveMenuLabel(st, s), enabled: archived || canArchive(st, s) },
     { separator: true },
     { id: "copy", label: i18n.t("common:sessionMenu.copyId") },
@@ -1496,7 +1523,7 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
     ...(canRemote ? [{ id: "remoteDesktop", label: t("sessionMenu.remoteDesktop"), icon: "display", run: () => openRemoteDesktop(store.current, s.machineId) }, null] : []),
     ...(continueOn ? [continueOn, null] : []),
     ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: t(s.pinned ? "sessionMenu.unpin" : "sessionMenu.pin"), run: () => togglePin(store.current, s) }] : []),
-    { id: "rename", label: t("sessionMenu.rename"), run: () => store.current.set({ renaming: s.sessionId }) },
+    ...(isChannelPlace(s) ? [] : [{ id: "rename", label: t("sessionMenu.rename"), run: () => store.current.set({ renaming: s.sessionId }) }]),
     archived
       ? { id: "unarchive", label: t("sessionMenu.unarchive"), run: () => unarchive(store.current, s) }
       : { id: "archive", label: archiveMenuLabel(st, s), run: () => archive(store.current, s), disabled: !canArchive(st, s), title: waits ? t("sessionMenu.stillRunning") : undefined },
@@ -1705,7 +1732,7 @@ function SessionHoverCard({ s, place, now, anchor, onMeasure, onOpen, onMouseEnt
           }
         }}
       >
-        <span className="shover-logo"><AgentLogo agent={s.agent} size={18} /></span>
+        <span className="shover-logo">{s.herSource ? <ChannelMark kind={s.herSource.channel} size={18} /> : <AgentLogo agent={s.agent} size={18} />}</span>
         <div className="shover-hmain">
           <div className="shover-title">{title}</div>
           <div className="shover-sub">{subParts.join(" · ")}</div>

@@ -236,6 +236,8 @@ export type BotAvatarResult = {
 export type BotConversationNewParams = {
   bot_id: string;
   model?: string | null;
+  /** The conversation is a place on a chat channel: a group, or someone's direct chat with the bot (docs/her-channels.md §6.3). */
+  place?: BotPlaceParams | null;
   thinking?: ThinkingLevel | null;
 };
 
@@ -302,6 +304,14 @@ export type BotOpenParams = {
   resume_epoch?: string | null;
   /** Client's currently held session id for incremental resume. */
   session_id?: string | null;
+};
+
+/** A place on a chat channel a conversation is. */
+export type BotPlaceParams = {
+  /** What the place is called where a search of the bot's conversations names it, such as 飞书群「前端组」. */
+  label: string;
+  /** What the bot is told of the place, after its system prompt: who is there, who sees what it sends, how messages name who said them. */
+  note: string;
 };
 
 /** Result of `bots/create` and `bots/update`. */

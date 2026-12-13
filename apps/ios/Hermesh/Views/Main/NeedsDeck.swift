@@ -109,7 +109,7 @@ struct NeedCard: View {
             if let s = team.failed.first(where: { $0.sessionID == id }) {
                 card(dot: .red, label: Text("Failed"), trailing: Text(listTime(s.updatedDate, now: model.now)), title: Text(s.displayTitle),
                      detail: Text(model.listLine(s))) {
-                    AgentLogo(id: s.agent, size: 30)
+                    SessionLogo(session: s, size: 30)
                 } actions: {
                     act(Text("View"), id: "session-\(s.displayTitle)") { model.openSession(s.sessionID) }
                 }
@@ -178,7 +178,7 @@ struct NeedCard: View {
         let title = item.map { $0.text.isEmpty ? $0.header : $0.text } ?? s.displayTitle
         return card(dot: .orange, label: Text(statusTitle(.waitingInput)), title: Text(title), detail: Text(model.listLine(s)), open: { model.openSession(s.sessionID) },
                     openID: "session-\(s.displayTitle)") {
-            AgentLogo(id: s.agent, size: 30)
+            SessionLogo(session: s, size: 30)
         } actions: {
             if let choice {
                 let answers = ForEach(choice.options.map(\.label), id: \.self) { o in

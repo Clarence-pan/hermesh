@@ -60,6 +60,12 @@ sealed class Route {
     data class HerConnector(val name: String) : Route()
     data class HerConnectorTools(val name: String) : Route()
     data class HerConnectorGroup(val id: String) : Route()
+    /** Her's chat channels (docs/her-channels.md §4.6). */
+    data object HerChannels : Route()
+    /** Adding one: "feishu", "telegram", "lark" or "feishuByHand". */
+    data class HerChannelAdd(val channel: String) : Route()
+    data class HerChannelAccount(val id: String) : Route()
+    data class HerChannelPlace(val account: String, val place: String) : Route()
     /** The work Her sent out (docs/her-team.md §15), from her page's top. */
     data object Progress : Route()
     data class ProgressAgent(val id: String) : Route()

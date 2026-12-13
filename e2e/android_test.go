@@ -507,11 +507,7 @@ type androidEmulator struct{ adbBin, serial string }
 // Mac with a fake agent and the control server the tests drive it by, and starts the app on its first page.
 func androidSetup(t *testing.T, variant string) (androidEmulator, string) {
 	t.Helper()
-	d := androidDevice(t)
-	dir, _ := filepath.Abs(filepath.Join("apps", "android"))
-	if r := run(t, nil, 30*time.Minute, filepath.Join(dir, "gradlew"), "-p", dir, "--quiet", ":app:assemble"+strings.ToUpper(variant[:1])+variant[1:]); r.code != 0 {
-		t.Fatalf("build the app: %s\n%s", tail(r.stdout, 30), tail(r.stderr, 30))
-	}
+	d, apk := androidBuild(t, variant)
 
 	fake := filepath.Join(binaries(t), "fakeacp")
 	screen, _ := screenEnv(t) // the Mac's screen for Remote Desktop: the helper's test picture
@@ -532,8 +528,24 @@ func androidSetup(t *testing.T, variant string) (androidEmulator, string) {
 		return r.code == 0 && strings.Contains(r.stdout, "owner-mac/demo")
 	})
 	control := newIPhoneControl(t, w, sessions)
+	d.start(t, apk)
+	return d, control
+}
 
-	apk := filepath.Join(dir, "app", "build", "outputs", "apk", variant, "app-"+variant+".apk")
+// androidBuild builds the app, for the emulator it runs on.
+func androidBuild(t *testing.T, variant string) (androidEmulator, string) {
+	t.Helper()
+	d := androidDevice(t)
+	dir, _ := filepath.Abs(filepath.Join("apps", "android"))
+	if r := run(t, nil, 30*time.Minute, filepath.Join(dir, "gradlew"), "-p", dir, "--quiet", ":app:assemble"+strings.ToUpper(variant[:1])+variant[1:]); r.code != 0 {
+		t.Fatalf("build the app: %s\n%s", tail(r.stdout, 30), tail(r.stderr, 30))
+	}
+	return d, filepath.Join(dir, "app", "build", "outputs", "apk", variant, "app-"+variant+".apk")
+}
+
+// start installs the app with its data wiped, and opens it.
+func (d androidEmulator) start(t *testing.T, apk string) {
+	t.Helper()
 	if out := d.adb("install", "-r", apk); !strings.Contains(out, "Success") {
 		t.Fatalf("install: %s", out)
 	}
@@ -544,11 +556,18 @@ func androidSetup(t *testing.T, variant string) (androidEmulator, string) {
 	t.Cleanup(func() { d.network("wifi", "data") })
 	d.network("wifi", "data")
 	d.adb("shell", "am", "start", "-n", androidPackage+"/.MainActivity")
-	return d, control
 }
 
 // join joins the owner by its invite, from the app's first page to the overview.
 func (d androidEmulator) join(t *testing.T, control string) {
+	t.Helper()
+	d.joined(t, control)
+	d.tap(t, byID("her-not-now"))
+	d.wait(t, 30*time.Second, "the overview with the menu", byID("menu"))
+}
+
+// joined joins the owner by its invite, from the app's first page until notifications are on.
+func (d androidEmulator) joined(t *testing.T, control string) {
 	t.Helper()
 	d.wait(t, 60*time.Second, "the first page", byID("scan-computer"))
 	var invite struct{ Link string }
@@ -566,8 +585,6 @@ func (d androidEmulator) join(t *testing.T, control string) {
 		d.adb("shell", "input", "keyevent", "KEYCODE_ENTER")
 	}
 	d.tap(t, byID("notifications-on"))
-	d.tap(t, byID("her-not-now"))
-	d.wait(t, 30*time.Second, "the overview with the menu", byID("menu"))
 	var joined struct{ Invited bool }
 	controlCall(t, control, "GET", "digits", &joined)
 	if !joined.Invited {

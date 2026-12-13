@@ -276,7 +276,7 @@ function InviteQR({ other, older }: { other: () => void; older: () => void }) {
 }
 
 /** A QR of text, as an SVG with a quiet zone of two modules. */
-function QR({ text }: { text: string }) {
+export function QR({ text }: { text: string }) {
   const { data, size } = encode(text, { ecc: "M", border: 0 });
   let d = "";
   data.forEach((row, y) => row.forEach((on, x) => on && (d += `M${x} ${y}h1v1h-1z`)));

@@ -20,6 +20,7 @@ import { ConnectionGlyph, ConnectionWords, useConnectionNotice } from "../Connec
 import { retrying, type ConnectionNotice } from "../connection";
 import { Composer, Tile } from "./Composer";
 import type { Conversation as Conv } from "./connection";
+import { channelMessage } from "./channels";
 import { useHer } from "./context";
 import { useMachineTitle } from "../computer";
 import { envState, type EnvState } from "./environments";
@@ -628,11 +629,20 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
   // A PDF or Markdown sent opens over the window, from where it was uploaded on the assistant's machine.
   const [shown, setShown] = useState<string | null>(null);
   // A message hermeshd delivered names its files after its words.
-  const said = item.files.length === 0 ? splitAttached(item.text) : { text: item.text, files: item.files };
+  const raw = item.files.length === 0 ? splitAttached(item.text) : { text: item.text, files: item.files };
+  // One a chat channel brought says where and who first, and may end with the group's talk before it (docs/her-channels.md §6.8).
+  const from = channelMessage(raw.text);
+  const said = from ? { ...raw, text: from.text } : raw;
   return (
     <>
       {line}
       <div className={`um ${fresh ? "add-anim" : ""} ${item.queued ? "queued" : ""}`} title={item.queued ? t("chat.queued") : undefined} data-reply-key={said.text !== "" ? item.key : undefined} data-reply-own="">
+        {from && (
+          <div className="um-from" data-testid="her-asker">
+            <b>{from.from}</b>
+            <span>{from.where}</span>
+          </div>
+        )}
         {(item.images.length > 0 || said.files.length > 0) && (
           <div className="um-att">
             {item.images.map((im, i) => (
@@ -645,6 +655,12 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
         )}
         {shown && <FilePreview scope={scope} path={shown} name={baseName(shown)} onSave={() => void save(shown, baseName(shown))} onClose={() => setShown(null)} />}
         <OwnBubble text={said.text} replies={item.replies} />
+        {from?.background && (
+          <details className="um-bg">
+            <summary>{t("ch.earlier")}</summary>
+            <div className="um-bg-t sel-text">{from.background}</div>
+          </details>
+        )}
         <div className="msg-act">
           <span className="msg-meta">
             <MessageTime at={item.ts} />
@@ -1029,7 +1045,13 @@ function Dock({ bot, conv, op, state, scroller, onWaiting, onHeight, onSpoken }:
       onUnquote={quotes.length > 0 && !quotesAreMarks(quotes) ? () => change({ text: draft.text, attachments: draft.attachments }) : undefined}
       onSend={send}
       canSend={!noModel}
-      placeholder={noModel ? t("onboard.placeholder") : t("chat.placeholder", { name: bot.name })}
+      placeholder={
+        noModel
+          ? t("onboard.placeholder")
+          : her.source
+            ? t(her.source.placeKind === "group" ? "ch.toGroup" : "ch.toPerson", { name: her.source.placeName })
+            : t("chat.placeholder", { name: bot.name })
+      }
     />
   );
 }

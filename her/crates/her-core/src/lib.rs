@@ -34,6 +34,7 @@ pub mod hooks;
 pub mod instructions;
 pub mod kernel;
 pub mod lang;
+mod lookup;
 pub mod mcp;
 pub mod mesh;
 pub mod models;
@@ -58,6 +59,7 @@ mod tool_exec;
 
 pub use agents::RestoredAgent;
 pub use bot::BotIdentity;
+pub use bot::Place as BotPlace;
 pub use config::Config;
 pub use config::ConfigError;
 pub use config::LoadedConfig;

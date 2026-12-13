@@ -42,7 +42,7 @@ import { ModelRows } from "./menus";
 // done on the console's page, which opens at that page.
 
 /** A page in the panel: back, its title, and close. */
-function Shell({ title, back, close, testid, children }: { title: string; back: () => void; close: () => void; testid: string; children: ReactNode }) {
+export function Shell({ title, back, close, testid, children }: { title: string; back: () => void; close: () => void; testid: string; children: ReactNode }) {
   const { t } = useTranslation("her");
   return (
     <aside className="her-panel rtn hpp" aria-label={title} data-testid={testid}>
@@ -85,7 +85,7 @@ function useRead<T>(read: (() => Promise<T>) | null, events: string[]): { value:
 }
 
 /** A page's body while her is not read yet, has failed, or is too old to answer. */
-function Waiting({ error, method }: { error: string | null; method: string }) {
+export function Waiting({ error, method }: { error: string | null; method: string }) {
   const { t: tc } = useTranslation("common");
   const her = useHer();
   if (herAnswers(her.machine, method) === false) {
@@ -99,7 +99,7 @@ function Waiting({ error, method }: { error: string | null; method: string }) {
   return error ? <p className="set-note">{error}</p> : <div className="rtn-empty"><span className="mini-spin" /></div>;
 }
 
-function Switch({ on, label, disabled, testid, onChange }: { on: boolean; label: string; disabled?: boolean; testid?: string; onChange: (on: boolean) => void }) {
+export function Switch({ on, label, disabled, testid, onChange }: { on: boolean; label: string; disabled?: boolean; testid?: string; onChange: (on: boolean) => void }) {
   return <button className={`sw ${on ? "on" : ""}`} role="switch" aria-checked={on} aria-label={label} disabled={disabled} data-testid={testid} onClick={() => onChange(!on)} />;
 }
 

@@ -549,6 +549,15 @@ pub(crate) fn start_child(mut child: ChildLaunch) -> Result<Kernel, KernelError>
     Ok(kernel)
 }
 
+/// A system prompt with the note of the place on a chat channel the conversation is, when it is
+/// one (docs/her-channels.md §6.3).
+fn with_place(prompt: String, place: Option<&crate::bot::Place>) -> String {
+    match place {
+        Some(place) if !place.note.trim().is_empty() => format!("{}\n\n{}", prompt.trim_end(), place.note.trim()),
+        _ => prompt,
+    }
+}
+
 /// A bot's memory folder in its canonical form, as the paths of tool calls are judged.
 fn memory_dir(home: &HerHome, bot: &str) -> PathBuf {
     crate::protected::canonical_lossy(&home.bot_memory_dir(bot))
@@ -558,6 +567,17 @@ fn memory_dir(home: &HerHome, bot: &str) -> PathBuf {
 fn link_sent(session: &Session, home: &HerHome, bot: Option<&str>) {
     if let Some(bot) = bot {
         session.tool_state.insert(Arc::new(crate::bot::SentDir(home.bot_sent_dir(bot))));
+    }
+}
+
+/// A bot's session searches the bot's other conversations (docs/her-channels.md §6.4).
+fn link_lookup(session: &Session, home: &HerHome, bot: Option<&str>, id: &str) {
+    if let Some(bot) = bot {
+        session.tool_state.insert(Arc::new(crate::lookup::LookupLink {
+            sessions: home.sessions_dir(),
+            bot: bot.to_string(),
+            session: id.to_string(),
+        }));
     }
 }
 
@@ -700,7 +720,9 @@ impl Kernel {
         header.bot = opts.bot.as_ref().map(|bot| BotRef {
             id: bot.id.clone(),
             name: bot.name.clone(),
+            place: bot.place.clone(),
         });
+        let system_prompt = with_place(system_prompt, opts.bot.as_ref().and_then(|bot| bot.place.as_ref()));
         let created = deps.store.create(&header)?;
         let model_ref = resolved.model.reference();
         let mcp_section = mcp::prompt_section(mcp.as_ref(), &starting_deferred(&deps, &system, agents.is_some()));
@@ -759,6 +781,7 @@ impl Kernel {
             tree.bind_root(&session, kernel.internal.clone());
         }
         link_sent(&session, &opts.home, bot_id.as_deref());
+        link_lookup(&session, &opts.home, bot_id.as_deref(), &id);
         link_routines(&session, routines, bot_id);
         session.record_system_prompt();
         session.record(EntryKind::Settings {
@@ -919,7 +942,7 @@ impl Kernel {
                 warnings.extend(built.warnings);
                 skills = built.skills;
                 sub_agent = built.sub_agent;
-                built.text.into()
+                with_place(built.text, bot_ref.as_ref().and_then(|bot| bot.place.as_ref())).into()
             }
         };
         // A bot's sub-agents are new sessions: their prompt is built as things are now.
@@ -995,6 +1018,7 @@ impl Kernel {
             tree.bind_root(&session, kernel.internal.clone());
             tree.restore(&restored_agents);
         }
+        link_lookup(&session, &opts.home, bot_id.as_deref(), &loaded.header.id);
         link_sent(&session, &opts.home, bot_id.as_deref());
         link_routines(&session, routines, bot_id);
         kernel.restored_agents = restored_agents;

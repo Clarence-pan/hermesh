@@ -968,7 +968,7 @@ impl NativeProtocol {
                 Ok(p) => {
                     let (conn, id) = (conn.clone(), id.clone());
                     tokio::spawn(async move {
-                        let result = server.bots_conversation_new(&p.bot_id, p.model, p.thinking).await.map(|r| json!(r));
+                        let result = server.bots_conversation_new(&p.bot_id, p.model, p.thinking, p.place).await.map(|r| json!(r));
                         conn.send(reply(&id, result));
                     });
                 }

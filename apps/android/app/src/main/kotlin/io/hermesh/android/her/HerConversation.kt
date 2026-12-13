@@ -460,8 +460,14 @@ private fun HerRowView(
             ) {
                 val quotes = HerBubbleQuotes(row.replies.map(::QuoteDraft), chat.bot?.name ?: "Her") { chat.show(it) }
                 when (val k = row.kind) {
-                    is HerItem.Kind.User -> Box(Modifier.alpha(if (k.queued) 0.62f else 1f)) {
-                        HerBubble(k.text, k.images, k.files, files, opening, ::open, quotes)
+                    is HerItem.Kind.User -> {
+                        // A message a channel brought: who asked and where, the words alone in the bubble.
+                        val m = io.hermesh.her.herChannelMessage(k.text)
+                        if (m != null) {
+                            HerChannelBubble(m) { Box(Modifier.alpha(if (k.queued) 0.62f else 1f)) { HerBubble(m.text, k.images, k.files, files, opening, ::open, quotes) } }
+                        } else {
+                            Box(Modifier.alpha(if (k.queued) 0.62f else 1f)) { HerBubble(k.text, k.images, k.files, files, opening, ::open, quotes) }
+                        }
                     }
                     is HerItem.Kind.Waiting -> Column(Modifier.fillMaxWidth().testTag("her-waiting"), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(Modifier.alpha(0.62f)) { HerBubble(k.text, emptyList(), k.files, files, quotes = quotes) }

@@ -100,6 +100,12 @@ func (n *Machine) sessionNotice(sess *sessionv1.Session, ev *sessionv1.SessionEv
 	if sess == nil || ev == nil {
 		return
 	}
+	// In a place on a chat channel others ask and Her answers all day: the owner hears only of
+	// what waits for their approval there (docs/her-channels.md §4.6, D21).
+	if sess.GetHerSource() != nil && ev.Type != "request.resolved" &&
+		(ev.Type != "request.created" || ev.GetRequest().GetKind() == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_USER_INPUT) {
+		return
+	}
 	agent := cmp.Or(sess.Agent, sess.GetModelSelection().GetInstanceId())
 	createdBy := cmp.Or(sess.CreatedBy, sess.GetActor().GetId())
 	nt := &sessionv1.Notice{

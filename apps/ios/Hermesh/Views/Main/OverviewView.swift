@@ -324,7 +324,7 @@ struct RunningTiles: View {
     private func tile(_ s: Session, alone: Bool) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
-                AgentLogo(id: s.agent, size: 22, paused: paused)
+                SessionLogo(session: s, size: 22, paused: paused)
                 Spacer()
                 if let start = s.turnStartedDate { Text(start, style: .timer).font(.footnote).foregroundStyle(.secondary).monospacedDigit() }
             }

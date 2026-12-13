@@ -165,7 +165,7 @@ async fn her(mode: PermissionMode, offered: bool) -> Harness {
         project_root: None,
         trusted: false,
         interactive_approvals: true,
-        bot: Some(BotIdentity { id: "b1".into(), name: "Her".into() }),
+        bot: Some(BotIdentity { id: "b1".into(), name: "Her".into(), place: None }),
     };
     let kernel = Kernel::start(options, deps(&api, &folder, &home, &host)).await.unwrap();
     Harness { kernel, api, host, home, _dir: dir }

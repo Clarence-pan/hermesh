@@ -563,7 +563,14 @@ private struct HerRow: View {
     @ViewBuilder private var content: some View {
         switch row.kind {
         case .user(let text, let images, let files, let queued):
-            HerBubble(text: text, images: images, files: files, opening: opening, open: open, quotes: quotes).opacity(queued ? 0.62 : 1)
+            // A message a channel brought: who asked and where, the words alone in the bubble.
+            if let m = herChannelMessage(text) {
+                HerChannelBubble(message: m) {
+                    HerBubble(text: m.text, images: images, files: files, opening: opening, open: open, quotes: quotes).opacity(queued ? 0.62 : 1)
+                }
+            } else {
+                HerBubble(text: text, images: images, files: files, opening: opening, open: open, quotes: quotes).opacity(queued ? 0.62 : 1)
+            }
         case .waiting(let id, let text, let files, let error):
             VStack(alignment: .trailing, spacing: 5) {
                 HerBubble(text: text, images: [], files: files, quotes: quotes).opacity(0.62)

@@ -55,7 +55,6 @@ import io.hermesh.android.Root
 import io.hermesh.android.SessionDropHighlight
 import io.hermesh.android.SheetKind
 import io.hermesh.android.ui.AccountPicture
-import io.hermesh.android.ui.AgentLogo
 import io.hermesh.android.ui.Alert
 import io.hermesh.android.ui.AlertButton
 import io.hermesh.android.ui.BadgeSize
@@ -111,6 +110,7 @@ import io.hermesh.sessions.gitMark
 import io.hermesh.sessions.herChildren
 import io.hermesh.sessions.isActive
 import io.hermesh.sessions.isArchivable
+import io.hermesh.sessions.isChannelPlace
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
 import io.hermesh.sessions.isQueuePaused
@@ -710,7 +710,7 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
         horizontalArrangement = Arrangement.spacedBy(if (isChild) 8.dp else 9.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        if (session.isHerConversation) Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) { AgentLogo(session.agent, logo, paused = paused) }
+        if (session.isHerConversation) Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) { io.hermesh.android.her.SessionLogo(session, logo, paused = paused) }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(
@@ -858,7 +858,8 @@ fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> 
     if (s.status != SessionStatus.SESSION_STATUS_ARCHIVED && !isChild) {
         out += MenuItem.Action(if (s.pinned) L("Unpin") else L("Pin"), if (s.pinned) "pin.slash" else "pin") { model.scope.launch { model.setPinned(s, !s.pinned) } }
     }
-    out += MenuItem.Action(L("Rename"), "pencil", action = rename)
+    // A chat place's conversation is named after the place.
+    if (!s.isChannelPlace) out += MenuItem.Action(L("Rename"), "pencil", action = rename)
     if (s.status == SessionStatus.SESSION_STATUS_ARCHIVED) {
         out += MenuItem.Action(L("Unarchive"), "tray.and.arrow.up") { model.scope.launch { model.setArchived(s, false) } }
     } else {
@@ -911,7 +912,15 @@ fun SessionDialogs(
             from = from,
         )
     }
-    if (deleting) {
+    if (deleting && s.isChannelPlace) {
+        // Deleting a chat place's conversation is clearing it: Her stays there, and the next message starts anew.
+        val kind = io.hermesh.her.HerChannelKind.of(s.herSource.channel)
+        Alert(
+            L("Clear the conversation in “%@”?", s.displayTitle), kind?.let { io.hermesh.android.her.herClearNote(s.herSource.placeKind == "group", it) }, dismiss = endDelete,
+            buttons = listOf(AlertButton(L("Clear Conversation"), AlertButton.Role.DESTRUCTIVE, "delete-confirm") { model.scope.launch { model.delete(s) } }, AlertButton(L("Cancel"), AlertButton.Role.CANCEL)),
+            from = from,
+        )
+    } else if (deleting) {
         val parts = mutableListOf(
             if (s.branch.isEmpty()) L("Its record and conversation are deleted for good.")
             else L("Its record, conversation and worktree are deleted for good. The agent’s changes stay on the branch %@.", s.branch),

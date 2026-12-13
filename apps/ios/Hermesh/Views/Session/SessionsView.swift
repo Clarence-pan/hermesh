@@ -191,7 +191,10 @@ struct MenuSessionRow: View {
         let mig = migrationJob
         let showMigStatus = mig?.phase.isActive == true || mig?.phase == .failed
         HStack(alignment: .top, spacing: isChild ? 8 : 9) {
-            if session.isHerConversation {
+            if let kind = session.channelKind {
+                ChannelMark(kind: kind, size: logoSize)
+                    .frame(width: logoSize, height: isChild ? 20 : 22)
+            } else if session.isHerConversation {
                 AgentLogo(id: session.agent, size: logoSize, running: false, paused: paused)
                     .frame(width: logoSize, height: isChild ? 20 : 22)
             }
@@ -908,7 +911,9 @@ struct SessionActions: View {
                 Task { await model.setPinned(session, !session.pinned) }
             }
         }
-        Button("Rename", systemImage: "pencil") { renaming = true }
+        if !session.isChannelPlace {
+            Button("Rename", systemImage: "pencil") { renaming = true }
+        }
         if session.status == .archived {
             Button("Unarchive", systemImage: "tray.and.arrow.up") { Task { await model.setArchived(session, false) } }
         } else {
@@ -1041,8 +1046,9 @@ private struct SessionDialogs: ViewModifier {
             } message: {
                 Text(archiveMessage)
             }
-            .confirmationDialog(Text("Delete “\(session.displayTitle)”?"), isPresented: $deleting, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { Task { await model.delete(session) } }
+            .confirmationDialog(session.isChannelPlace ? Text("Clear the conversation in “\(session.displayTitle)”?") : Text("Delete “\(session.displayTitle)”?"),
+                                isPresented: $deleting, titleVisibility: .visible) {
+                Button(session.isChannelPlace ? String(localized: "Clear Conversation") : String(localized: "Delete"), role: .destructive) { Task { await model.delete(session) } }
                     .accessibilityIdentifier("delete-confirm")
             } message: {
                 Text(deleteMessage)
@@ -1050,6 +1056,7 @@ private struct SessionDialogs: ViewModifier {
     }
 
     private var deleteMessage: String {
+        if let kind = session.channelKind { return herClearNote(group: session.herSource.placeKind == "group", kind: kind) }
         let gone = session.branch.isEmpty
             ? String(localized: "Its record and conversation are deleted for good.")
             : String(localized: "Its record, conversation and worktree are deleted for good. The agent’s changes stay on the branch \(session.branch).")

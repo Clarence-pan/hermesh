@@ -7797,7 +7797,9 @@ func (e *Engine) finishRunCompleted(sessionID, runID, psID string, cp *sessionv1
 			sess.Status = sessionv1.SessionStatus_SESSION_STATUS_WAITING_INPUT
 			sess.PendingRequestId = reqID
 			sess.Progress.PendingQuestion = nil
-		} else if pendingQuestion != nil {
+		} else if pendingQuestion != nil && sess.GetHerSource() == nil {
+			// In a place on a chat channel she asks the people there, who answer there; the owner is
+			// not kept waiting on it (docs/her-channels.md §4.6).
 			// The agent ended its turn on a question (Her's, docs/her-conversations.md §5.3): the session
 			// waits on it, and the answer, or any message, starts the next turn.
 			reqID := newID("req")

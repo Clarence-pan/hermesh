@@ -37,6 +37,8 @@ export type Fixture = {
   screenLog?: string;
   githubMock?: string;
   remoteUpdate?: { machineId: string; controlURL: string };
+  /** A fake Feishu, where POST /e2e/scan scans its QR code (TestDesktopHerChannels). */
+  feishu?: string;
 };
 
 /** Loaded first in every launch: the app's windows open without taking focus. */

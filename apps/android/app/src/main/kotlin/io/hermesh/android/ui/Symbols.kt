@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.FrontHand
+import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Keyboard
@@ -314,6 +315,7 @@ object Symbols {
         "pencil" to Icons.Outlined.Edit,
         "person" to Icons.Outlined.Person,
         "person.fill" to Icons.Filled.Person,
+        "person.2.fill" to Icons.Filled.Group,
         "person.crop.circle" to Icons.Outlined.AccountCircle,
         "person.crop.circle.fill" to Icons.Filled.AccountCircle,
         "photo" to Icons.Outlined.Photo,

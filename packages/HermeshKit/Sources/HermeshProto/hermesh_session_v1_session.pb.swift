@@ -2742,11 +2742,48 @@ public nonisolated struct Hermesh_Session_V1_Session: @unchecked Sendable {
   /// Clears the value of `importedFrom`. Subsequent reads from it will return its default value.
   public mutating func clearImportedFrom() {_uniqueStorage()._importedFrom = nil}
 
+  /// A conversation of Her's that is a place on a chat channel: a group, or someone's direct chat
+  /// with her bot (docs/her-channels.md §4.6).
+  public var herSource: Hermesh_Session_V1_HerSource {
+    get {_storage._herSource ?? Hermesh_Session_V1_HerSource()}
+    set {_uniqueStorage()._herSource = newValue}
+  }
+  /// Returns true if `herSource` has been explicitly set.
+  public var hasHerSource: Bool {_storage._herSource != nil}
+  /// Clears the value of `herSource`. Subsequent reads from it will return its default value.
+  public mutating func clearHerSource() {_uniqueStorage()._herSource = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// Where a conversation of Her's is when it is a place on a chat channel (docs/her-channels.md):
+/// the people there talk with her, and the owner reads along and may write too.
+public nonisolated struct Hermesh_Session_V1_HerSource: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// The channel: "feishu", "lark", "telegram".
+  public var channel: String = String()
+
+  /// "group", or "dm" for someone's direct chat with the bot.
+  public var placeKind: String = String()
+
+  /// The group's name, or the person's.
+  public var placeName: String = String()
+
+  /// The account and the place, as the machine's channels name them.
+  public var accountID: String = String()
+
+  public var placeID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
 }
 
 public nonisolated struct Hermesh_Session_V1_MemberGitStatus: Sendable {
@@ -8843,7 +8880,7 @@ nonisolated extension Hermesh_Session_V1_GitStatus: SwiftProtobuf.Message, Swift
 
 nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Session"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}machine_id\0\u{3}project_id\0\u{1}agent\0\u{2}\u{2}status\0\u{3}created_by\0\u{1}progress\0\u{3}provider_session_ref\0\u{3}created_at\0\u{3}updated_at\0\u{1}error\0\u{1}branch\0\u{1}workspace\0\u{1}result\0\u{1}title\0\u{3}created_as\0\u{1}model\0\u{1}effort\0\u{3}title_renamed\0\u{3}model_selection\0\u{3}runtime_mode\0\u{3}effective_runtime_mode\0\u{3}max_runtime_mode\0\u{3}interaction_mode\0\u{3}workspace_strategy\0\u{3}active_provider_session_id\0\u{1}actor\0\u{1}lineage\0\u{3}queue_held\0\u{3}queued_run_count\0\u{3}active_run_id\0\u{3}pending_request_id\0\u{3}context_usage\0\u{1}pinned\0\u{3}offline_queued\0\u{3}archived_at\0\u{3}active_background_count\0\u{3}active_daemon_count\0\u{3}title_locale\0\u{3}title_generating\0\u{3}title_state\0\u{3}title_seq\0\u{3}git_status\0\u{3}imported_from\0\u{b}preset\0\u{c}\u{5}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}machine_id\0\u{3}project_id\0\u{1}agent\0\u{2}\u{2}status\0\u{3}created_by\0\u{1}progress\0\u{3}provider_session_ref\0\u{3}created_at\0\u{3}updated_at\0\u{1}error\0\u{1}branch\0\u{1}workspace\0\u{1}result\0\u{1}title\0\u{3}created_as\0\u{1}model\0\u{1}effort\0\u{3}title_renamed\0\u{3}model_selection\0\u{3}runtime_mode\0\u{3}effective_runtime_mode\0\u{3}max_runtime_mode\0\u{3}interaction_mode\0\u{3}workspace_strategy\0\u{3}active_provider_session_id\0\u{1}actor\0\u{1}lineage\0\u{3}queue_held\0\u{3}queued_run_count\0\u{3}active_run_id\0\u{3}pending_request_id\0\u{3}context_usage\0\u{1}pinned\0\u{3}offline_queued\0\u{3}archived_at\0\u{3}active_background_count\0\u{3}active_daemon_count\0\u{3}title_locale\0\u{3}title_generating\0\u{3}title_state\0\u{3}title_seq\0\u{3}git_status\0\u{3}imported_from\0\u{3}her_source\0\u{b}preset\0\u{c}\u{5}\u{1}")
 
   fileprivate class _StorageClass {
     var _sessionID: String = String()
@@ -8890,6 +8927,7 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
     var _titleSeq: UInt64 = 0
     var _gitStatus: Hermesh_Session_V1_GitStatus? = nil
     var _importedFrom: Hermesh_Session_V1_ImportedFrom? = nil
+    var _herSource: Hermesh_Session_V1_HerSource? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -8944,6 +8982,7 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
       _titleSeq = source._titleSeq
       _gitStatus = source._gitStatus
       _importedFrom = source._importedFrom
+      _herSource = source._herSource
     }
   }
 
@@ -9006,6 +9045,7 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
         case 43: try { try decoder.decodeSingularUInt64Field(value: &_storage._titleSeq) }()
         case 44: try { try decoder.decodeSingularMessageField(value: &_storage._gitStatus) }()
         case 45: try { try decoder.decodeSingularMessageField(value: &_storage._importedFrom) }()
+        case 46: try { try decoder.decodeSingularMessageField(value: &_storage._herSource) }()
         default: break
         }
       }
@@ -9150,6 +9190,9 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
       try { if let v = _storage._importedFrom {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 45)
       } }()
+      try { if let v = _storage._herSource {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 46)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -9203,10 +9246,61 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
         if _storage._titleSeq != rhs_storage._titleSeq {return false}
         if _storage._gitStatus != rhs_storage._gitStatus {return false}
         if _storage._importedFrom != rhs_storage._importedFrom {return false}
+        if _storage._herSource != rhs_storage._herSource {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_HerSource: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".HerSource"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}channel\0\u{3}place_kind\0\u{3}place_name\0\u{3}account_id\0\u{3}place_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.channel) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.placeKind) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.placeName) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.accountID) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.placeID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.channel.isEmpty {
+      try visitor.visitSingularStringField(value: self.channel, fieldNumber: 1)
+    }
+    if !self.placeKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.placeKind, fieldNumber: 2)
+    }
+    if !self.placeName.isEmpty {
+      try visitor.visitSingularStringField(value: self.placeName, fieldNumber: 3)
+    }
+    if !self.accountID.isEmpty {
+      try visitor.visitSingularStringField(value: self.accountID, fieldNumber: 4)
+    }
+    if !self.placeID.isEmpty {
+      try visitor.visitSingularStringField(value: self.placeID, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_HerSource, rhs: Hermesh_Session_V1_HerSource) -> Bool {
+    if lhs.channel != rhs.channel {return false}
+    if lhs.placeKind != rhs.placeKind {return false}
+    if lhs.placeName != rhs.placeName {return false}
+    if lhs.accountID != rhs.accountID {return false}
+    if lhs.placeID != rhs.placeID {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

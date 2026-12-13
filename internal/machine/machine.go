@@ -171,6 +171,8 @@ type Machine struct {
 	tools sessionTools
 	// her runs her while Her is on (her.go); herOn is the owner's setting.
 	her *herhost.Host
+	// channels are the chat channels Her answers on (channels.go), once Run started them.
+	channels *channelRuntime
 	// screen shows this machine's screen to one of the owner's devices (screen.go).
 	screen *screenhost.Host
 	// iceServers are the relay's STUN and TURN servers, kept for it (screen.go).
@@ -337,6 +339,7 @@ func (n *Machine) Close() error {
 	n.screen.Stop()
 	n.stopHerLink()
 	n.tools.closePeer()
+	n.stopChannels()
 	n.her.Stop()
 	if n.sessions != nil {
 		_ = n.sessions.Close()
@@ -902,6 +905,7 @@ func (n *Machine) Run(ctx context.Context) error {
 	go n.serveControl(ctx)
 	n.ensureLocalHerGrant()
 	n.startHer()
+	n.startChannels()
 	n.log.Info("hermeshd machine running", "machine", n.MachineID(), "name", n.Name(), "paired", n.Paired(), "relay", n.RelayURL())
 	for {
 		if n.Paired() {

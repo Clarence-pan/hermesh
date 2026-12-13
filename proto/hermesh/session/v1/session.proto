@@ -612,6 +612,23 @@ message Session {
   GitStatus git_status = 44;
   // Imported from a conversation the agent kept itself (docs/session-import.md).
   ImportedFrom imported_from = 45;
+  // A conversation of Her's that is a place on a chat channel: a group, or someone's direct chat
+  // with her bot (docs/her-channels.md §4.6).
+  HerSource her_source = 46;
+}
+
+// Where a conversation of Her's is when it is a place on a chat channel (docs/her-channels.md):
+// the people there talk with her, and the owner reads along and may write too.
+message HerSource {
+  // The channel: "feishu", "lark", "telegram".
+  string channel = 1;
+  // "group", or "dm" for someone's direct chat with the bot.
+  string place_kind = 2;
+  // The group's name, or the person's.
+  string place_name = 3;
+  // The account and the place, as the machine's channels name them.
+  string account_id = 4;
+  string place_id = 5;
 }
 
 message MemberGitStatus {

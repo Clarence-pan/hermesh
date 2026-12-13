@@ -1045,7 +1045,7 @@ async fn what_cannot_go_ahead_is_refused_and_changes_nothing() {
 
 #[tokio::test]
 async fn a_bots_conversation_does_not_go_back() {
-    let bot = BotIdentity { id: "b1".into(), name: "Her".into() };
+    let bot = BotIdentity { id: "b1".into(), name: "Her".into(), place: None };
     let mut h = Harness::start_with(PermissionMode::BypassPermissions, Vec::new(), Some(bot)).await;
     h.answer(Script::tool_call("c1", "send_to_user", json!({ "text": "hi" })));
     h.prompt("one").await;
