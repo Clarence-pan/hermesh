@@ -143,8 +143,9 @@ struct SessionListRow: View {
     }
 }
 
-/// What a menu row shows: Her's avatar for Her conversations (coding sessions text-only), the title and the trailing
-/// mark; the metadata line when the view asks for it.
+/// What a menu row shows: Her's avatar for Her conversations (coding sessions text-only) — beside the title in
+/// single-line mode, or leading the metadata line when metadata is shown so every title stays flush-left — the title
+/// and the trailing mark; the metadata line when the view asks for it.
 struct MenuSessionRow: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -188,14 +189,14 @@ struct MenuSessionRow: View {
         let visibleInHub = !menuCoversPage && ((model.root == .sessions && model.path.isEmpty) || model.path.last == .sessions)
         let paused = phase != .active || !(visibleInDrawer || visibleInHub)
         let logoSize: CGFloat = isChild ? 18 : 20
+        let metaLogoSize: CGFloat = 14
         let mig = migrationJob
         let showMigStatus = mig?.phase.isActive == true || mig?.phase == .failed
+        let hasLeadingLogo = session.channelKind != nil || session.isHerConversation
+        let logoInMetadata = hasLeadingLogo && metadata
         HStack(alignment: .top, spacing: isChild ? 8 : 9) {
-            if let kind = session.channelKind {
-                ChannelMark(kind: kind, size: logoSize)
-                    .frame(width: logoSize, height: isChild ? 20 : 22)
-            } else if session.isHerConversation {
-                AgentLogo(id: session.agent, size: logoSize, running: false, paused: paused)
+            if hasLeadingLogo && !logoInMetadata {
+                SessionLogo(session: session, size: logoSize, paused: paused)
                     .frame(width: logoSize, height: isChild ? 20 : 22)
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -210,10 +211,16 @@ struct MenuSessionRow: View {
                 }
                 if metadata || showMigStatus {
                     HStack(spacing: 8) {
-                        Text(subtitleLine)
-                            .foregroundStyle(mig?.phase == .failed ? .red : .secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack(spacing: 5) {
+                            if logoInMetadata {
+                                SessionLogo(session: session, size: metaLogoSize, paused: paused)
+                                    .frame(width: metaLogoSize, height: metaLogoSize)
+                            }
+                            Text(subtitleLine)
+                                .foregroundStyle(mig?.phase == .failed ? .red : .secondary)
+                                .lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         if metadata && !showMigStatus {
                             time.monospacedDigit()
                         }

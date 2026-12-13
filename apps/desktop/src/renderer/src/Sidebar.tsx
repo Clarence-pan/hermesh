@@ -1272,11 +1272,12 @@ function sideListTrackerFor(scroller: Element): SideListRunTracker {
 
 /**
  * A session in the sidebar (docs/her-team.md §16): Her's avatar when it is a conversation with Her (coding sessions
- * stay text-only), the title (shimmering left to right while it runs), and one trailing mark (an orange dot while it
- * waits for the owner, a red one when it failed, a brand-blue three-dot wave while it runs, a brand-blue dot when
- * freshly completed and unread, or a delivered Git icon when pushed/merged); with metadata, the project and the
- * machine it runs on (a Her conversation, which has no project: the machine alone), a cloud when that machine is not
- * this one, and the time. Quick archive/unarchive (when applicable) and ⋯ in the mark's place on hover;
+ * stay text-only) — inline on the left in single-line mode, or leading the metadata line in metadata mode so every
+ * row's title aligns cleanly — the title (shimmering left to right while it runs), and one trailing mark (an orange
+ * dot while it waits for the owner, a red one when it failed, a brand-blue three-dot wave while it runs, a brand-blue
+ * dot when freshly completed and unread, or a delivered Git icon when pushed/merged); with metadata, the project and
+ * the machine it runs on (a Her conversation, which has no project: the machine alone), a cloud when that machine is
+ * not this one, and the time. Quick archive/unarchive (when applicable) and ⋯ in the mark's place on hover;
  * right-click for the native menu.
  */
 export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remote, meta, renaming, store, hover, child, twist, treeRunning, treeMark, onTwist, migration }: {
@@ -1318,6 +1319,8 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
   const shownTitle = pendingTitle ?? displayTitle(s);
   const migActive = isMigrationActivePhase(migration?.phase);
   const migFailed = migration?.phase === "failed";
+  const herConv = isHerConversation(s);
+  const logoInMeta = herConv && meta;
   return (
     <div
       ref={rowElRef}
@@ -1362,7 +1365,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
           <Icon name="chevD" className="sm" />
         </button>
       )}
-      {isHerConversation(s) && (
+      {herConv && !logoInMeta && (
         <span className="slogo" aria-hidden="true">
           {s.herSource ? <ChannelMark kind={s.herSource.channel} size={16} /> : <AgentLogo agent={s.agent} size={16} />}
         </span>
@@ -1437,6 +1440,11 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
         </div>
         {(meta || migActive || migFailed) && (
           <div className="sl2">
+            {logoInMeta && (
+              <span className="slogo slogo-meta" aria-hidden="true">
+                {s.herSource ? <ChannelMark kind={s.herSource.channel} size={13} /> : <AgentLogo agent={s.agent} size={13} />}
+              </span>
+            )}
             <span className={`sl2t ${migFailed ? "mig-err" : ""}`}>
               {migActive && migration
                 ? t("migration.rowMovingOut", { name: migration.targetMachineName })

@@ -590,24 +590,42 @@ test("sidebar multi-state matrix: pinned, Her, trees, active, waiting, failed, u
   await pickView(/显示/, "显示", "元数据", "menuitemcheckbox");
   await snap(page, "matrix-04-metadata-on");
 
-  const metaChecks = await list.locator(".srow[data-session-id]").evaluateAll((els) =>
-    els.map((el) => {
+  const metaChecks = await list.locator(".srow[data-session-id]").evaluateAll((els) => {
+    const grpX = els[0]?.closest(".side-sessions")?.querySelector(".grp-t")?.getBoundingClientRect().left ?? 0;
+    return els.map((el) => {
       const sl1 = el.querySelector(".sl1")!.getBoundingClientRect();
       const stitle = el.querySelector(".stitle")!.getBoundingClientRect();
       const sl2 = el.querySelector(".sl2")!.getBoundingClientRect();
-      const slogo = el.querySelector(":scope > .slogo")?.getBoundingClientRect();
+      const outerLogoCount = el.querySelectorAll(":scope > .slogo").length;
+      const metaLogo = el.querySelector(".sl2 > .slogo.slogo-meta")?.getBoundingClientRect();
       const twist = el.querySelector(":scope > .twist")?.getBoundingClientRect();
       return {
+        id: el.dataset.sessionId!,
+        isTree: el.classList.contains("tree"),
+        isChild: el.hasAttribute("data-child"),
         title: stitle.width,
         dxTitleSl2: Math.abs(stitle.left - sl2.left),
-        logoCenterDy: slogo ? Math.abs((slogo.top + slogo.height / 2) - (sl1.top + sl1.height / 2)) : 0,
+        dxTitleGrp: Math.abs(stitle.left - grpX),
+        outerLogoCount,
+        metaLogoW: metaLogo?.width ?? 0,
+        metaLogoCenterDy: metaLogo ? Math.abs((metaLogo.top + metaLogo.height / 2) - (sl2.top + sl2.height / 2)) : 0,
         twistCenterDy: twist ? Math.abs((twist.top + twist.height / 2) - (sl1.top + sl1.height / 2)) : 0,
       };
-    }),
-  );
+    });
+  });
   for (const m of metaChecks) {
+    const sess = allSessionsById.get(m.id);
     expect(m.dxTitleSl2).toBeLessThanOrEqual(1);
-    expect(m.logoCenterDy, "Her .slogo stays vertically centered on line 1 when metadata line 2 is shown").toBeLessThanOrEqual(1.5);
+    expect(m.outerLogoCount, "Metadata mode moves Her .slogo into line 2 so titles stay flush-left").toBe(0);
+    if (!m.isTree && !m.isChild) {
+      expect(m.dxTitleGrp, "Non-tree rows align their title flush with the group heading in metadata mode").toBeLessThanOrEqual(1);
+    }
+    if (sess?.agent === "her") {
+      expect(m.metaLogoW, "Her row shows 13px .slogo.slogo-meta in metadata line 2").toBe(13);
+      expect(m.metaLogoCenterDy, "Her .slogo-meta stays vertically centered on line 2").toBeLessThanOrEqual(1.5);
+    } else if (sess) {
+      expect(m.metaLogoW, "Coding row has no .slogo-meta in metadata mode").toBe(0);
+    }
     expect(m.twistCenterDy, "Tree .twist stays vertically centered on line 1 when metadata line 2 is shown").toBeLessThanOrEqual(1.5);
   }
   await pickView(/显示/, "显示", "元数据", "menuitemcheckbox");

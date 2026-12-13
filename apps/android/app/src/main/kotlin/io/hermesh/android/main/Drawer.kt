@@ -692,7 +692,7 @@ fun SessionListRow(
     SessionDialogs(session, renaming, { renaming = false }, archiving, { archiving = false }, deleting, { deleting = false }, anchor)
 }
 
-/** What a menu row shows: the avatar for Her's conversations, the title and the trailing mark; the metadata line. */
+/** What a menu row shows: Her's avatar beside the title in single-line mode or leading the metadata line in metadata mode, the title and trailing mark, and the metadata line. */
 @Composable
 fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChild: Boolean, hasTwist: Boolean, collapsedMark: TreeMark?) {
     val model = LocalModel.current
@@ -702,6 +702,8 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
     val mig = model.migrations[session.sessionId]
     val showMig = mig != null && (mig.phase.isActive || mig.phase == io.hermesh.android.SessionMigrationJob.Phase.FAILED)
     val logo = if (isChild) 18.dp else 20.dp
+    val metaLogo = 14.dp
+    val logoInMetadata = session.isHerConversation && metadata
     Row(
         Modifier.fillMaxWidth().heightIn(min = if (isChild) 38.dp else 44.dp)
             .padding(start = if (hasTwist) 4.dp else if (isChild) 12.dp else 16.dp, end = 16.dp)
@@ -710,7 +712,9 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
         horizontalArrangement = Arrangement.spacedBy(if (isChild) 8.dp else 9.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        if (session.isHerConversation) Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) { io.hermesh.android.her.SessionLogo(session, logo, paused = paused) }
+        if (session.isHerConversation && !logoInMetadata) {
+            Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) { io.hermesh.android.her.SessionLogo(session, logo, paused = paused) }
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 T(
@@ -723,14 +727,17 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
                 RowMark(session, running, paused, selected, collapsedMark, isChild)
             }
             if (metadata || showMig) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    T(
-                        subtitleLine(model, session),
-                        Modifier.weight(1f),
-                        style = Type.footnote,
-                        color = if (mig?.phase == io.hermesh.android.SessionMigrationJob.Phase.FAILED) colors.red else colors.secondaryLabel,
-                        maxLines = 1,
-                    )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (logoInMetadata) io.hermesh.android.her.SessionLogo(session, metaLogo, paused = paused)
+                        T(
+                            subtitleLine(model, session),
+                            Modifier.weight(1f),
+                            style = Type.footnote,
+                            color = if (mig?.phase == io.hermesh.android.SessionMigrationJob.Phase.FAILED) colors.red else colors.secondaryLabel,
+                            maxLines = 1,
+                        )
+                    }
                     if (metadata && !showMig) SessionRowTime(session)
                 }
             }

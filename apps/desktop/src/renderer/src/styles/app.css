@@ -368,6 +368,8 @@ html.vibrant .grp-hrow{position:static;background:transparent}
 .srow{display:flex;gap:6px;padding:5px 9px 5px 10px;border-radius:8px;align-items:flex-start;border:0;background:none;width:100%;text-align:left;font-size:14px;letter-spacing:-.008em;color:var(--side-fg)}
 .slogo{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;margin-top:2px}
 .slogo>*{border-radius:4.1px}
+.slogo.slogo-meta{width:13px;height:13px;margin-top:0;margin-right:-3px}
+.slogo.slogo-meta>*{border-radius:3.2px}
 .srow:hover{background:var(--fill)}
 .srow.sel{background:var(--side-sel);color:var(--side-sel-fg);font-weight:500}
 .srow.arch .stitle{color:var(--l2)}
@@ -422,6 +424,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .stitle .shine-win{position:absolute;top:0;bottom:0;left:0;width:var(--shine-beam,96px);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 48%,#000 54%,rgba(0,0,0,.35) 78%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 48%,#000 54%,rgba(0,0,0,.35) 78%,transparent 100%);will-change:transform;animation:stitle-glint-go var(--shimmer-dur) var(--shimmer-ease) infinite}
 .stitle .shine-txt{position:absolute;top:0;left:0;width:100cqi;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--shine-peak);will-change:transform;animation:stitle-glint-back var(--shimmer-dur) var(--shimmer-ease) infinite}
 .stitle .shine-txt::before{content:attr(data-t)}
+.srow.tree .stitle{--shine-x:14px}
 .srow:has(>.slogo) .stitle{--shine-x:22px}
 .srow.tree:has(>.slogo) .stitle{--shine-x:36px}
 .kids .stitle{--shine-x:18px}
@@ -530,7 +533,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .shover-action-link{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:2.5px;font-size:11px;font-weight:var(--font-weight-medium);line-height:1.35;color:var(--git-c);text-decoration:none;cursor:pointer;white-space:nowrap;border-radius:4px;padding:0 3px;margin-right:-3px;transition:background .12s}
 .shover-action-link:hover{background:color-mix(in srgb,var(--git-c) 12%,transparent);text-decoration:underline;text-underline-offset:2px}
 .shover-action-link:hover .shover-ext{opacity:1;transform:translate(.5px,-.5px)}
-.sl2{display:flex;align-items:baseline;gap:8px;font-size:12px;line-height:16px;color:color-mix(in srgb,var(--l2) 78%,transparent);margin-top:2px}
+.sl2{display:flex;align-items:center;gap:8px;font-size:12px;line-height:16px;color:color-mix(in srgb,var(--l2) 78%,transparent);margin-top:2px}
 .sl2t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stime{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
 /* The machine is not this one: a cloud just before the time. */
