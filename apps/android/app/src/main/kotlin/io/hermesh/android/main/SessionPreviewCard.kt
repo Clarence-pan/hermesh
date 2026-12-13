@@ -31,6 +31,7 @@ import io.hermesh.android.ui.GitGlyph
 import io.hermesh.android.ui.GitIcon
 import io.hermesh.android.ui.GitPalette
 import io.hermesh.android.ui.Rounded
+import io.hermesh.android.ui.Sym
 import io.hermesh.android.ui.T
 import io.hermesh.android.ui.Type
 import io.hermesh.android.ui.colors
@@ -83,7 +84,7 @@ fun SessionGitPreviewCard(session: Session, placeLine: String, showExcerpt: Bool
         }
         if (showExcerpt) s.searchExcerpt?.let { ExcerptBox(it) }
         if ((gitState != GitState.GIT_STATE_UNSPECIFIED && gitState != GitState.GIT_STATE_CLEAN) || gs.prNumber > 0) {
-            GitBox(s, gs, gitState)
+            SessionGitDeliveryBox(s, branch)
         } else if (showExcerpt && branch.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 GitIcon(GitGlyph.BRANCH, p.tertiaryLabel, 12.5.dp, 1.3f)
@@ -117,11 +118,16 @@ private data class Quad(val title: String, val tone: Color, val bg: Color, val b
 
 private class GitBoxSpec(val tone: Color, val background: Color, val border: Color, val label: String, val hint: String)
 
+/** Shared Git delivery summary card used by both `SessionGitPreviewCard` and `SessionGitCapsule`. */
 @Composable
-private fun GitBox(s: Session, gs: GitStatus, state: GitState) {
+fun SessionGitDeliveryBox(s: Session, fallbackBranch: String = "") {
     val p = colors
     val dark = p.dark
-    val spec = gitSpec(s, gs, state)
+    val gs = s.gitStatus
+    val state = if (s.hasGitStatus()) gs.state else GitState.GIT_STATE_UNSPECIFIED
+    val branch = gs.branch.ifEmpty { fallbackBranch }
+    val hasRepo = branch.isNotEmpty() || gs.prNumber > 0
+    val spec = gitSpec(s, gs, state, hasRepo)
     val diff = s.progress.diffStat
     val ins = diff.insertions
     val del = diff.deletions
@@ -138,7 +144,11 @@ private fun GitBox(s: Session, gs: GitStatus, state: GitState) {
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            GitIcon(glyph, spec.tone, 14.dp, 1.4f)
+            if (!hasRepo && state == GitState.GIT_STATE_UNSPECIFIED) {
+                Sym("folder", 13.dp, color = p.secondaryLabel)
+            } else {
+                GitIcon(glyph, spec.tone, 14.dp, 1.4f)
+            }
             T(spec.label, Modifier.weight(1f).testTag("session-git-preview-state"), style = Type.caption.semibold, color = spec.tone, maxLines = 1)
             if (ins > 0 || del > 0) {
                 val mono = Type.caption.monospaced.copy(fontSize = 11.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
@@ -162,11 +172,11 @@ private fun GitBox(s: Session, gs: GitStatus, state: GitState) {
                 }
             }
         }
-        if (gs.branch.isNotEmpty()) {
+        if (branch.isNotEmpty()) {
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 GitIcon(GitGlyph.BRANCH, p.tertiaryLabel, 12.5.dp, 1.3f)
-                RefPill(gs.branch, Modifier.weight(1f, fill = false))
-                if (gs.targetRef.isNotEmpty() && gs.targetRef != gs.branch) {
+                RefPill(branch, Modifier.weight(1f, fill = false))
+                if (gs.targetRef.isNotEmpty() && gs.targetRef != branch) {
                     T("→", style = Type.caption.copy(fontSize = 11.sp), color = p.tertiaryLabel)
                     RefPill(gs.targetRef, Modifier.weight(1f, fill = false))
                 }
@@ -179,7 +189,7 @@ private fun GitBox(s: Session, gs: GitStatus, state: GitState) {
                 if (gs.headSubject.isNotEmpty()) T(gs.headSubject, style = Type.caption, color = p.label, maxLines = 1)
             }
         }
-        T(spec.hint, style = Type.caption2, color = p.secondaryLabel)
+        if (spec.hint.isNotEmpty()) T(spec.hint, style = Type.caption2, color = p.secondaryLabel)
     }
 }
 
@@ -197,11 +207,12 @@ private fun RefPill(ref: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun gitSpec(s: Session, gs: GitStatus, state: GitState): GitBoxSpec {
+private fun gitSpec(s: Session, gs: GitStatus, state: GitState, hasRepo: Boolean): GitBoxSpec {
     val p = colors
     val dark = p.dark
     fun semantic(c: Color, label: String, hint: String) = GitBoxSpec(c, c.copy(alpha = if (dark) 0.095f else 0.07f), c.copy(alpha = 0.16f), label, hint)
     fun quiet(label: String, hint: String) = GitBoxSpec(p.secondaryLabel, p.label.copy(alpha = if (dark) 0.05f else 0.04f), p.label.copy(alpha = 0.08f), label, hint)
+    if (!hasRepo && state == GitState.GIT_STATE_UNSPECIFIED) return quiet(L("Not a git repository"), "")
     val pr = gs.prNumber
     if (state != GitState.GIT_STATE_DIRTY && state != GitState.GIT_STATE_UNPUSHED && pr > 0) {
         return when (gs.prState) {

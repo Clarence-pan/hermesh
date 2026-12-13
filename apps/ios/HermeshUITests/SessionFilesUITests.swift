@@ -275,9 +275,11 @@ extension HermeshUITests {
         try join()
         openSession("历史回放验证")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "已按照定稿方案")).firstMatch.waitForExistence(timeout: 60), "Turn 4 reply")
-        let turnFootBtns = app.buttons.matching(identifier: "turn-changes-btn")
-        let t4Foot = turnFootBtns.containing(NSPredicate(format: "label CONTAINS %@", "改动 4 个文件")).firstMatch
-        XCTAssertTrue(t4Foot.waitForExistence(timeout: 15), "Turn 4 cardless change footnote")
+        XCTAssertEqual(app.buttons.matching(identifier: "turn-changes-btn").count, 0, "per-turn change footnotes retired")
+        let capsuleBranch = app.buttons["session-git-capsule-branch"].firstMatch
+        let capsuleChanges = app.buttons["session-git-capsule-changes"].firstMatch
+        XCTAssertTrue(capsuleBranch.waitForExistence(timeout: 15), "workspace capsule branch segment")
+        XCTAssertTrue(capsuleChanges.waitForExistence(timeout: 15), "workspace capsule changes segment")
         let t3Deliverable = app.buttons["reply-deliverable-session-changes.md"].firstMatch
         reach(t3Deliverable)
         XCTAssertTrue(t3Deliverable.waitForExistence(timeout: 15), "Turn 3 explicit Markdown deliverable")
@@ -287,12 +289,13 @@ extension HermeshUITests {
         XCTAssertFalse(app.buttons["reply-deliverable-architecture.md"].exists, "unchanged architecture.md excluded from deliverables")
         shot("changes-iphone-chat")
 
-        reach(t4Foot)
-        t4Foot.tap()
+        capsuleChanges.tap()
         let changesBrowser = app.descendants(matching: .any)["session-changes-browser"].firstMatch
         XCTAssertTrue(changesBrowser.waitForExistence(timeout: 15), "SessionChangesSheet opens")
         XCTAssertTrue(app.buttons["本次（4）"].waitForExistence(timeout: 10), "This turn (4) segment")
         XCTAssertTrue(app.buttons["全部（7）"].waitForExistence(timeout: 10), "All (7) segment")
+        XCTAssertTrue(app.buttons["changes-row-AGENTS.md"].waitForExistence(timeout: 10), "All (7) shows cumulative changes by default")
+        app.buttons["本次（4）"].tap()
         let filesGoRow = app.buttons["changes-row-internal/kernel/files.go"].firstMatch
         XCTAssertTrue(filesGoRow.waitForExistence(timeout: 10), "Turn 4 file row in directory group")
         shot("changes-iphone-sheet")
@@ -301,8 +304,6 @@ extension HermeshUITests {
         shot("changes-iphone-diff")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(changesBrowser.waitForExistence(timeout: 10), "back to changes sheet")
-        app.buttons["全部（7）"].tap()
-        XCTAssertTrue(app.buttons["changes-row-AGENTS.md"].waitForExistence(timeout: 10), "All (7) shows cumulative changes")
         if app.navigationBars.buttons.count > 0 {
             app.navigationBars.buttons.element(boundBy: app.navigationBars.buttons.count - 1).tap()
         } else {

@@ -371,14 +371,14 @@ struct SessionGitPreviewCard: View {
                 excerptBox(excerpt)
             }
             if (gitState != .unspecified && gitState != .clean) || gs.prNumber > 0 {
-                gitBox(s: s, gs: gs, state: gitState)
+                SessionGitDeliveryBox(session: s, fallbackBranch: branch)
             } else if showExcerpt && !branch.isEmpty {
                 HStack(spacing: 5) {
                     GitBranchIcon()
                         .stroke(.tertiary, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
                         .frame(width: 12.5, height: 12.5)
                         .accessibilityHidden(true)
-                    gitRefPill(branch)
+                    SessionGitRefPill(ref: branch)
                 }
             }
         }
@@ -422,10 +422,39 @@ struct SessionGitPreviewCard: View {
         .background(bg, in: boxShape)
         .overlay { boxShape.strokeBorder(border, lineWidth: 0.5) }
     }
+}
 
-    @ViewBuilder private func gitBox(s: Session, gs: GitStatus, state: GitState) -> some View {
-        let spec = gitSpec(gs: gs, state: state)
-        let diff = s.progress.diffStat
+struct SessionGitRefPill: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let ref: String
+
+    var body: some View {
+        Text(ref)
+            .font(.system(size: 11, design: .monospaced))
+            .foregroundStyle(.primary)
+            .lineLimit(1)
+            .truncationMode(.middle)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1.5)
+            .background(
+                Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.055),
+                in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+            )
+    }
+}
+
+/// Shared Git delivery summary card used by both `SessionGitPreview` and `SessionGitCapsule`'s sheet/popover.
+struct SessionGitDeliveryBox: View {
+    @Environment(\.colorScheme) private var colorScheme
+    let session: Session
+    var fallbackBranch = ""
+
+    var body: some View {
+        let gs = session.gitStatus
+        let state = session.hasGitStatus ? gs.state : .unspecified
+        let branch = !gs.branch.isEmpty ? gs.branch : fallbackBranch
+        let spec = gitSpec(gs: gs, state: state, hasRepo: !branch.isEmpty || gs.prNumber > 0)
+        let diff = session.progress.diffStat
         let ins = diff.insertions
         let del = diff.deletions
         let showDiff = ins > 0 || del > 0
@@ -442,9 +471,16 @@ struct SessionGitPreviewCard: View {
         }
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                GitStateGlyph(state: glyphState, color: spec.tone)
-                    .frame(width: 14, height: 14)
-                    .accessibilityHidden(true)
+                if branch.isEmpty && gs.prNumber == 0 && state == .unspecified {
+                    Image(systemName: "folder")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                } else {
+                    GitStateGlyph(state: glyphState, color: spec.tone)
+                        .frame(width: 14, height: 14)
+                        .accessibilityHidden(true)
+                }
                 Text(spec.label)
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(spec.tone)
@@ -469,18 +505,18 @@ struct SessionGitPreviewCard: View {
                     .monospacedDigit()
                 }
             }
-            if !gs.branch.isEmpty {
+            if !branch.isEmpty {
                 HStack(spacing: 5) {
                     GitBranchIcon()
                         .stroke(.tertiary, style: StrokeStyle(lineWidth: 1.3, lineCap: .round, lineJoin: .round))
                         .frame(width: 12.5, height: 12.5)
                         .accessibilityHidden(true)
-                    gitRefPill(gs.branch)
-                    if !gs.targetRef.isEmpty && gs.targetRef != gs.branch {
+                    SessionGitRefPill(ref: branch)
+                    if !gs.targetRef.isEmpty && gs.targetRef != branch {
                         Text("→")
                             .font(.system(size: 11))
                             .foregroundStyle(.tertiary)
-                        gitRefPill(gs.targetRef)
+                        SessionGitRefPill(ref: gs.targetRef)
                     }
                 }
             }
@@ -502,30 +538,18 @@ struct SessionGitPreviewCard: View {
                     }
                 }
             }
-            Text(spec.hint)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if !spec.hint.isEmpty {
+                Text(spec.hint)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(spec.background, in: boxShape)
         .overlay { boxShape.strokeBorder(spec.border, lineWidth: 0.5) }
-    }
-
-    private func gitRefPill(_ ref: String) -> some View {
-        Text(ref)
-            .font(.system(size: 11, design: .monospaced))
-            .foregroundStyle(.primary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1.5)
-            .background(
-                Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.055),
-                in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-            )
     }
 
     private func diffBlockColor(_ block: DiffBlock) -> Color {
@@ -544,8 +568,17 @@ struct SessionGitPreviewCard: View {
         let hint: String
     }
 
-    private func gitSpec(gs: GitStatus, state: GitState) -> GitBoxSpec {
+    private func gitSpec(gs: GitStatus, state: GitState, hasRepo: Bool) -> GitBoxSpec {
         let dark = colorScheme == .dark
+        if !hasRepo && state == .unspecified {
+            return GitBoxSpec(
+                tone: .secondary,
+                background: Color.primary.opacity(dark ? 0.05 : 0.04),
+                border: Color.primary.opacity(0.08),
+                label: String(localized: "Not a git repository"),
+                hint: ""
+            )
+        }
         func semantic(_ c: Color, label: String, hint: String) -> GitBoxSpec {
             GitBoxSpec(
                 tone: c,

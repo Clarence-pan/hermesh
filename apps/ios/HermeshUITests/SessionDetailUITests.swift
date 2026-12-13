@@ -1434,23 +1434,22 @@ final class SessionDetailUITests: XCTestCase {
             XCTAssertGreaterThan(abs(engineTag.frame.midY - beforeY), 4, "drag of \(deltaY)pt on inline file tag scrolled conversation")
         }
 
-        // 2. Short and fast scroll drags starting directly on a deliverable pill and on the turn-changes button.
+        // 2. Short and fast scroll drags starting directly on a deliverable pill (per-turn change footnotes are retired to the docked capsule).
         let demoPill = app.buttons["reply-deliverable-interactive-demo.html"].firstMatch
-        let changesBtn = app.buttons["turn-changes-btn"].firstMatch
+        let capsuleChanges = app.buttons["session-git-capsule-changes"].firstMatch
+        XCTAssertEqual(app.buttons.matching(identifier: "turn-changes-btn").count, 0, "per-turn change footnotes retired")
         XCTAssertTrue(demoPill.waitForExistence(timeout: 10), "deliverable pill")
-        XCTAssertTrue(changesBtn.waitForExistence(timeout: 10), "turn-changes-btn")
+        XCTAssertTrue(capsuleChanges.waitForExistence(timeout: 10), "session-git-capsule-changes")
         scrollIntoSafeBand(demoPill, label: "deliverable pill")
 
-        for (target, name) in [(demoPill, "deliverable pill"), (changesBtn, "turn-changes-btn")] {
-            for deltaY in [-26.0, 110.0] as [CGFloat] {
-                scrollIntoSafeBand(target, label: "\(name) before \(deltaY)pt drag")
-                let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                start.press(forDuration: 0.03, thenDragTo: start.withOffset(CGVector(dx: 0, dy: deltaY)), withVelocity: .fast, thenHoldForDuration: 0)
-                usleep(450_000)
-                XCTAssertFalse(filePage.exists, "drag of \(deltaY)pt on \(name) must not open file page")
-                XCTAssertFalse(changesNav.exists, "drag of \(deltaY)pt on \(name) must not open Changes sheet")
-                XCTAssertFalse(lightbox.exists, "drag of \(deltaY)pt on \(name) must not open Lightbox")
-            }
+        for deltaY in [-26.0, 110.0] as [CGFloat] {
+            scrollIntoSafeBand(demoPill, label: "deliverable pill before \(deltaY)pt drag")
+            let start = demoPill.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.03, thenDragTo: start.withOffset(CGVector(dx: 0, dy: deltaY)), withVelocity: .fast, thenHoldForDuration: 0)
+            usleep(450_000)
+            XCTAssertFalse(filePage.exists, "drag of \(deltaY)pt on deliverable pill must not open file page")
+            XCTAssertFalse(changesNav.exists, "drag of \(deltaY)pt on deliverable pill must not open Changes sheet")
+            XCTAssertFalse(lightbox.exists, "drag of \(deltaY)pt on deliverable pill must not open Lightbox")
         }
 
         // 3. Long-press text selection in the same prose block still activates in-place selection without opening files.
@@ -1464,7 +1463,7 @@ final class SessionDetailUITests: XCTestCase {
         XCTAssertTrue(selecting.waitForNonExistence(timeout: 5), "margin tap clears text selection")
         usleep(250_000)
 
-        // 4. Clean stationary single taps still open inline file tags, deliverable pills, and Changes on the first tap.
+        // 4. Clean stationary single taps still open inline file tags, deliverable pills, and the docked workspace capsule Changes sheet.
         scrollIntoSafeBand(engineTag, label: "Engine.ts:120-145 tag for intentional tap")
         usleep(200_000)
         engineTag.tap()
@@ -1479,10 +1478,9 @@ final class SessionDetailUITests: XCTestCase {
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(filePage.waitForNonExistence(timeout: 10), "popped back from deliverable preview")
 
-        scrollIntoSafeBand(changesBtn, label: "turn-changes-btn for intentional tap")
         usleep(200_000)
-        changesBtn.tap()
-        XCTAssertTrue(changesNav.waitForExistence(timeout: 10), "stationary tap on turn-changes-btn opens Changes sheet")
+        capsuleChanges.tap()
+        XCTAssertTrue(changesNav.waitForExistence(timeout: 10), "tap on workspace capsule changes segment opens Changes sheet")
         app.buttons["close"].tap()
         XCTAssertTrue(changesNav.waitForNonExistence(timeout: 10), "closed Changes sheet")
     }

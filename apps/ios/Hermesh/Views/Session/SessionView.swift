@@ -175,15 +175,7 @@ struct StepView: View, Equatable {
             let settled = replyEnd && !live && !session.isHerConversation
             let changedPaths = settled ? checkpoint.map { $0.files.filter { $0.status != "D" }.map(\.path) } : nil
             let deliverables = settled ? scanReplyDeliverables(text, changedPaths: changedPaths) : []
-            let hasDeletedFiles = checkpoint?.files.contains(where: { $0.status == "D" }) ?? false
-            let showChanges = settled
-                && checkpoint != nil
-                && (checkpoint?.runOrdinal ?? 0) > 0
-                && (hasDeletedFiles || !shouldHideChangeFootnote(
-                    changedPaths: checkpoint?.files.map(\.path) ?? [],
-                    deliverablePaths: deliverables.map(\.path)
-                ))
-            let hasExtraRows = (settled && !deliverables.isEmpty) || showChanges
+            let hasExtraRows = settled && !deliverables.isEmpty
             VStack(alignment: .leading, spacing: hasExtraRows ? 6 : 2) {
                 AgentWords(seq: seq, text: text, live: live)
                 if settled, !deliverables.isEmpty {
@@ -194,9 +186,6 @@ struct StepView: View, Equatable {
                         items: deliverables,
                         changedPaths: changedPaths
                     )
-                }
-                if showChanges, let cp = checkpoint {
-                    ReplyChangesFootnote(sessionID: session.sessionID, checkpoint: cp)
                 }
                 if let copyText, !copyText.isEmpty, !live {
                     ReplyCopyButton(text: copyText)
@@ -1949,51 +1938,5 @@ private struct DeliverablePillsWrap: Layout {
             }
         }
         return rows
-    }
-}
-
-private struct ReplyChangesFootnote: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.sessionFiles) private var envFiles
-    @Environment(\.conversationScrollBox) private var scrollBox
-    let sessionID: String
-    let checkpoint: Hermesh_Session_V1_Checkpoint
-
-    var body: some View {
-        let count = checkpoint.files.count
-        let add = checkpoint.files.reduce(0) { $0 + Int($1.additions) }
-        let del = checkpoint.files.reduce(0) { $0 + Int($1.deletions) }
-        let turn = Int(checkpoint.runOrdinal)
-
-        Button {
-            guard scrollBox?.allowTap() != false else { return }
-            hideKeyboard()
-            if model.wide != nil {
-                let files = envFiles ?? model.sessionFiles.model(sessionID, api: model.api)
-                files.openChanges(turn: turn)
-            } else {
-                model.sheet = .sessionChanges(sessionID, turn)
-            }
-        } label: {
-            HStack(spacing: 6) {
-                Text(count == 1 ? String(localized: "Changed 1 file") : String(localized: "Changed \(count) files"))
-                    .foregroundStyle(.secondary)
-                HStack(spacing: 4) {
-                    Text("+\(add)").foregroundStyle(.green)
-                    if del > 0 {
-                        Text("−\(del)").foregroundStyle(.red)
-                    }
-                }
-                .font(.footnote.monospaced())
-                Image(systemName: "chevron.forward")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .font(.subheadline)
-            .padding(.vertical, 2)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("turn-changes-btn")
     }
 }

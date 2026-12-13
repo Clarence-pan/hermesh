@@ -181,11 +181,12 @@ function Context({ s, models }: { s: Session; models?: AgentModel[] }) {
  * opens and as the session's state changes. "": not a git repository;
  * undefined: not known (yet, or the machine can't be read).
  */
-function useBranch(s: Session, path: string): string | undefined {
+export function useBranch(s: Session, path: string): string | undefined {
+  const known = s.gitStatus?.branch || s.branch || s.workspaceStrategy?.branch || "";
   const [read, setRead] = useState<string>();
   useEffect(() => {
     setRead(undefined);
-    if (s.branch !== "" || path === "") return;
+    if (known !== "" || path === "") return;
     let live = true;
     local.listMachineFolders({ machineId: s.machineId, path }).then(
       (r) => live && setRead(r.repo ? r.branch : ""),
@@ -194,6 +195,6 @@ function useBranch(s: Session, path: string): string | undefined {
     return () => {
       live = false;
     };
-  }, [s.branch, s.machineId, path, s.status]);
-  return s.branch !== "" ? s.branch : read;
+  }, [known, s.machineId, path, s.status]);
+  return known !== "" ? known : read;
 }

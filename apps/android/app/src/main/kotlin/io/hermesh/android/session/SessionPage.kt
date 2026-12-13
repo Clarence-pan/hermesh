@@ -473,6 +473,7 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
         if (was in busy && (s.status == SessionStatus.SESSION_STATUS_IDLE || s.status == SessionStatus.SESSION_STATUS_CRASHED)) {
             val cur = st.currentSession ?: return@LaunchedEffect
             files.refreshLive()
+            model.inspectSessionsGit(listOf(s.sessionId), force = true)
             if (cur.isFailed) Haptic.ERROR.play() else if (!cur.progress.hasLastFailure()) Haptic.SUCCESS.play()
         }
     }
@@ -567,6 +568,8 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
 
     val listState = rememberLazyListState()
     SessionScaffold(st, s, bottom = if (archived) null else ({
+        val showGitCapsule = !s.isHerConversation && !turnRunning && !st.sending && pendingReq == null && fallbackQuestion == null && !inlineTyping
+        val projectPath = model.projects.firstOrNull { it.machineId == s.machineId && it.projectId == s.projectId }?.path.orEmpty()
         ToEndArea(st, listState, rows.size, waitingAgent = if (hasInlinePrompt && !st.questionTyping) s.agent else null, waitingPlan = hasInlinePlan, todoSummary = todoEnd, queuedCount = queued.size)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (pendingReq != null && !hasInlinePrompt) {
@@ -574,7 +577,16 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
                     SessionRequestPanel(s, pendingReq, st.mode, st.ceiling, { m -> st.setModeNow(m) }) { build -> st.respondNow(pendingReq, build) }
                 }
             }
-            if (!inlineTyping) SessionComposer(st)
+            if (!inlineTyping) {
+                AnimatedVisibility(
+                    showGitCapsule,
+                    enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 4 },
+                    exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 4 },
+                ) {
+                    SessionGitCapsule(s, projectPath, files)
+                }
+                SessionComposer(st)
+            }
         }
     })) { pad ->
         val systemLinks = LocalUriHandler.current

@@ -87,8 +87,8 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["close"].waitForExistence(timeout: 10), "Task Info sheet")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "src/welcome.ts")).firstMatch.exists, "Task Info no longer lists session changes")
         tap("close")
-        let changesBtn = app.buttons["turn-changes-btn"].firstMatch
-        XCTAssertTrue(changesBtn.waitForExistence(timeout: 10), "inline changes footnote")
+        let changesBtn = app.buttons["session-git-capsule-changes"].firstMatch
+        XCTAssertTrue(changesBtn.waitForExistence(timeout: 10), "workspace capsule changes segment")
         changesBtn.tap()
         let file = app.buttons["changes-row-src/welcome.ts"].firstMatch
         XCTAssertTrue(file.waitForExistence(timeout: 10), "src/welcome.ts")
