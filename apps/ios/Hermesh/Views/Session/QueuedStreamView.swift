@@ -7,6 +7,7 @@ import SwiftUI
 /// keeping the bottom composer unobstructed while supporting direct inline editing, reordering, merging, steering, and withdrawal.
 struct QueuedStreamView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.conversationScrollBox) private var scrollBox
     let projection: Hermesh_Session_V1_SessionProjection?
     let runs: [Hermesh_Session_V1_Run]
     let sessionID: String
@@ -350,6 +351,7 @@ struct QueuedStreamView: View {
     }
 
     private func openPicture(_ att: Hermesh_Session_V1_AttachmentRef, all: [Hermesh_Session_V1_AttachmentRef]) {
+        guard scrollBox?.allowTap() != false else { return }
         hideKeyboard()
         let pictures = all.filter(isSessionImageAttachment)
         lightbox = SessionLightboxPresentation(
@@ -362,6 +364,7 @@ struct QueuedStreamView: View {
     }
 
     private func openFile(_ att: Hermesh_Session_V1_AttachmentRef) {
+        guard scrollBox?.allowTap() != false else { return }
         hideKeyboard()
         if attachmentOpensInApp(att) {
             if model.wide != nil, !sessionID.isEmpty {

@@ -19,7 +19,8 @@ final class SessionDetailUITests: XCTestCase {
             || name.contains("testPaginationAndNoCompletedReplayOnSwitchAndReentry")
             || name.contains("testLightboxSaveToPhotosDoesNotCrash")
             || name.contains("testNestedListAndMarkdownSelectionPixelAlignmentDragAndCopy")
-            || name.contains("testCrossParagraphHandleDragQuoteMarkDetailsAndHerBubbleSelection") {
+            || name.contains("testCrossParagraphHandleDragQuoteMarkDetailsAndHerBubbleSelection")
+            || name.contains("testScrollingOverFilesAndChangesDoesNotMisfire") {
             return
         }
         app.launchArguments = [
@@ -1374,6 +1375,116 @@ final class SessionDetailUITests: XCTestCase {
         try XCTUnwrap(settledEditMenuItem("拷贝")).tap()
         XCTAssertTrue(waitUntil(timeout: 5) { UIPasteboard.general.changeCount != beforeDetailsPaste })
         XCTAssertEqual(readClipboardViaComposer(), detailsPicked, "copied text from <details> matches")
+    }
+
+    /// Scrolling or short-flicking directly across inline file tags, deliverable pills, and the turn-changes button
+    /// must never accidentally open a file preview or the Changes sheet, while stationary single taps still open each immediately.
+    func testScrollingOverFilesAndChangesDoesNotMisfire() {
+        app.launchArguments = [
+            "-AppleLanguages", "(en)",
+            "-AppleLocale", "en_US",
+            "-DemoPerfSuite",
+        ]
+        app.launch()
+        let tryDemo = app.buttons["try-demo"]
+        XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
+        tryDemo.tap()
+        openSessionFromDrawer("Mega 80-Turn Architecture")
+
+        let filePage = app.descendants(matching: .any)["session-file-page"].firstMatch
+        let changesNav = app.navigationBars["Changes"]
+        let lightbox = app.descendants(matching: .any)["session-image-lightbox"].firstMatch
+
+        func scrollIntoSafeBand(_ element: XCUIElement, label: String) {
+            let win = app.windows.firstMatch
+            for _ in 0 ..< 10 {
+                if element.exists {
+                    let midY = element.frame.midY
+                    if midY > 180 && midY < win.frame.height - 200 && element.isHittable {
+                        return
+                    }
+                    // Drag down (positive dy) to reveal content above viewport; drag up (negative dy) to reveal content below.
+                    let dy: CGFloat = midY <= 180 ? 0.30 : -0.30
+                    let s = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                    let e = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5 + dy))
+                    s.press(forDuration: 0.05, thenDragTo: e, withVelocity: .slow, thenHoldForDuration: 0.25)
+                    usleep(250_000)
+                } else {
+                    let s = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
+                    let e = win.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
+                    s.press(forDuration: 0.05, thenDragTo: e, withVelocity: .default, thenHoldForDuration: 0.15)
+                    usleep(250_000)
+                }
+            }
+            XCTAssertTrue(element.exists && element.isHittable, "\(label) visible in viewport: \(element.frame)")
+        }
+
+        // 1. Short (26pt, < UIKit's default 45pt tap tolerance) and medium (120pt) flicks starting directly on Turn 80's inline file tag.
+        let engineTag = app.links.containing(NSPredicate(format: "label CONTAINS %@", "Engine.ts:120-145")).firstMatch
+        XCTAssertTrue(engineTag.waitForExistence(timeout: 15), "Turn 80 inline Engine.ts:120-145 file tag")
+        scrollIntoSafeBand(engineTag, label: "Engine.ts:120-145 tag")
+        for deltaY in [-26.0, 28.0, -120.0] as [CGFloat] {
+            scrollIntoSafeBand(engineTag, label: "Engine.ts:120-145 tag before \(deltaY)pt drag")
+            let beforeY = engineTag.frame.midY
+            let start = engineTag.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            start.press(forDuration: 0.03, thenDragTo: start.withOffset(CGVector(dx: 0, dy: deltaY)), withVelocity: .fast, thenHoldForDuration: 0)
+            usleep(450_000)
+            XCTAssertFalse(filePage.exists, "drag of \(deltaY)pt on inline file tag must not open file page")
+            XCTAssertFalse(changesNav.exists, "drag of \(deltaY)pt on inline file tag must not open Changes sheet")
+            XCTAssertGreaterThan(abs(engineTag.frame.midY - beforeY), 4, "drag of \(deltaY)pt on inline file tag scrolled conversation")
+        }
+
+        // 2. Short and fast scroll drags starting directly on a deliverable pill and on the turn-changes button.
+        let demoPill = app.buttons["reply-deliverable-interactive-demo.html"].firstMatch
+        let changesBtn = app.buttons["turn-changes-btn"].firstMatch
+        XCTAssertTrue(demoPill.waitForExistence(timeout: 10), "deliverable pill")
+        XCTAssertTrue(changesBtn.waitForExistence(timeout: 10), "turn-changes-btn")
+        scrollIntoSafeBand(demoPill, label: "deliverable pill")
+
+        for (target, name) in [(demoPill, "deliverable pill"), (changesBtn, "turn-changes-btn")] {
+            for deltaY in [-26.0, 110.0] as [CGFloat] {
+                scrollIntoSafeBand(target, label: "\(name) before \(deltaY)pt drag")
+                let start = target.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                start.press(forDuration: 0.03, thenDragTo: start.withOffset(CGVector(dx: 0, dy: deltaY)), withVelocity: .fast, thenHoldForDuration: 0)
+                usleep(450_000)
+                XCTAssertFalse(filePage.exists, "drag of \(deltaY)pt on \(name) must not open file page")
+                XCTAssertFalse(changesNav.exists, "drag of \(deltaY)pt on \(name) must not open Changes sheet")
+                XCTAssertFalse(lightbox.exists, "drag of \(deltaY)pt on \(name) must not open Lightbox")
+            }
+        }
+
+        // 3. Long-press text selection in the same prose block still activates in-place selection without opening files.
+        let auditProse = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "240 automated verification steps")).firstMatch
+        scrollIntoSafeBand(auditProse, label: "Turn 80 prose")
+        auditProse.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.8)
+        let selecting = app.textViews["selecting-text"]
+        XCTAssertTrue(selecting.waitForExistence(timeout: 8), "long-press prose selects words in place")
+        XCTAssertFalse(filePage.exists, "long-press prose does not open file page")
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.04, dy: 0.28)).tap()
+        XCTAssertTrue(selecting.waitForNonExistence(timeout: 5), "margin tap clears text selection")
+        usleep(250_000)
+
+        // 4. Clean stationary single taps still open inline file tags, deliverable pills, and Changes on the first tap.
+        scrollIntoSafeBand(engineTag, label: "Engine.ts:120-145 tag for intentional tap")
+        usleep(200_000)
+        engineTag.tap()
+        XCTAssertTrue(filePage.waitForExistence(timeout: 10), "stationary tap on inline file tag opens file page")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(filePage.waitForNonExistence(timeout: 10), "popped back from inline file tag preview")
+
+        scrollIntoSafeBand(demoPill, label: "deliverable pill for intentional tap")
+        usleep(200_000)
+        demoPill.tap()
+        XCTAssertTrue(filePage.waitForExistence(timeout: 10), "stationary tap on deliverable pill opens preview")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(filePage.waitForNonExistence(timeout: 10), "popped back from deliverable preview")
+
+        scrollIntoSafeBand(changesBtn, label: "turn-changes-btn for intentional tap")
+        usleep(200_000)
+        changesBtn.tap()
+        XCTAssertTrue(changesNav.waitForExistence(timeout: 10), "stationary tap on turn-changes-btn opens Changes sheet")
+        app.buttons["close"].tap()
+        XCTAssertTrue(changesNav.waitForNonExistence(timeout: 10), "closed Changes sheet")
     }
 }
 

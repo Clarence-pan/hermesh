@@ -1168,6 +1168,7 @@ struct SessionPage: View {
             fork: { turn, text, atts in forkFromTurn(turn: turn, text: text, attachments: atts) }
         )
         rowActions.openURL = { url in
+            guard scrollBox.allowTap() else { return .handled }
             guard let route = FileRefLink.route(url, session: s.sessionID) else { return .systemAction }
             if case .sessionFile(_, let r, let p, let line, _) = route, isSessionImage(p, line: line > 0 ? line : nil) {
                 files.openLightbox(run: r, path: p, machineID: s.machineID)
@@ -1286,6 +1287,7 @@ struct SessionPage: View {
             .padding(.horizontal, 20)
             .padding(.top, 13).padding(.bottom, 21)
             .readingColumn(ReadingWidth.column)
+            .environment(\.conversationScrollBox, scrollBox)
             .background(ConversationScrollFinder(box: scrollBox))
         }
         // Reveal earlier chunks smoothly two screen heights before the top when the user scrolls up, or top up once

@@ -571,6 +571,7 @@ struct PromptBubble<Sender: View>: View {
     @State private var opening: String?
     @State private var lightbox: SessionLightboxPresentation?
     @Environment(\.sessionQuoting) private var quoting
+    @Environment(\.conversationScrollBox) private var scrollBox
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @ViewBuilder private var bubbleMenu: some View {
@@ -667,6 +668,7 @@ struct PromptBubble<Sender: View>: View {
 
     /// The bubble's pictures in the Lightbox, from the one tapped; one that could not be read says why there.
     private func openPicture(_ att: Hermesh_Session_V1_AttachmentRef) {
+        guard scrollBox?.allowTap() != false else { return }
         hideKeyboard()
         let pictures = attachments.filter(isSessionImageAttachment)
         lightbox = SessionLightboxPresentation(sessionID: sessionID, machineID: machineID, run: "", items: pictures.map(LightboxItem.attachment),
@@ -674,6 +676,7 @@ struct PromptBubble<Sender: View>: View {
     }
 
     private func open(_ att: Hermesh_Session_V1_AttachmentRef) {
+        guard scrollBox?.allowTap() != false else { return }
         hideKeyboard()
         // A page, Markdown, code or text: shown by the app, as a reply's file is (a tab of the side panel on a wide
         // screen, a page of its own on a narrow one); the rest in Quick Look.
@@ -1321,6 +1324,14 @@ struct LiveBar<Lead: View, Words: View>: View {
 final class ConversationScrollBox {
     weak var view: UIScrollView?
     var onWindow: (() -> Void)?
+
+    func allowTap() -> Bool {
+        ConversationScrollTapGuard.guardOn(view)?.allowTap() ?? true
+    }
+}
+
+extension EnvironmentValues {
+    @Entry var conversationScrollBox: ConversationScrollBox?
 }
 
 /// Finds the UIScrollView hosting the conversation content.
@@ -1341,7 +1352,9 @@ struct ConversationScrollFinder: UIViewRepresentable {
         private func attachScrollView() {
             var v = superview
             while let view = v, !(view is UIScrollView) { v = view.superview }
-            box.view = v as? UIScrollView
+            let sv = v as? UIScrollView
+            box.view = sv
+            if let sv { ConversationScrollTapGuard.attach(to: sv) }
             if window != nil { box.onWindow?() }
         }
         override func didMoveToSuperview() {
@@ -1764,6 +1777,7 @@ private struct AgentWords: View {
 private struct ReplyDeliverablesStack: View {
     @Environment(AppModel.self) private var model
     @Environment(\.sessionFiles) private var envFiles
+    @Environment(\.conversationScrollBox) private var scrollBox
     let sessionID: String
     let machineID: String
     let runID: String
@@ -1835,6 +1849,7 @@ private struct ReplyDeliverablesStack: View {
     }
 
     private func openDeliverable(path: String, title: String) {
+        guard scrollBox?.allowTap() != false else { return }
         hideKeyboard()
         if model.wide != nil {
             let files = envFiles ?? model.sessionFiles.model(sessionID, api: model.api)
@@ -1940,6 +1955,7 @@ private struct DeliverablePillsWrap: Layout {
 private struct ReplyChangesFootnote: View {
     @Environment(AppModel.self) private var model
     @Environment(\.sessionFiles) private var envFiles
+    @Environment(\.conversationScrollBox) private var scrollBox
     let sessionID: String
     let checkpoint: Hermesh_Session_V1_Checkpoint
 
@@ -1950,6 +1966,7 @@ private struct ReplyChangesFootnote: View {
         let turn = Int(checkpoint.runOrdinal)
 
         Button {
+            guard scrollBox?.allowTap() != false else { return }
             hideKeyboard()
             if model.wide != nil {
                 let files = envFiles ?? model.sessionFiles.model(sessionID, api: model.api)
