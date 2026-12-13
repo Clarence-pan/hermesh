@@ -2367,6 +2367,15 @@ func (n *Machine) runAsyncCleanupJob(
 	})
 }
 
+// forkUsesWorktree keeps the worktree at path, made for session id, while a fork of it works
+// there (docs/session-fork.md).
+func (n *Machine) forkUsesWorktree(path, id string) error {
+	if n.sessions == nil || len(n.sessions.WorktreeUsers(path, id)) == 0 {
+		return nil
+	}
+	return kept(connect.CodeFailedPrecondition, machinev1.WorkspaceBlock_WORKSPACE_BLOCK_BUSY, "", "a fork of this session works in this workspace")
+}
+
 func (n *Machine) releaseWorkspace(ctx context.Context, id string) error {
 	return n.releaseWorkspaceOpts(ctx, id, false)
 }
@@ -2378,6 +2387,9 @@ func (n *Machine) releaseWorkspaceOpts(ctx context.Context, id string, force boo
 func (n *Machine) releaseOrphanWorkspaceLocked(ctx context.Context, id, path string, force, allowUnverified bool) error {
 	if n.cfg.WorkspaceMode == "none" || !n.isManagedWorktreePath(path, id) || n.isRegisteredProjectPath(path) {
 		return cerr(connect.CodeFailedPrecondition, "only a managed Git worktree can be released")
+	}
+	if err := n.forkUsesWorktree(path, id); err != nil {
+		return err
 	}
 	n.wsCache.mu.Lock()
 	if n.wsCache.releasing == nil {
@@ -2449,6 +2461,9 @@ func (n *Machine) releaseWorkspaceFull(ctx context.Context, id string, force, al
 		path, ok := n.sessionWorktreePath(sess)
 		if !ok || n.cfg.WorkspaceMode == "none" {
 			return cerr(connect.CodeFailedPrecondition, "only a managed Git worktree can be released")
+		}
+		if err := n.forkUsesWorktree(path, id); err != nil {
+			return err
 		}
 
 		n.wsCache.mu.Lock()

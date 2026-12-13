@@ -145,27 +145,33 @@ func TestGroupSessionWorkspace(t *testing.T) {
 			t.Errorf("restored %s is on %q", m, got)
 		}
 	}
-	// A fork: the same members, each on the fork's own branch, with the files forked from.
+	// A fork copies the conversation only: it works in the source's workspace, its members and branch
+	// (docs/session-fork.md), and what it writes is there.
 	fk, err := eng.ForkSession(ctx, owner, &sessionv1.ForkSessionRequest{SourceSessionId: sid})
 	if err != nil {
 		t.Fatal(err)
 	}
 	fs := fk.Session.GetWorkspaceStrategy()
-	if len(fs.GetMembers()) != 3 || fs.GetWorktreePath() == "" || fs.GetWorktreePath() == root || fs.GetBranch() != "hermesh/"+fk.Session.SessionId {
+	if len(fs.GetMembers()) != 3 || fs.GetWorktreePath() != root || fs.GetBranch() != "hermesh/"+sid {
 		t.Fatalf("fork's strategy: %v", fs)
-	}
-	if b, err := os.ReadFile(filepath.Join(fs.GetWorktreePath(), "web", "page.txt")); err != nil || string(b) != "hello" {
-		t.Errorf("the fork's web/page.txt: %q %v", b, err)
-	}
-	if got := gitOut(t, filepath.Join(fs.GetWorktreePath(), "api"), "branch", "--show-current"); got != fs.GetBranch() {
-		t.Errorf("the fork's api is on %q", got)
 	}
 	if _, err := eng.DispatchMessage(ctx, owner, &sessionv1.DispatchMessageRequest{SessionId: fk.Session.SessionId, Text: "write api/f.txt|fork"}); err != nil {
 		t.Fatal(err)
 	}
 	waitForSessionStatus(t, eng, owner, fk.Session.SessionId, sessionv1.SessionStatus_SESSION_STATUS_IDLE)
-	if _, err := os.Stat(filepath.Join(root, "api", "f.txt")); !os.IsNotExist(err) {
-		t.Errorf("the fork wrote into the source: %v", err)
+	if b, err := os.ReadFile(filepath.Join(root, "api", "f.txt")); err != nil || string(b) != "fork" {
+		t.Errorf("the fork's file in the shared workspace: %q %v", b, err)
+	}
+	if got := gitOut(t, filepath.Join(root, "api"), "branch", "--show-current"); got != "hermesh/"+sid {
+		t.Errorf("api is on %q after the fork's turn", got)
+	}
+	// Archiving the source keeps the workspace while the fork works in it.
+	src, _ := eng.st.Session(sid)
+	if kept := eng.execArchiveSideEffects(ctx, src, src, nil, ""); !kept {
+		t.Error("archiving the source did not keep the fork's workspace")
+	}
+	if _, err := os.Stat(filepath.Join(root, "api")); err != nil {
+		t.Errorf("the workspace after archiving the source: %v", err)
 	}
 	if _, err := eng.PrepareMigrationSnapshot(ctx, owner, &sessionv1.PrepareMigrationSnapshotRequest{MigrationId: "m1", SessionId: sid, DryRun: true}); err == nil || !strings.Contains(err.Error(), "project group") {
 		t.Errorf("move: %v", err)

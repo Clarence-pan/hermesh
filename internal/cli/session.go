@@ -2481,7 +2481,7 @@ func (a *app) forkCmd() *cobra.Command {
 	var upToTurn, beforeTurn uint32
 	cmd := &cobra.Command{
 		Use:   "fork <session id>",
-		Short: "Fork a session (and its Git checkpoint tree) into a new independent session",
+		Short: "Fork a session's conversation into a new session that works in the same workspace",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			effLocale := locale

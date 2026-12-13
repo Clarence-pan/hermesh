@@ -363,7 +363,7 @@ worktrees 根目录没有显式配置、且与成员不在同一块磁盘时，�
 - **释放**：整个会话工作区一起释放。任何一个成员有阻塞原因（运行中、未提交改动、不可重建的忽略文件、无法验证）时整体保留；散落文件的副本被改过、或工作区顶层有 Agent 新建的文件时，同样整体保留；`Workspace.block_path` 以成员的 `mount` 开头，指出是哪个仓库的哪个文件。释放时先移除各成员的 worktree，再删副本和空文件夹，分支保留。
 - **恢复**：下一条消息到来时，按会话记录的成员列表逐个在原分支上重新检出，重新复制散落文件。成员项目已被删除时，这一轮失败并说明缺哪个项目，不带着残缺的工作区继续。
 - **删除会话**：与单仓库会话一致，工作区随会话清理；分支的处理沿用现有规则。
-- **分叉**：组会话暂不能分叉，请求返回错误并建议在组里新开会话；放在 P4，与迁移一起设计。
+- **分叉**：与单仓库会话一致，只复制对话，分叉出的会话在原会话的工作区里继续：同一个文件夹、同一组成员、同一条分支，文件不回到分叉的那一轮（见 `docs/session-fork.md`）。
 - **大小**：`Workspace.size_bytes` 是整个会话工作区的大小。
 
 #### 4.3.7 会话中途添加仓库（第三阶段）
@@ -506,7 +506,7 @@ Her 自己的对话没有项目，不受影响。
 | **P1 · 模型与机器端闭环** | `SetProjectGroup` 与校验（没有根目录、没有默认不带）、存储迁移、能力上报 `project_groups`、平铺布局（4.3.3）的会话工作区创建/释放/恢复、布局说明、逐成员检查点与回滚、逐成员 Git 状态与汇总、迁移预检拦截；命令行与 Her 的派发工具（`project_list` 的 `members`、`session_diff` 的 `repo`）及配套的提示词评测。组会话总是带全部成员 | `proto/hermesh/{identity,machine,session,local}/v1`、`internal/machine/services.go`、`internal/machine/store.go`、`internal/kernel/store`、`internal/kernel/engine.go`、`internal/kernel/vcs`、`internal/cli`、`internal/herlink` |
 | **P2 · 根目录与桌面端** | 机器端：根目录、按根目录镜像的布局与散落文件的复制（4.3.2）、能力 `project_group_root`。桌面端："添加项目"里的建组、编辑项目组、新建会话时选组、改动列表按仓库分组、会话行与悬停卡片、储存空间 | 机器端同 P1；`packages/core`、`apps/desktop/src/renderer` |
 | **P3 · 部分成员、移动端与补全** | 默认不带的成员与每次会话选仓库（`off_by_default`、`member_project_ids`、`repos`、能力 `project_group_subset`、桌面端的"仓库"控件）；iOS 与 Android 对齐 P2；会话中途添加成员；原地工作的项目组与原地项目升级 | 机器端同 P1；`apps/desktop/src/renderer`、`packages/HermeshKit`、`apps/ios`、`apps/android` |
-| **P4 · 后续** | 组会话迁移与分叉、根目录为仓库的嵌套布局、只读成员 | 另行设计 |
+| **P4 · 后续** | 组会话迁移、根目录为仓库的嵌套布局、只读成员 | 另行设计 |
 
 实现状态（2026-12-13）：P1、P2、P3 已完成，见分支 `claude/festive-pare-0055a2`。端到端覆盖：桌面端 `apps/desktop/e2e/project-groups.spec.ts`，iPhone `testProjectGroups`（`apps/ios/HermeshUITests/ProjectGroupsUITests.swift`），Android `TestAndroid` 的项目组步骤（`e2e/android_test.go`），以及用真实编码 agent 和 Her 跑的第 7 节场景。P4 未开始。
 
