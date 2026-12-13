@@ -2643,7 +2643,8 @@ async fn extension_controls_inactive_tab_with_auto_discardable_and_focus_emulati
     assert_eq!(turn.end["type"], "task_completed", "{:?}", turn.events);
     let results = tool_results(&turn);
     assert!(results.contains("clicked focus=true"), "expected click with focus emulation: {results}");
-    assert!(results.contains("Saved to ") && results.contains(".png"), "expected screenshot saved: {results}");
+    // A viewport screenshot is a JPEG (an element's stays PNG).
+    assert!(results.contains("Saved to ") && results.contains(".jpg"), "expected screenshot saved: {results}");
 
     let after_act = worker(
         &chrome,

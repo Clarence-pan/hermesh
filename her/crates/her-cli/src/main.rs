@@ -431,7 +431,7 @@ enum ExperienceCommand {
     List,
     Enable { origin: String },
     Disable { origin: String },
-    Forget { origin: String },
+    Remove { origin: String },
     Clear,
 }
 
@@ -974,7 +974,7 @@ async fn run(overrides: &[String], command: Command) -> anyhow::Result<u8> {
                 }
                 ExperienceCommand::Enable { origin } => paths::set(&root, &origin, Some(true))?,
                 ExperienceCommand::Disable { origin } => paths::set(&root, &origin, Some(false))?,
-                ExperienceCommand::Forget { origin } => paths::set(&root, &origin, None)?,
+                ExperienceCommand::Remove { origin } => paths::set(&root, &origin, None)?,
                 ExperienceCommand::Clear => paths::clear(&root)?,
             }
             Ok(0)
@@ -986,7 +986,7 @@ async fn run(overrides: &[String], command: Command) -> anyhow::Result<u8> {
                 ExperienceCommand::List => println!("{}", serde_json::to_string_pretty(&experience::list(&root)?)?),
                 ExperienceCommand::Enable { origin } => experience::set(&root, &origin, Some(true))?,
                 ExperienceCommand::Disable { origin } => experience::set(&root, &origin, Some(false))?,
-                ExperienceCommand::Forget { origin } => experience::set(&root, &origin, None)?,
+                ExperienceCommand::Remove { origin } => experience::set(&root, &origin, None)?,
                 ExperienceCommand::Clear => experience::clear(&root)?,
             }
             Ok(0)

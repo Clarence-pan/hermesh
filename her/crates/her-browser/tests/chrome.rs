@@ -1411,11 +1411,11 @@ async fn opted_in_slow_site_gets_more_time_on_the_next_action_only() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "manual continuous run; set HER_BROWSER_SOAK_SECONDS to 28800 or 86400"]
+#[ignore = "manual continuous run; set HER_TEST_BROWSER_SOAK_SECONDS to 28800 or 86400"]
 async fn browser_soak() {
     let fx = Fixture::new().await.expect("requires Chrome");
     let mut session = fx.session().await;
-    let seconds = std::env::var("HER_BROWSER_SOAK_SECONDS").unwrap_or_else(|_| "60".into()).parse::<u64>().unwrap();
+    let seconds = std::env::var("HER_TEST_BROWSER_SOAK_SECONDS").unwrap_or_else(|_| "60".into()).parse::<u64>().unwrap();
     assert!(seconds > 0);
     let start = std::time::Instant::now();
     let mut cycles = 0;

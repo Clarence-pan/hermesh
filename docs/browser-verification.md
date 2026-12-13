@@ -38,8 +38,8 @@ node tools/browser-reference.mjs
 node tools/browser-reference.mjs --refs
 cargo test --locked -p her-browser --test chrome public_read_only -- --ignored --nocapture
 cargo test --locked -p her-browser --test chrome browser_soak -- --ignored --nocapture
-HER_BROWSER_SOAK_SECONDS=28800 cargo test --locked -p her-browser --test chrome browser_soak -- --ignored --nocapture
-HER_BROWSER_SOAK_SECONDS=86400 cargo test --locked -p her-browser --test chrome browser_soak -- --ignored --nocapture
+HER_TEST_BROWSER_SOAK_SECONDS=28800 cargo test --locked -p her-browser --test chrome browser_soak -- --ignored --nocapture
+HER_TEST_BROWSER_SOAK_SECONDS=86400 cargo test --locked -p her-browser --test chrome browser_soak -- --ignored --nocapture
 ```
 
 ### 本地首次对照

@@ -46,13 +46,13 @@ Site timing is off by default. Opt in separately for each exact origin, includin
 her browser experience enable https://example.org
 her browser experience list
 her browser experience disable https://example.org
-her browser experience forget https://example.org
+her browser experience remove https://example.org
 her browser experience clear
 ```
 
 For a full wait on an unchanged document, a request still pending after the normal 1.5-second request window is counted as slow. On subsequent slow actions for that origin, the browser allows up to 1.5 seconds more. Fast actions retain their usual timing. This does not change site permissions or replay actions.
 
-The local file `$HER_HOME/browser/site-timing.json` stores the origin, enabled state, number of slow observations and how often the extra wait was sufficient. Disable retains those counts. Forget removes the selected entry. Clear removes every entry. These commands affect the environment where the browser runs.
+The local file `$HER_HOME/browser/site-timing.json` stores the origin, enabled state, number of slow observations and how often the extra wait was sufficient. Disable retains those counts. Remove deletes the selected entry. Clear removes every entry. These commands affect the environment where the browser runs.
 
 ## Learn navigation paths for a site
 
@@ -62,11 +62,11 @@ In the desktop browser settings, use **Site workflows** to enable learning for a
 her browser paths enable https://example.org
 her browser paths list
 her browser paths disable https://example.org
-her browser paths forget https://example.org
+her browser paths remove https://example.org
 her browser paths clear
 ```
 
-Learning starts off for every origin. A site's scheme, host and port must match. This setting is independent of site permissions and adaptive request waits. Disable pauses learning, hints and replay while retaining saved paths. Forget removes one site. Clear removes all sites and paths.
+Learning starts off for every origin. A site's scheme, host and port must match. This setting is independent of site permissions and adaptive request waits. Disable pauses learning, hints and replay while retaining saved paths. Remove deletes one site. Clear removes all sites and paths.
 
 For example, a path can open a custom workspace, follow a link on the same site, fill out a project field, select a format, check an option, open a dialog and choose a preview. A later visit can suggest the matching ref for each step. Use the current task's inputs. Only named tasks can run automatically. Site access and action permissions still apply.
 
