@@ -132,14 +132,14 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-br b{color:var(--l1)}
 .th-slash{display:flex;gap:6px;flex-wrap:wrap;padding:6px 2px 0}
 
-/* ---------- Concentric squircle workspace capsule docked above the composer (GitCapsule.tsx) ---------- */
+/* ---------- Concentric workspace capsule docked above the composer (GitCapsule.tsx); radius follows the composer's 18px (.cmp) ---------- */
 .gc-row{position:relative;align-self:flex-start;max-width:100%;padding-left:2px;margin-bottom:-3px;z-index:12;animation:gc-in .18s cubic-bezier(.22,1,.36,1) both}
 @keyframes gc-in{from{opacity:0;transform:translateY(4px) scale(.985)}to{opacity:1;transform:none}}
-.gc-track{display:inline-flex;align-items:center;max-width:100%;height:28px;padding:2px;border-radius:var(--r-lg);background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.05)}
+.gc-track{display:inline-flex;align-items:center;max-width:100%;height:28px;padding:2px;border-radius:18px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.05)}
 @media (prefers-color-scheme:dark){
   .gc-track{box-shadow:0 0 0 .5px var(--pill-bd),0 4px 14px rgba(0,0,0,.22)}
 }
-.gc-seg{height:24px;border:0;border-radius:var(--r-md);background:none;padding:0 8.5px;display:inline-flex;align-items:center;gap:5.5px;font-size:12px;line-height:1;color:var(--l2);cursor:pointer;user-select:none;min-width:0;transition:background .14s ease,color .14s ease,box-shadow .14s ease,transform .12s ease}
+.gc-seg{height:24px;border:0;border-radius:16px;background:none;padding:0 8.5px;display:inline-flex;align-items:center;gap:5.5px;font-size:12px;line-height:1;color:var(--l2);cursor:pointer;user-select:none;min-width:0;transition:background .14s ease,color .14s ease,box-shadow .14s ease,transform .12s ease}
 .gc-seg:hover{background:var(--fill);color:var(--l1)}
 .gc-seg:active{transform:scale(.975)}
 .gc-seg.on{background:var(--win);color:var(--l1);box-shadow:0 0 0 .5px var(--sep),0 1px 2.5px rgba(0,0,0,.08)}

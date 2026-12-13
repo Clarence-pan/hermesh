@@ -4,7 +4,7 @@ import HermeshSessions
 import SwiftUI
 import UIKit
 
-/// Concentric squircle workspace capsule docked left-aligned directly above the composer
+/// Concentric workspace capsule docked left-aligned directly above the composer, round-ended like the composer's 24-point corners,
 /// on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
 struct SessionGitCapsule: View {
     @Environment(AppModel.self) private var model
@@ -55,8 +55,8 @@ struct SessionGitCapsule: View {
     }
 
     private var capsuleRow: some View {
-        let outerShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let innerShape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+        let outerShape = Capsule()
+        let innerShape = Capsule()
         let leftActive = showingCard
         let rightActive = changesActive
         let hideDivider = leftActive || rightActive

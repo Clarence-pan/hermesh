@@ -39,6 +39,7 @@ import io.hermesh.android.folders
 import io.hermesh.android.hideKeyboard
 import io.hermesh.android.main.SessionGitDeliveryBox
 import io.hermesh.android.ui.BarButton
+import io.hermesh.android.ui.Capsule
 import io.hermesh.android.ui.GitGlyph
 import io.hermesh.android.ui.GitIcon
 import io.hermesh.android.ui.GitPalette
@@ -62,7 +63,7 @@ import java.net.URI
 import java.net.URLEncoder
 
 /**
- * Concentric squircle workspace capsule docked left-aligned directly above the composer
+ * Concentric workspace capsule docked left-aligned directly above the composer, round-ended like the composer's 24.dp corners,
  * on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
  */
 @Composable
@@ -108,8 +109,8 @@ fun SessionGitCapsule(session: Session, projectPath: String, files: SessionFiles
     val leftActive = showingCard
     val hideDivider = leftActive || changesActive
 
-    val outerShape = Rounded(11.dp)
-    val innerShape = Rounded(9.dp)
+    val outerShape = Capsule
+    val innerShape = Capsule
 
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Row(

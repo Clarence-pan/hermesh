@@ -53,7 +53,7 @@ function BranchMiddleText({ text }: { text: string }) {
 }
 
 /**
- * Concentric squircle workspace capsule docked left-aligned directly above the composer
+ * Concentric workspace capsule docked left-aligned directly above the composer, cornered like the composer (18px),
  * on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
  * Left opens the unified Branch & Git Delivery popover (GitHub jump, branch copy,
  * Project Files fallback, and local folder/terminal openers); right toggles the
