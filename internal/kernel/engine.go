@@ -392,6 +392,11 @@ type sessionSub struct {
 	actorID string
 	kind    sessionv1.ActorKind
 	ch      chan *sessionv1.SessionEvent
+	// lag is signalled when a stored event did not fit in ch: the
+	// subscriber then reads what it missed from the store. dropped is the
+	// newest such event's seq (written under Engine.mu).
+	lag     chan struct{}
+	dropped atomic.Uint64
 }
 
 type Engine struct {
@@ -2454,6 +2459,15 @@ func (e *Engine) publish(events []*sessionv1.SessionEvent, deletedSessionIDs []s
 			select {
 			case sub.ch <- ev:
 			default:
+				if ev.Seq != 0 {
+					if ev.Seq > sub.dropped.Load() {
+						sub.dropped.Store(ev.Seq)
+					}
+					select {
+					case sub.lag <- struct{}{}:
+					default:
+					}
+				}
 			}
 		}
 		e.mu.Unlock()
@@ -12204,6 +12218,7 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 		actorID: p.Actor.GetId(),
 		kind:    p.Actor.GetKind(),
 		ch:      make(chan *sessionv1.SessionEvent, 256),
+		lag:     make(chan struct{}, 1),
 	}
 	e.mu.Lock()
 	if e.sessionSubs[sessionID] == nil {
@@ -12302,11 +12317,46 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 		}
 	}
 
+	// catchUp sends, in order, the stored events this subscriber missed
+	// while it was behind and its buffer was full.
+	catchUp := func() error {
+		missed, err := e.st.EventsAfter(sessionID, highWater)
+		if err != nil {
+			return err
+		}
+		for _, ev := range missed {
+			if ev.Seq > highWater {
+				highWater = ev.Seq
+				if err := send(ev); err != nil {
+					return err
+				}
+			}
+		}
+		if highWater < sub.dropped.Load() {
+			// Compacted meanwhile: end the stream; resubscribing from
+			// highWater replays the session's current state.
+			return connect.NewError(connect.CodeUnavailable, errors.New("subscriber fell behind; subscribe again"))
+		}
+		return nil
+	}
 	for {
 		select {
 		case <-ctx.Done():
 			return nil
+		case <-sub.lag:
+			if err := catchUp(); err != nil {
+				return err
+			}
 		case ev := <-sub.ch:
+			// A drop is signalled before any later event enters ch, so
+			// checking here first never lets highWater pass a dropped event.
+			select {
+			case <-sub.lag:
+				if err := catchUp(); err != nil {
+					return err
+				}
+			default:
+			}
 			if ev.Seq != 0 {
 				if ev.Seq <= highWater {
 					continue
