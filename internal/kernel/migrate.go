@@ -409,8 +409,21 @@ func (e *Engine) canReadBlob(p *Principal, digest string) bool {
 		if err != nil || proj == nil || !p.canViewSession(proj.Session) {
 			continue
 		}
-		if slices.Contains(e.sessionBlobDigests(proj), digest) {
+		if slices.Contains(e.sessionBlobDigests(proj), digest) || proposalsUse(proj.Proposals, digest) {
 			return true
+		}
+	}
+	return false
+}
+
+// proposalsUse reports whether a message waiting for the owner, which
+// everyone in the session sees, attaches digest.
+func proposalsUse(props []*sessionv1.MessageProposal, digest string) bool {
+	for _, q := range props {
+		for _, a := range q.Attachments {
+			if a.GetBlobSha256() == digest {
+				return true
+			}
 		}
 	}
 	return false

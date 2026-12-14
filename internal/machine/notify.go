@@ -156,6 +156,17 @@ func (n *Machine) sessionNotice(sess *sessionv1.Session, ev *sessionv1.SessionEv
 		default:
 			return
 		}
+	case "proposal.updated":
+		// A person's first message waiting for the owner; the kernel tells of
+		// no other (docs/collaboration-collaborator.md §5.7).
+		prop := ev.GetProposal()
+		if prop.GetStatus() != sessionv1.ProposalStatus_PROPOSAL_STATUS_PENDING {
+			return
+		}
+		nt.Kind = "session_request"
+		nt.RequestKind = "proposal"
+		nt.Person = prop.GetAuthor().GetLabel()
+		nt.Text = cleanNoticeText(prop.GetText(), 240)
 	case "request.resolved":
 		n.dropWaitingNotice(sess.SessionId, "question")
 		n.dropWaitingNotice(sess.SessionId, "session_request")

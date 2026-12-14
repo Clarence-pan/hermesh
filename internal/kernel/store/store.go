@@ -232,6 +232,22 @@ CREATE TABLE workspace_copies (
   manifest BLOB NOT NULL
 );
 `,
+}, {
+	Version:     7,
+	Description: "message_proposals",
+	// Collaborators' messages waiting for the owner (docs/collaboration-collaborator.md §5.3).
+	SQL: `
+CREATE TABLE message_proposals (
+  proposal_id TEXT PRIMARY KEY,
+  session_id TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  request_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  payload BLOB NOT NULL
+);
+CREATE INDEX idx_message_proposals_session ON message_proposals(session_id, created_at ASC);
+`,
 }}
 
 // MigrationRole is which side of a migration a MigrationRecord is.
@@ -926,6 +942,9 @@ func (tx *Tx) putSessionInternal(s *sessionv1.Session) error {
 	var currentSeq uint64
 	_ = tx.tx.QueryRow(`SELECT last_seq FROM sessions WHERE session_id = ?`, s.SessionId).Scan(&currentSeq)
 	ensureProgressSeq(s, currentSeq)
+	if err := tx.fillPendingProposals(s); err != nil {
+		return err
+	}
 
 	b, err := proto.Marshal(s)
 	if err != nil {
@@ -985,7 +1004,7 @@ func (tx *Tx) DeleteSession(sessionID string) error {
 			}
 		}
 	}
-	for _, tbl := range []string{"session_events", "session_allow_rules", "checkpoints", "turn_image_blobs", "background_tasks", "runtime_requests", "turn_items", "runs", "provider_sessions", "workspace_copies", "sessions"} {
+	for _, tbl := range []string{"message_proposals", "session_events", "session_allow_rules", "checkpoints", "turn_image_blobs", "background_tasks", "runtime_requests", "turn_items", "runs", "provider_sessions", "workspace_copies", "sessions"} {
 		if _, err := tx.tx.Exec(`DELETE FROM `+tbl+` WHERE session_id = ?`, sessionID); err != nil {
 			return err
 		}
@@ -2208,7 +2227,10 @@ func (tx *Tx) PutRuntimeRequest(req *sessionv1.RuntimeRequest) error {
 		 ON CONFLICT(request_id) DO UPDATE SET status=excluded.status, payload=excluded.payload`,
 		req.RequestId, req.SessionId, req.RunId, int32(req.Status), req.CreatedAt.AsTime().UnixMilli(), b,
 	)
-	return err
+	if err != nil || req.Status == sessionv1.RuntimeRequestStatus_RUNTIME_REQUEST_STATUS_PENDING {
+		return err
+	}
+	return tx.voidAnswersTo(req)
 }
 
 func (tx *Tx) GetRuntimeRequest(requestID string) (*sessionv1.RuntimeRequest, error) {
@@ -2376,7 +2398,12 @@ func (s *Store) Projection(sessionID string) (*sessionv1.SessionProjection, erro
 	if err != nil {
 		return nil, err
 	}
+	props, err := s.ShownProposals(sessionID)
+	if err != nil {
+		return nil, err
+	}
 	return &sessionv1.SessionProjection{
+		Proposals:        props,
 		Session:          sess,
 		Runs:             runs,
 		Items:            items,
@@ -2585,7 +2612,8 @@ func isLowerHex64(s string) bool {
 }
 
 // PruneBlobs deletes candidate blob digests that are no longer referenced by
-// any remaining turn_items, runs, runtime_requests, or turn_image_blobs.
+// any remaining turn_items, runs, runtime_requests, message_proposals, or
+// turn_image_blobs.
 func (s *Store) PruneBlobs(candidates []string) {
 	if len(candidates) == 0 {
 		return
@@ -2652,7 +2680,7 @@ func (s *Store) PruneBlobs(candidates []string) {
 			}
 		}
 
-		for _, tbl := range []string{"turn_items", "runs", "runtime_requests"} {
+		for _, tbl := range []string{"turn_items", "runs", "runtime_requests", "message_proposals"} {
 			if len(remainingHex) == 0 && len(remainingOther) == 0 {
 				break
 			}

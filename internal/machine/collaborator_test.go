@@ -94,8 +94,9 @@ func TestCollaboratorSendsDirectly(t *testing.T) {
 	}
 }
 
-// A collaborator whose messages wait for the owner starts nothing; neither
-// does an observer, nor a collaborator of another session.
+// A collaborator whose messages wait for the owner starts nothing (their
+// message waits); an observer, and a collaborator of another session, are
+// refused.
 func TestOnlyADirectCollaboratorStartsWork(t *testing.T) {
 	w := newShareWorld(t, nil)
 	mine, other := w.start("say one"), w.start("say two")
@@ -111,7 +112,7 @@ func TestOnlyADirectCollaboratorStartsWork(t *testing.T) {
 		session string
 		want    connect.Code
 	}{
-		{"waits for the owner", review, mine, connect.CodeFailedPrecondition},
+		{"waits for the owner", review, mine, 0},
 		{"observer of the session", review, other, connect.CodePermissionDenied},
 		{"observer, presenting that share", watch, other, connect.CodePermissionDenied},
 	} {
@@ -145,6 +146,10 @@ func TestCollaboratorStopsAndAnswersButApprovesNothing(t *testing.T) {
 		t.Fatalf("interrupt: %v", err)
 	}
 	w.wait(id, idle)
+	runs := w.projection(id).Runs
+	if last := runs[len(runs)-1]; last.Status != sessionv1.RunStatus_RUN_STATUS_INTERRUPTED || last.GetInterruptedBy().GetLabel() != "Zhou" {
+		t.Fatalf("the interrupted turn: %v by %v", last.Status, last.GetInterruptedBy())
+	}
 
 	for _, tc := range []struct{ script, want string }{
 		{"ask-secret Token|to deploy", "secret"},

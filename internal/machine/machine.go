@@ -1042,7 +1042,7 @@ func (n *Machine) applyRevocations(r *identityv1.RevocationList) {
 	}
 	wasCollaborating := n.collaboratingLocked()
 	n.revocations = cur
-	stopped := n.stoppedCollaboratingLocked(wasCollaborating)
+	stopped := n.roleChangesLocked(wasCollaborating)
 	var close []*tunnel
 	for t := range n.tunnels {
 		if t.principal.Kind == PrincipalClient && n.grantProblemLocked(t.principal.Grant) != nil {

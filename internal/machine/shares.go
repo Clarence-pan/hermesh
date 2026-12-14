@@ -259,7 +259,7 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 			close = append(close, t)
 		}
 	}
-	stopped := n.stoppedCollaboratingLocked(wasCollaborating)
+	stopped := n.roleChangesLocked(wasCollaborating)
 	n.mu.Unlock()
 	n.saveShares()
 	for _, t := range close {
@@ -277,38 +277,64 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 
 // collaboratingLocked is each session and person a share held now lets work
 // in the conversation.
-func (n *Machine) collaboratingLocked() map[[2]string]bool {
-	out := map[[2]string]bool{}
+func (n *Machine) collaboratingLocked() map[[2]string]identityv1.ShareRole {
+	out := map[[2]string]identityv1.ShareRole{}
 	for _, sh := range n.shares {
-		if kernel.Collaborates(sh.GetRole()) && n.shareProblemLocked(sh) == nil {
-			out[[2]string{sh.GetSessionId(), sh.GetPersonOwnerId()}] = true
+		k := [2]string{sh.GetSessionId(), sh.GetPersonOwnerId()}
+		if kernel.Collaborates(sh.GetRole()) && n.shareProblemLocked(sh) == nil && sh.GetRole() > out[k] {
+			out[k] = sh.GetRole()
 		}
 	}
 	return out
 }
 
-// stoppedCollaboratingLocked is those of before no share lets work there now.
-func (n *Machine) stoppedCollaboratingLocked(before map[[2]string]bool) [][2]string {
+// roleChange is a person whose work in a session must change with their
+// share: they may no longer work there (stopped), or their messages now
+// wait for the owner where they ran at once.
+type roleChange struct {
+	session, person string
+	stopped         bool
+}
+
+// roleChangesLocked is how the people of before work now.
+func (n *Machine) roleChangesLocked(before map[[2]string]identityv1.ShareRole) []roleChange {
 	now := n.collaboratingLocked()
-	var out [][2]string
-	for k := range before {
-		if !now[k] {
-			out = append(out, k)
+	var out []roleChange
+	for k, was := range before {
+		switch {
+		case now[k] == identityv1.ShareRole_SHARE_ROLE_UNSPECIFIED:
+			out = append(out, roleChange{session: k[0], person: k[1], stopped: true})
+		case was == identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT && now[k] == identityv1.ShareRole_SHARE_ROLE_COLLABORATOR:
+			out = append(out, roleChange{session: k[0], person: k[1]})
 		}
 	}
 	return out
 }
 
 // endPersonWork stops the work of each person in the session they may no
-// longer work in (docs/collaboration-collaborator.md §4.2).
-func (n *Machine) endPersonWork(stopped [][2]string) {
+// longer work in (docs/collaboration-collaborator.md §4.2), and moves the
+// queued messages of one whose messages now wait into what waits for the
+// owner (§5.3b).
+func (n *Machine) endPersonWork(changes []roleChange) {
 	if n.sessions == nil {
 		return
 	}
-	for _, k := range stopped {
-		n.sessions.EndPersonWork(context.Background(), k[0], k[1])
-		n.audit.Log(AuditRecord{Kind: "collaborator_stopped", Subject: k[1], Session: k[0]})
+	for _, c := range changes {
+		if !c.stopped {
+			n.sessions.QueuedToProposals(c.session, c.person)
+			continue
+		}
+		n.sessions.EndPersonWork(context.Background(), c.session, c.person)
+		n.audit.Log(AuditRecord{Kind: "collaborator_stopped", Subject: c.person, Session: c.session})
 	}
+}
+
+// personCollaborates is whether a held share still lets person work in
+// session (kernel.Config.PersonCollaborates).
+func (n *Machine) personCollaborates(sessionID, personID string) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.collaboratingLocked()[[2]string{sessionID, personID}] != identityv1.ShareRole_SHARE_ROLE_UNSPECIFIED
 }
 
 // saveShares stores the shares held and every visitor's chain, those of

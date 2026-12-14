@@ -2130,6 +2130,51 @@ func (s *ownerSessionService) InterruptSession(ctx context.Context, req *session
 	return res, err
 }
 
+// UpdateProposal and ResolveProposal reach the session's machine now or
+// not at all: what waits for the owner lives only there, so neither is
+// queued while it is offline.
+func (s *ownerSessionService) UpdateProposal(ctx context.Context, req *sessionv1.UpdateProposalRequest) (*sessionv1.UpdateProposalResponse, error) {
+	o := s.o()
+	if req.CommandId == "" {
+		req.CommandId = "cmd_" + strings.ToLower(ulid.Make().String())
+	}
+	eng, machineID, err := o.resolveMachineForSession(ctx, req.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	if eng != nil {
+		return eng.UpdateProposal(ctx, o.ownerPrincipal(), req)
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.UpdateProposal(ctx, req)
+}
+
+func (s *ownerSessionService) ResolveProposal(ctx context.Context, req *sessionv1.ResolveProposalRequest) (*sessionv1.ResolveProposalResponse, error) {
+	o := s.o()
+	if req.CommandId == "" {
+		req.CommandId = "cmd_" + strings.ToLower(ulid.Make().String())
+	}
+	eng, machineID, err := o.resolveMachineForSession(ctx, req.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	if eng != nil {
+		return eng.ResolveProposal(ctx, o.ownerPrincipal(), req)
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	res, err := pm.Session.ResolveProposal(ctx, req)
+	if err == nil {
+		o.cacheSession(res.GetSession(), nil)
+	}
+	return res, err
+}
+
 func (s *ownerSessionService) StopBackgroundTask(ctx context.Context, req *sessionv1.StopBackgroundTaskRequest) (*sessionv1.StopBackgroundTaskResponse, error) {
 	o := s.o()
 	if req.CommandId == "" {

@@ -230,6 +230,7 @@ func (n *Machine) openSessions() error {
 		ResolveSelection:      n.resolveModelSelection,
 		ReleaseOnArchive:      n.releaseOnArchive,
 		OnDeliverMessage:      n.deliverMessageRPC,
+		PersonCollaborates:    n.personCollaborates,
 		OnNotice: func(sess *sessionv1.Session, ev *sessionv1.SessionEvent) {
 			n.sessionNotice(sess, ev)
 			n.sessionNews(sess, ev)
