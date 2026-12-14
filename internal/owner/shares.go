@@ -77,6 +77,9 @@ type sharePending struct {
 	Avatar  string    `json:"avatar,omitempty"`
 	Created time.Time `json:"created"`
 	Expires time.Time `json:"expires"`
+	// Seen: the relay listed it as waiting, so once it does not, it was
+	// answered (a list made before the request does not count).
+	Seen bool `json:"seen,omitempty"`
 }
 
 // ShareLink is a share invite as given to the other person. It names
@@ -430,6 +433,10 @@ func (s *sharing) setWith(ctx context.Context, l *relayv1.ListSharedWithMeRespon
 		}
 		return false
 	})
+	pending = slices.DeleteFunc(pending, func(p sharePending) bool { return p.Seen && !slices.Contains(l.GetWaitingOfferIds(), p.OfferID) })
+	for i := range pending {
+		pending[i].Seen = pending[i].Seen || slices.Contains(l.GetWaitingOfferIds(), pending[i].OfferID)
+	}
 	s.keepChains()
 	s.saveJSON(kShareHeld, held)
 	s.mu.Unlock()

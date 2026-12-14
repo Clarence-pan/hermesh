@@ -723,6 +723,10 @@ message ListSharedWithMeResponse {
   // Email invites to the caller's account address that nobody took yet:
   // the link, as the email has it.
   repeated EmailInviteForMe email_invites = 2;
+  // The share links the caller asked with that wait for their sharer's
+  // answer (RequestShare): one that leaves it was approved, declined or
+  // expired.
+  repeated string waiting_offer_ids = 3;
 }
 
 message EmailInviteForMe {

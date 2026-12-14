@@ -195,6 +195,18 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 		}
 	}
 	n.mu.Lock()
+	// A session newly shared is news to a visitor's open watch, which sends
+	// only the sessions that changed.
+	had := map[string]bool{}
+	for _, sh := range n.shares {
+		had[sh.GetPersonOwnerId()+"/"+sh.GetSessionId()] = true
+	}
+	var added []string
+	for _, sh := range shares {
+		if !had[sh.GetPersonOwnerId()+"/"+sh.GetSessionId()] {
+			added = append(added, sh.GetSessionId())
+		}
+	}
 	n.shares, n.sharesSigned = shares, kept
 	// A visitor whose trusted devices changed connects again, to be checked
 	// against the chain as it is now; one whose share is gone is cut off.
@@ -214,6 +226,9 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 	}
 	for _, id := range changed {
 		n.audit.Log(AuditRecord{Kind: "visitor_chain", Subject: id, Detail: fmt.Sprintf("a visitor's trusted devices changed (root cert v%d)", n.visitorTrust(id).RootVersion())})
+	}
+	for _, id := range added {
+		n.changes().session(id)
 	}
 	n.changes().kick()
 }

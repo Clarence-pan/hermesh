@@ -915,3 +915,27 @@ func TestVisitorByDirectQUIC(t *testing.T) {
 		t.Fatal("an expired share was let in by the direct QUIC door")
 	}
 }
+
+// A session shared later reaches the visitor's open feed, which sends only
+// the sessions that changed.
+func TestNewShareReachesAnOpenWatch(t *testing.T) {
+	w := newShareWorld(t, nil)
+	one, two := w.start("say one"), w.start("say two")
+	w.wait(one, idle)
+	w.wait(two, idle)
+	w.n.acceptShares(&relayv1.MachineShares{Shares: []*identityv1.Signed{w.share("sh1", one, nil)}})
+	v := w.mustVisit(w.share("sh1", one, nil))
+	ctx, cancel := context.WithTimeout(bg, 10*time.Second)
+	defer cancel()
+	feed, err := v.machine.Watch(ctx, &machinev1.WatchRequest{})
+	if err != nil || !feed.Receive() || len(feed.Msg().Sessions) != 1 {
+		t.Fatalf("Watch: %v %v", err, feed.Err())
+	}
+	w.n.acceptShares(&relayv1.MachineShares{Shares: []*identityv1.Signed{w.share("sh1", one, nil), w.share("sh2", two, nil)}})
+	for feed.Receive() {
+		if slices.ContainsFunc(feed.Msg().Sessions, func(s *sessionv1.Session) bool { return s.SessionId == two }) {
+			return
+		}
+	}
+	t.Fatalf("the feed never sent the session shared later: %v", feed.Err())
+}

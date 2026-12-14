@@ -4873,9 +4873,13 @@ type ListSharedWithMeResponse struct {
 	Shares []*SharedWithMe        `protobuf:"bytes,1,rep,name=shares,proto3" json:"shares,omitempty"`
 	// Email invites to the caller's account address that nobody took yet:
 	// the link, as the email has it.
-	EmailInvites  []*EmailInviteForMe `protobuf:"bytes,2,rep,name=email_invites,json=emailInvites,proto3" json:"email_invites,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	EmailInvites []*EmailInviteForMe `protobuf:"bytes,2,rep,name=email_invites,json=emailInvites,proto3" json:"email_invites,omitempty"`
+	// The share links the caller asked with that wait for their sharer's
+	// answer (RequestShare): one that leaves it was approved, declined or
+	// expired.
+	WaitingOfferIds []string `protobuf:"bytes,3,rep,name=waiting_offer_ids,json=waitingOfferIds,proto3" json:"waiting_offer_ids,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *ListSharedWithMeResponse) Reset() {
@@ -4918,6 +4922,13 @@ func (x *ListSharedWithMeResponse) GetShares() []*SharedWithMe {
 func (x *ListSharedWithMeResponse) GetEmailInvites() []*EmailInviteForMe {
 	if x != nil {
 		return x.EmailInvites
+	}
+	return nil
+}
+
+func (x *ListSharedWithMeResponse) GetWaitingOfferIds() []string {
+	if x != nil {
+		return x.WaitingOfferIds
 	}
 	return nil
 }
@@ -7833,10 +7844,11 @@ const file_hermesh_relay_v1_relay_proto_rawDesc = "" +
 	"\n" +
 	"expires_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\x12\x14\n" +
 	"\x05email\x18\x04 \x01(\tR\x05email\"\x19\n" +
-	"\x17ListSharedWithMeRequest\"\x9b\x01\n" +
+	"\x17ListSharedWithMeRequest\"\xc7\x01\n" +
 	"\x18ListSharedWithMeResponse\x126\n" +
 	"\x06shares\x18\x01 \x03(\v2\x1e.hermesh.relay.v1.SharedWithMeR\x06shares\x12G\n" +
-	"\remail_invites\x18\x02 \x03(\v2\".hermesh.relay.v1.EmailInviteForMeR\femailInvites\"\xac\x01\n" +
+	"\remail_invites\x18\x02 \x03(\v2\".hermesh.relay.v1.EmailInviteForMeR\femailInvites\x12*\n" +
+	"\x11waiting_offer_ids\x18\x03 \x03(\tR\x0fwaitingOfferIds\"\xac\x01\n" +
 	"\x10EmailInviteForMe\x120\n" +
 	"\x06sharer\x18\x01 \x01(\v2\x18.hermesh.relay.v1.PersonR\x06sharer\x12\x19\n" +
 	"\boffer_id\x18\x02 \x01(\tR\aofferId\x12\x10\n" +

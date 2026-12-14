@@ -59,6 +59,9 @@ type ShareStore interface {
 	// ShareInvitesTo is the unexpired email invites to an address that are
 	// neither closed nor asked with, oldest first.
 	ShareInvitesTo(email string, now time.Time) ([]*ShareOffer, error)
+	// ShareRequestsBy is the unexpired offers requesterID asked with that
+	// are not closed.
+	ShareRequestsBy(requesterID string, now time.Time) ([]*ShareOffer, error)
 	// ShareInviteCredit is how many email invites of an owner's it approved,
 	// ever; AddShareInviteCredit counts one more.
 	ShareInviteCredit(ownerID string) (int, error)
@@ -572,6 +575,7 @@ func (o *ownerControl) RequestShare(ctx context.Context, req *relayv1.RequestSha
 		return nil, errNoOffer
 	}
 	s.wakeOwnerID(r.SharerOwnerId)
+	s.wakeOwnerID(p.t.ownerID) // it waits now
 	go s.notifyShare(r.SharerOwnerId, &sessionv1.Notice{Kind: "share_request", Person: s.person(p.t.ownerID, false).Name, OfferId: r.OfferId})
 	return &relayv1.RequestShareResponse{}, nil
 }
@@ -670,6 +674,9 @@ func (o *ownerControl) DeclineShareRequest(ctx context.Context, req *relayv1.Dec
 		}
 	} else {
 		err = ss.DeleteShareOffer(t.ownerID, req.OfferId)
+		if i >= 0 && offers[i].RequesterID != "" {
+			defer s.wakeOwnerID(offers[i].RequesterID) // it waits no more
+		}
 	}
 	if err != nil {
 		return nil, err
@@ -784,6 +791,14 @@ func (s *Server) listSharedWith(ownerID string) (*relayv1.ListSharedWithMeRespon
 		out.Shares = append(out.Shares, e)
 	}
 	slices.SortFunc(out.Shares, func(a, b *relayv1.SharedWithMe) int { return bytes.Compare(a.Share.GetBody(), b.Share.GetBody()) })
+	asked, err := s.shareStore().ShareRequestsBy(ownerID, time.Now())
+	if err != nil {
+		return nil, err
+	}
+	for _, o := range asked {
+		out.WaitingOfferIds = append(out.WaitingOfferIds, o.OfferID)
+	}
+	slices.Sort(out.WaitingOfferIds)
 	// Email invites to the owner's own address: the account shows it was
 	// theirs when they signed in with it.
 	if s.cfg.AccountEmail != nil {

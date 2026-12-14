@@ -2019,6 +2019,11 @@ public nonisolated struct Hermesh_Relay_V1_ListSharedWithMeResponse: Sendable {
   /// the link, as the email has it.
   public var emailInvites: [Hermesh_Relay_V1_EmailInviteForMe] = []
 
+  /// The share links the caller asked with that wait for their sharer's
+  /// answer (RequestShare): one that leaves it was approved, declined or
+  /// expired.
+  public var waitingOfferIds: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -6240,7 +6245,7 @@ nonisolated extension Hermesh_Relay_V1_ListSharedWithMeRequest: SwiftProtobuf.Me
 
 nonisolated extension Hermesh_Relay_V1_ListSharedWithMeResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".ListSharedWithMeResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}shares\0\u{3}email_invites\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}shares\0\u{3}email_invites\0\u{3}waiting_offer_ids\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -6250,6 +6255,7 @@ nonisolated extension Hermesh_Relay_V1_ListSharedWithMeResponse: SwiftProtobuf.M
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.shares) }()
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.emailInvites) }()
+      case 3: try { try decoder.decodeRepeatedStringField(value: &self.waitingOfferIds) }()
       default: break
       }
     }
@@ -6262,12 +6268,16 @@ nonisolated extension Hermesh_Relay_V1_ListSharedWithMeResponse: SwiftProtobuf.M
     if !self.emailInvites.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.emailInvites, fieldNumber: 2)
     }
+    if !self.waitingOfferIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.waitingOfferIds, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hermesh_Relay_V1_ListSharedWithMeResponse, rhs: Hermesh_Relay_V1_ListSharedWithMeResponse) -> Bool {
     if lhs.shares != rhs.shares {return false}
     if lhs.emailInvites != rhs.emailInvites {return false}
+    if lhs.waitingOfferIds != rhs.waitingOfferIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

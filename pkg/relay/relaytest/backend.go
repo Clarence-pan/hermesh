@@ -346,6 +346,19 @@ func (b *Backend) ShareInvitesTo(email string, now time.Time) ([]*relay.ShareOff
 	return out, nil
 }
 
+func (b *Backend) ShareRequestsBy(requesterID string, now time.Time) ([]*relay.ShareOffer, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	var out []*relay.ShareOffer
+	for _, o := range b.offers {
+		if o.RequesterID == requesterID && o.Closed == "" && now.Before(o.ExpiresAt) {
+			cp := *o
+			out = append(out, &cp)
+		}
+	}
+	return out, nil
+}
+
 func (b *Backend) ShareInviteCredit(ownerID string) (int, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
