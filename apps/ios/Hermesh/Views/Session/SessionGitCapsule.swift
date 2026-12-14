@@ -88,9 +88,9 @@ struct GitQuickChoices {
     }
 }
 
-/// Concentric workspace capsule docked left-aligned directly above the composer, round-ended like the composer's 24-point corners,
-/// on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`. A tap opens the branch card above it (a popover on
-/// every screen); a long press offers the delivery actions at once.
+/// Canvas-integrated workspace footer pill at the tail of settled coding conversations:
+/// `[ branch / #PR | +insertions −deletions ]`. Scrolls naturally with the prose instead of floating over the composer;
+/// a tap opens the branch card (a popover on every screen) and a long press offers the delivery actions at once.
 struct SessionGitCapsule: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -123,8 +123,10 @@ struct SessionGitCapsule: View {
         return GitQuickChoices(state: gitState, prNumber: prNum, prState: gs.prState, hasBranch: !branch.isEmpty)
     }
 
-    /// On an iPhone the card spans the row the capsule sits in, a little past its margins; elsewhere it is the desktop's width.
-    private var cardWidth: CGFloat { model.wide != nil || rowWidth == 0 ? 316 : rowWidth + 8 }
+    /// On an iPhone the card spans the conversation column with a slight inset match to the composer; elsewhere it is the desktop's width.
+    private var cardWidth: CGFloat { model.wide != nil || rowWidth == 0 ? 316 : rowWidth + 16 }
+    /// Compact screens let long branch names use whatever row space remains; wide screens cap them so the pill stays balanced.
+    private var branchMaxWidth: CGFloat? { model.wide != nil ? 280 : nil }
 
     private var changesActive: Bool {
         if model.wide != nil {
@@ -158,83 +160,77 @@ struct SessionGitCapsule: View {
         let hideDivider = leftActive || rightActive
 
         return HStack(spacing: 0) {
-            HStack(spacing: 0) {
+            Button {
+                hideKeyboard()
+                model.inspectSessionsGit([session.sessionID])
+                showingCard.toggle()
+            } label: {
+                leftSegmentLabel(active: leftActive)
+                    .padding(.horizontal, 11)
+                    .frame(height: 30)
+                    .background {
+                        if leftActive {
+                            innerShape.fill(Palette.fill2)
+                        }
+                    }
+                    .contentShape(innerShape)
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(leftActive ? .isSelected : [])
+            .accessibilityIdentifier("session-git-capsule-branch")
+            .contextMenu { quickMenu }
+            .popover(isPresented: $showingCard) {
+                SessionGitPopoverCard(
+                    session: model.session(session.sessionID) ?? session,
+                    branch: branch,
+                    choices: choices,
+                    onRun: { run($0) },
+                    onOpenGitHub: { url in
+                        showingCard = false
+                        openURL(url)
+                    },
+                    onCopyBranch: { copyBranch() }
+                )
+                .frame(width: cardWidth)
+                .presentationCompactAdaptation(.popover)
+            }
+
+            if hasChanges {
+                Rectangle()
+                    .fill(Palette.separator)
+                    .frame(width: 0.5, height: 13)
+                    .padding(.horizontal, 1)
+                    .opacity(hideDivider ? 0 : 1)
+                    .accessibilityHidden(true)
+
                 Button {
                     hideKeyboard()
-                    model.inspectSessionsGit([session.sessionID])
-                    showingCard.toggle()
+                    showingCard = false
+                    toggleChanges()
                 } label: {
-                    leftSegmentLabel
-                        .padding(.horizontal, 9)
-                        .frame(height: 26)
+                    rightSegmentLabel
+                        .padding(.horizontal, 11)
+                        .frame(height: 30)
                         .background {
-                            if leftActive {
-                                innerShape
-                                    .fill(Palette.settledAnswer)
-                                    .overlay { innerShape.strokeBorder(Palette.settledAnswerBorder, lineWidth: 0.5) }
+                            if rightActive {
+                                innerShape.fill(Palette.fill2)
                             }
                         }
                         .contentShape(innerShape)
                 }
                 .buttonStyle(.plain)
-                .accessibilityAddTraits(leftActive ? .isSelected : [])
-                .accessibilityIdentifier("session-git-capsule-branch")
-                .contextMenu { quickMenu }
-                .popover(isPresented: $showingCard, arrowEdge: .bottom) {
-                    SessionGitPopoverCard(
-                        session: model.session(session.sessionID) ?? session,
-                        branch: branch,
-                        choices: choices,
-                        onRun: { run($0) },
-                        onOpenGitHub: { url in
-                            showingCard = false
-                            openURL(url)
-                        },
-                        onCopyBranch: { copyBranch() }
-                    )
-                    .frame(width: cardWidth)
-                    .presentationCompactAdaptation(.popover)
-                }
-
-                if hasChanges {
-                    Rectangle()
-                        .fill(Palette.separator)
-                        .frame(width: 0.5, height: 11)
-                        .padding(.horizontal, 1)
-                        .opacity(hideDivider ? 0 : 1)
-                        .accessibilityHidden(true)
-
-                    Button {
-                        hideKeyboard()
-                        showingCard = false
-                        toggleChanges()
-                    } label: {
-                        rightSegmentLabel
-                            .padding(.horizontal, 9)
-                            .frame(height: 26)
-                            .background {
-                                if rightActive {
-                                    innerShape
-                                        .fill(Palette.settledAnswer)
-                                        .overlay { innerShape.strokeBorder(Palette.settledAnswerBorder, lineWidth: 0.5) }
-                                }
-                            }
-                            .contentShape(innerShape)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(rightActive ? .isSelected : [])
-                    .accessibilityIdentifier("session-git-capsule-changes")
-                }
+                .layoutPriority(1)
+                .accessibilityAddTraits(rightActive ? .isSelected : [])
+                .accessibilityIdentifier("session-git-capsule-changes")
             }
-            .padding(2)
-            .glassEffect(.regular, in: outerShape)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("session-git-capsule")
-
-            Spacer(minLength: 0)
         }
+        .padding(2)
+        .background(Color.primary.opacity(0.025), in: outerShape)
+        .overlay { outerShape.strokeBorder(Palette.settledAnswerBorder, lineWidth: 0.5) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("session-git-capsule")
+        .frame(maxWidth: .infinity, alignment: .leading)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
-        .padding(.horizontal, 16)
     }
 
     /// The long press's menu: the delivery actions (the primary one ticked), then the branch name to copy.
@@ -265,51 +261,54 @@ struct SessionGitCapsule: View {
         onAsk?(action.ask)
     }
 
-    @ViewBuilder private var leftSegmentLabel: some View {
-        let stroke = StrokeStyle(lineWidth: 1.45, lineCap: .round, lineJoin: .round)
-        HStack(spacing: 5.5) {
+    @ViewBuilder private func leftSegmentLabel(active: Bool) -> some View {
+        let stroke = StrokeStyle(lineWidth: 1.55, lineCap: .round, lineJoin: .round)
+        HStack(spacing: 6) {
             if prNum > 0 {
                 if gs.prState == .merged || gitState == .merged {
                     GitMergedIcon()
                         .stroke(GitPalette.merged(colorScheme), style: stroke)
-                        .frame(width: 13.5, height: 13.5)
+                        .frame(width: 15, height: 15)
                         .accessibilityHidden(true)
                 } else {
                     let tone: Color = (gs.prState == .draft || gs.prState == .closed) ? .secondary : GitPalette.pushed(colorScheme)
                     GitPushedIcon()
                         .stroke(tone, style: stroke)
-                        .frame(width: 13.5, height: 13.5)
+                        .frame(width: 15, height: 15)
                         .accessibilityHidden(true)
                 }
                 Text(verbatim: "#\(prNum)")
-                    .font(.system(size: 12, weight: .medium, design: .monospaced))
+                    .font(.system(size: 13.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(.primary)
                     .monospacedDigit()
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                 if gitState == .dirty || gitState == .unpushed {
                     Circle()
                         .fill(gitState == .dirty ? GitPalette.dirty(colorScheme) : GitPalette.unpushed(colorScheme))
-                        .frame(width: 5.5, height: 5.5)
+                        .frame(width: 6, height: 6)
                         .accessibilityHidden(true)
                 }
             } else if !branch.isEmpty {
                 GitBranchIcon()
                     .stroke(branchIconColor, style: stroke)
-                    .frame(width: 13.5, height: 13.5)
+                    .frame(width: 15, height: 15)
                     .accessibilityHidden(true)
-                Text(verbatim: branch)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 176, alignment: .leading)
+                CappedWidthLayout(maxWidth: branchMaxWidth) {
+                    Text(verbatim: branch)
+                        .font(.system(size: 13.5, design: .monospaced))
+                        .foregroundStyle(active ? .primary : .secondary)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                }
             } else {
                 Image(systemName: "folder")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(.secondary)
                     .accessibilityHidden(true)
                 Text("Project Files")
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 14))
+                    .foregroundStyle(active ? .primary : .secondary)
                     .lineLimit(1)
             }
         }
@@ -337,11 +336,13 @@ struct SessionGitCapsule: View {
                         .foregroundStyle(GitPalette.deletion(colorScheme))
                 }
             }
-            .font(.system(size: 12, weight: .medium, design: .monospaced))
+            .font(.system(size: 13.5, weight: .medium, design: .monospaced))
             .monospacedDigit()
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
         } else {
             Text(filesChanged == 1 ? String(localized: "Changed 1 file") : String(localized: "Changed \(filesChanged) files"))
-                .font(.system(size: 11.5))
+                .font(.system(size: 14))
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
         }
@@ -368,6 +369,27 @@ struct SessionGitCapsule: View {
         model.show(String(localized: "Copied \(branch)"))
     }
 
+}
+
+/// Caps a child's proposed width at `maxWidth` without greedily expanding when the child is narrower.
+private struct CappedWidthLayout: Layout {
+    let maxWidth: CGFloat?
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let child = subviews.first else { return .zero }
+        let width: CGFloat? = switch (proposal.width, maxWidth) {
+        case let (p?, m?): min(p, m)
+        case let (p?, nil): p
+        case let (nil, m?): m
+        case (nil, nil): nil
+        }
+        return child.sizeThatFits(ProposedViewSize(width: width, height: proposal.height))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard let child = subviews.first else { return }
+        child.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
+    }
 }
 
 private struct SessionGitPopoverCard: View {

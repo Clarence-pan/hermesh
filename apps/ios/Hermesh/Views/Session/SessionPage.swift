@@ -1194,7 +1194,9 @@ struct SessionPage: View {
         let visibleSteps = Array(steps.enumerated())[visibleStart...]
         let firstVisibleStepID = visibleSteps.first?.element.id
         let lastVisibleStepID = visibleSteps.last?.element.id
-        let contentVersion = "\(steps.count):\(visibleStart):\(lastVisibleStepID ?? 0):\(queued.count):\(activeBgTasks.count)"
+        let showGitCapsule = !observing && !s.isHerConversation && !turnRunning && !sending && pendingReq == nil && fallbackQuestion == nil && !steps.isEmpty
+        let sessionProjectPath = projects(on: s.machineID).list.first { $0.projectID == s.projectID }?.path ?? ""
+        let contentVersion = "\(steps.count):\(visibleStart):\(lastVisibleStepID ?? 0):\(queued.count):\(activeBgTasks.count):\(showGitCapsule)"
         // What the rows act with: given to rowActions, whose own values the rows keep (SessionRowActions).
         rowActions.code = codeActions
         rowActions.openBackgroundTasks = { reason in presentBackgroundTasks(focus: reason) }
@@ -1320,6 +1322,15 @@ struct SessionPage: View {
                                    ? { continueFailedTurn(stayOnBranch: swFail?.currentBranch) }
                                    : nil)
                 }
+                if showGitCapsule {
+                    SessionGitCapsule(
+                        session: s,
+                        projectPath: sessionProjectPath,
+                        files: files,
+                        onAsk: s.status == .archived ? nil : { askAgent($0) }
+                    )
+                    .transition(.opacity)
+                }
                 if !queued.isEmpty {
                     QueuedStreamView(
                         projection: activeProj,
@@ -1439,8 +1450,6 @@ struct SessionPage: View {
                 }
                 .padding(.bottom, 4)
             } else if s.status != .archived {
-                let showGitCapsule = !s.isHerConversation && !turnRunning && !sending && pendingReq == nil && fallbackQuestion == nil && !inlineTyping
-                let sessionProjectPath = projects(on: s.machineID).list.first { $0.projectID == s.projectID }?.path ?? ""
                 VStack(spacing: 6) {
                     if let req = pendingReq, req.kind != .userInput, req.kind != .planReview {
                         SessionRequestPanel(
@@ -1457,14 +1466,9 @@ struct SessionPage: View {
                         .id(req.requestID)
                     }
                     if !inlineTyping {
-                        if showGitCapsule {
-                            SessionGitCapsule(session: s, projectPath: sessionProjectPath, files: files, onAsk: { askAgent($0) })
-                                .transition(.opacity.combined(with: .move(edge: .bottom)))
-                        }
                         box
                     }
                 }
-                .animation(composerAnimation, value: showGitCapsule)
                 .padding(.bottom, 4)
             }
         }

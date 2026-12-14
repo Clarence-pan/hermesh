@@ -2889,6 +2889,14 @@ export function SessionPage() {
                             onStayOnBranch={switchFail && !switchFail.busy && canRecoverHere ? () => void continueFailedTurn(undefined, switchFail.currentBranch) : undefined}
                           />
                         )}
+                        {!observing && !isHerSession && !running && !busySend && dispatching === 0 && (!requestCard || isPlanReview) && rows.length > 0 && (
+                          <SessionGitCapsule
+                            s={session}
+                            projectPath={project?.path ?? ""}
+                            machineLocal={Boolean(targetMachine?.local)}
+                            onAsk={archived ? undefined : askAgent}
+                          />
+                        )}
                       </>
                     )
                   }
@@ -2910,14 +2918,6 @@ export function SessionPage() {
                         {queueCard}
                         {requestCard}
                         {slashRow}
-                        {session && !isHerSession && !running && !busySend && dispatching === 0 && (
-                          <SessionGitCapsule
-                            s={session}
-                            projectPath={project?.path ?? ""}
-                            machineLocal={Boolean(targetMachine?.local)}
-                            onAsk={askAgent}
-                          />
-                        )}
                       </>
                     ) : undefined;
                     return (

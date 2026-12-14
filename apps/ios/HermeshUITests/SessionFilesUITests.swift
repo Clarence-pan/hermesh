@@ -289,8 +289,9 @@ extension HermeshUITests {
         XCTAssertFalse(app.buttons["reply-deliverable-architecture.md"].exists, "unchanged architecture.md excluded from deliverables")
         shot("changes-iphone-chat")
 
-        // The branch card pops up over the capsule: uncommitted changes go all the way to a pull request by default;
+        // The branch card pops up over the tail pill: uncommitted changes go all the way to a pull request by default;
         // project files live in the page's ⋯ menu, so the card has no row for them.
+        reach(capsuleBranch)
         capsuleBranch.tap()
         let gitCard = app.descendants(matching: .any)["session-git-popover"].firstMatch
         XCTAssertTrue(gitCard.waitForExistence(timeout: 10), "branch card opens")

@@ -569,24 +569,26 @@ test("a reply's files are tags opening side panel tabs; a page runs there offlin
   const capsuleChanges = page.getByTestId("session-git-capsule-changes");
   await expect(capsuleBranch).toBeVisible();
   await expect(capsuleChanges).toBeVisible();
-  // The capsule floats as a standalone pill: the row beside it has no opaque backdrop and passes pointer events through to the conversation.
+  // The workspace footer lives in the scrollable conversation tail (not the floating composer dock), with no full-width backdrop beside it.
   const besideCapsule = await page.evaluate(() => {
     const capsule = document.querySelector<HTMLElement>('[data-testid="session-git-capsule"]');
-    const zone = capsule?.closest<HTMLElement>(".cmp-zone");
-    const dock = zone?.querySelector<HTMLElement>(".cmp-dock");
-    if (!capsule || !zone || !dock) return null;
-    const cr = capsule.getBoundingClientRect();
+    const track = capsule?.querySelector<HTMLElement>(".gc-track");
+    const dock = document.querySelector<HTMLElement>(".cmp-zone .cmp-dock");
+    if (!capsule || !track || !dock) return null;
+    const tr = track.getBoundingClientRect();
     const dr = dock.getBoundingClientRect();
-    const hit = document.elementFromPoint(cr.right + 40, cr.top + cr.height / 2);
+    const hit = document.elementFromPoint(tr.right + 40, tr.top + tr.height / 2);
     return {
-      zoneBg: getComputedStyle(zone).backgroundImage,
-      dockBelowCapsule: dr.top >= cr.bottom,
+      inScroll: Boolean(capsule.closest(".cscroll")),
+      inComposerZone: Boolean(capsule.closest(".cmp-zone")),
+      dockBelowCapsule: dr.top >= tr.bottom,
       hitInScroll: Boolean(hit?.closest(".cscroll")),
       hitInComposerZone: Boolean(hit?.closest(".cmp-zone")),
     };
   });
   expect(besideCapsule).toEqual({
-    zoneBg: "none",
+    inScroll: true,
+    inComposerZone: false,
     dockBelowCapsule: true,
     hitInScroll: true,
     hitInComposerZone: false,

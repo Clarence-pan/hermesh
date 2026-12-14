@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { hasGitDeliveryBox } from "@hermesh/core";
 import { GitState, PullRequestState, type Session } from "@hermesh/proto/session";
@@ -138,10 +139,10 @@ function GitQuickActions({
 }
 
 /**
- * Concentric workspace capsule docked left-aligned directly above the composer, cornered like the composer (18px),
- * on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
- * Left opens the Branch & Git Delivery popover: the state box with its delivery
- * actions (sent to the agent through `onAsk`), and local folder/terminal openers;
+ * Canvas-integrated workspace footer pill at the tail of settled coding conversations:
+ * `[ branch / #PR | +insertions −deletions ]`.
+ * Left opens the viewport-anchored Branch & Git Delivery popover (with delivery actions
+ * sent to the agent through `onAsk`, and local folder/terminal openers);
  * right toggles the cumulative `改动` side panel.
  */
 export function SessionGitCapsule({
@@ -159,7 +160,10 @@ export function SessionGitCapsule({
   const tc = useTranslation("common").t;
   const st = useStore();
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const [popPos, setPopPos] = useState<{ style: CSSProperties; side: "top" | "bottom" } | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const branchBtnRef = useRef<HTMLButtonElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
 
   const branch = useBranch(s, projectPath) ?? "";
   const changesActive = useIsChangesPanelActive(s.sessionId);
@@ -179,11 +183,38 @@ export function SessionGitCapsule({
     setPopoverOpen(false);
   }, [s.sessionId]);
 
+  useLayoutEffect(() => {
+    if (!popoverOpen) {
+      setPopPos(null);
+      return;
+    }
+    const anchor = branchBtnRef.current ?? wrapRef.current;
+    if (!anchor) return;
+    const rect = anchor.getBoundingClientRect();
+    const popW = Math.min(316, window.innerWidth - 24);
+    const popH = popRef.current?.offsetHeight || 220;
+    const left = Math.max(12, Math.min(rect.left, window.innerWidth - popW - 12));
+    const spaceAbove = rect.top - 52;
+    const spaceBelow = window.innerHeight - rect.bottom - 12;
+    if (spaceAbove >= popH + 7 || spaceAbove >= spaceBelow) {
+      setPopPos({
+        side: "top",
+        style: { left, bottom: Math.max(12, window.innerHeight - rect.top + 7) },
+      });
+    } else {
+      setPopPos({
+        side: "bottom",
+        style: { left, top: Math.max(52, rect.bottom + 7) },
+      });
+    }
+  }, [popoverOpen]);
+
   useEffect(() => {
     if (!popoverOpen) return;
     st.inspectSessionsGit(s.sessionId);
     const onDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!wrapRef.current?.contains(target) && !popRef.current?.contains(target)) {
         setPopoverOpen(false);
       }
     };
@@ -193,11 +224,20 @@ export function SessionGitCapsule({
         setPopoverOpen(false);
       }
     };
+    const onScroll = (e: Event) => {
+      if (popRef.current?.contains(e.target as Node)) return;
+      setPopoverOpen(false);
+    };
+    const onResize = () => setPopoverOpen(false);
     window.addEventListener("mousedown", onDown, true);
     window.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
     return () => {
       window.removeEventListener("mousedown", onDown, true);
       window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
     };
   }, [popoverOpen, s.sessionId, st]);
 
@@ -301,6 +341,7 @@ export function SessionGitCapsule({
     <div className="gc-row" ref={wrapRef} data-testid="session-git-capsule">
       <div className="gc-track">
         <button
+          ref={branchBtnRef}
           type="button"
           className={`gc-seg gc-left ${popoverOpen ? "on" : ""}`}
           data-testid="session-git-capsule-branch"
@@ -344,71 +385,81 @@ export function SessionGitCapsule({
         )}
       </div>
 
-      {popoverOpen && (
-        <div className="gc-pop" role="dialog" aria-label={ts("inspector.branchMenu")} data-testid="session-git-popover">
-          {showDeliveryCard ? (
-            <div className="gc-pop-card">
-              <GitDeliveryBox
-                s={s}
-                showHint={false}
-                showDiff={false}
-                showCreatePr={false}
-                actions={
-                  choices && (
-                    <GitQuickActions
-                      choices={choices}
-                      compareUrl={links.compareUrl}
-                      onRun={runAction}
-                      onOpenUrl={(url) => {
-                        setPopoverOpen(false);
-                        window.hermesh?.openExternal(url);
-                      }}
-                    />
-                  )
-                }
-              />
-            </div>
-          ) : (
-            <div className="gc-pop-card">
-              <div className="shover-git clean">
-                <div className="shover-git-top">
-                  <Icon name={branch ? "check" : "folder"} />
-                  <span className="shover-state">{branch ? tc("git.hoverClean") : ts("inspector.notRepo")}</span>
-                </div>
-                {branch && (
-                  <div className="shover-row shover-row-branch">
-                    <Icon name="branch" className="sm" />
-                    <code className="shover-ref" title={branch}>
-                      <BranchMiddleText text={branch} />
-                    </code>
-                  </div>
-                )}
+      {popoverOpen &&
+        createPortal(
+          <div
+            ref={popRef}
+            className="gc-pop"
+            role="dialog"
+            aria-label={ts("inspector.branchMenu")}
+            data-testid="session-git-popover"
+            data-side={popPos?.side ?? "top"}
+            style={popPos?.style ?? { visibility: "hidden" }}
+          >
+            {showDeliveryCard ? (
+              <div className="gc-pop-card">
+                <GitDeliveryBox
+                  s={s}
+                  showHint={false}
+                  showDiff={false}
+                  showCreatePr={false}
+                  actions={
+                    choices && (
+                      <GitQuickActions
+                        choices={choices}
+                        compareUrl={links.compareUrl}
+                        onRun={runAction}
+                        onOpenUrl={(url) => {
+                          setPopoverOpen(false);
+                          window.hermesh?.openExternal(url);
+                        }}
+                      />
+                    )
+                  }
+                />
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="gc-pop-card">
+                <div className="shover-git clean">
+                  <div className="shover-git-top">
+                    <Icon name={branch ? "check" : "folder"} />
+                    <span className="shover-state">{branch ? tc("git.hoverClean") : ts("inspector.notRepo")}</span>
+                  </div>
+                  {branch && (
+                    <div className="shover-row shover-row-branch">
+                      <Icon name="branch" className="sm" />
+                      <code className="shover-ref" title={branch}>
+                        <BranchMiddleText text={branch} />
+                      </code>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
-          {showFolderActs && (
-            <div className="gc-pop-acts">
-              <button
-                type="button"
-                className="mi"
-                onClick={() => openWorkspaceFolder("files")}
-              >
-                <Icon name="folder" />
-                <span>{ts(finderKey)}</span>
-              </button>
-              <button
-                type="button"
-                className="mi"
-                onClick={() => openWorkspaceFolder("terminal")}
-              >
-                <Icon name="terminal" />
-                <span>{ts("inspector.openInTerminal")}</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+            {showFolderActs && (
+              <div className="gc-pop-acts">
+                <button
+                  type="button"
+                  className="mi"
+                  onClick={() => openWorkspaceFolder("files")}
+                >
+                  <Icon name="folder" />
+                  <span>{ts(finderKey)}</span>
+                </button>
+                <button
+                  type="button"
+                  className="mi"
+                  onClick={() => openWorkspaceFolder("terminal")}
+                >
+                  <Icon name="terminal" />
+                  <span>{ts("inspector.openInTerminal")}</span>
+                </button>
+              </div>
+            )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
