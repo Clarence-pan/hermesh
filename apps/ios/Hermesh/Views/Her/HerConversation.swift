@@ -771,14 +771,9 @@ struct HerBubble: View {
                     }
                     // Very long words show their beginning (herBubbleStart); all of them are on the sheet Show All opens.
                     if let start = herBubbleStart(text) {
-                        let _ = typeSize
-                        Text(verbatim: start + "…").lineSpacing(3)
-                            .overlay { SelectableRun(document: plainDocument(start + "…"), whole: false, selecting: selection) }
-                        if let replying {
-                            Button("Show All", action: replying.select)
-                                .buttonStyle(.plain).font(.subheadline.weight(.semibold)).underline()
-                                .frame(minHeight: 32).contentShape(.rect)
-                                .accessibilityIdentifier("her-show-all")
+                        let shown = start + "…"
+                        CollapsibleBubbleText(text: shown, attributed: AttributedString(shown), showAllAction: replying?.select) {
+                            SelectableRun(document: plainDocument(shown), whole: false, selecting: selection)
                         }
                     } else if !text.isEmpty {
                         words
@@ -807,8 +802,9 @@ extension HerBubble {
     /// The owner's words: as text with marked words underlined, and the system's read-only text view over them for native selection.
     fileprivate var words: some View {
         let _ = typeSize
-        return Text(markedWords(text, marks: marks, flash: flash)).lineSpacing(3)
-            .overlay { SelectableRun(document: plainDocument(text), whole: true, selecting: selection) }
+        return CollapsibleBubbleText(text: text, attributed: markedWords(text, marks: marks, flash: flash), flash: flash) {
+            SelectableRun(document: plainDocument(text), whole: true, selecting: selection)
+        }
     }
 
     fileprivate var selection: MessageSelecting {

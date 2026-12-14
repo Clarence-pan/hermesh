@@ -7,6 +7,7 @@ import { agoText, language } from "@hermesh/core";
 import { local } from "../api";
 import { Icon } from "../icons";
 import { HEAVY_ROWS, releaseAfterLeaving } from "../memory";
+import { BubbleText } from "../session/BubbleText";
 import { Markdown } from "../session/Markdown";
 import { ContentScope } from "../session/scope";
 import { useVirtualRows, type VirtualRow } from "../session/useVirtualRows";
@@ -658,7 +659,7 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
         {bubble && attached}
         {shown && <FilePreview scope={scope} path={shown} name={baseName(shown)} onSave={() => void save(shown, baseName(shown))} onClose={() => setShown(null)} />}
         <div className="uline">
-          {bubble ? <OwnBubble text={said.text} replies={item.replies} /> : attached}
+          {bubble ? <OwnBubble text={said.text} replies={item.replies} stateId={item.key} /> : attached}
           <div className="msg-act">
             <div className="msg-in">
               <MessageTime at={item.ts} />
@@ -679,12 +680,12 @@ function UserBubble({ item, fresh, line, scope }: { item: Extract<BotItem, { kin
 }
 
 /** The owner's words in their bubble, under what they reply to. */
-function OwnBubble({ text, replies }: { text: string; replies?: ReplyQuote[] }) {
+function OwnBubble({ text, replies, stateId }: { text: string; replies?: ReplyQuote[]; stateId?: string }) {
   if (text === "" && !replies?.length) return null;
   return (
     <div className="bub sel-text">
       {replies?.map((r, i) => <QuoteCard key={i} reply={r} />)}
-      {text !== "" && <span className="bub-t">{text}</span>}
+      {text !== "" && <BubbleText text={text} stateId={stateId} />}
     </div>
   );
 }
@@ -713,7 +714,7 @@ function SendingBubble({ item, line }: { item: SendingItem; line: ReactNode }) {
             ))}
           </div>
         )}
-        <OwnBubble text={item.text} replies={item.replies} />
+        <OwnBubble text={item.text} replies={item.replies} stateId={item.id} />
         <div className={`um-wait ${item.refused !== null ? "warn" : ""}`} role="status">
           {item.refused === null ? (
             <span>{t("waiting.sending")}</span>
@@ -770,7 +771,7 @@ function WaitingBubble({ item, line, onDiscarded }: { item: WaitingItem; line: R
             ))}
           </div>
         )}
-        <OwnBubble text={item.text} replies={item.replies} />
+        <OwnBubble text={item.text} replies={item.replies} stateId={item.id} />
         <div className={`um-wait ${refused ? "warn" : ""}`} role="status">
           <Icon name={refused ? "alert" : "clock"} className="sm" />
           <span title={refused ? item.error : undefined}>{refused ? t("waiting.failed", { error: item.error }) : t("waiting.until", { name })}</span>

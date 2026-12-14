@@ -26,6 +26,7 @@ import { TerminalOutput } from "./TerminalOutput";
 import { FilesHomeContext, FilesRunContext, sizeText, useFileInfo } from "./files/files";
 import { fileMenu, openSessionFile } from "./files/open";
 import { partialInput, partialOutput, useToolInput, useToolOutput } from "./output";
+import { BubbleText } from "./BubbleText";
 import { useRowKept, useRowState } from "./useRowState";
 import { useVirtualRows, type VirtualRow, type VirtualRows } from "./useVirtualRows";
 import type { Quote } from "../quoting";
@@ -502,6 +503,7 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
         <UserBubble
           text={it.text}
           itemId={it.itemId}
+          stateId={rowKey}
           quotes={it.quotes}
           attachments={it.attachments}
           sessionId={sessionId}
@@ -718,10 +720,12 @@ function UserAttachments({ attachments, sessionId, machineId }: { attachments: A
  * owner's agents sent (`from`) is a quiet one with that agent's face on its corner. On hover, who sent it (not the
  * owner), when, and Copy.
  */
-export function UserBubble({ text, itemId, quotes, at, from, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
+export function UserBubble({ text, itemId, stateId, quotes, at, from, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
   text: string;
   /** Its turn item: what words selected in it are quoted by (docs/message-select-reply.md). */
   itemId?: string;
+  /** Stable key for remembering whether a long bubble was expanded across virtualized unmounts. */
+  stateId?: string;
   /** What it quotes or marks, sent from the iPhone (docs/message-select-reply.md): each at the bubble's top. */
   quotes?: MessageQuote[];
   at?: Date;
@@ -757,7 +761,7 @@ export function UserBubble({ text, itemId, quotes, at, from, attachments, sessio
               {q.note && <span className="mq-n">{q.note}</span>}
             </button>
           ))}
-          {text !== "" && <span className="bub-t">{text}</span>}
+          {text !== "" && <BubbleText text={text} stateId={stateId ?? itemId} />}
         </div>
       )}
       {note}

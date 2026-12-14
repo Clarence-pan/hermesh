@@ -443,6 +443,10 @@
     "rowCancel": "Cancel",
     "rowFailed": "Move failed"
   },
+  "message": {
+    "expand": "Expand",
+    "collapse": "Collapse"
+  },
   "crash": {
     "title": "This window stopped because of an error",
     "reload": "Reload Window"

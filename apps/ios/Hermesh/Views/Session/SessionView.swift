@@ -689,15 +689,14 @@ struct PromptBubble<Sender: View>: View {
     private var words: some View {
         let _ = typeSize
         let can = seq > 0 && quoting?.canQuote == true
-        return Text(markedWords(text, marks: quoting?.marks[seq] ?? [], flash: quoting?.flash.flatMap { $0.seq == seq ? $0.text : nil }))
-            .lineSpacing(3)
-            .overlay {
-                SelectableRun(document: plainDocument(text), whole: true,
-                              selecting: MessageSelecting(tint: from == nil ? .white : .tintColor,
-                                                          reply: can ? { w, partial in quote(w, partial, mark: false) } : nil,
-                                                          mark: can ? { w, partial in quote(w, partial, mark: true) } : nil,
-                                                          message: wholeMessage))
-            }
+        let flash = quoting?.flash.flatMap { $0.seq == seq ? $0.text : nil }
+        return CollapsibleBubbleText(text: text, attributed: markedWords(text, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
+            SelectableRun(document: plainDocument(text), whole: true,
+                          selecting: MessageSelecting(tint: from == nil ? .white : .tintColor,
+                                                      reply: can ? { w, partial in quote(w, partial, mark: false) } : nil,
+                                                      mark: can ? { w, partial in quote(w, partial, mark: true) } : nil,
+                                                      message: wholeMessage))
+        }
     }
 
     /// 整条消息 ›: Copy, and from a turn's own message, Rewind to Here… and Fork from Here.

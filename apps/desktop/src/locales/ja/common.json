@@ -420,6 +420,10 @@
     "rowCancel": "キャンセル",
     "rowFailed": "移動に失敗しました"
   },
+  "message": {
+    "expand": "展開",
+    "collapse": "折りたたむ"
+  },
   "crash": {
     "title": "エラーのため、このウィンドウの表示が停止しました",
     "reload": "ウィンドウを再読み込み"

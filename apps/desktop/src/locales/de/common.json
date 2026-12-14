@@ -443,6 +443,10 @@
     "rowCancel": "Abbrechen",
     "rowFailed": "Verschieben fehlgeschlagen"
   },
+  "message": {
+    "expand": "Ausklappen",
+    "collapse": "Einklappen"
+  },
   "crash": {
     "title": "Dieses Fenster wurde wegen eines Fehlers angehalten",
     "reload": "Fenster neu laden"

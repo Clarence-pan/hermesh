@@ -420,6 +420,10 @@
     "rowCancel": "取消",
     "rowFailed": "迁移失败"
   },
+  "message": {
+    "expand": "展开",
+    "collapse": "收起"
+  },
   "crash": {
     "title": "此窗口因出错而停止显示",
     "reload": "重新载入窗口"

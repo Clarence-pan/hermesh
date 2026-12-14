@@ -89,6 +89,7 @@ import io.hermesh.android.hideKeyboard
 import io.hermesh.android.quotesAreMarks
 import io.hermesh.android.syncMigrationIgnoredFiles
 import io.hermesh.android.ui.AgentLogo
+import io.hermesh.android.ui.CollapsibleBubbleText
 import io.hermesh.android.ui.ContextMenu
 import io.hermesh.android.ui.Delayed
 import io.hermesh.android.ui.GrantAvatar
@@ -676,14 +677,19 @@ fun PromptBubble(
                                     val q = QuoteDraft(ref = ref ?: return, own = true, text = words, partial = partial, mark = mark)
                                     if (mark) to.mark(q) else to.reply(q)
                                 }
-                                io.hermesh.android.QuotingSelection(
-                                    whole = text,
-                                    reply = ref?.let { { w: String, partial: Boolean -> quote(w, partial, false) } },
-                                    mark = ref?.let { { w: String, partial: Boolean -> quote(w, partial, true) } },
-                                    message = promptWholeMessage(context, model, text, attachments, turn, turnActions),
-                                    tint = if (from == null) Color.White else null,
-                                ) {
-                                    T(markedWords(text, marks, flash, p.mark, p.markLine), style = Type.body.copy(lineHeight = 25.sp), color = ink)
+                                CollapsibleBubbleText(
+                                    text = markedWords(text, marks, flash, p.mark, p.markLine),
+                                    color = ink,
+                                    stateKey = if (seq > 0) "prompt-$seq" else null,
+                                    flash = flash,
+                                ) { inner ->
+                                    io.hermesh.android.QuotingSelection(
+                                        whole = text,
+                                        reply = ref?.let { { w: String, partial: Boolean -> quote(w, partial, false) } },
+                                        mark = ref?.let { { w: String, partial: Boolean -> quote(w, partial, true) } },
+                                        message = promptWholeMessage(context, model, text, attachments, turn, turnActions),
+                                        tint = if (from == null) Color.White else null,
+                                    ) { inner() }
                                 }
                             }
                         }

@@ -821,6 +821,14 @@ html.blurred .ctitle h2,html.blurred .set-top h1,html.blurred .update-title{colo
 /* The one who started the session speaks in a quiet raised bubble on the right; the agent writes plain text across the page. */
 .um{position:relative;align-self:flex-end;max-width:80%;margin-top:var(--sp-1)}
 .um .bub{background:var(--bub);color:var(--bub-fg);box-shadow:var(--bub-sh,none);border-radius:var(--r-xl);padding:9px 15px;font-size:var(--chat-size);line-height:1.625;white-space:pre-wrap;overflow-wrap:anywhere}
+.um .bub-t{display:block}
+.um .bub-t.clamped{max-height:calc(var(--bub-lines,6) * 1.625em);overflow:hidden;-webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 2.2em),transparent 100%);mask-image:linear-gradient(to bottom,#000 calc(100% - 2.2em),transparent 100%)}
+.um .bub-fold{display:inline-flex;align-items:center;gap:3px;margin:4px 0 -2px -6px;padding:2px 7px;border:0;border-radius:var(--r-sm);background:none;font:500 12px/1.4 var(--font);color:inherit;opacity:.78;user-select:none;cursor:default;transition:opacity .12s,background .12s}
+.um .bub-fold:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.um .bub-fold:active{background:color-mix(in srgb,currentColor 16%,transparent)}
+.um .bub-fold .ic{width:12px;height:12px;transition:transform .15s}
+.um .bub-fold[aria-expanded="true"] .ic{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.um .bub-fold,.um .bub-fold .ic{transition:none}}
 /* Work another of the owner's agents sent in (Her, a granted one): a quiet bubble, its sender's face on the corner, ringed by the page. */
 .um.from{margin-top:calc(var(--sp-1) + 8px)}
 .um.from .bub{background:var(--fill2);color:var(--msg);box-shadow:none}
