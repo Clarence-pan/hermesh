@@ -239,6 +239,13 @@ service LocalService {
   rpc ApproveShareRequest(ApproveShareRequestRequest) returns (ApproveShareRequestResponse);
   rpc DeclineShareRequest(DeclineShareRequestRequest) returns (DeclineShareRequestResponse);
   rpc RevokeShare(RevokeShareRequest) returns (RevokeShareResponse);
+  // ChangeShare gives a share another role: a new version, signed like the
+  // first, sent to the relay and to the machine
+  // (docs/collaboration-collaborator.md §5.2).
+  rpc ChangeShare(ChangeShareRequest) returns (ChangeShareResponse);
+  // The agents and models a session's message may name: for a
+  // collaborator's model menu on a session shared with this owner.
+  rpc ListSessionModels(hermesh.machine.v1.ListSessionModelsRequest) returns (hermesh.machine.v1.ListSessionModelsResponse);
   // InviteShareByEmail has the center email a link to an address instead
   // (Sharing.by_email); DeclineShareRequest withdraws one nobody took.
   rpc InviteShareByEmail(InviteShareByEmailRequest) returns (InviteShareByEmailResponse);
@@ -326,6 +333,7 @@ message EmailInvite {
   bool here = 4;
   string machine_id = 5;
   string session_id = 6;
+  hermesh.identity.v1.ShareRole role = 7;
 }
 
 message InviteForMe {
@@ -354,6 +362,8 @@ message Share {
   string session_id = 3;
   SharePerson person = 4;
   google.protobuf.Timestamp created_at = 5;
+  hermesh.identity.v1.ShareRole role = 6;
+  uint64 version = 7;
 }
 
 message ShareRequest {
@@ -368,6 +378,8 @@ message ShareRequest {
   google.protobuf.Timestamp expires_at = 6;
   // The address the invite was emailed to; "" for a link.
   string email = 7;
+  // The role the link gives, known where it was made (here).
+  hermesh.identity.v1.ShareRole role = 8;
 }
 
 message SharedSession {
@@ -379,6 +391,7 @@ message SharedSession {
   string session_id = 6;
   // The session as last read from the machine (unset until it was).
   hermesh.session.v1.Session session = 7;
+  hermesh.identity.v1.ShareRole role = 8;
 }
 
 message PendingShare {
@@ -409,6 +422,8 @@ message SessionViewer {
 message CreateShareInviteRequest {
   string machine_id = 1;
   string session_id = 2;
+  // The role the share will give whoever takes the link; unset: observer.
+  hermesh.identity.v1.ShareRole role = 3;
 }
 message CreateShareInviteResponse {
   string link = 1;
@@ -421,6 +436,8 @@ message InviteShareByEmailRequest {
   string email = 3;
   // The language of the email ("en", "zh", "ja", "ko", "de").
   string locale = 4;
+  // As CreateShareInviteRequest.role.
+  hermesh.identity.v1.ShareRole role = 5;
 }
 message InviteShareByEmailResponse {
   google.protobuf.Timestamp expires_at = 1;
@@ -444,6 +461,16 @@ message RevokeShareRequest {
   string share_id = 1;
 }
 message RevokeShareResponse {}
+
+message ChangeShareRequest {
+  string share_id = 1;
+  hermesh.identity.v1.ShareRole role = 2;
+}
+message ChangeShareResponse {
+  // The share's machine took the change now; else it takes it from the
+  // relay when it next connects.
+  bool applied = 1;
+}
 
 message PreviewShareInviteRequest {
   string link = 1;

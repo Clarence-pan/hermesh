@@ -66,6 +66,19 @@ type shareInvite struct {
 	Expires   time.Time `json:"expires"`
 	// The address the center emailed the link to; "" for a link given by hand.
 	Email string `json:"email,omitempty"`
+	// The role the share it is approved with gives; unset: observer.
+	Role identityv1.ShareRole `json:"role,omitempty"`
+}
+
+// inviteRole is the role an invite asks for: one this version shares with.
+func inviteRole(r identityv1.ShareRole) (identityv1.ShareRole, error) {
+	switch r {
+	case identityv1.ShareRole_SHARE_ROLE_UNSPECIFIED:
+		return identityv1.ShareRole_SHARE_ROLE_OBSERVER, nil
+	case identityv1.ShareRole_SHARE_ROLE_OBSERVER, identityv1.ShareRole_SHARE_ROLE_COLLABORATOR, identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT:
+		return r, nil
+	}
+	return 0, connect.NewError(connect.CodeInvalidArgument, errors.New("not a role to share with"))
 }
 
 // sharePending is a share link this device accepted, until its maker answers.
@@ -576,6 +589,24 @@ func (s *sharing) dial(machineID string) *peer.SharedMachine {
 	}}
 }
 
+// collaborates reports whether a share with this owner lets them work in
+// session sessionID, or, given none, in a session on machine machineID.
+func (s *sharing) collaborates(sessionID, machineID string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, m := range s.with {
+		for _, ss := range m.shares {
+			if !kernel.Collaborates(ss.share.GetRole()) {
+				continue
+			}
+			if sessionID != "" && ss.share.GetSessionId() == sessionID || sessionID == "" && id == machineID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // machineOf is the machine a session shared with this owner is on, or "".
 func (s *sharing) machineOf(sessionID string) string {
 	s.mu.Lock()
@@ -633,10 +664,18 @@ func (d *Device) refuseSharedWrites(next connect.UnaryFunc) connect.UnaryFunc {
 			return ""
 		}
 		o := d.owner()
-		if sid, mid := str("session_id"), str("machine_id"); sid != "" && o.shr.machineOf(sid) != "" || mid != "" && o.shr.isShared(mid) {
-			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you to observe; only its owner changes it"))
+		sid, mid := str("session_id"), str("machine_id")
+		if !(sid != "" && o.shr.machineOf(sid) != "" || mid != "" && o.shr.isShared(mid)) {
+			return next(ctx, req)
 		}
-		return next(ctx, req)
+		// A collaborator's own calls (docs/collaboration-collaborator.md
+		// §5.4): on a session they work in, or, with no session, on a
+		// machine where they work in one. Never kept to send later: the
+		// machine is asked now or not at all.
+		if a, _ := proto.GetExtension(md.Options(), optionsv1.E_ShareAccess).(optionsv1.ShareAccess); a == optionsv1.ShareAccess_SHARE_ACCESS_COLLABORATOR && o.shr.collaborates(sid, mid) {
+			return next(ctx, req)
+		}
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you to observe; only its owner changes it"))
 	}
 }
 
@@ -682,7 +721,8 @@ func (s *sharing) state() *localv1.Sharing {
 			p.Name = sh.GranteeLabel
 		}
 		people[p.OwnerId] = p
-		out.Shares = append(out.Shares, &localv1.Share{ShareId: sh.ShareId, MachineId: sh.MachineId, SessionId: sh.GetSessionId(), Person: p, CreatedAt: sh.NotBefore})
+		out.Shares = append(out.Shares, &localv1.Share{ShareId: sh.ShareId, MachineId: sh.MachineId, SessionId: sh.GetSessionId(), Person: p, CreatedAt: sh.NotBefore,
+			Role: sh.Role, Version: sh.Version})
 	}
 	for _, r := range s.mine.GetRequests() {
 		req, err := identity.VerifyShareRequest(r.Request)
@@ -696,6 +736,7 @@ func (s *sharing) state() *localv1.Sharing {
 				continue // not from whoever holds the link: being declined
 			}
 			lr.Here, lr.MachineId, lr.SessionId = true, inv.MachineID, inv.SessionID
+			lr.Role, _ = inviteRole(inv.Role)
 		}
 		out.Requests = append(out.Requests, lr)
 	}
@@ -703,6 +744,7 @@ func (s *sharing) state() *localv1.Sharing {
 		li := &localv1.EmailInvite{OfferId: e.OfferId, Email: e.Email, ExpiresAt: e.ExpiresAt}
 		if i := slices.IndexFunc(invites, func(i shareInvite) bool { return i.OfferID == e.OfferId }); i >= 0 {
 			li.Here, li.MachineId, li.SessionId = true, invites[i].MachineID, invites[i].SessionID
+			li.Role, _ = inviteRole(invites[i].Role)
 		}
 		out.EmailInvites = append(out.EmailInvites, li)
 	}
@@ -722,7 +764,7 @@ func (s *sharing) state() *localv1.Sharing {
 			}
 			sid := ss.share.GetSessionId()
 			out.SharedWithMe = append(out.SharedWithMe, &localv1.SharedSession{ShareId: ss.share.ShareId, Sharer: sharer, MachineId: id,
-				MachineName: m.name, Online: m.online, SessionId: sid, Session: m.sessions[sid]})
+				MachineName: m.name, Online: m.online, SessionId: sid, Session: m.sessions[sid], Role: ss.share.GetRole()})
 		}
 	}
 	for _, p := range pending {
@@ -839,7 +881,11 @@ func (o *Owner) newShareLink(machineID, sessionID string) (ShareLink, error) {
 
 // CreateShareInvite makes a link that lets one person ask to observe a
 // session of this owner's.
-func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID string) (*localv1.CreateShareInviteResponse, error) {
+func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID string, role identityv1.ShareRole) (*localv1.CreateShareInviteResponse, error) {
+	role, err := inviteRole(role)
+	if err != nil {
+		return nil, err
+	}
 	link, err := o.newShareLink(machineID, sessionID)
 	if err != nil {
 		return nil, err
@@ -854,14 +900,18 @@ func (o *Owner) CreateShareInvite(ctx context.Context, machineID, sessionID stri
 		return nil, err
 	}
 	until := off.ExpiresAt.AsTime()
-	o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID, Expires: until}))
+	o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID, Expires: until, Role: role}))
 	return &localv1.CreateShareInviteResponse{Link: link.String(), ExpiresAt: timestamppb.New(until)}, nil
 }
 
 // InviteShareByEmail has the center email a new link to an address. It
 // is approved like any link, on this device. Whether the address is
 // anyone's at the center is not told.
-func (o *Owner) InviteShareByEmail(ctx context.Context, machineID, sessionID, email, locale string) (*localv1.InviteShareByEmailResponse, error) {
+func (o *Owner) InviteShareByEmail(ctx context.Context, machineID, sessionID, email, locale string, role identityv1.ShareRole) (*localv1.InviteShareByEmailResponse, error) {
+	role, err := inviteRole(role)
+	if err != nil {
+		return nil, err
+	}
 	link, err := o.newShareLink(machineID, sessionID)
 	if err != nil {
 		return nil, err
@@ -882,7 +932,7 @@ func (o *Owner) InviteShareByEmail(ctx context.Context, machineID, sessionID, em
 	}
 	if !res.Already {
 		o.shr.saveJSON(kShareInvites, append(o.shr.invites(), shareInvite{OfferID: link.OfferID, Key: link.Key, MachineID: machineID, SessionID: sessionID,
-			Expires: res.ExpiresAt.AsTime(), Email: strings.ToLower(strings.TrimSpace(email))}))
+			Expires: res.ExpiresAt.AsTime(), Email: strings.ToLower(strings.TrimSpace(email)), Role: role}))
 	}
 	o.rep.kick()
 	return &localv1.InviteShareByEmailResponse{ExpiresAt: res.ExpiresAt, Already: res.Already}, nil
@@ -924,6 +974,9 @@ func (o *Owner) ApproveShareRequest(ctx context.Context, offerID string) (string
 		Grantee: &identityv1.Share_PersonOwnerId{PersonOwnerId: req.RequesterOwnerId}, GranteeLabel: who.GetName(),
 		MachineId: inv.MachineID, Resource: &identityv1.Share_SessionId{SessionId: inv.SessionID},
 		Role: identityv1.ShareRole_SHARE_ROLE_OBSERVER, NotBefore: timestamppb.Now()}
+	if r, err := inviteRole(inv.Role); err == nil {
+		share.Role = r
+	}
 	signed, err := o.signRoot(ctx, share)
 	if err != nil {
 		return "", err
@@ -933,6 +986,98 @@ func (o *Owner) ApproveShareRequest(ctx context.Context, offerID string) (string
 	}
 	o.shr.spendInvite(offerID)
 	return share.ShareId, nil
+}
+
+// ChangeShare gives a share of this owner's another role: version+1 of it,
+// signed on this device like the first, published to the relay and pushed
+// to its machine (docs/collaboration-collaborator.md §5.2). applied: the
+// machine took it now; else it takes it from the relay when it connects.
+func (o *Owner) ChangeShare(ctx context.Context, shareID string, role identityv1.ShareRole) (applied bool, err error) {
+	if err := o.sharingReady(); err != nil {
+		return false, err
+	}
+	if role, err = inviteRole(role); err != nil {
+		return false, err
+	}
+	ctl, _, err := o.control(ctx)
+	if err != nil {
+		return false, err
+	}
+	// Read afresh: what is signed is the version the center holds now.
+	list, err := ctl.ListShares(ctx, &relayv1.ListSharesRequest{})
+	if err != nil {
+		return false, err
+	}
+	var cur *identityv1.Share
+	for _, e := range list.Shares {
+		sh := &identityv1.Share{}
+		if identity.Unverified(e.Share, sh) == nil && sh.ShareId == shareID && sh.OwnerId == o.ownerIDNow() {
+			cur = sh
+		}
+	}
+	if cur == nil {
+		return false, connect.NewError(connect.CodeNotFound, errors.New("no such share; it may have ended"))
+	}
+	if cur.Role == role {
+		return true, nil
+	}
+	next := proto.Clone(cur).(*identityv1.Share)
+	next.Version++
+	next.Role = role
+	next.NotBefore = timestamppb.Now()
+	signed, err := o.signRoot(ctx, next)
+	if err != nil {
+		return false, err
+	}
+	if _, err := ctl.PublishShare(ctx, &relayv1.PublishShareRequest{Share: signed[0]}); err != nil {
+		return false, err
+	}
+	machines, err := o.machines(ctx)
+	if err != nil {
+		return false, nil
+	}
+	i := slices.IndexFunc(machines, func(m *localv1.Machine) bool { return m.MachineId == next.MachineId && (m.Online || m.Local) })
+	if i < 0 {
+		return false, nil
+	}
+	var mu sync.Mutex
+	_, _ = o.fanOut(ctx, machines[i:i+1], func(l *machine.Local, _ *localv1.Machine) error {
+		ok := l.PushShares(signed)
+		mu.Lock()
+		applied = ok
+		mu.Unlock()
+		return nil
+	}, func(ctx context.Context, n *peer.Machine, _ *localv1.Machine) error {
+		res, err := n.Admin.PushShares(ctx, &machinev1.PushSharesRequest{Shares: signed})
+		mu.Lock()
+		applied = err == nil && res.Applied
+		mu.Unlock()
+		return err
+	})
+	mu.Lock()
+	defer mu.Unlock()
+	return applied, nil
+}
+
+// ListSessionModels is what a message in a session may name, from the
+// session's machine: this owner's, or one shared with them.
+func (o *Owner) ListSessionModels(ctx context.Context, sessionID string) (*machinev1.ListSessionModelsResponse, error) {
+	eng, machineID, err := o.resolveMachineForSession(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if eng != nil {
+		agents, err := eng.SessionAgentModels(ctx, sessionID)
+		if err != nil {
+			return nil, err
+		}
+		return &machinev1.ListSessionModelsResponse{Agents: agents}, nil
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, machineID)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Info.ListSessionModels(ctx, &machinev1.ListSessionModelsRequest{SessionId: sessionID})
 }
 
 // DeclineShareRequest forgets a request, and the link it answers.

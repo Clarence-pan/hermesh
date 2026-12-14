@@ -199,11 +199,13 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 	n.mu.Unlock()
 	var kept []*identityv1.Signed
 	shares := map[string]*identityv1.Share{}
+	named := map[string]bool{} // the shares the set still has, in any version
 	for _, ss := range in.GetShares() {
 		sh, err := trust.VerifyShare(ss, time.Now())
 		if err != nil || sh.MachineId != n.MachineID() || identity.ShareSupported(sh) != nil {
 			continue
 		}
+		named[sh.ShareId] = true
 		if cur := shares[sh.ShareId]; cur != nil && cur.Version >= sh.Version {
 			continue
 		}
@@ -234,6 +236,18 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 		}
 	}
 	n.mu.Lock()
+	// A newer version the owner pushed (PushShares) stays while the set still
+	// carries an older one: the relay may not have it yet.
+	for _, ss := range n.sharesSigned {
+		held := &identityv1.Share{}
+		if identity.Unverified(ss, held) != nil || !named[held.ShareId] || n.shareProblemLocked(held) != nil {
+			continue
+		}
+		if cur := shares[held.ShareId]; cur == nil || cur.Version < held.Version {
+			shares[held.ShareId] = held
+			kept = append(kept, ss)
+		}
+	}
 	// A session newly shared is news to a visitor's open watch, which sends
 	// only the sessions that changed.
 	had := map[string]bool{}
@@ -277,6 +291,28 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 
 // collaboratingLocked is each session and person a share held now lets work
 // in the conversation.
+// pushShares takes newer versions of shares the owner pushed, with those
+// held (MachineAdminService.PushShares); applied is whether each is now the
+// version held.
+func (n *Machine) pushShares(pushed []*identityv1.Signed) (applied bool) {
+	n.mu.Lock()
+	all := append(slices.Clone(n.sharesSigned), pushed...)
+	n.mu.Unlock()
+	n.acceptShares(&relayv1.MachineShares{Shares: all})
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for _, ss := range pushed {
+		sh := &identityv1.Share{}
+		if identity.Unverified(ss, sh) != nil {
+			return false
+		}
+		if held := n.shares[sh.ShareId]; held == nil || held.Version != sh.Version {
+			return false
+		}
+	}
+	return true
+}
+
 func (n *Machine) collaboratingLocked() map[[2]string]identityv1.ShareRole {
 	out := map[[2]string]identityv1.ShareRole{}
 	for _, sh := range n.shares {

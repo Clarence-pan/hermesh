@@ -23,6 +23,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
+	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	optionsv1 "github.com/hermeshai/hermesh/gen/go/hermesh/options/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/kernel/catalog"
@@ -2860,6 +2861,31 @@ func (e *Engine) principalAllowsInstance(p *Principal, instanceID string) bool {
 // projectAllowsInstance checks that the project is set up for the provider
 // instance (the machine's Project.agents): by instance id, driver or ACP
 // flavour. It holds for the owner too: it is the project's own setting, not a grant's.
+// SessionAgentModels is the agents a message in session sessionID may name,
+// enabled, installed and allowed in its project, and their models, without
+// accounts, paths or settings: what a collaborator picks from
+// (docs/collaboration-collaborator.md §5.4).
+func (e *Engine) SessionAgentModels(ctx context.Context, sessionID string) ([]*machinev1.SessionAgentModels, error) {
+	sess, err := e.st.Session(sessionID)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
+	}
+	providers, err := e.ListProviders(ctx, OwnerPrincipal("owner", "Owner"), sess.ProjectId, false)
+	if err != nil {
+		return nil, err
+	}
+	var out []*machinev1.SessionAgentModels
+	for _, pi := range providers.Providers {
+		if !pi.Enabled || !pi.Installed || e.projectAllowsInstance(sess.ProjectId, pi.InstanceId) != nil {
+			continue
+		}
+		out = append(out, &machinev1.SessionAgentModels{
+			InstanceId: pi.InstanceId, Driver: pi.Driver, AcpFlavor: pi.AcpFlavor, DisplayName: pi.DisplayName, Models: pi.Models,
+		})
+	}
+	return out, nil
+}
+
 func (e *Engine) projectAllowsInstance(projectID, instanceID string) error {
 	if projectID == "" {
 		return nil

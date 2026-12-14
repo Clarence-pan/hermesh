@@ -612,6 +612,20 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	} else if other == nil {
 		return nil, errf(connect.CodeFailedPrecondition, "share: that person is not at this center any more")
 	}
+	// A newer version of a share that stands, say with another role
+	// (docs/collaboration-collaborator.md §5.2): with the same person, on
+	// the same session, answering no request; the one it answered stays.
+	if req.OfferId == "" {
+		if err := s.changesShare(ss, t.ownerID, sh); err != nil {
+			return nil, err
+		}
+		if err := ss.PutShare(sh, req.Share, nil); err != nil {
+			return nil, err
+		}
+		s.sharesChangedEverywhere(t)
+		s.wakeSharedWith(t)
+		return &relayv1.PublishShareResponse{}, nil
+	}
 	// Only with the person whose waiting request it answers: naming someone
 	// who never asked would tell the sharer their name and picture
 	// (ListShares), and their devices take no share without their request.
@@ -650,6 +664,29 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	s.wakeSharedWith(t)
 	go s.notifyShare(with, &sessionv1.Notice{Kind: "share_ready", Person: s.person(t.ownerID, false).Name, SessionId: sh.GetSessionId()})
 	return &relayv1.PublishShareResponse{}, nil
+}
+
+// changesShare checks that sh is a newer version of a share sharerID holds
+// at the center, with the same person on the same machine and session.
+func (s *Server) changesShare(ss ShareStore, sharerID string, sh *identityv1.Share) error {
+	all, err := ss.SharesBy(sharerID)
+	if err != nil {
+		return err
+	}
+	for _, st := range all {
+		held := &identityv1.Share{}
+		if identity.Unverified(st.Share, held) != nil || held.ShareId != sh.ShareId {
+			continue
+		}
+		switch {
+		case held.GetPersonOwnerId() != sh.GetPersonOwnerId() || held.MachineId != sh.MachineId || held.GetSessionId() != sh.GetSessionId():
+			return errf(connect.CodeInvalidArgument, "share: a change keeps its person, machine and session")
+		case sh.Version <= held.Version:
+			return errf(connect.CodeFailedPrecondition, "share: not newer than the one that stands")
+		}
+		return nil
+	}
+	return errf(connect.CodeFailedPrecondition, "share: answers no request waiting")
 }
 
 func (o *ownerControl) DeclineShareRequest(ctx context.Context, req *relayv1.DeclineShareRequestRequest) (*relayv1.DeclineShareRequestResponse, error) {

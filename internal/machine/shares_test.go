@@ -232,6 +232,7 @@ var collaboratorRPCs = []string{
 	"hermesh.session.v1.SessionService.StopBackgroundTask",
 	"hermesh.session.v1.SessionService.UpdateProposal",
 	"hermesh.session.v1.SessionService.UploadBlob",
+	"hermesh.machine.v1.MachineService.ListSessionModels",
 }
 
 // sessionAndMachineMethods is every RPC the machine serves.

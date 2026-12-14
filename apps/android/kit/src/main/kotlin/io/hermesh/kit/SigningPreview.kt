@@ -273,10 +273,10 @@ object SigningPreview {
             ADMIN_COMMAND -> describeAdmin(strict(r, Identity.AdminCommand.parser()), hints)
             SHARE -> {
                 val s = strict(r, Identity.Share.parser())
-                // Only what this version can tell in full: one session, with one person, to observe.
+                // Only what this version can tell in full: one session, with one person, in a role it can name.
                 if (s.granteeCase != Identity.Share.GranteeCase.PERSON_OWNER_ID || s.personOwnerId.isEmpty() ||
                     s.resourceCase != Identity.Share.ResourceCase.SESSION_ID || s.sessionId.isEmpty() ||
-                    s.role != Identity.ShareRole.SHARE_ROLE_OBSERVER || s.viaTeamId.isNotEmpty()
+                    s.role !in shareRoles || s.viaTeamId.isNotEmpty()
                 ) throw Refusal.Unsupported(r.type)
                 describeShare(s, hints)
             }
@@ -362,13 +362,25 @@ object SigningPreview {
             warning = kitL("If the verification code doesn’t match, this isn’t the machine in front of you."))
     }
 
+    private val shareRoles = setOf(Identity.ShareRole.SHARE_ROLE_OBSERVER, Identity.ShareRole.SHARE_ROLE_COLLABORATOR, Identity.ShareRole.SHARE_ROLE_COLLABORATOR_DIRECT)
+
     private fun describeShare(s: Identity.Share, hints: Hints): Card {
         val name = s.granteeLabel.ifEmpty { s.personOwnerId }
-        val lines = mutableListOf(kitL("Role: observer (read only)"))
+        val (role, why) = when (s.role) {
+            Identity.ShareRole.SHARE_ROLE_COLLABORATOR -> kitL("Role: collaborator — each message waits for you to send it") to
+                kitL("Once approved, they can read this session in full, as it goes, and write messages to its agent. Each message waits until you send it; nothing runs before. You can change this or stop sharing at any time.")
+            Identity.ShareRole.SHARE_ROLE_COLLABORATOR_DIRECT -> kitL("Role: collaborator — messages run at once") to
+                kitL("Once approved, they can read this session in full, as it goes, and send messages that your agent runs at once on this machine, with your model account and this machine’s access. They can’t approve permissions or change settings. You can change this or stop sharing at any time.")
+            else -> kitL("Role: observer (read only)") to
+                kitL("Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time.")
+        }
+        val lines = mutableListOf(role)
         if (s.hasExpiresAt()) lines += kitL("Expires: %@", Formats.dateTime(s.expiresAt.seconds))
-        return Card(SHARE, title = kitL("Share a session with “%@”", name), who = "", lines = lines,
+        // A later version of a share changes it: its role, for one (docs/collaboration-collaborator.md §5).
+        val title = if (s.version > 1) kitL("Change sharing with “%@”", name) else kitL("Share a session with “%@”", name)
+        return Card(SHARE, title = title, who = "", lines = lines,
             rows = listOf(CardRow(CardRow.Kind.Machine, hints.machineNames[s.machineId] ?: s.machineId)),
-            why = kitL("Once approved, they can read this session in full, as it goes: the conversation, command output and code changes. They can’t send messages or change anything. You can stop sharing at any time."),
+            why = why,
             warning = kitL("Approve only if you know this person."),
             ids = listOf(kitL("Person: %@", s.personOwnerId), kitL("Session: %@", s.sessionId), kitL("Machine ID: %@", s.machineId)))
     }

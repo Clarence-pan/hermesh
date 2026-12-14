@@ -117,6 +117,24 @@ func (s *machineService) PunchDirect(ctx context.Context, req *machinev1.PunchDi
 	return &machinev1.PunchDirectResponse{DirectQuicAddrs: addrs}, nil
 }
 
+func (s *machineService) ListSessionModels(ctx context.Context, req *machinev1.ListSessionModelsRequest) (*machinev1.ListSessionModelsResponse, error) {
+	if req.SessionId == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("session_id is required"))
+	}
+	p := principalFrom(ctx)
+	if p.Kind == PrincipalVisitor && !kernel.Collaborates(p.visitorSessions()[req.SessionId]) {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you to observe"))
+	}
+	if s.n.sessions == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, errors.New("sessions are not running"))
+	}
+	agents, err := s.n.sessions.SessionAgentModels(ctx, req.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	return &machinev1.ListSessionModelsResponse{Agents: agents}, nil
+}
+
 func (s *machineService) ListProjects(ctx context.Context, _ *machinev1.ListProjectsRequest) (*machinev1.ListProjectsResponse, error) {
 	return s.projects(ctx, principalFrom(ctx), true)
 }
@@ -237,6 +255,13 @@ func (s *adminService) ApplyAdminCommand(ctx context.Context, req *machinev1.App
 		return nil, err
 	}
 	return &machinev1.ApplyAdminCommandResponse{Message: msg}, nil
+}
+
+func (s *adminService) PushShares(ctx context.Context, req *machinev1.PushSharesRequest) (*machinev1.PushSharesResponse, error) {
+	if principalFrom(ctx).Kind != PrincipalOwner {
+		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("owner only"))
+	}
+	return &machinev1.PushSharesResponse{Applied: s.n.pushShares(req.Shares)}, nil
 }
 
 func (s *adminService) PushRevocations(ctx context.Context, req *machinev1.PushRevocationsRequest) (*machinev1.PushRevocationsResponse, error) {

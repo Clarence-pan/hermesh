@@ -77,6 +77,12 @@ func (l *Local) FindRepos(ctx context.Context) []*machinev1.Repo {
 	return l.n.FindRepos(ctx)
 }
 
+// PushShares takes newer versions of the owner's shares, as their devices
+// push them; it reports whether each is now the version held.
+func (l *Local) PushShares(shares []*identityv1.Signed) bool {
+	return l.n.pushShares(shares)
+}
+
 // PushRevocations applies the owner's revocations (and a longer root chain),
 // as the owner's devices push them.
 func (l *Local) PushRevocations(r *identityv1.RevocationList, chain *identityv1.RootChain) {

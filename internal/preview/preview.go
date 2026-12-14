@@ -193,8 +193,7 @@ func card(r *localv1.SigningRequest, h Hints, reissue bool, w words) (Card, erro
 		if err := strict(r, m); err != nil {
 			return Card{}, err
 		}
-		// The card tells only an observer's share in full so far.
-		if identity.ShareSupported(m) != nil || m.Role != identityv1.ShareRole_SHARE_ROLE_OBSERVER {
+		if identity.ShareSupported(m) != nil {
 			return Card{}, &Refused{r.Type, "a kind of share this signer doesn't know"}
 		}
 		return shareCard(m, h, w), nil
@@ -307,13 +306,26 @@ func shareCard(s *identityv1.Share, h Hints, w words) Card {
 	} else {
 		lines = append(lines, w.f("Machine ID: %s", s.MachineId))
 	}
-	lines = append(lines, w.f("Role: observer (read only)"))
+	why := w.f("They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time.")
+	switch s.Role {
+	case identityv1.ShareRole_SHARE_ROLE_COLLABORATOR:
+		lines = append(lines, w.f("Role: collaborator — each message waits for you to send it"))
+		why = w.f("They can read this session in full, as it goes, and write messages to its agent. Each message waits until you send it; nothing runs before. You can change this or stop sharing at any time.")
+	case identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT:
+		lines = append(lines, w.f("Role: collaborator — messages run at once"))
+		why = w.f("They can read this session in full, as it goes, and send messages that your agent runs at once on this machine, with your model account and this machine's access. They can't approve permissions or change settings. You can change this or stop sharing at any time.")
+	default:
+		lines = append(lines, w.f("Role: observer (read only)"))
+	}
 	if s.ExpiresAt != nil {
 		lines = append(lines, w.f("Expires: %s", s.ExpiresAt.AsTime().Local().Format(w.f(time.DateOnly))))
 	}
-	return Card{Title: w.f("Share a session with “%s”", cmpOr(s.GranteeLabel, s.GetPersonOwnerId())), Lines: lines,
-		Why:     w.f("They can read this session in full, as it goes: the conversation, command output and code changes. They can't send messages or change anything. You can stop sharing at any time."),
-		Warning: w.f("Approve only if you know this person.")}
+	who := cmpOr(s.GranteeLabel, s.GetPersonOwnerId())
+	title := w.f("Share a session with “%s”", who)
+	if s.Version > 1 {
+		title = w.f("Change sharing with “%s”", who)
+	}
+	return Card{Title: title, Lines: lines, Why: why, Warning: w.f("Approve only if you know this person.")}
 }
 
 func machineCard(m *identityv1.MachineCert, h Hints, reissue, confirmed bool, w words) Card {

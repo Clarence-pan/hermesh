@@ -154,6 +154,11 @@ func makeVectors(t *testing.T) []vector {
 		return &identityv1.Share{OwnerId: "o_x", ShareId: "sh_1", Version: 1, Grantee: &identityv1.Share_PersonOwnerId{PersonOwnerId: "o_y"}, GranteeLabel: "Bo",
 			MachineId: "m_1", Resource: &identityv1.Share_SessionId{SessionId: "s_abc_1"}, Role: role, NotBefore: in30}
 	}
+	changed := func(role identityv1.ShareRole) *identityv1.Share {
+		sh := share(role)
+		sh.Version = 2
+		return sh
+	}
 
 	return []vector{
 		{Name: "a personal agent asks to connect", Requests: []vectorRequest{req(grant)}, Hints: vectorHints{MachineNames: machines},
@@ -212,6 +217,12 @@ func makeVectors(t *testing.T) []vector {
 			SetHerAssistantMode: &identityv1.SetHerAssistantMode{BotId: "bot-7", PermissionMode: "yolo"}}}))}, Refused: true},
 		{Name: "a session shared with a person", Requests: []vectorRequest{req(share(identityv1.ShareRole_SHARE_ROLE_OBSERVER))}, Hints: vectorHints{MachineNames: machines},
 			Cards: []vectorCard{{Shows: []string{"Bo", "o_y", "s_abc_1", "vps-1"}}}},
+		{Name: "a session shared to collaborate, each message waiting", Requests: []vectorRequest{req(share(identityv1.ShareRole_SHARE_ROLE_COLLABORATOR))}, Hints: vectorHints{MachineNames: machines},
+			Cards: []vectorCard{{Shows: []string{"Bo", "o_y", "s_abc_1", "vps-1", "collaborator", "waits"}}}},
+		{Name: "a session shared to collaborate, messages running at once", Requests: []vectorRequest{req(share(identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT))}, Hints: vectorHints{MachineNames: machines},
+			Cards: []vectorCard{{Shows: []string{"Bo", "o_y", "s_abc_1", "vps-1", "collaborator", "at once"}}}},
+		{Name: "a share changed to another role", Requests: []vectorRequest{req(changed(identityv1.ShareRole_SHARE_ROLE_OBSERVER))}, Hints: vectorHints{MachineNames: machines},
+			Cards: []vectorCard{{Shows: []string{"Change sharing", "Bo", "observer"}}}},
 		{Name: "refused: a share in a role it doesn't know", Requests: []vectorRequest{req(share(99))}, Refused: true},
 		{Name: "refused: what would be signed isn't what is shown", Requests: []vectorRequest{mismatch}, Refused: true},
 		{Name: "refused: a field this version doesn't know", Requests: []vectorRequest{unknownField}, Refused: true},

@@ -737,3 +737,45 @@ func TestShareWithSomeoneWhoNeverAsked(t *testing.T) {
 		t.Fatal("a share with someone who never asked was taken")
 	}
 }
+
+// A newer version of a share that stands needs no request: its sharer
+// changes the role (docs/collaboration-collaborator.md §5.2). Only of a
+// share they hold, for the same person, machine and session.
+func TestShareChangesWithoutARequest(t *testing.T) {
+	w := newWorld(t)
+	a, b := w.newPerson("An"), w.newPerson("Zhou")
+	m := a.newMachine()
+	if err := a.publishAsked(b, a.share("sh1", b, m.MachineID(), "s1", 1)); err != nil {
+		t.Fatal(err)
+	}
+	version := func(v uint64, role identityv1.ShareRole, session string) *identityv1.Signed {
+		return w.sign(&identityv1.Share{OwnerId: a.ownerID, ShareId: "sh1", Version: v,
+			Grantee: &identityv1.Share_PersonOwnerId{PersonOwnerId: b.ownerID}, GranteeLabel: "Zhou",
+			MachineId: m.MachineID(), Resource: &identityv1.Share_SessionId{SessionId: session},
+			Role: role, NotBefore: timestamppb.Now()}, a.root)
+	}
+	collab := identityv1.ShareRole_SHARE_ROLE_COLLABORATOR
+	if _, err := a.owner.PublishShare(bg, &relayv1.PublishShareRequest{Share: version(2, collab, "s1")}); err != nil {
+		t.Fatal(err)
+	}
+	w.eventually("b sees the new role", func() bool {
+		l, err := b.owner.ListSharedWithMe(bg, &relayv1.ListSharedWithMeRequest{})
+		if err != nil || len(l.Shares) != 1 {
+			return false
+		}
+		sh := &identityv1.Share{}
+		return identity.Unverified(l.Shares[0].Share, sh) == nil && sh.Version == 2 && sh.Role == collab
+	})
+	for name, tc := range map[string]struct {
+		share *identityv1.Signed
+		want  connect.Code
+	}{
+		"not newer":            {version(2, identityv1.ShareRole_SHARE_ROLE_OBSERVER, "s1"), connect.CodeFailedPrecondition},
+		"of another session":   {version(3, collab, "s2"), connect.CodeInvalidArgument},
+		"of no share it holds": {a.share("sh9", b, m.MachineID(), "s1", 2), connect.CodeFailedPrecondition},
+	} {
+		if _, err := a.owner.PublishShare(bg, &relayv1.PublishShareRequest{Share: tc.share}); code(err) != tc.want {
+			t.Errorf("a change %s: %v", name, err)
+		}
+	}
+}

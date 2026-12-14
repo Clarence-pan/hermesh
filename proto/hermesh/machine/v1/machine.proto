@@ -13,6 +13,13 @@ service MachineService {
     option (hermesh.options.v1.access) = ACCESS_READ;
     option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
+  // The agents and models a session's message may name, without accounts,
+  // paths or settings: for a collaborator's model menu, as ListProviders is
+  // the owner's (docs/collaboration-collaborator.md §5.4).
+  rpc ListSessionModels(ListSessionModelsRequest) returns (ListSessionModelsResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
+  }
   rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
   }
@@ -576,6 +583,11 @@ service MachineAdminService {
   rpc PushRevocations(PushRevocationsRequest) returns (PushRevocationsResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
+  // Newer versions of shares the owner changed (another role), to take
+  // effect before the relay's set brings them.
+  rpc PushShares(PushSharesRequest) returns (PushSharesResponse) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
   // The git repositories under the home folder, for Add a Project: read
   // when the person opens it, never kept (docs/onboarding.md §5.5).
   rpc ListRepos(ListReposRequest) returns (ListReposResponse) {
@@ -854,6 +866,31 @@ message PushRevocationsRequest {
 
 message PushRevocationsResponse {
   bool applied = 1;
+}
+
+message PushSharesRequest {
+  repeated hermesh.identity.v1.Signed shares = 1;
+}
+
+message PushSharesResponse {
+  // Every share pushed is the version the machine holds now.
+  bool applied = 1;
+}
+
+message ListSessionModelsRequest {
+  string session_id = 1;
+}
+
+message ListSessionModelsResponse {
+  repeated SessionAgentModels agents = 1;
+}
+
+message SessionAgentModels {
+  string instance_id = 1;
+  string driver = 2;
+  string acp_flavor = 3;
+  string display_name = 4;
+  repeated hermesh.session.v1.ModelCatalogEntry models = 5;
 }
 
 message SetHerGrantRequest {

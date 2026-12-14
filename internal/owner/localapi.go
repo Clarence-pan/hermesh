@@ -842,11 +842,11 @@ func (l *localService) CancelSessionMigration(ctx context.Context, req *localv1.
 }
 
 func (l *localService) CreateShareInvite(ctx context.Context, req *localv1.CreateShareInviteRequest) (*localv1.CreateShareInviteResponse, error) {
-	return l.o().CreateShareInvite(ctx, req.MachineId, req.SessionId)
+	return l.o().CreateShareInvite(ctx, req.MachineId, req.SessionId, req.Role)
 }
 
 func (l *localService) InviteShareByEmail(ctx context.Context, req *localv1.InviteShareByEmailRequest) (*localv1.InviteShareByEmailResponse, error) {
-	return l.o().InviteShareByEmail(ctx, req.MachineId, req.SessionId, req.Email, req.Locale)
+	return l.o().InviteShareByEmail(ctx, req.MachineId, req.SessionId, req.Email, req.Locale, req.Role)
 }
 
 func (l *localService) ApproveShareRequest(ctx context.Context, req *localv1.ApproveShareRequestRequest) (*localv1.ApproveShareRequestResponse, error) {
@@ -859,6 +859,18 @@ func (l *localService) ApproveShareRequest(ctx context.Context, req *localv1.App
 
 func (l *localService) DeclineShareRequest(ctx context.Context, req *localv1.DeclineShareRequestRequest) (*localv1.DeclineShareRequestResponse, error) {
 	return &localv1.DeclineShareRequestResponse{}, l.o().DeclineShareRequest(ctx, req.OfferId)
+}
+
+func (l *localService) ChangeShare(ctx context.Context, req *localv1.ChangeShareRequest) (*localv1.ChangeShareResponse, error) {
+	applied, err := l.o().ChangeShare(ctx, req.ShareId, req.Role)
+	if err != nil {
+		return nil, err
+	}
+	return &localv1.ChangeShareResponse{Applied: applied}, nil
+}
+
+func (l *localService) ListSessionModels(ctx context.Context, req *machinev1.ListSessionModelsRequest) (*machinev1.ListSessionModelsResponse, error) {
+	return l.o().ListSessionModels(ctx, req.SessionId)
 }
 
 func (l *localService) RevokeShare(ctx context.Context, req *localv1.RevokeShareRequest) (*localv1.RevokeShareResponse, error) {
