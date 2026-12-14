@@ -366,7 +366,30 @@
     "createPrOnGitHub": "Compare & create pull request on GitHub",
     "diffFiles_one": "{{count}} file changed",
     "diffFiles_other": "{{count}} files changed",
-    "noChanges": "No code changes"
+    "noChanges": "No code changes",
+    "moreActions": "More actions",
+    "action": {
+      "commitPushPr": "Commit, Push & Create PR",
+      "commitPushDraft": "Commit, Push & Create Draft PR",
+      "commitPush": "Commit & Push",
+      "commitOnly": "Commit Only",
+      "pushPr": "Push & Create PR",
+      "pushDraft": "Push & Create Draft PR",
+      "push": "Push",
+      "createPr": "Create PR",
+      "createDraft": "Create Draft PR"
+    },
+    "ask": {
+      "commitPushPr": "Commit and push the current changes, then open a pull request",
+      "commitPushDraft": "Commit and push the current changes, then open a draft pull request",
+      "commitPush": "Commit and push the current changes",
+      "commitOnly": "Commit the current changes without pushing",
+      "pushPr": "Push the local commits, then open a pull request",
+      "pushDraft": "Push the local commits, then open a draft pull request",
+      "push": "Push the local commits",
+      "createPr": "Open a pull request for this branch",
+      "createDraft": "Open a draft pull request for this branch"
+    }
   },
   "quoting": {
     "reply": "Reply",

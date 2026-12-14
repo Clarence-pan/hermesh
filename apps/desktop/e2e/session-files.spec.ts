@@ -396,9 +396,17 @@ test("a reply's files are tags opening side panel tabs; a page runs there offlin
   await capsuleBranch.click();
   const gitPop = page.getByTestId("session-git-popover");
   await expect(gitPop).toBeVisible();
-  await gitPop.getByTestId("session-git-open-files").click();
+  // Project files are one click away in the side panel the right segment opens, so the popover has no entry for them.
+  await expect(gitPop.getByTestId("session-git-open-files")).toHaveCount(0);
+  // Uncommitted changes: the delivery button goes all the way to a pull request; its menu holds the shorter ways.
+  await expect(gitPop.getByTestId("session-git-action-primary")).toHaveText("提交、推送并创建 PR");
+  await gitPop.getByTestId("session-git-action-more").click();
+  const actionMenu = gitPop.getByTestId("session-git-action-menu");
+  await expect(actionMenu.getByRole("menuitemradio")).toHaveText(["提交、推送并创建 PR", "提交、推送并创建草稿 PR", "提交并推送", "仅提交"]);
+  await expect(actionMenu.getByRole("menuitemradio", { checked: true })).toHaveText("提交、推送并创建 PR");
+  await snap(page, "changes-git-actions-menu");
+  await page.keyboard.press("Escape");
   await expect(gitPop).toBeHidden();
-  await expect(panel.locator(".sfp-tab.on")).toHaveText("项目文件");
 
   // Clicking capsule right segment opens SidePanel 改动 tab at 全部 (7), with 本次 (4) switchable inside.
   await capsuleChanges.click();
@@ -433,6 +441,16 @@ test("a reply's files are tags opening side panel tabs; a page runs there offlin
   await snap(page, "changes-panel-single-diff");
   await panel.getByTestId("changes-back-btn").click();
   await expect(panel.getByTestId("changes-list")).toBeVisible();
+
+  // The delivery button asks the agent in an ordinary message of the user's; what is typed in the composer stays.
+  const draftInput = page.getByTestId("thread-composer-input");
+  await draftInput.fill("还没写完的话");
+  await capsuleBranch.click();
+  await gitPop.getByTestId("session-git-action-primary").click();
+  await expect(gitPop).toBeHidden();
+  await expect(log.locator(".um").last()).toContainText("提交并推送当前改动，然后创建 PR");
+  await expect(draftInput).toHaveText("还没写完的话");
+  await draftInput.fill("");
 
   await open(page, "文件预览");
 

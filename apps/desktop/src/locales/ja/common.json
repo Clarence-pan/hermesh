@@ -345,7 +345,30 @@
     "createPr": "PR を作成",
     "createPrOnGitHub": "GitHub で比較して PR を作成",
     "diffFiles_other": "{{count}} 個のファイルを変更",
-    "noChanges": "コードの変更なし"
+    "noChanges": "コードの変更なし",
+    "moreActions": "その他の操作",
+    "action": {
+      "commitPushPr": "コミット・プッシュして PR を作成",
+      "commitPushDraft": "コミット・プッシュしてドラフト PR を作成",
+      "commitPush": "コミットしてプッシュ",
+      "commitOnly": "コミットのみ",
+      "pushPr": "プッシュして PR を作成",
+      "pushDraft": "プッシュしてドラフト PR を作成",
+      "push": "プッシュ",
+      "createPr": "PR を作成",
+      "createDraft": "ドラフト PR を作成"
+    },
+    "ask": {
+      "commitPushPr": "現在の変更をコミットしてプッシュし、PR を作成してください",
+      "commitPushDraft": "現在の変更をコミットしてプッシュし、ドラフト PR を作成してください",
+      "commitPush": "現在の変更をコミットしてプッシュしてください",
+      "commitOnly": "現在の変更をコミットしてください（プッシュはまだしない）",
+      "pushPr": "ローカルのコミットをプッシュし、PR を作成してください",
+      "pushDraft": "ローカルのコミットをプッシュし、ドラフト PR を作成してください",
+      "push": "ローカルのコミットをプッシュしてください",
+      "createPr": "このブランチの PR を作成してください",
+      "createDraft": "このブランチのドラフト PR を作成してください"
+    }
   },
   "quoting": {
     "reply": "返信",

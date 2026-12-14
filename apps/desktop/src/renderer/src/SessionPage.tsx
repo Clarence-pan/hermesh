@@ -1168,6 +1168,60 @@ export function SessionPage() {
   // Messages to a session go out one after another, in the order sent: the box is free at once, and an
   // Enter while the last one is still on its way to the machine is not lost.
   const sends = useRef<Promise<unknown>>(Promise.resolve());
+  // Sends one message into a running session, after any still on its way; a failure is thrown for the caller to report.
+  const dispatchToSession = async (
+    targetSessionId: string,
+    text: string,
+    sent: typeof attachments,
+    sentQuotes: Quote[],
+    explicitIntent?: DispatchIntent,
+  ) => {
+    setSpoken((n) => n + 1);
+    // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
+    const defaultIntent = !machineOnline || (running && !waitingInput && !canLiveSteer)
+      ? DispatchIntent.QUEUE
+      : DispatchIntent.AUTO;
+    const req = {
+      sessionId: targetSessionId,
+      text,
+      attachments: sent,
+      quotes: sentQuotes.map((q) => ({ itemId: q.ref, own: q.own, text: q.text, partial: q.partial, note: q.note ?? "", mark: q.mark === true })),
+      intent: explicitIntent ?? defaultIntent,
+      modelSelection: modelSel.instanceId ? modelSel : undefined,
+      runtimeMode: clampedMode,
+      interactionMode,
+      locale: language(),
+    };
+    const job = sends.current.then(() => sessionApi.dispatchMessage(req));
+    sends.current = job.catch(() => {});
+    setDispatching((n) => n + 1);
+    try {
+      const res = await job;
+      if (res.queuedOffline) {
+        setProjection((prev) => {
+          const base = prev ?? create(SessionProjectionSchema, {});
+          const runs = res.run && !base.runs.some((r) => r.runId === res.run!.runId) ? [...base.runs, res.run] : base.runs;
+          const next = create(SessionProjectionSchema, { ...base, session: res.session ?? base.session, runs });
+          rememberProjection(targetSessionId, next);
+          return next;
+        });
+      }
+    } finally {
+      setDispatching((n) => Math.max(0, n - 1));
+    }
+  };
+
+  // The branch popover's delivery actions: the agent gets the text as an ordinary message; the draft stays as it is.
+  const askAgent = (text: string) => {
+    if (!activeSessionId) return;
+    const targetSessionId = activeSessionId;
+    if (isMigrationActivePhase(st.migrations[targetSessionId]?.phase)) {
+      st.queueMigrationPrompt(targetSessionId, text);
+      return;
+    }
+    dispatchToSession(targetSessionId, text, [], []).catch((e) => st.show(errorText(e)));
+  };
+
   const submitMessage = async (explicitIntent?: DispatchIntent) => {
     const text = prompt.trim();
     const sentQuotes = activeSessionId ? (quotesBy[activeSessionId] ?? []) : [];
@@ -1193,42 +1247,12 @@ export function SessionPage() {
       clearDraft(targetKey);
       setQuotesBy((m) => ({ ...m, [targetSessionId]: [] }));
       setSlashOpenKey(null);
-      setSpoken((n) => n + 1);
-      // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
-      const defaultIntent = !machineOnline || (running && !waitingInput && !canLiveSteer)
-        ? DispatchIntent.QUEUE
-        : DispatchIntent.AUTO;
-      const req = {
-        sessionId: targetSessionId,
-        text,
-        attachments: sent,
-        quotes: sentQuotes.map((q) => ({ itemId: q.ref, own: q.own, text: q.text, partial: q.partial, note: q.note ?? "", mark: q.mark === true })),
-        intent: explicitIntent ?? defaultIntent,
-        modelSelection: modelSel.instanceId ? modelSel : undefined,
-        runtimeMode: clampedMode,
-        interactionMode,
-        locale: language(),
-      };
-      const job = sends.current.then(() => sessionApi.dispatchMessage(req));
-      sends.current = job.catch(() => {});
-      setDispatching((n) => n + 1);
       try {
-        const res = await job;
-        if (res.queuedOffline) {
-          setProjection((prev) => {
-            const base = prev ?? create(SessionProjectionSchema, {});
-            const runs = res.run && !base.runs.some((r) => r.runId === res.run!.runId) ? [...base.runs, res.run] : base.runs;
-            const next = create(SessionProjectionSchema, { ...base, session: res.session ?? base.session, runs });
-            rememberProjection(targetSessionId, next);
-            return next;
-          });
-        }
+        await dispatchToSession(targetSessionId, text, sent, sentQuotes, explicitIntent);
       } catch (e) {
         st.show(errorText(e));
         restoreDraft(targetKey, { text, attachments: sent });
         setQuotesBy((m) => ({ ...m, [targetSessionId]: (m[targetSessionId] ?? []).reduce(addQuote, sentQuotes) }));
-      } finally {
-        setDispatching((n) => Math.max(0, n - 1));
       }
       return;
     }
@@ -2891,6 +2915,7 @@ export function SessionPage() {
                               s={session}
                               projectPath={project?.path ?? ""}
                               machineLocal={Boolean(targetMachine?.local)}
+                              onAsk={askAgent}
                             />
                           )}
                           <ThreadComposer

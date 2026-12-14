@@ -458,6 +458,11 @@ struct SessionGitDeliveryBox: View {
     @Environment(\.colorScheme) private var colorScheme
     let session: Session
     var fallbackBranch = ""
+    /// The branch popover leaves out what its capsule already shows (the diff) and what the state line says again (the hint).
+    var showDiff = true
+    var showHint = true
+    /// A copy button at the end of the branch row, when set.
+    var onCopyBranch: (() -> Void)?
 
     var body: some View {
         if session.hasGitStatus && !session.gitStatus.members.isEmpty {
@@ -476,7 +481,7 @@ struct SessionGitDeliveryBox: View {
         let diff = session.progress.diffStat
         let ins = diff.insertions
         let del = diff.deletions
-        let showDiff = ins > 0 || del > 0
+        let diffShown = showDiff && (ins > 0 || del > 0)
         let boxShape = RoundedRectangle(cornerRadius: 9, style: .continuous)
 
         let glyphState: GitState = if state == .dirty || state == .unpushed {
@@ -506,7 +511,7 @@ struct SessionGitDeliveryBox: View {
                     .lineLimit(1)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("session-git-preview-state")
-                if showDiff {
+                if diffShown {
                     HStack(spacing: 4) {
                         Text("+\(ins)").foregroundStyle(GitPalette.pushed(colorScheme))
                         Text("−\(del)").foregroundStyle(GitPalette.deletion(colorScheme))
@@ -537,6 +542,20 @@ struct SessionGitDeliveryBox: View {
                             .foregroundStyle(.tertiary)
                         SessionGitRefPill(ref: gs.targetRef)
                     }
+                    if let onCopyBranch {
+                        Spacer(minLength: 4)
+                        Button(action: onCopyBranch) {
+                            Image(systemName: "doc.on.doc")
+                                .font(.system(size: 12, weight: .medium))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 30, height: 24)
+                                .background(Palette.fill2, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Text("Copy Branch Name"))
+                        .accessibilityIdentifier("session-git-copy-branch")
+                    }
                 }
             }
             if !gs.headCommit.isEmpty {
@@ -557,7 +576,7 @@ struct SessionGitDeliveryBox: View {
                     }
                 }
             }
-            if !spec.hint.isEmpty {
+            if showHint && !spec.hint.isEmpty {
                 Text(spec.hint)
                     .font(.caption2)
                     .foregroundStyle(.secondary)
@@ -830,7 +849,7 @@ nonisolated struct GitMergedIcon: Shape {
     }
 }
 
-private nonisolated struct GitUnpushedIcon: Shape {
+nonisolated struct GitUnpushedIcon: Shape {
     func path(in rect: CGRect) -> Path {
         let k = min(rect.width, rect.height) / 16
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
@@ -875,7 +894,7 @@ nonisolated struct GitBranchIcon: Shape {
     }
 }
 
-private nonisolated struct GitCommitIcon: Shape {
+nonisolated struct GitCommitIcon: Shape {
     func path(in rect: CGRect) -> Path {
         let k = min(rect.width, rect.height) / 16
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }

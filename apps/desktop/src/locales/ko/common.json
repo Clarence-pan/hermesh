@@ -345,7 +345,30 @@
     "createPr": "PR 만들기",
     "createPrOnGitHub": "GitHub에서 비교 및 PR 만들기",
     "diffFiles_other": "파일 {{count}}개 변경됨",
-    "noChanges": "코드 변경 없음"
+    "noChanges": "코드 변경 없음",
+    "moreActions": "더 많은 작업",
+    "action": {
+      "commitPushPr": "커밋·푸시 후 PR 만들기",
+      "commitPushDraft": "커밋·푸시 후 초안 PR 만들기",
+      "commitPush": "커밋 후 푸시",
+      "commitOnly": "커밋만",
+      "pushPr": "푸시 후 PR 만들기",
+      "pushDraft": "푸시 후 초안 PR 만들기",
+      "push": "푸시",
+      "createPr": "PR 만들기",
+      "createDraft": "초안 PR 만들기"
+    },
+    "ask": {
+      "commitPushPr": "현재 변경 사항을 커밋하고 푸시한 뒤 PR을 만들어 줘",
+      "commitPushDraft": "현재 변경 사항을 커밋하고 푸시한 뒤 초안 PR을 만들어 줘",
+      "commitPush": "현재 변경 사항을 커밋하고 푸시해 줘",
+      "commitOnly": "현재 변경 사항을 커밋만 하고 푸시는 하지 마",
+      "pushPr": "로컬 커밋을 푸시한 뒤 PR을 만들어 줘",
+      "pushDraft": "로컬 커밋을 푸시한 뒤 초안 PR을 만들어 줘",
+      "push": "로컬 커밋을 푸시해 줘",
+      "createPr": "이 브랜치로 PR을 만들어 줘",
+      "createDraft": "이 브랜치로 초안 PR을 만들어 줘"
+    }
   },
   "quoting": {
     "reply": "답장",

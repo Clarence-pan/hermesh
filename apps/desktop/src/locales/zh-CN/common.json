@@ -345,7 +345,30 @@
     "createPr": "创建 PR",
     "createPrOnGitHub": "在 GitHub 对比并创建 PR",
     "diffFiles_other": "改动 {{count}} 个文件",
-    "noChanges": "无代码改动"
+    "noChanges": "无代码改动",
+    "moreActions": "更多操作",
+    "action": {
+      "commitPushPr": "提交、推送并创建 PR",
+      "commitPushDraft": "提交、推送并创建草稿 PR",
+      "commitPush": "提交并推送",
+      "commitOnly": "仅提交",
+      "pushPr": "推送并创建 PR",
+      "pushDraft": "推送并创建草稿 PR",
+      "push": "推送",
+      "createPr": "创建 PR",
+      "createDraft": "创建草稿 PR"
+    },
+    "ask": {
+      "commitPushPr": "提交并推送当前改动，然后创建 PR",
+      "commitPushDraft": "提交并推送当前改动，然后创建草稿 PR",
+      "commitPush": "提交并推送当前改动",
+      "commitOnly": "提交当前改动，先不推送",
+      "pushPr": "推送本地提交，然后创建 PR",
+      "pushDraft": "推送本地提交，然后创建草稿 PR",
+      "push": "推送本地提交",
+      "createPr": "为当前分支创建 PR",
+      "createDraft": "为当前分支创建草稿 PR"
+    }
   },
   "quoting": {
     "reply": "回复",

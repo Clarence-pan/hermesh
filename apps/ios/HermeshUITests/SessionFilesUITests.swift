@@ -289,6 +289,21 @@ extension HermeshUITests {
         XCTAssertFalse(app.buttons["reply-deliverable-architecture.md"].exists, "unchanged architecture.md excluded from deliverables")
         shot("changes-iphone-chat")
 
+        // The branch card pops up over the capsule: uncommitted changes go all the way to a pull request by default;
+        // project files live in the page's ⋯ menu, so the card has no row for them.
+        capsuleBranch.tap()
+        let gitCard = app.descendants(matching: .any)["session-git-popover"].firstMatch
+        XCTAssertTrue(gitCard.waitForExistence(timeout: 10), "branch card opens")
+        let primaryAction = app.buttons["session-git-action-primary"].firstMatch
+        XCTAssertTrue(primaryAction.waitForExistence(timeout: 10), "delivery button")
+        XCTAssertEqual(primaryAction.label, "提交、推送并创建 PR")
+        XCTAssertTrue(app.buttons["session-git-action-more"].exists, "menu of the other delivery actions")
+        XCTAssertFalse(app.buttons["session-git-open-files"].exists, "no project files row")
+        shot("changes-iphone-git-card")
+        let dismiss = app.otherElements["PopoverDismissRegion"].firstMatch
+        if dismiss.exists { dismiss.tap() } else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap() }
+        XCTAssertTrue(gitCard.waitForNonExistence(timeout: 10), "branch card closes")
+
         capsuleChanges.tap()
         let changesBrowser = app.descendants(matching: .any)["session-changes-browser"].firstMatch
         XCTAssertTrue(changesBrowser.waitForExistence(timeout: 15), "SessionChangesSheet opens")

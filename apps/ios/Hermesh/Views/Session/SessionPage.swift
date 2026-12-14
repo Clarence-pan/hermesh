@@ -1398,7 +1398,7 @@ struct SessionPage: View {
                     }
                     if !inlineTyping {
                         if showGitCapsule {
-                            SessionGitCapsule(session: s, projectPath: sessionProjectPath, files: files)
+                            SessionGitCapsule(session: s, projectPath: sessionProjectPath, files: files, onAsk: { askAgent($0) })
                                 .transition(.opacity.combined(with: .move(edge: .bottom)))
                         }
                         box
@@ -3070,6 +3070,41 @@ struct SessionPage: View {
         r.text = bodyText
         r.locale = AppLocale.current
         r.intent = .queue
+        if !selection.instanceID.isEmpty { r.modelSelection = selection }
+        r.runtimeMode = clamped
+        r.interactionMode = plan ? .plan : .code
+        let before = lastSend
+        lastSend = Task {
+            await before?.value
+            do {
+                let res = try await api.dispatchMessage(r)
+                if sid == sessionID, res.queuedOffline || (res.hasRun && res.run.status == .queued) {
+                    var next = projection ?? .init()
+                    if res.hasSession { next.session = res.session }
+                    if res.hasRun, !next.runs.contains(where: { $0.runID == res.run.runID }) {
+                        next.runs.append(res.run)
+                    }
+                    projection = next
+                    spoken += 1
+                }
+            } catch {
+                model.report(error)
+            }
+        }
+    }
+
+    /// The branch card's delivery actions: the agent gets the text as an ordinary message; the draft stays as it is.
+    private func askAgent(_ text: String) {
+        guard !isNew, currentSession?.status != .archived, let api = model.api else { return }
+        let sid = sessionID
+        spoken += 1
+        var r = Hermesh_Session_V1_DispatchMessageRequest()
+        r.commandID = UUID().uuidString
+        r.sessionID = sid
+        r.text = text
+        r.locale = AppLocale.current
+        // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
+        r.intent = online ? .auto : .queue
         if !selection.instanceID.isEmpty { r.modelSelection = selection }
         r.runtimeMode = clamped
         r.interactionMode = plan ? .plan : .code

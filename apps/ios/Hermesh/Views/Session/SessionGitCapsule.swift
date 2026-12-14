@@ -4,8 +4,93 @@ import HermeshSessions
 import SwiftUI
 import UIKit
 
+/// A delivery step the branch card asks the session's agent to carry out, as an ordinary message
+/// (the same list as the desktop's `session/gitActions.ts`).
+enum GitQuickAction: String, CaseIterable, Identifiable {
+    case commitPushPr, commitPushDraft, commitPush, commitOnly, pushPr, pushDraft, push, createPr, createDraft
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .commitPushPr: String(localized: "Commit, Push & Create PR")
+        case .commitPushDraft: String(localized: "Commit, Push & Create Draft PR")
+        case .commitPush: String(localized: "Commit & Push")
+        case .commitOnly: String(localized: "Commit Only")
+        case .pushPr: String(localized: "Push & Create PR")
+        case .pushDraft: String(localized: "Push & Create Draft PR")
+        case .push: String(localized: "Push")
+        case .createPr: String(localized: "Create PR")
+        case .createDraft: String(localized: "Create Draft PR")
+        }
+    }
+
+    /// The message the agent gets.
+    var ask: String {
+        switch self {
+        case .commitPushPr: String(localized: "Commit and push the current changes, then open a pull request")
+        case .commitPushDraft: String(localized: "Commit and push the current changes, then open a draft pull request")
+        case .commitPush: String(localized: "Commit and push the current changes")
+        case .commitOnly: String(localized: "Commit the current changes without pushing")
+        case .pushPr: String(localized: "Push the local commits, then open a pull request")
+        case .pushDraft: String(localized: "Push the local commits, then open a draft pull request")
+        case .push: String(localized: "Push the local commits")
+        case .createPr: String(localized: "Open a pull request for this branch")
+        case .createDraft: String(localized: "Open a draft pull request for this branch")
+        }
+    }
+
+    @ViewBuilder func glyph(_ color: Color) -> some View {
+        let stroke = StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round)
+        switch self {
+        case .commitOnly: GitCommitIcon().stroke(color, style: stroke)
+        case .commitPush, .push: GitUnpushedIcon().stroke(color, style: stroke)
+        default: GitPushedIcon().stroke(color, style: stroke)
+        }
+    }
+}
+
+/// The delivery actions a branch's state offers, the one that goes all the way to a pull request first; none when
+/// there is nothing to deliver. An open (or draft) pull request takes whatever is pushed, so it is not offered again.
+struct GitQuickChoices {
+    let slot: String
+    let actions: [GitQuickAction]
+
+    init?(state: GitState, prNumber: Int, prState: PullRequestState, hasBranch: Bool) {
+        guard hasBranch else { return nil }
+        let hasPr = prNumber > 0 && (prState == .open || prState == .draft || prState == .unspecified)
+        switch state {
+        case .dirty:
+            if hasPr { (slot, actions) = ("dirtyPr", [.commitPush, .commitOnly]) } else { (slot, actions) = ("dirty", [.commitPushPr, .commitPushDraft, .commitPush, .commitOnly]) }
+        case .unpushed:
+            if hasPr { (slot, actions) = ("unpushedPr", [.push]) } else { (slot, actions) = ("unpushed", [.pushPr, .pushDraft, .push]) }
+        case .pushed:
+            if hasPr { return nil }
+            (slot, actions) = ("pushed", [.createPr, .createDraft])
+        default:
+            return nil
+        }
+    }
+
+    private static let key = "gitQuickActions"
+
+    /// The one last picked from the menu for this kind of state, or the first.
+    var primary: GitQuickAction {
+        let picked = (UserDefaults.standard.dictionary(forKey: Self.key)?[slot] as? String).flatMap(GitQuickAction.init(rawValue:))
+        if let picked, actions.contains(picked) { return picked }
+        return actions[0]
+    }
+
+    func remember(_ action: GitQuickAction) {
+        var all = UserDefaults.standard.dictionary(forKey: Self.key) ?? [:]
+        all[slot] = action.rawValue
+        UserDefaults.standard.set(all, forKey: Self.key)
+    }
+}
+
 /// Concentric workspace capsule docked left-aligned directly above the composer, round-ended like the composer's 24-point corners,
-/// on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
+/// on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`. A tap opens the branch card above it (a popover on
+/// every screen); a long press offers the delivery actions at once.
 struct SessionGitCapsule: View {
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
@@ -13,9 +98,12 @@ struct SessionGitCapsule: View {
     let session: Session
     let projectPath: String
     let files: SessionFilesModel
+    /// Sends a delivery action's message to the session's agent.
+    var onAsk: ((String) -> Void)?
 
     @State private var showingCard = false
     @State private var probedBranch: String?
+    @State private var rowWidth: CGFloat = 0
 
     private var knownBranch: String { session.effectiveBranch }
     private var branch: String { !knownBranch.isEmpty ? knownBranch : (probedBranch ?? "") }
@@ -29,6 +117,14 @@ struct SessionGitCapsule: View {
     private var ins: Int { Int(diff.insertions) }
     private var del: Int { Int(diff.deletions) }
     private var hasChanges: Bool { filesChanged > 0 || ins > 0 || del > 0 }
+
+    private var choices: GitQuickChoices? {
+        guard onAsk != nil, gs.members.isEmpty else { return nil }
+        return GitQuickChoices(state: gitState, prNumber: prNum, prState: gs.prState, hasBranch: !branch.isEmpty)
+    }
+
+    /// On an iPhone the card spans the row the capsule sits in, a little past its margins; elsewhere it is the desktop's width.
+    private var cardWidth: CGFloat { model.wide != nil || rowWidth == 0 ? 316 : rowWidth + 8 }
 
     private var changesActive: Bool {
         if model.wide != nil {
@@ -83,21 +179,20 @@ struct SessionGitCapsule: View {
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(leftActive ? .isSelected : [])
                 .accessibilityIdentifier("session-git-capsule-branch")
-                .popover(isPresented: Binding(
-                    get: { showingCard && model.wide != nil },
-                    set: { if !$0 && model.wide != nil { showingCard = false } }
-                ), arrowEdge: .bottom) {
+                .contextMenu { quickMenu }
+                .popover(isPresented: $showingCard, arrowEdge: .bottom) {
                     SessionGitPopoverCard(
                         session: model.session(session.sessionID) ?? session,
                         branch: branch,
+                        choices: choices,
+                        onRun: { run($0) },
                         onOpenGitHub: { url in
                             showingCard = false
                             openURL(url)
                         },
-                        onCopyBranch: { copyBranch() },
-                        onOpenProjectFiles: { openProjectFiles() }
+                        onCopyBranch: { copyBranch() }
                     )
-                    .frame(width: 316)
+                    .frame(width: cardWidth)
                     .presentationCompactAdaptation(.popover)
                 }
 
@@ -138,29 +233,36 @@ struct SessionGitCapsule: View {
 
             Spacer(minLength: 0)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { rowWidth = $0 }
         .padding(.horizontal, 16)
-        .sheet(isPresented: Binding(
-            get: { showingCard && model.wide == nil },
-            set: { if !$0 && model.wide == nil { showingCard = false } }
-        )) {
-            NavigationStack {
-                SessionGitPopoverCard(
-                    session: model.session(session.sessionID) ?? session,
-                    branch: branch,
-                    onOpenGitHub: { url in
-                        showingCard = false
-                        openURL(url)
-                    },
-                    onCopyBranch: { copyBranch() },
-                    onOpenProjectFiles: { openProjectFiles() }
-                )
-                .navigationTitle("Branch")
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar { CloseButton() }
+    }
+
+    /// The long press's menu: the delivery actions (the primary one ticked), then the branch name to copy.
+    @ViewBuilder private var quickMenu: some View {
+        if let choices {
+            let primary = choices.primary
+            ForEach(choices.actions) { a in
+                Button {
+                    choices.remember(a)
+                    run(a)
+                } label: {
+                    if a == primary {
+                        Label(a.title, systemImage: "checkmark")
+                    } else {
+                        Text(a.title)
+                    }
+                }
             }
-            .presentationDetents([.medium])
-            .presentationDragIndicator(.visible)
+            Divider()
         }
+        if !branch.isEmpty {
+            Button("Copy Branch Name", systemImage: "doc.on.doc") { copyBranch() }
+        }
+    }
+
+    private func run(_ action: GitQuickAction) {
+        showingCard = false
+        onAsk?(action.ask)
     }
 
     @ViewBuilder private var leftSegmentLabel: some View {
@@ -266,74 +368,87 @@ struct SessionGitCapsule: View {
         model.show(String(localized: "Copied \(branch)"))
     }
 
-    private func openProjectFiles() {
-        showingCard = false
-        if model.wide != nil {
-            files.showProjectFiles()
-        } else {
-            model.path.append(.sessionFolder(session.sessionID, ""))
-        }
-    }
 }
 
 private struct SessionGitPopoverCard: View {
+    @Environment(\.colorScheme) private var colorScheme
     let session: Session
     let branch: String
+    let choices: GitQuickChoices?
+    let onRun: (GitQuickAction) -> Void
     let onOpenGitHub: (URL) -> Void
     let onCopyBranch: () -> Void
-    let onOpenProjectFiles: () -> Void
 
-    private var resolvedAction: (label: String, url: URL)? {
+    private var effectiveBranch: String { !branch.isEmpty ? branch : session.gitStatus.branch }
+
+    /// The pull request, or the branch once GitHub has it.
+    private var githubLink: (label: String, url: URL)? {
         let gs = session.gitStatus
         let state = session.hasGitStatus ? gs.state : .unspecified
         let prNum = Int(gs.prNumber)
-        let prURL = Self.httpsURL(gs.prURL)
-        if let prURL, prNum > 0 {
+        if let prURL = Self.httpsURL(gs.prURL), prNum > 0 {
             return (String(localized: "Open PR #\(prNum) on GitHub"), prURL)
         }
-        guard let repoBase = Self.httpsRepoBase(repoURL: gs.repoURL, prURL: gs.prURL) else { return nil }
-        let effective = !branch.isEmpty ? branch : gs.branch
-        guard !effective.isEmpty else { return nil }
-        let encoded = Self.encodeGitRefPath(effective)
-        if state == .pushed, prNum == 0, effective != "main", effective != "master",
-           let url = URL(string: "\(repoBase)/compare/\(encoded)?expand=1") {
-            return (String(localized: "Create Pull Request on GitHub"), url)
-        }
+        guard let repoBase = Self.httpsRepoBase(repoURL: gs.repoURL, prURL: gs.prURL), !effectiveBranch.isEmpty else { return nil }
         if state == .pushed || (prNum > 0 && (gs.prState == .open || gs.prState == .draft)),
-           let url = URL(string: "\(repoBase)/tree/\(encoded)") {
+           let url = URL(string: "\(repoBase)/tree/\(Self.encodeGitRefPath(effectiveBranch))") {
             return (String(localized: "Open Branch on GitHub"), url)
         }
         return nil
     }
 
+    /// GitHub's own compare page, kept in the menu beside asking the agent for a pull request.
+    private var compareURL: URL? {
+        let gs = session.gitStatus
+        let state = session.hasGitStatus ? gs.state : .unspecified
+        guard state == .pushed, gs.prNumber == 0, effectiveBranch != "main", effectiveBranch != "master",
+              let repoBase = Self.httpsRepoBase(repoURL: gs.repoURL, prURL: gs.prURL) else { return nil }
+        return URL(string: "\(repoBase)/compare/\(Self.encodeGitRefPath(effectiveBranch))?expand=1")
+    }
+
+    private var tone: Color {
+        switch session.gitStatus.state {
+        case .dirty: GitPalette.dirty(colorScheme)
+        case .unpushed: GitPalette.unpushed(colorScheme)
+        default: GitPalette.pushed(colorScheme)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            SessionGitDeliveryBox(session: session, fallbackBranch: branch)
+            SessionGitDeliveryBox(
+                session: session,
+                fallbackBranch: branch,
+                showDiff: false,
+                showHint: false,
+                onCopyBranch: branch.isEmpty ? nil : onCopyBranch
+            )
 
-            VStack(alignment: .leading, spacing: 2) {
-                if let action = resolvedAction {
-                    actionRow(
-                        title: action.label,
-                        systemImage: "arrow.up.right",
-                        id: "session-git-open-github"
-                    ) {
-                        onOpenGitHub(action.url)
+            if let choices {
+                actions(choices)
+            }
+
+            if let link = githubLink {
+                Button {
+                    onOpenGitHub(link.url)
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.up.right")
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 18)
+                        Text(verbatim: link.label)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
                     }
+                    .padding(.horizontal, 6)
+                    .frame(height: 40)
+                    .contentShape(Rectangle())
                 }
-                if !branch.isEmpty {
-                    actionRow(
-                        title: String(localized: "Copy Branch Name"),
-                        systemImage: "doc.on.doc",
-                        id: "session-git-copy-branch",
-                        action: onCopyBranch
-                    )
-                }
-                actionRow(
-                    title: String(localized: "Project Files"),
-                    systemImage: "folder",
-                    id: "session-git-open-files",
-                    action: onOpenProjectFiles
-                )
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("session-git-open-github")
             }
         }
         .padding(12)
@@ -342,26 +457,62 @@ private struct SessionGitPopoverCard: View {
         .accessibilityIdentifier("session-git-popover")
     }
 
-    private func actionRow(title: String, systemImage: String, id: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 18)
-                Text(verbatim: title)
-                    .font(.subheadline)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
+    /// The primary action (by default all the way to a pull request) and a menu of the rest; a pick from the menu runs
+    /// and becomes the primary one for this kind of state.
+    private func actions(_ choices: GitQuickChoices) -> some View {
+        let primary = choices.primary
+        return HStack(spacing: 8) {
+            Button {
+                onRun(primary)
+            } label: {
+                HStack(spacing: 8) {
+                    primary.glyph(tone)
+                        .frame(width: 15, height: 15)
+                        .accessibilityHidden(true)
+                    Text(verbatim: primary.title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                }
+                .padding(.horizontal, 14)
+                .frame(maxWidth: .infinity)
+                .frame(height: 44)
+                .background(tone.opacity(0.2), in: Capsule())
+                .overlay { Capsule().strokeBorder(tone.opacity(0.34), lineWidth: 0.5) }
+                .contentShape(Capsule())
             }
-            .padding(.horizontal, 10)
-            .frame(height: 38)
-            .background(Palette.fill, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("session-git-action-primary")
+
+            Menu {
+                ForEach(choices.actions) { a in
+                    Button {
+                        choices.remember(a)
+                        onRun(a)
+                    } label: {
+                        if a == primary {
+                            Label(a.title, systemImage: "checkmark")
+                        } else {
+                            Text(a.title)
+                        }
+                    }
+                }
+                if let compareURL {
+                    Divider()
+                    Button("Create Pull Request on GitHub", systemImage: "arrow.up.right") { onOpenGitHub(compareURL) }
+                }
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .frame(width: 44, height: 44)
+                    .background(Palette.fill2, in: Circle())
+                    .contentShape(Circle())
+            }
+            .accessibilityLabel(Text("More Actions"))
+            .accessibilityIdentifier("session-git-action-more")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
     }
 
     private static func httpsURL(_ raw: String) -> URL? {

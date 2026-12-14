@@ -5,10 +5,10 @@ import { GitState, PullRequestState, type Session } from "@hermesh/proto/session
 import { GitDeliveryBox } from "../GitDeliveryBox";
 import { resolveGitLinks, splitMiddleEllipsis, type GitDeliveryKind, type PullRequestKind } from "../gitLinks";
 import { Icon, type IconName } from "../icons";
-import { copy } from "../settings/common";
 import { useStore } from "../store";
+import { gitActionChoices, primaryGitAction, rememberGitAction, type GitAction, type GitActionChoices } from "./gitActions";
 import { useBranch } from "./Inspector";
-import { openChanges, openProject, panelOf, setOpen as setPanelOpen, useIsChangesPanelActive } from "./files/panel";
+import { openChanges, panelOf, setOpen as setPanelOpen, useIsChangesPanelActive } from "./files/panel";
 
 function deliveryKind(state: GitState): GitDeliveryKind {
   switch (state) {
@@ -52,21 +52,108 @@ function BranchMiddleText({ text }: { text: string }) {
   );
 }
 
+const actionIcon: Record<GitAction, IconName> = {
+  commitPushPr: "gitPushed",
+  commitPushDraft: "gitPushed",
+  commitPush: "gitUnpushed",
+  commitOnly: "gitCommit",
+  pushPr: "gitPushed",
+  pushDraft: "gitPushed",
+  push: "gitUnpushed",
+  createPr: "gitPushed",
+  createDraft: "gitPushed",
+};
+
+/**
+ * The delivery button at the bottom of the popover's state box: the primary action (by default the one that goes all
+ * the way to a pull request) and a menu of the rest; a pick from the menu runs and becomes the state's primary.
+ */
+function GitQuickActions({
+  choices,
+  compareUrl,
+  onRun,
+  onOpenUrl,
+}: {
+  choices: GitActionChoices;
+  compareUrl?: string;
+  onRun: (action: GitAction) => void;
+  onOpenUrl: (url: string) => void;
+}) {
+  const { t } = useTranslation("common");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const primary = primaryGitAction(choices);
+  return (
+    <div className="gc-ga" data-testid="session-git-actions">
+      <button
+        type="button"
+        className="gc-ga-main"
+        data-testid="session-git-action-primary"
+        title={t(`git.ask.${primary}`)}
+        onClick={() => onRun(primary)}
+      >
+        <Icon name={actionIcon[primary]} />
+        <span>{t(`git.action.${primary}`)}</span>
+      </button>
+      <button
+        type="button"
+        className={`gc-ga-more ${menuOpen ? "on" : ""}`}
+        data-testid="session-git-action-more"
+        aria-label={t("git.moreActions")}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        onClick={() => setMenuOpen((v) => !v)}
+      >
+        <Icon name="chevD" />
+      </button>
+      {menuOpen && (
+        <div className="gc-ga-menu" role="menu" data-testid="session-git-action-menu">
+          {choices.actions.map((a) => (
+            <button
+              key={a}
+              type="button"
+              role="menuitemradio"
+              aria-checked={a === primary}
+              className="mi"
+              data-testid={`session-git-action-${a}`}
+              onClick={() => {
+                rememberGitAction(choices.slot, a);
+                onRun(a);
+              }}
+            >
+              <Icon name={actionIcon[a]} />
+              <span>{t(`git.action.${a}`)}</span>
+              {a === primary && <Icon name="check" className="gc-ga-check" />}
+            </button>
+          ))}
+          {compareUrl && (
+            <button type="button" role="menuitem" className="mi" onClick={() => onOpenUrl(compareUrl)}>
+              <Icon name="ext" />
+              <span>{t("git.createPrOnGitHub")}</span>
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Concentric workspace capsule docked left-aligned directly above the composer, cornered like the composer (18px),
  * on settled coding sessions: `[ branch / #PR | +insertions −deletions ]`.
- * Left opens the unified Branch & Git Delivery popover (GitHub jump, branch copy,
- * Project Files fallback, and local folder/terminal openers); right toggles the
- * cumulative `改动` side panel.
+ * Left opens the Branch & Git Delivery popover: the state box with its delivery
+ * actions (sent to the agent through `onAsk`), and local folder/terminal openers;
+ * right toggles the cumulative `改动` side panel.
  */
 export function SessionGitCapsule({
   s,
   projectPath = "",
   machineLocal = false,
+  onAsk,
 }: {
   s: Session;
   projectPath?: string;
   machineLocal?: boolean;
+  onAsk?: (text: string) => void;
 }) {
   const ts = useTranslation("session").t;
   const tc = useTranslation("common").t;
@@ -195,13 +282,14 @@ export function SessionGitCapsule({
     openChanges(p);
   };
 
-  const handleBrowseFiles = () => {
-    setPopoverOpen(false);
-    if (st.screenMachineId) st.set({ screenMachineId: null });
-    openProject(panelOf(s.sessionId));
-  };
-
   const showDeliveryCard = hasGitDeliveryBox(s);
+  const choices =
+    onAsk && !gs?.members.length ? gitActionChoices(deliveryKind(gitState), pullRequestKind(prNum, prState), Boolean(branch)) : null;
+  const runAction = (a: GitAction) => {
+    setPopoverOpen(false);
+    onAsk?.(tc(`git.ask.${a}`));
+  };
+  const showFolderActs = machineLocal && Boolean(folderPath);
   const finderKey =
     window.hermesh?.platform === "win32"
       ? "inspector.openInExplorer"
@@ -260,7 +348,25 @@ export function SessionGitCapsule({
         <div className="gc-pop" role="dialog" aria-label={ts("inspector.branchMenu")} data-testid="session-git-popover">
           {showDeliveryCard ? (
             <div className="gc-pop-card">
-              <GitDeliveryBox s={s} />
+              <GitDeliveryBox
+                s={s}
+                showHint={false}
+                showDiff={false}
+                showCreatePr={false}
+                actions={
+                  choices && (
+                    <GitQuickActions
+                      choices={choices}
+                      compareUrl={links.compareUrl}
+                      onRun={runAction}
+                      onOpenUrl={(url) => {
+                        setPopoverOpen(false);
+                        window.hermesh?.openExternal(url);
+                      }}
+                    />
+                  )
+                }
+              />
             </div>
           ) : (
             <div className="gc-pop-card">
@@ -277,100 +383,30 @@ export function SessionGitCapsule({
                     </code>
                   </div>
                 )}
-                {branch && <div className="shover-git-hint">{tc("git.hintClean")}</div>}
               </div>
             </div>
           )}
 
-          <div className="gc-pop-acts">
-            {links.prUrl ? (
+          {showFolderActs && (
+            <div className="gc-pop-acts">
               <button
                 type="button"
                 className="mi"
-                data-testid="session-git-open-github"
-                onClick={() => {
-                  setPopoverOpen(false);
-                  window.hermesh?.openExternal(links.prUrl!);
-                }}
+                onClick={() => openWorkspaceFolder("files")}
               >
-                <Icon name="ext" />
-                <span>{prNum > 0 ? tc("git.openPrOnGitHub", { number: prNum }) : ts("content.openInBrowser")}</span>
+                <Icon name="folder" />
+                <span>{ts(finderKey)}</span>
               </button>
-            ) : links.compareUrl ? (
               <button
                 type="button"
                 className="mi"
-                data-testid="session-git-open-github"
-                onClick={() => {
-                  setPopoverOpen(false);
-                  window.hermesh?.openExternal(links.compareUrl!);
-                }}
+                onClick={() => openWorkspaceFolder("terminal")}
               >
-                <Icon name="ext" />
-                <span>{tc("git.createPrOnGitHub")}</span>
+                <Icon name="terminal" />
+                <span>{ts("inspector.openInTerminal")}</span>
               </button>
-            ) : links.branchUrl ? (
-              <button
-                type="button"
-                className="mi"
-                data-testid="session-git-open-github"
-                onClick={() => {
-                  setPopoverOpen(false);
-                  window.hermesh?.openExternal(links.branchUrl!);
-                }}
-              >
-                <Icon name="ext" />
-                <span>{tc("git.openBranchOnGitHub")}</span>
-              </button>
-            ) : null}
-
-            {branch && (
-              <button
-                type="button"
-                className="mi"
-                data-testid="session-git-copy-branch"
-                onClick={() => {
-                  setPopoverOpen(false);
-                  copy(st, branch);
-                }}
-              >
-                <Icon name="copy" />
-                <span>{ts("inspector.copyBranch")}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              className="mi"
-              data-testid="session-git-open-files"
-              onClick={handleBrowseFiles}
-            >
-              <Icon name="folder" />
-              <span>{ts("files.tree")}</span>
-            </button>
-
-            {machineLocal && folderPath && (
-              <>
-                <div className="msep" role="separator" />
-                <button
-                  type="button"
-                  className="mi"
-                  onClick={() => openWorkspaceFolder("files")}
-                >
-                  <Icon name="folder" />
-                  <span>{ts(finderKey)}</span>
-                </button>
-                <button
-                  type="button"
-                  className="mi"
-                  onClick={() => openWorkspaceFolder("terminal")}
-                >
-                  <Icon name="terminal" />
-                  <span>{ts("inspector.openInTerminal")}</span>
-                </button>
-              </>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
     </div>

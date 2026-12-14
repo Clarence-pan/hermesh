@@ -48,17 +48,25 @@ function pullRequestKind(prNum: number, prState: PullRequestState): PullRequestK
 }
 
 /**
- * Shared Git delivery summary box used by the sidebar hover card and the
- * search preview pane: status + diff bar, clickable GitHub PR/branch/commit
- * links, one-click branch copy, and wrapped delivery hint.
+ * Shared Git delivery summary box used by the sidebar hover card, the
+ * search preview pane and the composer's branch popover: status + diff bar,
+ * clickable GitHub PR/branch/commit links, one-click branch copy, and wrapped
+ * delivery hint. The popover leaves out what its capsule already shows and
+ * puts its delivery actions at the bottom.
  */
 export function GitDeliveryBox({
   s,
   showHint = true,
+  showDiff = true,
+  showCreatePr = true,
+  actions,
   renderBranch,
 }: {
   s: Session;
   showHint?: boolean;
+  showDiff?: boolean;
+  showCreatePr?: boolean;
+  actions?: ReactNode;
   renderBranch?: (branch: string) => ReactNode;
 }) {
   const { t } = useTranslation("common");
@@ -82,7 +90,7 @@ export function GitDeliveryBox({
   const diff = s.progress?.diffStat;
   const ins = diff?.insertions ?? 0;
   const del = diff?.deletions ?? 0;
-  const blocks = ins > 0 || del > 0 ? diffBarBlocks(ins, del) : null;
+  const blocks = showDiff && (ins > 0 || del > 0) ? diffBarBlocks(ins, del) : null;
 
   const linkInput = {
     kind: deliveryKind(gitState),
@@ -303,10 +311,10 @@ export function GitDeliveryBox({
           {gs.headSubject && <span className="shover-subj" title={gs.headSubject}>{gs.headSubject}</span>}
         </div>
       )}
-      {((showHint && gitHint) || links.compareUrl) && (
+      {((showHint && gitHint) || (showCreatePr && links.compareUrl)) && (
         <div className="shover-foot">
           {showHint && gitHint && <div className="shover-hint" title={gitHint}>{gitHint}</div>}
-          {links.compareUrl && (
+          {showCreatePr && links.compareUrl && (
             <a
               className="shover-action-link"
               href={links.compareUrl}
@@ -321,6 +329,7 @@ export function GitDeliveryBox({
           )}
         </div>
       )}
+      {actions}
     </div>
   );
 }
