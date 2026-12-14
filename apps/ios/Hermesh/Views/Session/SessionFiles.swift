@@ -188,7 +188,7 @@ struct SessionTreeRow: Identifiable {
     var panelDrawer = false
     var tabs: [PanelTab] = []
     var activeTab: UUID?
-    /// Shared file URL being presented from either the side panel or iPhone Duo's vertical bar.
+    /// Shared file URL being presented from the side panel.
     var sharing: URL?
     /// Resolved workspace folder per tab, for Copy Path.
     var folders: [UUID: String] = [:]

@@ -1149,9 +1149,9 @@ private func forkWholeSession(_ session: Session, model: AppModel) async {
     }
 }
 
-/// With the system's bars on the side (iPhone Duo): a session's buttons there, as every page's are. When unfolded
-/// on its side (`model.wide != nil`), window and contextual side-panel tools group into vertical Liquid Glass capsules
-/// along the trailing bar, keeping Hide Side Panel pinned and merging file actions into a single sectioned `⋯` menu.
+/// With the system's bars on the side (iPhone Duo): a session's page-level buttons sit in the system's right vertical
+/// bar, while an open side panel owns its own top-right strip (matching iPad, Pro Max landscape, and Mac). When the
+/// side panel is closed on a wide screen, `sidebar.right` appears above the pure session `⋯` menu to open it.
 private struct SessionSideItems: ToolbarContent {
     @Environment(AppModel.self) private var model
     let session: Session?
@@ -1163,122 +1163,43 @@ private struct SessionSideItems: ToolbarContent {
     var body: some ToolbarContent {
         if isRoot { MenuToolbarItem() }
         if let session {
-            if #available(iOS 27.1, *), model.wide != nil {
-                SessionDuoWideItems(session: session, files: model.sessionFiles.model(session.sessionID, api: model.api),
-                                    renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-            } else {
+            let files = model.sessionFiles.model(session.sessionID, api: model.api)
+            let showPanelButton = model.wide != nil && !files.panelOpen
+            if #available(iOS 27.1, *) {
+                if showPanelButton {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        SidePanelButton(sessionID: session.sessionID, inBar: true)
+                    }
+                    .axisBehavior(.verticalPreferred)
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-                    } label: {
-                        Image(systemName: "ellipsis")
+                    moreMenu(session)
+                }
+                .axisBehavior(.verticalPreferred)
+            } else {
+                if showPanelButton {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        SidePanelButton(sessionID: session.sessionID, inBar: true)
                     }
-                    .accessibilityLabel("More")
-                    .accessibilityIdentifier("session-more")
-                    .sessionDialogs(session, renaming: $renaming, deleting: $deleting)
+                    ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    moreMenu(session)
                 }
             }
         }
     }
-}
 
-@available(iOS 27.1, *)
-private struct SessionDuoWideItems: ToolbarContent {
-    @Environment(AppModel.self) private var model
-    let session: Session
-    @Bindable var files: SessionFilesModel
-    @Binding var renaming: Bool
-    @Binding var deleting: Bool
-    let backgroundTasks: SessionBar.BackgroundTasks?
-
-    private var activeIndex: Int? { files.tabs.firstIndex { $0.id == files.activeTab } }
-    private var activeTab: PanelTab? { activeIndex.map { files.tabs[$0] } }
-    private var sourceable: Bool {
-        guard let t = activeTab, t.kind == .files, !t.path.isEmpty else { return false }
-        let v = fileView(t.path)
-        return v == .markdown || v == .svg
-    }
-
-    var body: some ToolbarContent {
-        // `.topBarTrailing` with `.visibilityPriority(.high)` (not `.topBarPinnedTrailing`): UIKit's
-        // `pinnedTrailingGroup` is a single `UIBarButtonItemGroup?` slot, while SwiftUI emits one group per
-        // child inside `ToolbarItemGroup`, dropping the second button (`side-panel-max`) on Duo's vertical bar.
-        ToolbarItemGroup(placement: .topBarTrailing) {
-            SidePanelButton(sessionID: session.sessionID, inBar: true)
-            if files.panelOpen {
-                Button {
-                    files.panelMax.toggle()
-                } label: {
-                    Image(systemName: files.panelMax ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right")
-                }
-                .accessibilityLabel(files.panelMax ? String(localized: "Shrink") : String(localized: "Enlarge"))
-                .accessibilityIdentifier("side-panel-max")
-            }
+    private func moreMenu(_ session: Session) -> some View {
+        Menu {
+            SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
+        } label: {
+            Image(systemName: "ellipsis")
         }
-        .visibilityPriority(.high)
-        .axisBehavior(.verticalPreferred)
-        if files.panelOpen {
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-            ToolbarItemGroup(placement: .topBarTrailing) {
-                Menu {
-                    Button("Changes", systemImage: "plus.forwardslash.minus") { files.openChanges() }
-                    Button("Project Files", systemImage: "list.bullet.indent") { files.openProject() }
-                } label: {
-                    Image(systemName: "plus")
-                }
-                .accessibilityLabel(String(localized: "New Tab"))
-                .accessibilityIdentifier("side-panel-new")
-                if let i = activeIndex, sourceable {
-                    Button {
-                        files.tabs[i].source.toggle()
-                    } label: {
-                        Image(systemName: files.tabs[i].source ? "eye" : "chevron.left.forwardslash.chevron.right")
-                    }
-                    .accessibilityLabel(files.tabs[i].source ? String(localized: "Preview") : String(localized: "Source"))
-                    .accessibilityIdentifier("file-source")
-                }
-            }
-            .axisBehavior(.verticalPreferred)
-        }
-        ToolbarSpacer(.fixed, placement: .topBarTrailing)
-        ToolbarItem(placement: .topBarTrailing) {
-            Menu {
-                if files.panelOpen, let tab = activeTab {
-                    if let a = tab.attachment {
-                        Section(fileBaseName(a.name)) {
-                            Button("Share…", systemImage: "square.and.arrow.up") {
-                                Task {
-                                    files.sharing = await SessionAttachmentStore.shared.previewURL(api: model.api, sessionID: files.sessionID,
-                                                                                                   machineID: session.machineID, ref: a)
-                                }
-                            }
-                            .accessibilityIdentifier("file-share")
-                        }
-                        Section(String(localized: "Current Session")) {
-                            SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-                        }
-                    } else if !tab.path.isEmpty {
-                        Section(tab.kind == .page ? tab.path : fileBaseName(tab.path)) {
-                            SessionFileMenu(sessionID: files.sessionID, run: tab.run, path: tab.path,
-                                            folder: files.folders[tab.id] ?? "", sharing: $files.sharing)
-                        }
-                        Section(String(localized: "Current Session")) {
-                            SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-                        }
-                    } else {
-                        SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-                    }
-                } else {
-                    SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-            }
-            .accessibilityLabel("More")
-            .accessibilityIdentifier("session-more")
-            .sessionDialogs(session, renaming: $renaming, deleting: $deleting)
-        }
-        .axisBehavior(.verticalPreferred)
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("session-more")
+        .sessionDialogs(session, renaming: $renaming, deleting: $deleting)
     }
 }
 

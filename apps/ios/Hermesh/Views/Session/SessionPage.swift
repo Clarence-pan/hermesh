@@ -1571,7 +1571,6 @@ struct SessionPage: View {
             reduceMotion: still,
             filesKey: ObjectIdentifier(files),
             bgKey: ObjectIdentifier(bgPanelState),
-            sideBars: sideBars,
             makeFiles: { wideFilesRoot(for: s, files: files) },
             makeBackground: { wideBackgroundRoot() },
             onSettled: { settled in
@@ -1592,7 +1591,7 @@ struct SessionPage: View {
     }
 
     private func wideFilesRoot(for s: Session, files: SessionFilesModel) -> some View {
-        SessionSidePanel(files: files, sideBars: sideBars)
+        SessionSidePanel(files: files)
             .environment(model)
             .environment(\.openURL, OpenURLAction { url in
                 guard let route = FileRefLink.route(url, session: s.sessionID) else { return .systemAction }

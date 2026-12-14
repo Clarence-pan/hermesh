@@ -179,11 +179,11 @@ final class WideUITests: XCTestCase {
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "sending dismisses keyboard on wide screen")
     }
 
-    /// On iPhone Duo unfolded (`barsOnTheSide == true`), window and file tools belong in the system vertical bar,
-    /// so `SessionSidePanel` hosted inside `WideSidePanelController` must NOT render duplicate top-strip buttons,
-    /// while non-Duo wide screens (`barsOnTheSide == false`) still show them in the top strip.
-    func testDuoUnfoldedSidePanelOmitsDuplicateTopStripButtons() throws {
-        // 1. Duo unfolded (`barsOnTheSide == true`): top strip keeps only tabs, no duplicate window/file tools.
+    /// On iPhone Duo unfolded (`barsOnTheSide == true`), an open side panel owns its own top-right strip
+    /// (`+`, Enlarge/Shrink, Hide, and file tools — matching iPad, Pro Max landscape, and Mac), while the system
+    /// vertical bar stays page-level (`session-side-panel` appears only when the panel is closed, alongside pure `⋯`).
+    func testDuoUnfoldedSidePanelPlacesControlsInTopStrip() throws {
+        // 1. Duo unfolded (`barsOnTheSide == true`): top strip carries panel controls; vertical bar hides `session-side-panel` while open.
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["-HermeshTestTurns", "YES", "-HermeshTestDuoTabs", "YES", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
@@ -198,19 +198,27 @@ final class WideUITests: XCTestCase {
         rows.element(boundBy: 0).tap()
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10))
 
-        if app.buttons["session-side-panel"].exists {
-            tap("session-side-panel")
-        } else {
-            tap("session-more")
-            tap("session-files")
-        }
+        XCTAssertTrue(app.buttons["session-side-panel"].waitForExistence(timeout: 5),
+                      "vertical bar offers Show Side Panel while panel is closed")
+        tap("session-side-panel")
         let panel = element("side-panel")
         XCTAssertTrue(panel.waitForExistence(timeout: 5), "side panel opens on Duo unfolded")
         XCTAssertTrue(panel.descendants(matching: .any)["side-panel-tab"].waitForExistence(timeout: 5), "tab chip shown")
-        for duplicateID in ["side-panel-new", "side-panel-max", "side-panel-hide", "file-source", "file-more"] {
-            XCTAssertFalse(panel.descendants(matching: .any)[duplicateID].exists,
-                           "\(duplicateID) must not duplicate inside side-panel top strip when bars are on the side")
+        for inlineID in ["side-panel-new", "side-panel-max", "side-panel-hide"] {
+            XCTAssertTrue(panel.descendants(matching: .any)[inlineID].exists,
+                          "\(inlineID) sits in side-panel top-right strip on Duo unfolded")
         }
+        XCTAssertTrue(app.buttons["session-side-panel"].waitForNonExistence(timeout: 5),
+                      "vertical bar hides duplicate Show/Hide button while side panel is open")
+        XCTAssertTrue(app.buttons["session-more"].exists, "session More remains in vertical bar")
+
+        tap("side-panel-max")
+        let covered = expectation(for: NSPredicate(format: "isHittable == false"), evaluatedWith: app.buttons["session-info"])
+        XCTAssertEqual(XCTWaiter.wait(for: [covered], timeout: 5), .completed, "enlarge from top-right strip covers conversation")
+        tap("side-panel-hide")
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5), "hide from top-right strip closes enlarged panel")
+        XCTAssertTrue(app.buttons["session-side-panel"].waitForExistence(timeout: 5),
+                      "Show Side Panel returns to vertical bar once panel closes")
 
         // 2. Non-Duo wide screen (`barsOnTheSide == false`): inline top-strip controls remain visible.
         app.terminate()
