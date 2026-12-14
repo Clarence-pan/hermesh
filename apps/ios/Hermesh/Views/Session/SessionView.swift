@@ -965,13 +965,7 @@ private struct SessionMore: View {
 
     var body: some View {
         let machine = model.machines.first { $0.machineID == session.machineID }
-        if let machine, machine.canShowRemoteDesktopInMenu {
-            Button("Remote Desktop", systemImage: "display") {
-                model.openRemoteDesktop(machine)
-            }
-            .accessibilityIdentifier("session-remote-desktop")
-            Divider()
-        }
+        // What to look at; what moves the session on; then SessionActions: pin, rename, archive; delete.
         // The session's folder (docs/session-files.md §4, §15): a level at a time on a narrow screen; on a wide one,
         // pulls up the bottom tree drawer over an open file tab or starts 项目文件 in the side panel.
         Button("Project Files", systemImage: "folder") {
@@ -997,25 +991,43 @@ private struct SessionMore: View {
             }
             .accessibilityIdentifier("session-background-tasks")
         }
-        if !session.isHerConversation && session.progress.turnCount > 0 {
+        let forks = !session.isHerConversation && session.progress.turnCount > 0
+        let remote = machine?.canShowRemoteDesktopInMenu == true
+        if forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
+            Divider()
+        }
+        if forks {
             Button("Fork Session", systemImage: "arrow.triangle.branch") {
                 Task { await forkWholeSession(session, model: model) }
             }
             .disabled(!(machine.map { $0.online || $0.local } ?? true))
             .accessibilityIdentifier("session-fork")
         }
+        ContinueOnItems(session: session)
         addRepository(machine)
-        SessionActions(session: session, renaming: $renaming, deleting: $deleting)
+        if let machine, remote {
+            Button("Remote Desktop", systemImage: "display") {
+                model.openRemoteDesktop(machine)
+            }
+            .accessibilityIdentifier("session-remote-desktop")
+        }
+        Divider()
+        SessionActions(session: session, continueOn: false, renaming: $renaming, deleting: $deleting)
     }
 }
 
 extension SessionMore {
     /// A project group session's: another of the group's repositories, added while it is idle (docs/project-groups.md §4.3.7).
-    @ViewBuilder func addRepository(_ machine: Machine?) -> some View {
+    /// The group's repositories the session can still add.
+    func addable(_ machine: Machine?) -> [String] {
         let have = session.workspaceStrategy.members
         let group = have.isEmpty ? nil : model.projects.first { $0.machineID == session.machineID && $0.projectID == session.projectID }
-        let addable = session.status != .archived && machine?.can(.subset) == true
+        return session.status != .archived && machine?.can(.subset) == true
             ? (group?.members.map(\.projectID) ?? []).filter { id in !have.contains { $0.projectID == id } } : []
+    }
+
+    @ViewBuilder func addRepository(_ machine: Machine?) -> some View {
+        let addable = addable(machine)
         if !addable.isEmpty {
             let busy = [.preparing, .running, .waitingInput].contains(session.status)
             Menu {

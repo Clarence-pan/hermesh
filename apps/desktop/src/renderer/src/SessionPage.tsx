@@ -84,7 +84,7 @@ import {
   type TodoSpineWindow,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
-import { PopMenu, type MenuEntry } from "./components";
+import { menuGroups, PopMenu, type MenuEntry } from "./components";
 import { ConnectionLine } from "./ConnectionCapsule";
 import { GlassBar } from "./glass";
 import { Icon } from "./icons";
@@ -2511,102 +2511,98 @@ export function SessionPage() {
         const continueOn = !archived
           ? continueOnMenuEntry(currentSession, st.machines, st.projects, (targetId) => st.requestMigrateSession(currentSession, targetId))
           : null;
-        const moreItems: (MenuEntry | null)[] = [
-          ...(canRemote && targetMachine
-            ? [
-                {
-                  id: "remoteDesktop",
-                  label: t("sessionMenu.remoteDesktop", { ns: "common" }),
-                  icon: "display",
-                  run: () => openRemoteDesktop(st, targetMachine.machineId),
-                },
-                null,
-              ]
-            : []),
-          ...(continueOn ? [continueOn, null] : []),
-          ...(!archived
-            ? [
-                {
-                  id: currentSession.pinned ? "unpin" : "pin",
-                  label: t(currentSession.pinned ? "sessionMenu.unpin" : "sessionMenu.pin", { ns: "common" }),
-                  run: () => togglePin(st, currentSession),
-                },
-              ]
-            : []),
-          {
-            id: "rename",
-            label: t("sessionMenu.rename", { ns: "common" }),
-            run: () => setRenamingSessionId(currentSession.sessionId),
-          },
-          // Another person may observe it (docs/collaboration.md §3.1); not Her's conversations.
-          ...(!isHerSession && canShare(st.sharing)
-            ? [
-                {
-                  id: "share",
-                  label: tsh("menu.share"),
-                  icon: "persons",
-                  run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
-                },
-              ]
-            : []),
-          ...(!isHerSession && (currentSession.progress?.turnCount ?? 0) > 0
-            ? [
-                {
-                  id: "fork",
-                  label: t("sessionMenu.fork", { ns: "common" }),
-                  icon: "branch",
-                  disabled: !machineOnline,
-                  run: handleForkSession,
-                },
-              ]
-            : []),
-          // A project group session's: another of the group's repositories, while it is idle (docs/project-groups.md §4.3.7).
-          ...(() => {
-            const have = currentSession.workspaceStrategy?.members ?? [];
-            const group = have.length > 0 ? st.projects.find((p) => p.machineId === currentSession.machineId && p.projectId === currentSession.projectId) : undefined;
-            const addable = !archived && group && machineCan(targetMachine, "project_group_subset") ? group.members.map((m) => m.projectId).filter((id) => !have.some((x) => x.projectId === id)) : [];
-            if (addable.length === 0) return [];
-            const busy = isSessionRunningOrWaiting(currentSession);
-            return [
+        // A project group session's: another of the group's repositories, while it is idle (docs/project-groups.md §4.3.7).
+        const addRepo = ((): MenuEntry | null => {
+          const have = currentSession.workspaceStrategy?.members ?? [];
+          const group = have.length > 0 ? st.projects.find((p) => p.machineId === currentSession.machineId && p.projectId === currentSession.projectId) : undefined;
+          const addable = !archived && group && machineCan(targetMachine, "project_group_subset") ? group.members.map((m) => m.projectId).filter((id) => !have.some((x) => x.projectId === id)) : [];
+          if (addable.length === 0) return null;
+          const busy = isSessionRunningOrWaiting(currentSession);
+          return {
+            id: "addRepo",
+            label: t("sessionMenu.addRepo", { ns: "common" }),
+            icon: "layers",
+            disabled: !machineOnline || busy,
+            title: busy ? t("sessionMenu.addRepoIdle", { ns: "common" }) : undefined,
+            submenu: addable.map((id) => ({
+              id: `addRepo:${id}`,
+              label: id,
+              run: () =>
+                void st.run(async () => {
+                  await sessionApi.updateSession({ commandId: crypto.randomUUID(), machineId: currentSession.machineId, sessionId: currentSession.sessionId, addMemberProjectIds: [id] });
+                  st.show(t("sessionMenu.addedRepo", { ns: "common", name: id }));
+                }),
+            })),
+          };
+        })();
+        // What moves the session on, then what tidies the list, then delete (the same order in the sidebar's menus).
+        const moreItems = menuGroups<MenuEntry | null>(
+          [
+            [
+              // Another person may observe it (docs/collaboration.md §3.1); not Her's conversations.
+              !isHerSession && canShare(st.sharing) && {
+                id: "share",
+                label: tsh("menu.share"),
+                icon: "persons",
+                run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
+              },
+              !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
+                id: "fork",
+                label: t("sessionMenu.fork", { ns: "common" }),
+                icon: "branch",
+                disabled: !machineOnline,
+                run: handleForkSession,
+              },
+              continueOn,
+              addRepo,
+              canRemote && targetMachine && {
+                id: "remoteDesktop",
+                label: t("sessionMenu.remoteDesktop", { ns: "common" }),
+                icon: "display",
+                run: () => openRemoteDesktop(st, targetMachine.machineId),
+              },
+            ],
+            [
+              !archived && {
+                id: currentSession.pinned ? "unpin" : "pin",
+                label: t(currentSession.pinned ? "sessionMenu.unpin" : "sessionMenu.pin", { ns: "common" }),
+                icon: "pin",
+                run: () => togglePin(st, currentSession),
+              },
               {
-                id: "addRepo",
-                label: t("sessionMenu.addRepo", { ns: "common" }),
-                icon: "layers",
-                disabled: !machineOnline || busy,
-                title: busy ? t("sessionMenu.addRepoIdle", { ns: "common" }) : undefined,
-                submenu: addable.map((id) => ({
-                  id: `addRepo:${id}`,
-                  label: id,
-                  run: () =>
-                    void st.run(async () => {
-                      await sessionApi.updateSession({ commandId: crypto.randomUUID(), machineId: currentSession.machineId, sessionId: currentSession.sessionId, addMemberProjectIds: [id] });
-                      st.show(t("sessionMenu.addedRepo", { ns: "common", name: id }));
-                    }),
-                })),
+                id: "rename",
+                label: t("sessionMenu.rename", { ns: "common" }),
+                icon: "edit",
+                run: () => setRenamingSessionId(currentSession.sessionId),
               },
-            ];
-          })(),
-          archived
-            ? {
-                id: "unarchive",
-                label: t("sessionMenu.unarchive", { ns: "common" }),
-                run: () => void unarchive(st, currentSession),
-              }
-            : {
-                id: "archive",
-                label: archiveMenuLabel(st, currentSession),
-                disabled: !canArchive(st, currentSession),
-                title: waits ? t("sessionMenu.stillRunning", { ns: "common" }) : undefined,
-                run: () => archive(st, currentSession),
+              archived
+                ? {
+                    id: "unarchive",
+                    label: t("sessionMenu.unarchive", { ns: "common" }),
+                    icon: "unarchive",
+                    run: () => void unarchive(st, currentSession),
+                  }
+                : {
+                    id: "archive",
+                    label: archiveMenuLabel(st, currentSession),
+                    icon: "archive",
+                    disabled: !canArchive(st, currentSession),
+                    title: waits ? t("sessionMenu.stillRunning", { ns: "common" }) : undefined,
+                    run: () => archive(st, currentSession),
+                  },
+            ],
+            [
+              {
+                id: "delete",
+                label: t("sessionMenu.delete", { ns: "common" }),
+                icon: "trash",
+                danger: true,
+                run: () => confirmDelete(st, currentSession),
               },
+            ],
+          ],
           null,
-          {
-            id: "delete",
-            label: t("sessionMenu.delete", { ns: "common" }),
-            danger: true,
-            run: () => confirmDelete(st, currentSession),
-          },
-        ];
+        );
         return (
           <PopMenu
             label={t("sessionMenu.more", { ns: "common" })}

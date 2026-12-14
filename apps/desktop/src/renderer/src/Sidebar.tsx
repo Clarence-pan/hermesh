@@ -17,7 +17,8 @@ import { lastProjects, remembered } from "./session/choices";
 import { UpdateReminder } from "./update";
 import { ImportReminder } from "./importReminder";
 import { sessions as sessionApi } from "./api";
-import { PopMenu, type MenuEntry } from "./components";
+import type { MenuItem as NativeMenuItem } from "../../shared/bridge";
+import { menuGroups, PopMenu, type MenuEntry } from "./components";
 import { AppMenuButton } from "./MainWindow";
 import { EnvironmentBadge, Icon } from "./icons";
 import { setSidebar } from "./layout";
@@ -1469,27 +1470,34 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
   );
 });
 
-/** The session's context menu (native): open, Remote Desktop (when remote), pin, rename, archive, copy its id, delete. */
+/** The session's context menu (native): open; invite, continue on, Remote Desktop; pin, rename, archive; copy its id; delete. */
 async function sessionMenu(st: Store, s: Session) {
   const archived = s.status === SessionStatus.ARCHIVED;
   const child = !!st.view.nest && [...childrenOf(st.sessions, st.view).values()].some((kids) => kids.includes(s));
   const m = st.machines.find((x) => x.machineId === s.machineId);
   const canRemote = canShowRemoteDesktopInMenu(m, Boolean(st.status?.initialized) && !st.status?.machineOnly);
   const continueOn = !archived && !child ? continueOnNativeMenuItem(s, st.machines, st.projects) : null;
-  const id = await window.hermesh?.popupMenu([
-    { id: "open", label: i18n.t("common:sessionMenu.open") },
-    ...(canRemote ? [{ id: "remoteDesktop", label: i18n.t("common:sessionMenu.remoteDesktop") }] : []),
-    ...(continueOn ? [{ separator: true as const }, continueOn] : []),
-    { separator: true },
-    ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: i18n.t(s.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin") }] : []),
-    ...(isChannelPlace(s) ? [] : [{ id: "rename", label: i18n.t("common:sessionMenu.rename") }]),
-    ...(canShare(st.sharing) && !isHerConversation(s) ? [{ id: "share", label: i18n.t("share:menu.share") }] : []),
-    { id: archived ? "unarchive" : "archive", label: archived ? i18n.t("common:sessionMenu.unarchive") : archiveMenuLabel(st, s), enabled: archived || canArchive(st, s) },
-    { separator: true },
-    { id: "copy", label: i18n.t("common:sessionMenu.copyId") },
-    { separator: true },
-    { id: "delete", label: i18n.t("common:sessionMenu.delete") },
-  ]);
+  // The order of the ⋯ menus (RowMenu, the session page's), with Open first and the id to copy before delete.
+  const id = await window.hermesh?.popupMenu(
+    menuGroups<NativeMenuItem>(
+      [
+        [{ id: "open", label: i18n.t("common:sessionMenu.open") }],
+        [
+          canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share") },
+          continueOn,
+          canRemote && { id: "remoteDesktop", label: i18n.t("common:sessionMenu.remoteDesktop") },
+        ],
+        [
+          !archived && !child && { id: s.pinned ? "unpin" : "pin", label: i18n.t(s.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin") },
+          !isChannelPlace(s) && { id: "rename", label: i18n.t("common:sessionMenu.rename") },
+          { id: archived ? "unarchive" : "archive", label: archived ? i18n.t("common:sessionMenu.unarchive") : archiveMenuLabel(st, s), enabled: archived || canArchive(st, s) },
+        ],
+        [{ id: "copy", label: i18n.t("common:sessionMenu.copyId") }],
+        [{ id: "delete", label: i18n.t("common:sessionMenu.delete") }],
+      ],
+      { separator: true },
+    ),
+  );
   switch (id) {
     case "open":
       return st.select(s.sessionId);
@@ -1518,8 +1526,8 @@ async function sessionMenu(st: Store, s: Session) {
 }
 
 /**
- * A row's ⋯ menu: pin, rename, archive (or unarchive), and delete after a
- * separator. Drawn like the view menu, right-aligned under its button;
+ * A row's ⋯ menu: invite, continue on, Remote Desktop; pin, rename, archive
+ * (or unarchive); and delete after a separator. Drawn like the view menu, right-aligned under its button;
  * clicks stay in the menu, not the row.
  */
 function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElement; key: boolean }; store: RefObject<Store>; onClose: () => void }) {
@@ -1534,18 +1542,25 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
   const continueOn = !archived && !child
     ? continueOnMenuEntry(s, st.machines, st.projects, (targetId) => store.current.requestMigrateSession(s, targetId))
     : null;
-  const items: (MenuEntry | null)[] = [
-    ...(canRemote ? [{ id: "remoteDesktop", label: t("sessionMenu.remoteDesktop"), icon: "display", run: () => openRemoteDesktop(store.current, s.machineId) }, null] : []),
-    ...(continueOn ? [continueOn, null] : []),
-    ...(!archived && !child ? [{ id: s.pinned ? "unpin" : "pin", label: t(s.pinned ? "sessionMenu.unpin" : "sessionMenu.pin"), run: () => togglePin(store.current, s) }] : []),
-    ...(isChannelPlace(s) ? [] : [{ id: "rename", label: t("sessionMenu.rename"), run: () => store.current.set({ renaming: s.sessionId }) }]),
-    ...(canShare(st.sharing) && !isHerConversation(s) ? [{ id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) }] : []),
-    archived
-      ? { id: "unarchive", label: t("sessionMenu.unarchive"), run: () => unarchive(store.current, s) }
-      : { id: "archive", label: archiveMenuLabel(st, s), run: () => archive(store.current, s), disabled: !canArchive(st, s), title: waits ? t("sessionMenu.stillRunning") : undefined },
+  // What moves the session on, then what tidies the list, then delete (the session page's ⋯ in the same order).
+  const items = menuGroups<MenuEntry | null>(
+    [
+      [
+        canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) },
+        continueOn,
+        canRemote && { id: "remoteDesktop", label: t("sessionMenu.remoteDesktop"), icon: "display", run: () => openRemoteDesktop(store.current, s.machineId) },
+      ],
+      [
+        !archived && !child && { id: s.pinned ? "unpin" : "pin", label: t(s.pinned ? "sessionMenu.unpin" : "sessionMenu.pin"), icon: "pin", run: () => togglePin(store.current, s) },
+        !isChannelPlace(s) && { id: "rename", label: t("sessionMenu.rename"), icon: "edit", run: () => store.current.set({ renaming: s.sessionId }) },
+        archived
+          ? { id: "unarchive", label: t("sessionMenu.unarchive"), icon: "unarchive", run: () => unarchive(store.current, s) }
+          : { id: "archive", label: archiveMenuLabel(st, s), icon: "archive", run: () => archive(store.current, s), disabled: !canArchive(st, s), title: waits ? t("sessionMenu.stillRunning") : undefined },
+      ],
+      [{ id: "delete", label: t("sessionMenu.delete"), icon: "trash", run: () => confirmDelete(store.current, s), danger: true }],
+    ],
     null,
-    { id: "delete", label: t("sessionMenu.delete"), run: () => confirmDelete(store.current, s), danger: true },
-  ];
+  );
   return (
     <PopMenu
       label={t("sessionMenu.more")}

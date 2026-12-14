@@ -425,7 +425,7 @@ final class DemoUITests: XCTestCase {
         enterWorkDemo()
         let surface = app.descendants(matching: .any)["screen-surface"].firstMatch
 
-        // 1. Coding Agent Session ⋯ menu (Scheme B: no standalone top-bar icon; first item in ⋯, on a non-Her Linux environment).
+        // 1. Coding Agent Session ⋯ menu (Scheme B: no standalone top-bar icon; in ⋯ after what moves the session on, on a non-Her Linux environment).
         reach("session-Add a welcome page"); tap("session-Add a welcome page")
         XCTAssertTrue(app.buttons["session-more"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars.buttons["Remote Desktop"].exists, "no standalone top-bar Remote Desktop icon")

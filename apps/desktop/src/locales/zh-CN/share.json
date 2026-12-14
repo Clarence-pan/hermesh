@@ -1,6 +1,6 @@
 {
   "menu": {
-    "share": "共享…",
+    "share": "邀请协作…",
     "remove": "移除此共享…"
   },
   "role": {
@@ -16,34 +16,32 @@
     "none": "无人在线"
   },
   "panel": {
-    "title": "共享「{{title}}」",
-    "sub": "观察者能看到这个会话的全部对话、命令输出和代码改动，不能发消息或做任何操作。",
+    "title": "邀请协作「{{title}}」",
+    "sub": "对方只能查看，不能发消息或操作。",
     "remove": "移除",
     "requests": "请求",
     "asks": "{{name}} 请求观察",
     "confirm": "确认…",
     "decline": "拒绝",
-    "invite": "邀请观察者…",
+    "invite": "拷贝邀请链接",
     "link": "邀请链接",
     "copy": "拷贝链接",
     "copied": "已拷贝",
     "qr": "二维码",
     "hideQr": "收起二维码",
-    "waiting_other": "等待对方打开 · {{count}} 天内有效，只能用一次",
-    "hint": "每条链接只邀请一个人，对方接受后还要你确认。",
-    "signing": "在「Hermesh 授权」窗口里批准共享给 {{name}}。",
+    "waiting_other": "仅限一人 · {{count}} 天内有效",
+    "signing": "在「Hermesh 授权」窗口中批准",
     "approved": "已共享给 {{name}}",
     "declined": "已拒绝 {{name}} 的请求"
   },
   "nick": {
     "title": "对方会看到你的昵称",
-    "body": "昵称和头像来自你的 Hermesh 账号，只展示给你共享或邀请的人。以后可以在「设置 › 账号与设备」里修改。",
     "placeholder": "昵称",
     "continue": "继续"
   },
   "revoke": {
     "title": "停止向「{{name}}」共享？",
-    "body": "对方会立即无法查看这个会话，对方设备上保存的内容也会清除。已经看到的内容无法收回。",
+    "body": "对方将无法再查看，设备上保存的内容也会清除。",
     "button": "停止共享",
     "done": "已停止向 {{name}} 共享"
   },
@@ -60,7 +58,10 @@
     "ok": "好",
     "loading": "正在查看这个链接…",
     "failedTitle": "打不开这个邀请",
-    "gone": "这个链接已被别人使用、已撤回或已过期。请让对方重新发一个。"
+    "gone": "这个链接已被别人使用、已撤回或已过期。请让对方重新发一个。",
+    "ownLink": "这是你自己的邀请链接。请把它发给你要共享的人，由对方在自己的设备上打开。",
+    "otherServer": "这个链接来自另一个服务器。登录那个服务器后才能打开。",
+    "badLink": "这不是 Hermesh 的邀请链接。请检查链接是否复制完整。"
   },
   "sidebar": {
     "group": "与我共享",
@@ -113,15 +114,14 @@
     "invitedDetail": "邀请发到了你的邮箱。你接受后，对方还要确认。"
   },
   "email": {
-    "head": "通过邮件邀请",
     "placeholder": "对方的邮箱",
     "send": "发送邀请",
-    "note": "邮件里会显示你的邮箱 {{email}} 和昵称。",
+    "note": "邮件会显示你的邮箱和昵称。",
     "sent": "已发送邀请到 {{email}}",
     "already": "已经邀请过 {{email}}，对方还没有接受",
-    "took": "领取了发往 {{email}} 的邀请",
-    "waitingHead": "已发邮件邀请",
-    "waiting_other": "等待对方接受 · 还有 {{count}} 天有效",
+    "took": "经邮件邀请 · {{email}}",
+    "waitingHead": "待接受",
+    "waiting_other": "还有 {{count}} 天",
     "withdraw": "撤回",
     "withdrawn": "已撤回发给 {{email}} 的邀请",
     "tooMany": "你发出的邮件邀请暂时太多了。等对方接受或邀请过期后再发，或者明天再试。",

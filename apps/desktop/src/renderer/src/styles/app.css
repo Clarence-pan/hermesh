@@ -594,7 +594,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .vmenu .mi>.ic{color:var(--l2)}
 .vmenu .ck{width:14px;display:flex;flex:none;color:var(--accent-t)}
 .vmenu .msep{height:.5px;background:var(--sep);margin:5px 9px}
-.vmenu .mi.danger{color:var(--red)}
+.vmenu .mi.danger,.vmenu .mi.danger>.ic{color:var(--red)}
 .vmenu .mi:disabled{color:var(--l3)}
 .content{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;background:var(--win)}
 .ctool{height:44px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px 0 22px}

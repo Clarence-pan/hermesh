@@ -89,6 +89,7 @@ import io.hermesh.android.hideKeyboard
 import io.hermesh.android.links.hasRemoteDesktop
 import io.hermesh.android.main.MenuButton
 import io.hermesh.android.main.SessionDialogs
+import io.hermesh.android.main.continueOnItems
 import io.hermesh.android.main.sessionActions
 import io.hermesh.android.quotesSendAlone
 import io.hermesh.android.runCommand
@@ -119,6 +120,7 @@ import io.hermesh.android.ui.confirmAnchor
 import io.hermesh.android.ui.environmentState
 import io.hermesh.android.ui.glass
 import io.hermesh.android.ui.medium
+import io.hermesh.android.ui.menuGroups
 import io.hermesh.android.ui.monospaced
 import io.hermesh.android.ui.reduceMotion
 import io.hermesh.android.ui.semibold
@@ -380,16 +382,12 @@ private fun TitleCapsule(title: String, place: String, machine: Local.Machine?, 
 @Suppress("UNUSED_PARAMETER", "FunctionName")
 private fun st_sync(model: io.hermesh.android.AppModel) = false
 
-/** What a session's ⋯ opens. */
+/** What a session's ⋯ opens: what to look at; what moves the session on; pin, rename, archive; delete. */
 private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Unit, archive: () -> Unit, delete: () -> Unit): List<MenuItem> {
     val model = st.model
-    val out = mutableListOf<MenuItem>()
     val machine = model.machines.firstOrNull { it.machineId == session.machineId }
-    if (machine != null && !machine.local && machine.online && machine.hasRemoteDesktop) {
-        out += MenuItem.Action(L("Remote Desktop"), "display", id = "session-remote-desktop") { model.openRemoteDesktop(machine) }
-        out += MenuItem.Divider
-    }
-    out += MenuItem.Action(L("Project Files"), "folder", id = "session-files") {
+    val look = mutableListOf<MenuItem>()
+    look += MenuItem.Action(L("Project Files"), "folder", id = "session-files") {
         if (model.wide != null) {
             model.sessionFiles.model(session.sessionId, model.api).showProjectFiles()
             model.menuRail = true
@@ -399,12 +397,13 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
     }
     if (st.allBgTasks.isNotEmpty()) {
         val running = st.activeBgTasks.size
-        out += MenuItem.Action(L("Background Tasks"), "square.stack.3d.up", if (running > 0) L("%lld running", running) else null, id = "session-background-tasks") {
+        look += MenuItem.Action(L("Background Tasks"), "square.stack.3d.up", if (running > 0) L("%lld running", running) else null, id = "session-background-tasks") {
             st.presentBackgroundTasks()
         }
     }
+    val moves = mutableListOf<MenuItem>()
     if (!session.isHerConversation && session.progress.turnCount > 0) {
-        out += MenuItem.Action(L("Fork Session"), "arrow.triangle.branch", enabled = machine?.let { it.online || it.local } ?: true, id = "session-fork") {
+        moves += MenuItem.Action(L("Fork Session"), "arrow.triangle.branch", enabled = machine?.let { it.online || it.local } ?: true, id = "session-fork") {
             model.scope.launch {
                 val api = model.api ?: return@launch
                 try {
@@ -421,9 +420,12 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
             }
         }
     }
-    out += addRepository(model, session, machine)
-    out += sessionActions(model, session, isChild = false, rename = rename, archive = archive, delete = delete)
-    return out
+    moves += continueOnItems(model, session)
+    moves += addRepository(model, session, machine)
+    if (machine != null && !machine.local && machine.online && machine.hasRemoteDesktop) {
+        moves += MenuItem.Action(L("Remote Desktop"), "display", id = "session-remote-desktop") { model.openRemoteDesktop(machine) }
+    }
+    return menuGroups(look, moves, sessionActions(model, session, isChild = false, rename = rename, archive = archive, delete = delete, continueOn = false))
 }
 
 /** A project group session's: another of the group's repositories, added while it is idle (docs/project-groups.md §4.3.7). */

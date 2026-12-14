@@ -537,14 +537,18 @@ struct HerConversationPage: View {
     }
 
     @ViewBuilder private func moreItems(session: Session, machine: HerMachine) -> some View {
+        // The order of every session menu: what moves it on; pin, rename, archive; delete. Then Her's own.
+        ContinueOnItems(session: session)
         if machine.canShowRemoteDesktopInMenu {
             Button("Remote Desktop", systemImage: "display") {
                 model.openRemoteDesktop(machine)
             }
             .accessibilityIdentifier("session-remote-desktop")
+        }
+        if machine.canShowRemoteDesktopInMenu || ContinueOnItems.shown(session, model) {
             Divider()
         }
-        SessionActions(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting)
+        SessionActions(session: session, continueOn: false, renaming: $renaming, archiving: $archiving, deleting: $deleting)
         Divider()
         Button("Her’s Settings", systemImage: "gearshape") {
             model.her.machine = machine.machineID

@@ -296,7 +296,8 @@ func TestShareSessionBetweenOwners(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := a.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+	// The desktop app words this refusal by its message (apps/desktop/src/renderer/src/skew.ts inviteErrorKey).
+	if _, err := a.local.AcceptShareInvite(bg, &localv1.AcceptShareInviteRequest{Link: inv.Link}); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), "this is your own link") {
 		t.Fatalf("opening one's own link: %v", err)
 	}
 	// The link names nobody: who made it is what the center says.

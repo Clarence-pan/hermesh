@@ -899,19 +899,23 @@ private nonisolated struct GitCheckIcon: Shape {
     }
 }
 
-/// Rename, Archive (or Unarchive), and Delete after a divider: a row's
-/// long-press menu and the session page's ⋯ menu.
+/// A session's own actions, in every session menu's order: Continue On; pin, rename, archive; delete.
+/// A menu with more that moves the session on (the session's ⋯) puts Continue On among them itself.
 struct SessionActions: View {
     @Environment(AppModel.self) private var model
     let session: Session
     var isChild = false
+    var continueOn = true
     @Binding var renaming: Bool
     var archiving: Binding<Bool>? = nil
     @Binding var deleting: Bool
 
     var body: some View {
-        if !isChild {
-            continueOnSection
+        if !isChild && continueOn {
+            ContinueOnItems(session: session)
+            if ContinueOnItems.shown(session, model) {
+                Divider()
+            }
         }
         if session.status != .archived && !isChild {
             Button(session.pinned ? "Unpin" : "Pin", systemImage: session.pinned ? "pin.slash" : "pin") {
@@ -953,8 +957,20 @@ struct SessionActions: View {
         Divider()
         Button("Delete…", systemImage: "trash", role: .destructive) { deleting = true }
     }
+}
 
-    @ViewBuilder private var continueOnSection: some View {
+/// Continue On, its environments in a submenu (or why there are none), when the session can move.
+struct ContinueOnItems: View {
+    @Environment(AppModel.self) private var model
+    let session: Session
+
+    /// Whether the item shows, for the separator after it.
+    static func shown(_ session: Session, _ model: AppModel) -> Bool {
+        if case .hidden = evaluateContinueOnMenu(session, machines: model.machines, projects: model.projects) { return false }
+        return true
+    }
+
+    var body: some View {
         switch evaluateContinueOnMenu(session, machines: model.machines, projects: model.projects) {
         case .hidden:
             EmptyView()
@@ -971,7 +987,6 @@ struct SessionActions: View {
             }
             .disabled(true)
             .accessibilityIdentifier("session-continue-on-disabled")
-            Divider()
         case .submenu(let targets):
             Menu {
                 ForEach(targets, id: \.machine.machineID) { target in
@@ -993,7 +1008,6 @@ struct SessionActions: View {
                 Label("Continue On", systemImage: "arrow.left.arrow.right")
             }
             .accessibilityIdentifier("session-continue-on")
-            Divider()
         }
     }
 }

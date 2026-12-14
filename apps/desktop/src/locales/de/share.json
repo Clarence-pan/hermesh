@@ -1,6 +1,6 @@
 {
   "menu": {
-    "share": "Freigeben …",
+    "share": "Zur Zusammenarbeit einladen …",
     "remove": "Diese Freigabe entfernen …"
   },
   "role": {
@@ -16,35 +16,33 @@
     "none": "Niemand online"
   },
   "panel": {
-    "title": "„{{title}}“ freigeben",
-    "sub": "Beobachter sehen das gesamte Gespräch, die Befehlsausgaben und die Codeänderungen dieser Sitzung. Sie können keine Nachrichten senden und nichts tun.",
+    "title": "Zur Zusammenarbeit an „{{title}}“ einladen",
+    "sub": "Die Person kann nur zusehen, keine Nachrichten senden und nichts ausführen.",
     "remove": "Entfernen",
     "requests": "Anfragen",
     "asks": "{{name}} möchte beobachten",
     "confirm": "Bestätigen …",
     "decline": "Ablehnen",
-    "invite": "Beobachter einladen …",
+    "invite": "Einladungslink kopieren",
     "link": "Einladungslink",
     "copy": "Link kopieren",
     "copied": "Kopiert",
     "qr": "QR-Code",
     "hideQr": "QR-Code ausblenden",
-    "waiting_one": "Wartet darauf, dass der Link geöffnet wird · {{count}} Tag gültig, nur einmal nutzbar",
-    "waiting_other": "Wartet darauf, dass der Link geöffnet wird · {{count}} Tage gültig, nur einmal nutzbar",
-    "hint": "Jeder Link lädt eine Person ein, und du bestätigst, nachdem sie angenommen hat.",
-    "signing": "Bestätige die Freigabe für {{name}} im Fenster „Hermesh-Autorisierung“.",
+    "waiting_one": "Nur für eine Person · {{count}} Tag gültig",
+    "waiting_other": "Nur für eine Person · {{count}} Tage gültig",
+    "signing": "Bestätige im Fenster „Hermesh-Autorisierung“.",
     "approved": "Für {{name}} freigegeben",
     "declined": "Anfrage von {{name}} abgelehnt"
   },
   "nick": {
     "title": "Andere sehen deinen Spitznamen",
-    "body": "Spitzname und Bild stammen aus deinem Hermesh-Konto und werden nur Personen gezeigt, für die du freigibst oder die du einlädst. Du kannst ihn später unter Einstellungen › Konto & Geräte ändern.",
     "placeholder": "Spitzname",
     "continue": "Weiter"
   },
   "revoke": {
     "title": "Freigabe für „{{name}}“ beenden?",
-    "body": "Die Person kann diese Sitzung nicht mehr sehen, und was ihre Geräte davon gespeichert haben, wird gelöscht. Was sie schon gesehen hat, lässt sich nicht zurücknehmen.",
+    "body": "Die Person kann diese Sitzung nicht mehr sehen, und was ihre Geräte davon gespeichert haben, wird gelöscht.",
     "button": "Freigabe beenden",
     "done": "Freigabe für {{name}} beendet"
   },
@@ -61,7 +59,10 @@
     "ok": "OK",
     "loading": "Link wird geprüft …",
     "failedTitle": "Diese Einladung lässt sich nicht öffnen",
-    "gone": "Dieser Link wurde von jemand anderem verwendet, zurückgezogen oder ist abgelaufen. Bitte um einen neuen."
+    "gone": "Dieser Link wurde von jemand anderem verwendet, zurückgezogen oder ist abgelaufen. Bitte um einen neuen.",
+    "ownLink": "Das ist dein eigener Einladungslink. Schick ihn der Person, mit der du teilen möchtest; sie öffnet ihn auf ihrem Gerät.",
+    "otherServer": "Dieser Link stammt von einem anderen Server. Melde dich dort an, um ihn zu öffnen.",
+    "badLink": "Das ist kein Hermesh-Einladungslink. Prüfe, ob er vollständig kopiert wurde."
   },
   "sidebar": {
     "group": "Mit mir geteilt",
@@ -115,16 +116,15 @@
     "invitedDetail": "An deine E-Mail-Adresse gesendet. Nach deiner Annahme bestätigt die Person."
   },
   "email": {
-    "head": "Per E-Mail einladen",
     "placeholder": "E-Mail-Adresse der Person",
     "send": "Einladung senden",
-    "note": "Die E-Mail zeigt deine Adresse {{email}} und deinen Namen.",
+    "note": "Die E-Mail zeigt deine Adresse und deinen Namen.",
     "sent": "Einladung an {{email}} gesendet",
     "already": "{{email}} ist bereits eingeladen und hat noch nicht angenommen",
-    "took": "Hat die Einladung an {{email}} angenommen",
-    "waitingHead": "Per E-Mail eingeladen",
-    "waiting_one": "Wartet auf Annahme · noch {{count}} Tag gültig",
-    "waiting_other": "Wartet auf Annahme · noch {{count}} Tage gültig",
+    "took": "Per E-Mail eingeladen · {{email}}",
+    "waitingHead": "Ausstehend",
+    "waiting_one": "noch {{count}} Tag",
+    "waiting_other": "noch {{count}} Tage",
     "withdraw": "Zurückziehen",
     "withdrawn": "Einladung an {{email}} zurückgezogen",
     "tooMany": "Du hast gerade zu viele E-Mail-Einladungen gesendet. Warte, bis sie angenommen werden oder ablaufen, oder versuche es morgen noch einmal.",

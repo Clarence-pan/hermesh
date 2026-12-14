@@ -9,6 +9,8 @@ import { Icon } from "../icons";
 import { ErrorLine, SignerWaiting, useAction } from "../sheets/common";
 import { QR } from "../sheets/Add";
 import { errorText, useStore } from "../store";
+import { i18n } from "../../../shared/i18n";
+import { inviteErrorKey } from "../skew";
 import { avatarSrc, emailInvitesOf, facesFor, looksLikeEmail, mailLocale, personName, presenceOf, requestsOf, sharedSession, sharesOf, viewerOf, type Face } from "./model";
 import "./share.css";
 
@@ -98,7 +100,8 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
       const until = dateOf(r.expiresAt);
       setInvite({ link: r.link, days: until ? Math.max(1, Math.round((until.getTime() - Date.now()) / 86_400_000)) : 7 });
       setQr(false);
-      setCopied(false);
+      // Made to be sent on: copied at once. If the clipboard refuses, the link stays on screen to copy.
+      setCopied(await navigator.clipboard.writeText(r.link).then(() => true, () => false));
     });
   const sendEmail = () =>
     act.go(async () => {
@@ -171,6 +174,26 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
         <h3 id="sheet-title">{t("panel.title", { title })}</h3>
         <p className="sub">{t("panel.sub")}</p>
       </div>
+      {sh?.byEmail && nick === null && (
+        <div className="mailinv">
+          <div className="rowx">
+            <input
+              className="field"
+              type="email"
+              value={email}
+              placeholder={t("email.placeholder")}
+              data-testid="share-email"
+              onChange={(e) => {
+                setEmail(e.target.value);
+                act.clear();
+              }}
+              onKeyDown={(e) => e.key === "Enter" && looksLikeEmail(email) && !busy && inviteAsked("email")}
+            />
+            <button className={`btn ${looksLikeEmail(email) ? "primary" : ""}`} disabled={busy || !looksLikeEmail(email)} data-testid="share-email-go" onClick={() => inviteAsked("email")}>{t("email.send")}</button>
+          </div>
+          <p className="note">{t("email.note")}</p>
+        </div>
+      )}
       <div className="plist">
         <Row person={me} me role={t("role.owner")} />
         {shares.map((s) => {
@@ -257,11 +280,10 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
           </div>
         </>
       )}
-      {signing && busy && <SignerWaiting detail={t("panel.signing", { name: signing })} />}
+      {signing && busy && <SignerWaiting detail={t("panel.signing")} />}
       {nick !== null && (
         <div className="nick">
           <b>{t("nick.title")}</b>
-          <p>{t("nick.body")}</p>
           <div className="rowx">
             <input
               className="field"
@@ -308,32 +330,13 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
           </div>
         </>
       )}
-      {sh?.byEmail && nick === null && (
-        <div className="mailinv">
-          <div className="sub-h">{t("email.head")}</div>
-          <div className="rowx">
-            <input
-              className="field"
-              type="email"
-              value={email}
-              placeholder={t("email.placeholder")}
-              data-testid="share-email"
-              onChange={(e) => {
-                setEmail(e.target.value);
-                act.clear();
-              }}
-              onKeyDown={(e) => e.key === "Enter" && looksLikeEmail(email) && !busy && inviteAsked("email")}
-            />
-            <button className="btn" disabled={busy || !looksLikeEmail(email)} data-testid="share-email-go" onClick={() => inviteAsked("email")}>{t("email.send")}</button>
-          </div>
-          <p className="note">{t("email.note", { email: sh.accountEmail })}</p>
-        </div>
-      )}
       <ErrorLine text={act.error} />
       <div className="sheet-foot">
-        <span className="hint">{t("panel.hint")}</span>
         {nick === null && !invite && (
-          <button className="btn primary" disabled={busy} data-testid="share-invite" onClick={() => inviteAsked("link")}>{t("panel.invite")}</button>
+          <button className="btn linkbtn left" disabled={busy} data-testid="share-invite" onClick={() => inviteAsked("link")}>
+            <Icon name="link" className="sm" />
+            {t("panel.invite")}
+          </button>
         )}
         <button className="btn" onClick={close}>{ts("done")}</button>
       </div>
@@ -349,9 +352,11 @@ const emailErrorKeys = new Map<Code, "email.tooMany" | "email.bad" | "email.paus
   [Code.PermissionDenied, "email.stopped"],
 ]);
 
-/** What went wrong with an invite link: one used by someone else, withdrawn or expired is not found. */
+/** What went wrong with an invite link: one used by someone else, withdrawn or expired is not found; the refusals hermeshd and the center word in English are said in the app's words. */
 function inviteError(e: unknown, gone: string): string {
-  return ConnectError.from(e).code === Code.NotFound ? gone : errorText(e);
+  if (ConnectError.from(e).code === Code.NotFound) return gone;
+  const k = inviteErrorKey(e);
+  return k ? i18n.t(`share:accept.${k}`) : errorText(e);
 }
 
 /** An invite link opened on this device (§3.2): who made it, as the center knows them (a link names nobody), what they will see of this account, Accept; then the wait for the owner. */

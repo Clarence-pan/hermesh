@@ -79,6 +79,7 @@ import io.hermesh.android.ui.colors
 import io.hermesh.android.ui.confirmAnchor
 import io.hermesh.android.ui.glass
 import io.hermesh.android.ui.medium
+import io.hermesh.android.ui.menuGroups
 import io.hermesh.android.ui.pickerItems
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.shimmer
@@ -836,32 +837,12 @@ fun deviceSymbol(kind: MachineDeviceKind) = when (kind) {
     MachineDeviceKind.Linux -> "server.rack"
 }
 
-/** Continue On, Pin, Rename, Archive (or Unarchive), and Delete: a row's long-press menu and the session page's ⋯ menu. */
-fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> Unit, archive: () -> Unit, delete: () -> Unit): List<MenuItem> {
+/**
+ * A session's own actions, in every session menu's order: Continue On; pin, rename, archive; delete. A menu with more
+ * that moves the session on (the session's ⋯) puts Continue On among them itself.
+ */
+fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> Unit, archive: () -> Unit, delete: () -> Unit, continueOn: Boolean = true): List<MenuItem> {
     val out = mutableListOf<MenuItem>()
-    if (!isChild) {
-        when (val c = evaluateContinueOnMenu(s, model.machines, model.projects)) {
-            ContinueOnMenuState.Hidden -> {}
-            is ContinueOnMenuState.Disabled -> {
-                val why = when (c.reason) {
-                    ContinueOnDisabledReason.ScratchUnsupported -> L("Requires project")
-                    ContinueOnDisabledReason.SourceOffline -> L("Source offline")
-                    ContinueOnDisabledReason.NoOnlineEnvironment -> L("No other environments online")
-                }
-                out += MenuItem.Action(L("Continue On"), "arrow.left.arrow.right", why, enabled = false, id = "session-continue-on-disabled") {}
-                out += MenuItem.Divider
-            }
-            is ContinueOnMenuState.Submenu -> {
-                out += MenuItem.Sub(L("Continue On"), c.targets.map { t ->
-                    val name = t.machine.machineName.ifEmpty { t.machine.machineId }
-                    MenuItem.Action(name, deviceSymbol(machineDeviceKind(t.machine)), model.migrationShortReason(t.preflight), enabled = t.preflight.isAllowed, id = "continue-on-$name") {
-                        model.requestMigrateSession(s, t.machine.machineId)
-                    }
-                }, "arrow.left.arrow.right", id = "session-continue-on")
-                out += MenuItem.Divider
-            }
-        }
-    }
     if (s.status != SessionStatus.SESSION_STATUS_ARCHIVED && !isChild) {
         out += MenuItem.Action(if (s.pinned) L("Unpin") else L("Pin"), if (s.pinned) "pin.slash" else "pin") { model.scope.launch { model.setPinned(s, !s.pinned) } }
     }
@@ -881,9 +862,32 @@ fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> 
             }
         }
     }
-    out += MenuItem.Divider
-    out += MenuItem.Action(L("Delete…"), "trash", destructive = true, action = delete)
-    return out
+    return menuGroups(
+        if (!isChild && continueOn) continueOnItems(model, s) else emptyList(),
+        out,
+        listOf(MenuItem.Action(L("Delete…"), "trash", destructive = true, action = delete)),
+    )
+}
+
+/** Continue On, its environments in a submenu (or why there are none), when the session can move. */
+fun continueOnItems(model: AppModel, s: Session): List<MenuItem> = when (val c = evaluateContinueOnMenu(s, model.machines, model.projects)) {
+    ContinueOnMenuState.Hidden -> emptyList()
+    is ContinueOnMenuState.Disabled -> {
+        val why = when (c.reason) {
+            ContinueOnDisabledReason.ScratchUnsupported -> L("Requires project")
+            ContinueOnDisabledReason.SourceOffline -> L("Source offline")
+            ContinueOnDisabledReason.NoOnlineEnvironment -> L("No other environments online")
+        }
+        listOf(MenuItem.Action(L("Continue On"), "arrow.left.arrow.right", why, enabled = false, id = "session-continue-on-disabled") {})
+    }
+    is ContinueOnMenuState.Submenu -> listOf(
+        MenuItem.Sub(L("Continue On"), c.targets.map { t ->
+            val name = t.machine.machineName.ifEmpty { t.machine.machineId }
+            MenuItem.Action(name, deviceSymbol(machineDeviceKind(t.machine)), model.migrationShortReason(t.preflight), enabled = t.preflight.isAllowed, id = "continue-on-$name") {
+                model.requestMigrateSession(s, t.machine.machineId)
+            }
+        }, "arrow.left.arrow.right", id = "session-continue-on"),
+    )
 }
 
 /** The rename field and the archive and delete confirmations the actions ask for. */

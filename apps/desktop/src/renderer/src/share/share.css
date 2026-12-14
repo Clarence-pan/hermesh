@@ -20,7 +20,9 @@
 .share-panel{display:flex;flex-direction:column;gap:12px}
 .share-panel .sub{margin-top:4px}
 .share-panel .sheet-foot{margin-top:4px}
-.share-panel .sheet-foot .hint{font-size:11.5px;color:var(--l3);flex:1;line-height:1.4}
+/* Making a link is the panel's second way to invite: a plain button at the foot's left, Done alone on the right. */
+.share-panel .linkbtn{background:none;box-shadow:none;color:var(--accent-t);padding:0 8px 0 4px}
+.share-panel .linkbtn:hover{background:var(--fill);filter:none}
 .share-panel .waitline{padding:4px 0}
 
 .plist{display:flex;flex-direction:column;border-radius:10px;background:var(--fill);overflow:hidden}
