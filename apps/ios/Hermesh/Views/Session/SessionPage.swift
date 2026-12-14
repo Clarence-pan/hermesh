@@ -182,6 +182,10 @@ struct SessionPage: View {
     private static let initialStepWindow = 24
     private static let earlierStepChunk = 24
     @State private var renaming = false
+    /// Whose session this is while another owner shares it with this one, and the same once they stopped sharing
+    /// it (docs/collaboration.md §3.2).
+    @State private var sharer: String?
+    @State private var sharerGone: String?
     @State private var deleting = false
     @State private var showingBackgroundTasks = false
     @State private var bgPanelState = BackgroundTasksPanelState()
@@ -283,6 +287,18 @@ struct SessionPage: View {
         return .agent
     }
     private var listedSession: Session? { isNew ? nil : model.session(sessionID) }
+    /// Whose session this is, while another owner shares it with this one.
+    private var sharerNow: String? { isNew ? nil : model.sharedSession(sessionID).map { personName($0.sharer) } }
+
+    private func sharerChanged(_ was: String?, _ now: String?) {
+        bgPanelState.canStop = now == nil
+        if let now {
+            sharer = now
+        } else if was != nil, model.droppingShare != sessionID {
+            // Its owner stopped sharing it while it was open; leaving it here is no news (SharedGoneView).
+            sharerGone = was
+        }
+    }
     private var activeProjection: Hermesh_Session_V1_SessionProjection? {
         if let p = projection, p.session.sessionID == sessionID { return p }
         guard !isNew else { return nil }
@@ -410,7 +426,10 @@ struct SessionPage: View {
 
     var body: some View {
         Group {
-            if isNew, let starting {
+            if let gone = sharerGone {
+                SharedGoneView(name: gone) { model.leaveSession(sessionID) }
+                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+            } else if isNew, let starting {
                 startingPage(starting)
             } else if isNew {
                 newSession.navigationTitle(String(localized: "New Session")).rootToolbar(sync: false)
@@ -422,8 +441,10 @@ struct SessionPage: View {
                     .onChange(of: s.status) { was, now in
                         guard [.queued, .preparing, .running, .waitingInput].contains(was), now == .idle || now == .crashed,
                               let cur = currentSession else { return }
-                        model.sessionFiles.model(s.sessionID, api: model.api).refreshLive()
-                        model.inspectSessionsGit([s.sessionID], force: true)
+                        if model.sharedSession(s.sessionID) == nil {
+                            model.sessionFiles.model(s.sessionID, api: model.api).refreshLive()
+                            model.inspectSessionsGit([s.sessionID], force: true)
+                        }
                         if cur.isFailed { Haptic.error.play() } else if !cur.progress.hasLastFailure { Haptic.success.play() }
                     }
             } else {
@@ -431,6 +452,7 @@ struct SessionPage: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
+        .onChange(of: sharerNow, initial: true, sharerChanged)
         .onAppear {
             loadDraftIfNeeded(for: draftKey)
             bgPanelState.onClose = closeBackgroundTasks
@@ -1134,6 +1156,10 @@ struct SessionPage: View {
         let checkpointsByRun = memo.checkpointsByRun
         let files = model.sessionFiles.model(s.sessionID, api: model.api)
         let codeActions = codeActions(for: s)
+        // Another owner's session shared with this one: watched only, its files not readable (docs/collaboration.md §3.2).
+        let shared = model.sharedSession(s.sessionID)
+        let observing = shared != nil
+        let owner = personName(shared?.sharer)
         let pendingReq = s.status == .archived ? nil : pendingRequest(of: activeProj)
         let fallbackQuestion: Question? = if pendingReq == nil, s.status != .archived, let q = s.pendingQuestion,
             activeProj?.requests.contains(where: { $0.requestID == q.questionID && $0.status != .pending }) != true {
@@ -1179,6 +1205,7 @@ struct SessionPage: View {
         rowActions.openURL = { url in
             guard scrollBox.allowTap() else { return .handled }
             guard let route = FileRefLink.route(url, session: s.sessionID) else { return .systemAction }
+            if observing { return .handled }
             if case .sessionFile(_, let r, let p, let line, _) = route, isSessionImage(p, line: line > 0 ? line : nil) {
                 files.openLightbox(run: r, path: p, machineID: s.machineID)
                 return .handled
@@ -1205,6 +1232,15 @@ struct SessionPage: View {
         ZStack(alignment: .trailing) {
         ScrollView {
             VStack(alignment: .leading, spacing: 13) {
+                if let shared, !shared.online {
+                    Label {
+                        Text("\(owner)’s \(model.machineName(shared.machineID)) is offline. This is what was last read.")
+                    } icon: {
+                        Image(systemName: "wifi.slash")
+                    }
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("observer-offline")
+                }
                 if let mig = model.migrations[s.sessionID], mig.phase.isActive || mig.phase == .failed {
                     SessionMigrationBanner(job: mig)
                 }
@@ -1228,11 +1264,23 @@ struct SessionPage: View {
                 .environment(\.sessionCodeActions, rowActions.codeActions)
                 .environment(\.openBackgroundTasks, rowActions.backgroundTasks)
                 .environment(\.sessionQuoting, quoting)
-                .environment(\.promptTurnActions, (!s.isHerConversation && s.status != .archived && !s.offlineQueued && online)
+                .environment(\.promptTurnActions, (!s.isHerConversation && s.status != .archived && !s.offlineQueued && online && !observing)
                     ? rowActions.turnActions
                     : nil)
                 .environment(\.openURL, rowActions.url)
-                if let req = pendingReq, req.kind == .userInput {
+                if observing, let req = pendingReq, req.kind == .userInput || req.kind == .planReview {
+                    ObserverRequest(name: owner) {
+                        if req.kind == .userInput {
+                            inlineQuestionPanel(req, s)
+                        } else {
+                            PlanReviewPanel(session: s, request: req, isTyping: .constant(false)) { _ in }
+                        }
+                    }
+                } else if observing, let q = fallbackQuestion {
+                    ObserverRequest(name: owner) {
+                        QuestionPanel(session: s, question: q, isTyping: .constant(false)) { _, _ in }
+                    }
+                } else if let req = pendingReq, req.kind == .userInput {
                     inlineQuestionPanel(req, s)
                 } else if let req = pendingReq, req.kind == .planReview {
                     PlanReviewPanel(session: s, request: req, isTyping: $questionTyping) { build in
@@ -1258,17 +1306,17 @@ struct SessionPage: View {
                     FailedView(session: s, failure: f, grant: grant,
                                agentID: quotaRun?.modelSelection.instanceID ?? (!fSel.instanceID.isEmpty ? fSel.instanceID : nil),
                                quotaRun: quotaRun,
-                               retry: canRetryFailure ? { continueFailedTurn() } : nil,
+                               retry: canRetryFailure && !observing ? { continueFailedTurn() } : nil,
                                retrying: retryingTurn,
                                chooseProviderLabel: f.kind == .quota ? "Try another Agent" : "Try another model",
-                               chooseProvider: recoveryProviders.isEmpty ? nil : {
+                               chooseProvider: recoveryProviders.isEmpty || observing ? nil : {
                                    presentSheetAfterKeyboard {
                                        pickingContinuation = true
                                        pickingModel = true
                                    }
                                },
                                switchFail: swFail,
-                               stayOnBranch: (swFail != nil && swFail?.busy == false && canRecoverHere)
+                               stayOnBranch: (swFail != nil && swFail?.busy == false && canRecoverHere && !observing)
                                    ? { continueFailedTurn(stayOnBranch: swFail?.currentBranch) }
                                    : nil)
                 }
@@ -1291,6 +1339,7 @@ struct SessionPage: View {
                         onSteerAll: { steerAllQueuedRuns(queued) },
                         onResume: { resumeHeldQueue() }
                     )
+                    .disabled(observing)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -1378,7 +1427,18 @@ struct SessionPage: View {
                     waitingAgent: hasInlinePrompt && !questionTyping ? s.agent : nil,
                     waitingPlan: hasInlinePlan,
                     todoSummary: todoEndSummary, queuedCount: queued.count, atEnd: $atEnd, position: $position, scrollBox: scrollBox) {
-            if s.status != .archived {
+            if observing {
+                VStack(spacing: 6) {
+                    if let req = pendingReq, req.kind != .userInput, req.kind != .planReview {
+                        ObserverRequest(name: owner) {
+                            SessionRequestPanel(session: s, request: req, mode: clamped, ceiling: ceiling, modeTitle: modeTitle,
+                                                modeHint: modeHint, setMode: { _ in false }) { _ in }
+                        }
+                    }
+                    ObserverBar(sessionID: s.sessionID, name: owner)
+                }
+                .padding(.bottom, 4)
+            } else if s.status != .archived {
                 let showGitCapsule = !s.isHerConversation && !turnRunning && !sending && pendingReq == nil && fallbackQuestion == nil && !inlineTyping
                 let sessionProjectPath = projects(on: s.machineID).list.first { $0.projectID == s.projectID }?.path ?? ""
                 VStack(spacing: 6) {
@@ -2764,7 +2824,8 @@ struct SessionPage: View {
                     try await Task.sleep(for: Self.streamPace)
                 }
             } catch let e as APIError where e.code == "not_found" {
-                if !Task.isCancelled {
+                // A shared session that went: its page says so (sharerGone).
+                if !Task.isCancelled, sharer == nil {
                     model.path.removeAll { $0 == .session(sessionID) }
                     if case .session(let id) = model.root, id == sessionID { model.root = .overview }
                 }
@@ -4260,6 +4321,8 @@ private final class BackgroundTasksPanelState {
     var isVisible = false
     var onClose: () -> Void = {}
     var onStop: (String) -> Void = { _ in }
+    /// An observer of a shared session watches its tasks only (docs/collaboration.md §3.2).
+    var canStop = true
 }
 
 /// Interactive background tasks panel used both as a sheet on slab iPhones and as a side column on wide screens.
@@ -4319,7 +4382,8 @@ private struct BackgroundTasksPanel: View {
                         }
                     },
                     onClose: state.onClose,
-                    onStop: state.onStop
+                    onStop: state.onStop,
+                    canStop: state.canStop
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .id(bt.taskID)
@@ -4393,7 +4457,7 @@ private struct BackgroundTasksPanel: View {
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.primary)
             Spacer(minLength: 4)
-            if runningTasks.count > 1 {
+            if state.canStop && runningTasks.count > 1 {
                 Button {
                     if confirmStopAll {
                         confirmStopAll = false
@@ -4515,7 +4579,7 @@ private struct BackgroundTasksPanel: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("bg-task-\(bt.taskID)")
 
-            if isRunning {
+            if isRunning && state.canStop {
                 BackgroundStopRingButton {
                     confirmStopAll = false
                     state.onStop(bt.taskID)
@@ -4618,6 +4682,7 @@ private struct BackgroundTaskDetailView: View {
     let onBack: () -> Void
     let onClose: () -> Void
     let onStop: (String) -> Void
+    var canStop = true
 
     @State private var commandFolded = false
     @State private var copied = false
@@ -4652,7 +4717,7 @@ private struct BackgroundTaskDetailView: View {
 
             Spacer(minLength: 4)
 
-            if task.status == .running {
+            if task.status == .running && canStop {
                 Button {
                     onStop(task.taskID)
                 } label: {

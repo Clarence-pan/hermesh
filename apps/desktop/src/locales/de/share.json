@@ -19,8 +19,8 @@
     "title": "Zur Zusammenarbeit an „{{title}}“ einladen",
     "sub": "Die Person kann nur zusehen, keine Nachrichten senden und nichts ausführen.",
     "remove": "Entfernen",
-    "requests": "Anfragen",
-    "asks": "{{name}} möchte beobachten",
+    "requests": "Zu bestätigen",
+    "asks": "{{name}} hat deine Einladung angenommen und wartet auf deine Bestätigung",
     "confirm": "Bestätigen …",
     "decline": "Ablehnen",
     "invite": "Einladungslink kopieren",
@@ -106,11 +106,11 @@
     "withMeNone": "Niemand teilt eine Sitzung mit dir."
   },
   "notice": {
-    "title": "{{name}} möchte eine Sitzung beobachten",
-    "body": "Bestätige oder lehne im Freigabebereich der Sitzung ab."
+    "title": "{{name}} hat deine Einladung angenommen",
+    "body": "Erst nach deiner Bestätigung sieht die Person die Sitzung."
   },
   "attention": {
-    "asks": "{{name}} möchte „{{title}}“ beobachten",
+    "asks": "{{name}} hat deine Einladung zu „{{title}}“ angenommen und wartet auf deine Bestätigung",
     "open": "Ansehen",
     "invited": "{{name}} hat dich eingeladen, eine Sitzung zu beobachten",
     "invitedDetail": "An deine E-Mail-Adresse gesendet. Nach deiner Annahme bestätigt die Person."

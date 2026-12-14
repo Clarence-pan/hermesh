@@ -779,7 +779,7 @@ function macOwner(){
   let pop = "";
   if (S.a.panel) {
     let mid = "";
-    if (st==="requested") mid += `<div class="sub-h">请求</div><div class="plist"><div class="prow reqrow">${av("b","md")}<div class="pt"><div class="pn">${esc(B())} 请求观察</div><div class="pd">${HINT.b}</div></div>
+    if (st==="requested") mid += `<div class="sub-h">待确认</div><div class="plist"><div class="prow reqrow">${av("b","md")}<div class="pt"><div class="pn">${esc(B())} 接受了邀请，等你确认</div><div class="pd">${HINT.b}</div></div>
         <div class="racts"><button class="btn sm primary" data-act="aConfirm">确认…</button><button class="btn sm" data-act="aDecline">拒绝</button></div></div></div>`;
     if (S.a.nickStep) mid += `<div class="nick"><b>对方会看到你的昵称</b><p>昵称和头像来自你的 Hermesh 账号，只展示给你共享或邀请的人。以后可以在「设置 › 账号与设备」里修改。</p>
         <div class="rowx"><input class="field" data-nick="a" value="${esc(A())}" maxlength="32"><button class="btn primary" data-act="aNickGo">继续</button></div></div>`;
@@ -804,7 +804,7 @@ function macOwner(){
         <div class="fact"><span class="k">环境</span><span class="v">${SES.env} · ${SES.project}</span></div>
         <div class="fact"><span class="k">角色</span><span class="v">观察者</span></div></div>
       <div class="signer-bar"><button class="touch" data-act="aSign" title="点这里模拟 Touch ID">${I.touch}</button><span>用 Touch ID 批准</span><button class="btn" data-act="aSignNo">拒绝</button></div></div></div></div>` : "";
-  const notif = S.a.notif ? `<button class="notif" data-act="aShare"><span class="app">H</span><span><b>Hermesh</b><span>${esc(B())} 请求观察「${SES.title}」</span></span></button>` : "";
+  const notif = S.a.notif ? `<button class="notif" data-act="aShare"><span class="app">H</span><span><b>Hermesh</b><span>${esc(B())} 接受了你的邀请</span></span></button>` : "";
   return `<main class="content">
     <div class="ctool"><div class="ctitle"><h2>${SES.title}</h2><span class="th-where">${I.server}${SES.env} · ${SES.project}</span></div>
       ${chip}<button class="tb">${I.info}</button><button class="tb ${S.a.menu?"on":""}" data-act="aMenu" title="更多操作">${I.more}</button><button class="tb">${I.panel}</button></div>
@@ -875,7 +875,7 @@ function phoneOwner(){
       <button class="ibt red big" data-act="aRevokeGo">停止共享</button><button class="ibt big" data-act="aRevokeNo">取消</button></div></div>`;
   } else if (S.a.panel) {
     let mid = "";
-    if (st==="requested") mid += `<div class="ilab">请求</div><div class="icard"><div class="irow col"><div class="line">${av("b","md")}<div class="pt"><div class="pn">${esc(B())} 请求观察</div><div class="pd">${HINT.b}</div></div></div>
+    if (st==="requested") mid += `<div class="ilab">待确认</div><div class="icard"><div class="irow col"><div class="line">${av("b","md")}<div class="pt"><div class="pn">${esc(B())} 接受了邀请，等你确认</div><div class="pd">${HINT.b}</div></div></div>
         <div class="two"><button class="ibt" data-act="aDecline">拒绝</button><button class="ibt pri" data-act="aConfirm">确认…</button></div></div></div>`;
     if (S.a.nickStep) mid += `<div class="ilab">对方会看到你的昵称</div><input class="field" data-nick="a" value="${esc(A())}" maxlength="32">
         <div class="inote">昵称和头像来自你的 Hermesh 账号，只展示给你共享或邀请的人。以后可以在「设置 › 账号与设备」里修改。</div><button class="ibt pri big" data-act="aNickGo">继续</button>`;
@@ -889,7 +889,7 @@ function phoneOwner(){
       <div class="icard">${ownerPeople(true)}</div>${mid}
       ${canInvite?`<button class="ibt pri big" data-act="aInvite">邀请观察者…</button><div class="inote" style="text-align:center">每条链接只邀请一个人，对方接受后还要你确认。</div>`:""}</div></div>`;
   }
-  const banner = S.a.notif ? `<button class="ibanner" data-act="aShare"><span class="app">H</span><span><b>Hermesh</b><span>${esc(B())} 请求观察「${SES.title}」</span></span></button>` : "";
+  const banner = S.a.notif ? `<button class="ibanner" data-act="aShare"><span class="app">H</span><span><b>Hermesh</b><span>${esc(B())} 接受了你的邀请</span></span></button>` : "";
   return `${sbar}<div class="ipage">
     <div class="inav"><button class="ibtn">${I.chevL}</button><div class="tt"><b>${SES.title}</b><small>${SES.env} · ${SES.project}</small></div>
       ${st==="granted"?`<span class="ibtn wide" style="padding:0 6px">${presence("a", true)}</span>`:""}<button class="ibtn" data-act="aMenu">${I.more}${badge}</button></div>
@@ -1002,8 +1002,8 @@ function web(){
           <div class="cons-row"><span class="k">注册于</span><span class="v">2026 年 9 月 2 日</span></div></div>
         <h2>登录方式</h2><div class="cons-card"><div class="cons-row"><span class="k">GitHub</span><span class="v">linxia@gmail.com<small>绑定于 2026 年 9 月 2 日</small></span><button>解绑</button></div></div></div></div></div>
     <div class="col"><b>概览 › 需要你处理 <i>新增两种行</i></b><div class="attn"><h3>需要你处理</h3>
-        <div class="attn-row">${av("b","md")}<div class="ft"><b>${esc(B())} 请求观察「${SES.title}」</b><span>${HINT.b}</span></div><button class="btn sm">查看</button></div>
-        <div class="attn-row">${av("b","md")}<div class="ft"><b>${esc(B())} 请求观察「${SES.title}」</b><span>邀请是在 MacBook Pro 上生成的，请到那台设备上确认</span></div></div></div>
+        <div class="attn-row">${av("b","md")}<div class="ft"><b>${esc(B())} 接受了「${SES.title}」的邀请，等你确认</b><span>${HINT.b}</span></div><button class="btn sm">查看</button></div>
+        <div class="attn-row">${av("b","md")}<div class="ft"><b>${esc(B())} 接受了「${SES.title}」的邀请，等你确认</b><span>邀请是在 MacBook Pro 上生成的，请到那台设备上确认</span></div></div></div>
       <b style="margin-top:6px;font-weight:400;height:auto;display:block;max-width:400px;line-height:1.5">第一行是生成链接的那台设备上的样子。第二行是你的其他设备上的样子：能看到，不能确认。</b></div>`;
 }
 

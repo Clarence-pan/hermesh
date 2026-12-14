@@ -818,12 +818,18 @@ struct SessionBar: View {
 
     /// The title capsule's width on every session, in points: a long title ends in …, and Session Info says it whole.
     static let titleWidth: CGFloat = 220
+    /// The people a shared session's bar shows, at most two of them.
+    static let facesWidth: CGFloat = 60
 
     var body: some View {
-        let wide = model.wide != nil && session != nil
+        // A session another owner shares with this one: watched only (docs/collaboration.md §3.2).
+        let observing = session.map { model.sharedSession($0.sessionID) != nil } ?? false
+        let wide = model.wide != nil && session != nil && !observing
+        // Who else can see the owner's session, lit while they have it open (§3.4); an observer's are in its bar.
+        let faces = observing ? [] : session.map { model.faces(of: $0.sessionID) } ?? []
         // As wide on the left as on the right, so the title is in the middle.
-        let buttons = 1 + (wide ? 1 : 0)
-        let side: CGFloat = sideBars ? 0 : CGFloat(buttons) * 44 + CGFloat(buttons - 1) * 8
+        let buttons = 1 + (wide || observing ? 1 : 0)
+        let side: CGFloat = sideBars ? 0 : CGFloat(buttons) * 44 + CGFloat(buttons - 1) * 8 + (faces.isEmpty ? 0 : Self.facesWidth + 8)
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 if sideBars {
@@ -841,7 +847,20 @@ struct SessionBar: View {
             if let session { title(session).layoutPriority(1) } else if let starting { capsule(starting.title, starting.place).layoutPriority(1) }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                if let session, !sideBars {
+                if let session, !sideBars, observing {
+                    ObserverButtons(session: session)
+                } else if let session, !sideBars {
+                    if !faces.isEmpty {
+                        Button { model.sheet = .share(session.sessionID) } label: {
+                            ShareFaces(faces: Array(faces.prefix(2)), size: 24)
+                                .frame(width: Self.facesWidth, height: 44)
+                                .glassEffect(.regular.interactive(), in: .capsule)
+                                .contentShape(.capsule)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(ShareFaces.label(faces))
+                        .accessibilityIdentifier("share-faces")
+                    }
                     if wide { SidePanelButton(sessionID: session.sessionID) }
                     Menu {
                         SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
@@ -864,8 +883,10 @@ struct SessionBar: View {
 
     private func title(_ s: Session) -> some View {
         let m = model.machines.first { $0.machineID == s.machineID }
+        let place = "\(model.machineName(s.machineID))/\(s.projectID)"
+        let sharer = model.sharedSession(s.sessionID).map { personName($0.sharer) }
         return Button { model.sheet = .sessionInfo(s.sessionID) } label: {
-            capsule(s.displayTitle, "\(model.machineName(s.machineID))/\(s.projectID)", machine: m)
+            capsule(s.displayTitle, sharer.map { "\($0) · \(place)" } ?? place, machine: m)
         }
         .buttonStyle(.plain)
         .accessibilityHint(Text("Session Info"))
@@ -955,6 +976,52 @@ private struct SidePanelButton: View {
     }
 }
 
+/// An observer's buttons in a shared session's bar (docs/collaboration.md §3.2): its code changes, and ⋯ with
+/// only Remove This Share.
+private struct ObserverButtons: View {
+    @Environment(AppModel.self) private var model
+    let session: Session
+    @State private var removing = false
+
+    var body: some View {
+        Button { model.sheet = .sessionChanges(session.sessionID, 0) } label: { BarIcon(systemImage: "plusminus") }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Changes")
+            .accessibilityIdentifier("observer-changes")
+        Menu {
+            Button("Remove This Share…", systemImage: "person.crop.circle.badge.minus", role: .destructive) { removing = true }
+                .accessibilityIdentifier("share-remove")
+        } label: {
+            BarIcon(systemImage: "ellipsis")
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("More")
+        .accessibilityIdentifier("session-more")
+        .alert(Text("Remove this share?"), isPresented: $removing) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { remove() }.accessibilityIdentifier("share-remove-go")
+        } message: {
+            Text("You can no longer see this session, and what this device saved of it is cleared. To see it again, \(personName(model.sharedSession(session.sessionID)?.sharer)) needs to invite you again.")
+        }
+    }
+
+    private func remove() {
+        guard let shared = model.sharedSession(session.sessionID) else { return }
+        // Leaving it is no news to show on its page (SharedGoneView).
+        model.droppingShare = session.sessionID
+        Task {
+            do {
+                try await model.dropShare(shared.shareID)
+                model.leaveSession(session.sessionID)
+                model.show(String(localized: "Removed the share"))
+            } catch {
+                model.droppingShare = ""
+                model.report(error)
+            }
+        }
+    }
+}
+
 /// What a session's ⋯ opens.
 private struct SessionMore: View {
     @Environment(AppModel.self) private var model
@@ -993,8 +1060,14 @@ private struct SessionMore: View {
         }
         let forks = !session.isHerConversation && session.progress.turnCount > 0
         let remote = machine?.canShowRemoteDesktopInMenu == true
-        if forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
+        // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
+        let invite = !session.isHerConversation && model.canShare
+        if invite || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
             Divider()
+        }
+        if invite {
+            Button("Invite to Collaborate…", systemImage: "person.badge.plus") { model.sheet = .share(session.sessionID) }
+                .accessibilityIdentifier("session-share")
         }
         if forks {
             Button("Fork Session", systemImage: "arrow.triangle.branch") {

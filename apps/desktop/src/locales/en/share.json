@@ -19,8 +19,8 @@
     "title": "Invite to Collaborate on “{{title}}”",
     "sub": "They can only view. They can’t send messages or do anything.",
     "remove": "Remove",
-    "requests": "Requests",
-    "asks": "{{name}} asks to observe",
+    "requests": "To Confirm",
+    "asks": "{{name}} accepted your invite and waits for you to confirm",
     "confirm": "Confirm…",
     "decline": "Decline",
     "invite": "Copy Invite Link",
@@ -106,11 +106,11 @@
     "withMeNone": "Nobody shares a session with you."
   },
   "notice": {
-    "title": "{{name}} asks to observe a session",
-    "body": "Confirm or decline in the session’s share panel."
+    "title": "{{name}} accepted your invite",
+    "body": "They see the session only after you confirm."
   },
   "attention": {
-    "asks": "{{name}} asks to observe “{{title}}”",
+    "asks": "{{name}} accepted your invite to “{{title}}” and waits for you to confirm",
     "open": "Review",
     "invited": "{{name}} invited you to observe a session",
     "invitedDetail": "Sent to your email address. They confirm after you accept."

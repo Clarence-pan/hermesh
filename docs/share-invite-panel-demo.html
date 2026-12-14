@@ -260,8 +260,8 @@ function panel(s) {
   );
   parts.push(`<div class="plist">${people.join("")}</div>`);
   if (s.requests.length) {
-    parts.push(`<div class="sub-h">请求</div><div class="plist">${s.requests.map((r, i) => `
-      <div class="prow reqrow">${av(r)}<div class="pt"><div class="pn">${esc(r.name)} 请求观察</div><div class="pd">${esc(r.hint)}</div>${r.email ? `<div class="pd">经邮件邀请 · ${esc(r.email)}</div>` : ""}</div>
+    parts.push(`<div class="sub-h">待确认</div><div class="plist">${s.requests.map((r, i) => `
+      <div class="prow reqrow">${av(r)}<div class="pt"><div class="pn">${esc(r.name)} 接受了邀请，等你确认</div><div class="pd">${esc(r.hint)}</div>${r.email ? `<div class="pd">经邮件邀请 · ${esc(r.email)}</div>` : ""}</div>
         <div class="racts"><button class="btn sm primary" data-a="approve" data-i="${i}" ${busy ? "disabled" : ""}>确认…</button><button class="btn sm" data-a="decline" data-i="${i}" ${busy ? "disabled" : ""}>拒绝</button></div></div>`).join("")}</div>`);
   }
   if (s.emailed.length) {

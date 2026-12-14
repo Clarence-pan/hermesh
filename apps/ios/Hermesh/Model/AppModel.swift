@@ -52,6 +52,7 @@ enum Route: Hashable {
     case storage(String) // machine id
     case storageProject(String, String) // machine id, project id
     case account // the account and its devices, from Settings
+    case sharing // what this owner shares and what is shared with it (docs/collaboration.md §3.1)
     case appearance
     case herSettings // the environment's Her shown
     case herConnectors // the environment's connectors (docs/her-connectors-v2-demo.html)
@@ -118,6 +119,11 @@ enum SheetKind: Identifiable, Hashable {
     case migrateSession(String, String)
     /// An agent's doorbell: see and change it.
     case wake(String, String, Wake) // client id, the agent's name
+    /// Sharing a session with another person (docs/collaboration.md §3): its share panel, by session id; who can
+    /// see a session shared with this owner; an invite link opened here.
+    case share(String)
+    case shareWho(String)
+    case acceptShare(String)
 
     var id: Self { self }
 }
@@ -268,6 +274,10 @@ final class AppModel {
         didSet { searchTextCache.removeAll(keepingCapacity: true) }
     }
     var devices: [Device] = []
+    /// Who this owner shares sessions with, and who shares with it (docs/collaboration.md; Sharing.swift).
+    var sharing = Sharing()
+    /// The shared session this owner is leaving (DropShare): its page goes without saying it was stopped.
+    var droppingShare = ""
     var projects: [Project] = []
     var pairings: [PairingDetails] = []
     /// Today's work counted, for the team panel's head.
@@ -1217,6 +1227,7 @@ final class AppModel {
         if nextDevices != devices { devices = nextDevices }
         let nextProjects = upsert(r.reset ? [] : projects, r.projects, removed: r.removedProjects.map { "\($0.machineID)/\($0.projectID)" }, key: { "\($0.machineID)/\($0.projectID)" })
         if nextProjects != projects { projects = nextProjects }
+        if r.hasSharing, r.sharing != sharing { sharing = r.sharing }
         for p in r.pairings { lookedUpPairings.removeValue(forKey: p.code) }
         for code in r.removedPairingCodes { lookedUpPairings.removeValue(forKey: code) }
         lookedUpPairings = lookedUpPairings.filter { !$0.value.hasExpiresAt || $0.value.expiresAt.date > Date() }
@@ -1320,7 +1331,8 @@ final class AppModel {
 
     func session(_ id: String) -> Session? {
         _ = sessions
-        return cachedSessionByID[id]
+        // A session another owner shares with this one is not among this owner's: as the machine last told of it.
+        return cachedSessionByID[id] ?? sharedSession(id).flatMap { $0.hasSession ? $0.session : nil }
     }
 
     func grant(id: String) -> Client? { clients.first { $0.grantID == id } }
@@ -1363,7 +1375,11 @@ final class AppModel {
         replace(s)
     }
 
-    func machineName(_ id: String) -> String { machines.first { $0.machineID == id }?.machineName ?? String(id.prefix(12)) }
+    func machineName(_ id: String) -> String {
+        machines.first { $0.machineID == id }?.machineName
+            ?? sharing.sharedWithMe.first { $0.machineID == id && !$0.machineName.isEmpty }?.machineName
+            ?? String(id.prefix(12))
+    }
 
     var attentionCount: Int { sessions.filter { $0.status == .waitingInput }.count + pairings.count }
 
@@ -1422,7 +1438,8 @@ final class AppModel {
     func openSession(_ id: String) {
         hideKeyboard()
         accountPresented = false
-        inspectSessionsGit([id])
+        // A session shared with this owner: its machine answers only what an observer may read.
+        if sharedSession(id) == nil { inspectSessionsGit([id]) }
         if case .session(let cur) = root, cur == id, path.isEmpty {
             reconcileReadState(explicitViewedID: id)
             return
@@ -1798,6 +1815,9 @@ final class AppModel {
     func open(_ url: URL) {
         if phase == .ready, let code = PairingLink.code(url) {
             Task { await openPairingCode(code) }
+        } else if phase == .ready, ShareLinks.isInvite(url) {
+            // Someone's invite to observe a session (docs/collaboration.md §3.2).
+            sheet = .acceptShare(url.absoluteString)
         } else if phase == .ready, InviteLink(url) != nil {
             // A computer's QR, scanned with the Camera once this iPhone joined: nothing to do.
             show(String(localized: "This iPhone has already joined"))

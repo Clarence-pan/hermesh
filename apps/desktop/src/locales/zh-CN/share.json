@@ -19,8 +19,8 @@
     "title": "邀请协作「{{title}}」",
     "sub": "对方只能查看，不能发消息或操作。",
     "remove": "移除",
-    "requests": "请求",
-    "asks": "{{name}} 请求观察",
+    "requests": "待确认",
+    "asks": "{{name}} 接受了邀请，等你确认",
     "confirm": "确认…",
     "decline": "拒绝",
     "invite": "拷贝邀请链接",
@@ -104,11 +104,11 @@
     "withMeNone": "还没有人与你共享会话。"
   },
   "notice": {
-    "title": "{{name}} 请求观察一个会话",
-    "body": "在会话的共享面板里确认或拒绝。"
+    "title": "{{name}} 接受了你的邀请",
+    "body": "确认后对方才能看到这个会话。"
   },
   "attention": {
-    "asks": "{{name}} 请求观察「{{title}}」",
+    "asks": "{{name}} 接受了「{{title}}」的邀请，等你确认",
     "open": "查看",
     "invited": "{{name}} 邀请你观察一个会话",
     "invitedDetail": "邀请发到了你的邮箱。你接受后，对方还要确认。"

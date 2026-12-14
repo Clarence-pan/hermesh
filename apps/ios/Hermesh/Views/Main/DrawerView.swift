@@ -506,6 +506,9 @@ struct MenuSessions: View {
                 }
             }
         }
+        if machineFilter == nil {
+            SharedWithMeList(onOpen: onOpen.map { fn in { id in if let s = model.session(id) { fn(s) } } })
+        }
         Group {
             if !model.hasWorld {
                 InlineLoader(text: "Reading your sessions…")
