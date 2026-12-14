@@ -393,6 +393,28 @@ test("a reply's files are tags opening side panel tabs; a page runs there offlin
   const capsuleChanges = page.getByTestId("session-git-capsule-changes");
   await expect(capsuleBranch).toBeVisible();
   await expect(capsuleChanges).toBeVisible();
+  // The capsule floats as a standalone pill: the row beside it has no opaque backdrop and passes pointer events through to the conversation.
+  const besideCapsule = await page.evaluate(() => {
+    const capsule = document.querySelector<HTMLElement>('[data-testid="session-git-capsule"]');
+    const zone = capsule?.closest<HTMLElement>(".cmp-zone");
+    const dock = zone?.querySelector<HTMLElement>(".cmp-dock");
+    if (!capsule || !zone || !dock) return null;
+    const cr = capsule.getBoundingClientRect();
+    const dr = dock.getBoundingClientRect();
+    const hit = document.elementFromPoint(cr.right + 40, cr.top + cr.height / 2);
+    return {
+      zoneBg: getComputedStyle(zone).backgroundImage,
+      dockBelowCapsule: dr.top >= cr.bottom,
+      hitInScroll: Boolean(hit?.closest(".cscroll")),
+      hitInComposerZone: Boolean(hit?.closest(".cmp-zone")),
+    };
+  });
+  expect(besideCapsule).toEqual({
+    zoneBg: "none",
+    dockBelowCapsule: true,
+    hitInScroll: true,
+    hitInComposerZone: false,
+  });
   await capsuleBranch.click();
   const gitPop = page.getByTestId("session-git-popover");
   await expect(gitPop).toBeVisible();

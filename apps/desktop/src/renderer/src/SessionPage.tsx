@@ -2903,21 +2903,28 @@ export function SessionPage() {
                       )}
                       <ObserverBar name={sharerName} />
                     </ComposerZone>
-                  ) : archived ? undefined : (onHeight) => (
-                    <ComposerZone onHeight={onHeight}>
-                      {queueCard}
-                      {requestCard}
-                      {(!requestCard || isPlanReview) && (
-                        <>
-                          {slashRow}
-                          {session && !isHerSession && !running && !busySend && dispatching === 0 && (
-                            <SessionGitCapsule
-                              s={session}
-                              projectPath={project?.path ?? ""}
-                              machineLocal={Boolean(targetMachine?.local)}
-                              onAsk={askAgent}
-                            />
-                          )}
+                  ) : archived ? undefined : (onHeight) => {
+                    const showComposer = !requestCard || isPlanReview;
+                    const floatingAbove = showComposer ? (
+                      <>
+                        {queueCard}
+                        {requestCard}
+                        {slashRow}
+                        {session && !isHerSession && !running && !busySend && dispatching === 0 && (
+                          <SessionGitCapsule
+                            s={session}
+                            projectPath={project?.path ?? ""}
+                            machineLocal={Boolean(targetMachine?.local)}
+                            onAsk={askAgent}
+                          />
+                        )}
+                      </>
+                    ) : undefined;
+                    return (
+                      <ComposerZone onHeight={onHeight} above={floatingAbove}>
+                        {!showComposer && queueCard}
+                        {!showComposer && requestCard}
+                        {showComposer && (
                           <ThreadComposer
                             {...composerProps}
                             value={prompt}
@@ -2955,10 +2962,10 @@ export function SessionPage() {
                             }
                             sendsAlone={sendsAlone(quotes)}
                           />
-                        </>
-                      )}
-                    </ComposerZone>
-                  )}
+                        )}
+                      </ComposerZone>
+                    );
+                  }}
                 />
                 </QuoteShow.Provider>
                 </GitMarkdownContext.Provider>
@@ -3094,7 +3101,7 @@ function TodoSpine({ win }: { win: TodoSpineWindow }) {
 }
 
 /** The box at the bottom of the conversation, as Her's (her.css .cmp-zone), telling the conversation how much of it it covers. */
-function ComposerZone({ onHeight, children }: { onHeight: (h: number) => void; children: ReactNode }) {
+function ComposerZone({ onHeight, above, children }: { onHeight: (h: number) => void; above?: ReactNode; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -3107,8 +3114,9 @@ function ComposerZone({ onHeight, children }: { onHeight: (h: number) => void; c
     };
   }, [onHeight]);
   return (
-    <div className="cmp-zone" ref={ref}>
-      <div className="cmp-col">{children}</div>
+    <div className="cmp-zone cmp-split" ref={ref}>
+      <div className="cmp-float"><div className="cmp-col">{above}</div></div>
+      <div className="cmp-dock"><div className="cmp-col">{children}</div></div>
     </div>
   );
 }

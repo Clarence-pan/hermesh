@@ -1,6 +1,20 @@
 /* A session started here (ThreadPage.tsx): a session's page (app.css .dwrap, session.css) with Her's box at the bottom. */
 /* With the cards docked, the box centres under the conversation as the conversation does (app.css .dwrap.dock). */
 .dwrap.dock .cmp-zone{padding-right:calc(270px + var(--cmp-gutter))}
+/* Split composer zone: floating pills/cards (.cmp-float) sit transparently over the conversation without a full-width
+   opaque row or pointer shield; only the docked composer band (.cmp-dock) carries the bottom backdrop and top fade. */
+.cmp-zone.cmp-split{padding:0;background:none}
+.cmp-float{position:relative;z-index:2;padding:0 clamp(16px,6%,var(--cmp-gutter));pointer-events:none}
+.cmp-float>.cmp-col{pointer-events:none}
+.cmp-float>.cmp-col>*{pointer-events:auto}
+.cmp-float>.cmp-col>.th-slash{pointer-events:none}
+.cmp-float>.cmp-col>.th-slash>*{pointer-events:auto}
+.cmp-float>.cmp-col>:last-child{margin-bottom:10px}
+.cmp-float>.cmp-col>.gc-row:last-child{margin-bottom:7px}
+.cmp-dock{position:relative;z-index:1;padding:0 clamp(16px,6%,var(--cmp-gutter)) 16px}
+.cmp-dock::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:0;z-index:-1;background:linear-gradient(to bottom,transparent,var(--win) 16px);pointer-events:none}
+.dwrap.dock .cmp-zone.cmp-split{padding-right:0}
+.dwrap.dock .cmp-zone.cmp-split>.cmp-float,.dwrap.dock .cmp-zone.cmp-split>.cmp-dock{padding-right:calc(270px + var(--cmp-gutter))}
 .th-badge{display:inline-flex;align-items:center;height:18px;padding:0 8px;border-radius:999px;background:var(--fill2);color:var(--l2);font-size:11px;margin-left:8px;flex:none}
 /* A question asks in Her's card, as a session's panel (app.css .qx) lays it out. */
 .appr.qx-card{padding:0;gap:0}
@@ -131,9 +145,10 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-br b,.th-mono{font-family:var(--mono);font-weight:var(--font-weight-normal);font-size:12px}
 .th-br b{color:var(--l1)}
 .th-slash{display:flex;gap:6px;flex-wrap:wrap;padding:6px 2px 0}
+.cmp-float .th-slash .btn{background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.08)}
 
 /* ---------- Concentric workspace capsule docked above the composer (GitCapsule.tsx); radius follows the composer's 18px (.cmp) ---------- */
-.gc-row{position:relative;align-self:flex-start;max-width:100%;padding-left:2px;margin-bottom:-3px;z-index:12;animation:gc-in .18s cubic-bezier(.22,1,.36,1) both}
+.gc-row{position:relative;align-self:flex-start;max-width:100%;padding-left:2px;z-index:12;animation:gc-in .18s cubic-bezier(.22,1,.36,1) both}
 @keyframes gc-in{from{opacity:0;transform:translateY(4px) scale(.985)}to{opacity:1;transform:none}}
 .gc-track{display:inline-flex;align-items:center;max-width:100%;height:28px;padding:2px;border-radius:18px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.05)}
 @media (prefers-color-scheme:dark){
