@@ -8,6 +8,11 @@ export function canShare(sh: Sharing | undefined): boolean {
   return sh?.available === true;
 }
 
+/** Whether a machine of this owner's runs a Hermesh too old to be observed: its sessions are shared once it is updated (§4.7). */
+export function tooOldToShare(sh: Sharing | undefined, machineId: string): boolean {
+  return sh?.outdatedMachineIds.includes(machineId) === true;
+}
+
 /** Who this owner shares a session with. */
 export function sharesOf(sh: Sharing | undefined, sessionId: string): Share[] {
   return sh?.shares.filter((s) => s.sessionId === sessionId) ?? [];

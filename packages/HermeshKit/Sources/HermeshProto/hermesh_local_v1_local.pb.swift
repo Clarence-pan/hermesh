@@ -440,6 +440,10 @@ public nonisolated struct Hermesh_Local_V1_Sharing: Sendable {
   /// Email invites to this account's address that nobody took yet.
   public var invitesForMe: [Hermesh_Local_V1_InviteForMe] = []
 
+  /// This owner's machines whose Hermesh is too old to take observers: a
+  /// session on one is shared only once the machine is updated.
+  public var outdatedMachineIds: [String] = []
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -5078,7 +5082,7 @@ nonisolated extension Hermesh_Local_V1_WatchResponse: SwiftProtobuf.Message, Swi
 
 nonisolated extension Hermesh_Local_V1_Sharing: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Sharing"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}available\0\u{3}account_name\0\u{1}shares\0\u{1}requests\0\u{3}shared_with_me\0\u{1}pending\0\u{1}presence\0\u{3}by_email\0\u{3}account_email\0\u{3}email_invites\0\u{3}invites_for_me\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}available\0\u{3}account_name\0\u{1}shares\0\u{1}requests\0\u{3}shared_with_me\0\u{1}pending\0\u{1}presence\0\u{3}by_email\0\u{3}account_email\0\u{3}email_invites\0\u{3}invites_for_me\0\u{3}outdated_machine_ids\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -5097,6 +5101,7 @@ nonisolated extension Hermesh_Local_V1_Sharing: SwiftProtobuf.Message, SwiftProt
       case 9: try { try decoder.decodeSingularStringField(value: &self.accountEmail) }()
       case 10: try { try decoder.decodeRepeatedMessageField(value: &self.emailInvites) }()
       case 11: try { try decoder.decodeRepeatedMessageField(value: &self.invitesForMe) }()
+      case 12: try { try decoder.decodeRepeatedStringField(value: &self.outdatedMachineIds) }()
       default: break
       }
     }
@@ -5136,6 +5141,9 @@ nonisolated extension Hermesh_Local_V1_Sharing: SwiftProtobuf.Message, SwiftProt
     if !self.invitesForMe.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.invitesForMe, fieldNumber: 11)
     }
+    if !self.outdatedMachineIds.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.outdatedMachineIds, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -5151,6 +5159,7 @@ nonisolated extension Hermesh_Local_V1_Sharing: SwiftProtobuf.Message, SwiftProt
     if lhs.accountEmail != rhs.accountEmail {return false}
     if lhs.emailInvites != rhs.emailInvites {return false}
     if lhs.invitesForMe != rhs.invitesForMe {return false}
+    if lhs.outdatedMachineIds != rhs.outdatedMachineIds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

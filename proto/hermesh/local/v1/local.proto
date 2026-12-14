@@ -313,6 +313,9 @@ message Sharing {
   repeated EmailInvite email_invites = 10;
   // Email invites to this account's address that nobody took yet.
   repeated InviteForMe invites_for_me = 11;
+  // This owner's machines whose Hermesh is too old to take observers: a
+  // session on one is shared only once the machine is updated.
+  repeated string outdated_machine_ids = 12;
 }
 
 message EmailInvite {

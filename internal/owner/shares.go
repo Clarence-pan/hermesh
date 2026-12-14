@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"golang.org/x/mod/semver"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/descriptorpb"
@@ -650,6 +651,11 @@ func (s *sharing) state() *localv1.Sharing {
 	me, avatar := o.ownerID, o.avatarURL
 	relayURL, console := o.relayURL, o.relayInfo.GetConsoleUrl()
 	lm := o.localMachine
+	for _, m := range o.lastMachines {
+		if out.Available && !m.Local && tooOldToShare(m.Version) {
+			out.OutdatedMachineIds = append(out.OutdatedMachineIds, m.MachineId)
+		}
+	}
 	o.mu.Unlock()
 	if !out.Available {
 		return out
@@ -764,6 +770,20 @@ func (o *Owner) ownerIDNow() string {
 	return o.ownerID
 }
 
+// shareMinVersion is the first release whose machines take observers.
+const shareMinVersion = "v0.7.2-0"
+
+// tooOldToShare reports whether a machine of this version turns observers
+// away. A build from source ("-dev"), or a version not known, is taken as
+// able to.
+func tooOldToShare(version string) bool {
+	if version == "" || strings.HasSuffix(version, "-dev") {
+		return false
+	}
+	v := "v" + version
+	return semver.IsValid(v) && semver.Compare(v, shareMinVersion) < 0
+}
+
 // sharingReady reports why this device cannot share now, if it cannot.
 func (o *Owner) sharingReady() error {
 	if err := o.requireInit(); err != nil {
@@ -794,7 +814,11 @@ func (o *Owner) newShareLink(machineID, sessionID string) (ShareLink, error) {
 	o.mu.Lock()
 	link := ShareLink{RelayURL: o.relayURL, OwnerID: o.ownerID, Console: o.relayInfo.GetConsoleUrl()}
 	named := o.accountName != ""
+	old := slices.ContainsFunc(o.lastMachines, func(m *localv1.Machine) bool { return m.MachineId == machineID && !m.Local && tooOldToShare(m.Version) })
 	o.mu.Unlock()
+	if old {
+		return ShareLink{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("this machine's Hermesh is too old to take observers; update it first"))
+	}
 	if !named {
 		return ShareLink{}, connect.NewError(connect.CodeFailedPrecondition, errors.New("choose the name others see you by first"))
 	}

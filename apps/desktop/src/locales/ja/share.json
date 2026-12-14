@@ -32,7 +32,8 @@
     "waiting_other": "1 人のみ · {{count}} 日間有効",
     "signing": "「Hermesh 承認」ウインドウで承認してください。",
     "approved": "{{name}} と共有しました",
-    "declined": "{{name}} のリクエストを拒否しました"
+    "declined": "{{name}} のリクエストを拒否しました",
+    "outdated": "「{{machine}}」の Hermesh は古いため、観察できません。このセッションを共有するには更新してください。"
   },
   "nick": {
     "title": "相手にはあなたのニックネームが表示されます",

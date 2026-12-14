@@ -56,6 +56,8 @@ extension DemoService {
             $0.byEmail = true
             $0.accountName = "Demo"
             $0.accountEmail = "demo@example.com"
+            // -DemoSharingOutdated: the shared session's machine runs a Hermesh too old to be observed.
+            if ProcessInfo.processInfo.arguments.contains("-DemoSharingOutdated") { $0.outdatedMachineIds = ["demo-linux"] }
             $0.shares = [.with {
                 $0.shareID = "share-lin"; $0.machineID = "demo-linux"; $0.sessionID = "demo-finished-session"
                 $0.person = lin; $0.createdAt = .init(date: .now.addingTimeInterval(-86400))

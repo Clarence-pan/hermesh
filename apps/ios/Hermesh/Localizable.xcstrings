@@ -78842,6 +78842,34 @@
           }
         }
       }
+    },
+    "Hermesh on “%@” is too old to be observed. Update it to share this session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」上的 Hermesh 版本太旧，不能被观察。更新后才能共享这个会话。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」の Hermesh は古いため、観察できません。このセッションを共有するには更新してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”의 Hermesh는 버전이 오래되어 관찰할 수 없습니다. 이 세션을 공유하려면 업데이트하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hermesh auf „%@“ ist zu alt, um beobachtet zu werden. Aktualisiere es, um diese Sitzung zu teilen."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

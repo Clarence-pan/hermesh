@@ -33,7 +33,8 @@
     "waiting_other": "One person only · valid for {{count}} days",
     "signing": "Approve in the Hermesh Authorization window.",
     "approved": "Shared with {{name}}",
-    "declined": "Declined {{name}}’s request"
+    "declined": "Declined {{name}}’s request",
+    "outdated": "Hermesh on “{{machine}}” is too old to be observed. Update it to share this session."
   },
   "nick": {
     "title": "They’ll see your nickname",

@@ -11,7 +11,7 @@ import { QR } from "../sheets/Add";
 import { errorText, useStore } from "../store";
 import { i18n } from "../../../shared/i18n";
 import { inviteErrorKey } from "../skew";
-import { avatarSrc, emailInvitesOf, facesFor, looksLikeEmail, mailLocale, personName, presenceOf, requestsOf, sharedSession, sharesOf, viewerOf, type Face } from "./model";
+import { avatarSrc, emailInvitesOf, facesFor, looksLikeEmail, mailLocale, personName, presenceOf, requestsOf, sharedSession, sharesOf, tooOldToShare, viewerOf, type Face } from "./model";
 import "./share.css";
 
 // Sharing a session with another person to observe (docs/collaboration.md §3):
@@ -81,6 +81,7 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
   const requests = requestsOf(sh, sessionId);
   const emailed = emailInvitesOf(sh, sessionId);
   const presence = presenceOf(sh, sessionId);
+  const old = tooOldToShare(sh, machineId);
   const me: SharePerson = { $typeName: "hermesh.local.v1.SharePerson", ownerId: st.status?.ownerId ?? "", name: sh?.accountName ?? "", avatarUrl: st.status?.accountAvatarUrl ?? "", accountHint: "", provider: "" };
   const act = useAction();
   const [invite, setInvite] = useState<{ link: string; days: number } | null>(null);
@@ -174,7 +175,8 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
         <h3 id="sheet-title">{t("panel.title", { title })}</h3>
         <p className="sub">{t("panel.sub")}</p>
       </div>
-      {sh?.byEmail && nick === null && (
+      {old && <p className="note" data-testid="share-outdated">{t("panel.outdated", { machine: st.machines.find((m) => m.machineId === machineId)?.machineName ?? "" })}</p>}
+      {sh?.byEmail && nick === null && !old && (
         <div className="mailinv">
           <div className="rowx">
             <input
@@ -332,7 +334,7 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
       )}
       <ErrorLine text={act.error} />
       <div className="sheet-foot">
-        {nick === null && !invite && (
+        {nick === null && !invite && !old && (
           <button className="btn linkbtn left" disabled={busy} data-testid="share-invite" onClick={() => inviteAsked("link")}>
             <Icon name="link" className="sm" />
             {t("panel.invite")}

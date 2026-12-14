@@ -560,9 +560,12 @@ type Sharing struct {
 	// This owner's email invites nobody took yet.
 	EmailInvites []*EmailInvite `protobuf:"bytes,10,rep,name=email_invites,json=emailInvites,proto3" json:"email_invites,omitempty"`
 	// Email invites to this account's address that nobody took yet.
-	InvitesForMe  []*InviteForMe `protobuf:"bytes,11,rep,name=invites_for_me,json=invitesForMe,proto3" json:"invites_for_me,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	InvitesForMe []*InviteForMe `protobuf:"bytes,11,rep,name=invites_for_me,json=invitesForMe,proto3" json:"invites_for_me,omitempty"`
+	// This owner's machines whose Hermesh is too old to take observers: a
+	// session on one is shared only once the machine is updated.
+	OutdatedMachineIds []string `protobuf:"bytes,12,rep,name=outdated_machine_ids,json=outdatedMachineIds,proto3" json:"outdated_machine_ids,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Sharing) Reset() {
@@ -668,6 +671,13 @@ func (x *Sharing) GetEmailInvites() []*EmailInvite {
 func (x *Sharing) GetInvitesForMe() []*InviteForMe {
 	if x != nil {
 		return x.InvitesForMe
+	}
+	return nil
+}
+
+func (x *Sharing) GetOutdatedMachineIds() []string {
+	if x != nil {
+		return x.OutdatedMachineIds
 	}
 	return nil
 }
@@ -13255,7 +13265,7 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\x04next\x18\x0f \x01(\v2!.hermesh.session.v1.SessionCursorR\x04next\x12!\n" +
 	"\fwork_version\x18\x10 \x01(\x04R\vworkVersion\x12(\n" +
 	"\x10her_kept_version\x18\x11 \x01(\x04R\x0eherKeptVersion\x123\n" +
-	"\asharing\x18\x12 \x01(\v2\x19.hermesh.local.v1.SharingR\asharing\"\xc0\x04\n" +
+	"\asharing\x18\x12 \x01(\v2\x19.hermesh.local.v1.SharingR\asharing\"\xf2\x04\n" +
 	"\aSharing\x12\x1c\n" +
 	"\tavailable\x18\x01 \x01(\bR\tavailable\x12!\n" +
 	"\faccount_name\x18\x02 \x01(\tR\vaccountName\x12/\n" +
@@ -13268,7 +13278,8 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\raccount_email\x18\t \x01(\tR\faccountEmail\x12B\n" +
 	"\remail_invites\x18\n" +
 	" \x03(\v2\x1d.hermesh.local.v1.EmailInviteR\femailInvites\x12C\n" +
-	"\x0einvites_for_me\x18\v \x03(\v2\x1d.hermesh.local.v1.InviteForMeR\finvitesForMe\"\xcb\x01\n" +
+	"\x0einvites_for_me\x18\v \x03(\v2\x1d.hermesh.local.v1.InviteForMeR\finvitesForMe\x120\n" +
+	"\x14outdated_machine_ids\x18\f \x03(\tR\x12outdatedMachineIds\"\xcb\x01\n" +
 	"\vEmailInvite\x12\x19\n" +
 	"\boffer_id\x18\x01 \x01(\tR\aofferId\x12\x14\n" +
 	"\x05email\x18\x02 \x01(\tR\x05email\x129\n" +

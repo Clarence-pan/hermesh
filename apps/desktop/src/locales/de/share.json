@@ -33,7 +33,8 @@
     "waiting_other": "Nur für eine Person · {{count}} Tage gültig",
     "signing": "Bestätige im Fenster „Hermesh-Autorisierung“.",
     "approved": "Für {{name}} freigegeben",
-    "declined": "Anfrage von {{name}} abgelehnt"
+    "declined": "Anfrage von {{name}} abgelehnt",
+    "outdated": "Hermesh auf „{{machine}}“ ist zu alt, um beobachtet zu werden. Aktualisiere es, um diese Sitzung zu teilen."
   },
   "nick": {
     "title": "Andere sehen deinen Spitznamen",

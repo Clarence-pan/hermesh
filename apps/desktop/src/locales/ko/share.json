@@ -32,7 +32,8 @@
     "waiting_other": "한 사람만 · {{count}}일 동안 유효",
     "signing": "“Hermesh 승인” 창에서 승인하세요.",
     "approved": "{{name}} 님과 공유했습니다",
-    "declined": "{{name}} 님의 요청을 거절했습니다"
+    "declined": "{{name}} 님의 요청을 거절했습니다",
+    "outdated": "“{{machine}}”의 Hermesh는 버전이 오래되어 관찰할 수 없습니다. 이 세션을 공유하려면 업데이트하세요."
   },
   "nick": {
     "title": "상대에게 내 닉네임이 표시됩니다",

@@ -32,7 +32,8 @@
     "waiting_other": "仅限一人 · {{count}} 天内有效",
     "signing": "在「Hermesh 授权」窗口中批准",
     "approved": "已共享给 {{name}}",
-    "declined": "已拒绝 {{name}} 的请求"
+    "declined": "已拒绝 {{name}} 的请求",
+    "outdated": "「{{machine}}」上的 Hermesh 版本太旧，不能被观察。更新后才能共享这个会话。"
   },
   "nick": {
     "title": "对方会看到你的昵称",

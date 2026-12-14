@@ -102,6 +102,20 @@ final class SharingUITests: XCTestCase {
         shot("observer-gone")
     }
 
+    /// A session on a machine too old to be observed (-DemoSharingOutdated): the panel says to update it, and
+    /// offers no invite.
+    func testOutdatedMachineOffersNoInvite() {
+        app.launchArguments.append("-DemoSharingOutdated")
+        app.launch()
+        enter()
+        tap("share-request-review")
+        XCTAssertTrue(element("share-outdated").waitForExistence(timeout: 10), "the panel says to update the machine")
+        shot("owner-outdated")
+        XCTAssertFalse(element("share-invite").exists, "no invite link")
+        XCTAssertFalse(element("share-email").exists, "no invite by email")
+        XCTAssertTrue(element("share-person").exists, "who it is shared with, as before")
+    }
+
     /// A share notice tapped: an accepted invite opens its share panel, an email invite the accept sheet.
     func testShareNoticeOpensItsPage() {
         app.launchArguments += ["-DemoShareNotice", "offer-sam"]

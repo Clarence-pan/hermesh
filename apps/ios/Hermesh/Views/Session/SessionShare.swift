@@ -136,6 +136,7 @@ struct SharePanel: View {
         let requests = model.shareRequests(of: sessionID)
         let emailed = model.emailInvites(of: sessionID)
         let presence = model.presence(of: sessionID)
+        let old = session.map { sh.outdatedMachineIds.contains($0.machineID) } ?? false
         NavigationStack {
             ScrollViewReader { scroller in
             List {
@@ -145,7 +146,14 @@ struct SharePanel: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
                 }
-                if sh.byEmail && nick == nil {
+                if old, let s = session {
+                    Section {
+                        Text("Hermesh on “\(model.machineName(s.machineID))” is too old to be observed. Update it to share this session.")
+                            .font(.subheadline)
+                            .accessibilityIdentifier("share-outdated")
+                    }
+                }
+                if sh.byEmail && nick == nil && !old {
                     Section {
                         HStack(spacing: 10) {
                             TextField("Their email address", text: $email)
@@ -237,7 +245,7 @@ struct SharePanel: View {
                     } footer: {
                         Text("One person only · valid for \(invite.days) days")
                     }
-                } else if nick == nil {
+                } else if nick == nil && !old {
                     Section {
                         Button { asked(email: false) } label: { Label("Copy Invite Link", systemImage: "link") }
                             .disabled(busy)
