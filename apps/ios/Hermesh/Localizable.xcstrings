@@ -20120,30 +20120,30 @@
         }
       }
     },
-    "Each provider gives its own limits: each computer asks Claude Code and Codex when it checks its agents, and running a task updates them too. Hermesh only passes them on and doesn’t read your accounts.": {
+    "Each provider gives its own limits: each computer asks Claude Code, Codex and Antigravity when it checks its agents, and running a task updates them too. Hermesh only passes them on and doesn’t read your accounts.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "额度由各提供方给出：每台电脑检查 agent 时会向 Claude Code 和 Codex 查询，运行任务时也会更新。Hermesh 只转述，不读取账号。"
+            "value": "额度由各提供方给出：每台电脑检查 agent 时会向 Claude Code、Codex 和 Antigravity 查询，运行任务时也会更新。Hermesh 只转述，不读取账号。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "利用枠は各プロバイダから提供されます。各コンピュータがエージェント確認時にClaude CodeやCodexへ問い合わせるほか、タスク実行時にも更新されます。Hermeshはそれを中継するだけで、アカウント情報は読み取りません。"
+            "value": "利用枠は各プロバイダから提供されます。各コンピュータがエージェント確認時にClaude Code、Codex、Antigravityへ問い合わせるほか、タスク実行時にも更新されます。Hermeshはそれを中継するだけで、アカウント情報は読み取りません。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "한도는 각 프로바이더에서 제공합니다. 각 컴퓨터가 에이전트를 확인할 때 Claude Code 및 Codex에 조회하며, 작업 실행 시에도 업데이트됩니다. Hermesh는 이를 전달할 뿐 계정 정보는 읽지 않습니다."
+            "value": "한도는 각 프로바이더에서 제공합니다. 각 컴퓨터가 에이전트를 확인할 때 Claude Code, Codex 및 Antigravity에 조회하며, 작업 실행 시에도 업데이트됩니다. Hermesh는 이를 전달할 뿐 계정 정보는 읽지 않습니다."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jeder Anbieter meldet seine eigenen Limits: Jeder Computer fragt Claude Code und Codex bei der Agent-Prüfung ab, und auch das Ausführen einer Aufgabe aktualisiert sie. Hermesh gibt sie nur weiter und liest deine Konten nicht aus."
+            "value": "Jeder Anbieter meldet seine eigenen Limits: Jeder Computer fragt Claude Code, Codex und Antigravity bei der Agent-Prüfung ab, und auch das Ausführen einer Aufgabe aktualisiert sie. Hermesh gibt sie nur weiter und liest deine Konten nicht aus."
           }
         }
       }
