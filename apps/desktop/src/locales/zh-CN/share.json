@@ -105,7 +105,11 @@
   },
   "notice": {
     "title": "{{name}} 接受了你的邀请",
-    "body": "确认后对方才能看到这个会话。"
+    "body": "确认后对方才能看到这个会话。",
+    "invited": "{{name}} 邀请你观察一个会话",
+    "invitedBody": "你接受、对方确认后即可观察。",
+    "ready": "{{name}} 确认了共享",
+    "readyBody": "现在可以观察这个会话了。"
   },
   "attention": {
     "asks": "{{name}} 接受了「{{title}}」的邀请，等你确认",

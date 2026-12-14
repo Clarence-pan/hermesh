@@ -2090,7 +2090,10 @@ public nonisolated struct Hermesh_Session_V1_Notice: @unchecked Sendable {
   // methods supported on all messages.
 
   /// "question", "session_request", "failure", "turn_done", "session_started",
-  /// "pairing", "her", "machine_updated" or "machine_update_failed".
+  /// "pairing", "her", "machine_updated", "machine_update_failed",
+  /// "share_request" (someone accepted the owner's invite and waits for them
+  /// to confirm), "share_invite" (someone invited the owner by email) or
+  /// "share_ready" (the sharer confirmed: the owner can watch).
   public var kind: String {
     get {_storage._kind}
     set {_uniqueStorage()._kind = newValue}
@@ -2223,6 +2226,18 @@ public nonisolated struct Hermesh_Session_V1_Notice: @unchecked Sendable {
   public var prompt: String {
     get {_storage._prompt}
     set {_uniqueStorage()._prompt = newValue}
+  }
+
+  /// For the share kinds: the other person's name, as their center has it.
+  public var person: String {
+    get {_storage._person}
+    set {_uniqueStorage()._person = newValue}
+  }
+
+  /// For "share_request" and "share_invite": the invite it is about.
+  public var offerID: String {
+    get {_storage._offerID}
+    set {_uniqueStorage()._offerID = newValue}
   }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
@@ -8177,7 +8192,7 @@ nonisolated extension Hermesh_Session_V1_Usage: SwiftProtobuf.Message, SwiftProt
 
 nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Notice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}at\0\u{3}session_id\0\u{1}title\0\u{1}grant\0\u{1}agent\0\u{1}project\0\u{1}machine\0\u{1}question\0\u{1}failure\0\u{3}failure_message\0\u{1}turn\0\u{3}diff_stat\0\u{3}pairing_kind\0\u{3}pairing_label\0\u{3}verification_code\0\u{3}pairing_code\0\u{3}her_kind\0\u{3}machine_id\0\u{3}bot_id\0\u{3}bot_name\0\u{1}text\0\u{3}request_kind\0\u{1}prompt\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}kind\0\u{1}at\0\u{3}session_id\0\u{1}title\0\u{1}grant\0\u{1}agent\0\u{1}project\0\u{1}machine\0\u{1}question\0\u{1}failure\0\u{3}failure_message\0\u{1}turn\0\u{3}diff_stat\0\u{3}pairing_kind\0\u{3}pairing_label\0\u{3}verification_code\0\u{3}pairing_code\0\u{3}her_kind\0\u{3}machine_id\0\u{3}bot_id\0\u{3}bot_name\0\u{1}text\0\u{3}request_kind\0\u{1}prompt\0\u{1}person\0\u{3}offer_id\0")
 
   fileprivate class _StorageClass {
     var _kind: String = String()
@@ -8204,6 +8219,8 @@ nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftPro
     var _text: String = String()
     var _requestKind: String = String()
     var _prompt: String = String()
+    var _person: String = String()
+    var _offerID: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -8238,6 +8255,8 @@ nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftPro
       _text = source._text
       _requestKind = source._requestKind
       _prompt = source._prompt
+      _person = source._person
+      _offerID = source._offerID
     }
   }
 
@@ -8280,6 +8299,8 @@ nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftPro
         case 22: try { try decoder.decodeSingularStringField(value: &_storage._text) }()
         case 23: try { try decoder.decodeSingularStringField(value: &_storage._requestKind) }()
         case 24: try { try decoder.decodeSingularStringField(value: &_storage._prompt) }()
+        case 25: try { try decoder.decodeSingularStringField(value: &_storage._person) }()
+        case 26: try { try decoder.decodeSingularStringField(value: &_storage._offerID) }()
         default: break
         }
       }
@@ -8364,6 +8385,12 @@ nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftPro
       if !_storage._prompt.isEmpty {
         try visitor.visitSingularStringField(value: _storage._prompt, fieldNumber: 24)
       }
+      if !_storage._person.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._person, fieldNumber: 25)
+      }
+      if !_storage._offerID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._offerID, fieldNumber: 26)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -8397,6 +8424,8 @@ nonisolated extension Hermesh_Session_V1_Notice: SwiftProtobuf.Message, SwiftPro
         if _storage._text != rhs_storage._text {return false}
         if _storage._requestKind != rhs_storage._requestKind {return false}
         if _storage._prompt != rhs_storage._prompt {return false}
+        if _storage._person != rhs_storage._person {return false}
+        if _storage._offerID != rhs_storage._offerID {return false}
         return true
       }
       if !storagesAreEqual {return false}

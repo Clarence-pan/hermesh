@@ -192,3 +192,12 @@
 "%@ updated" = "„%@“ aktualisiert";
 "Now running Hermesh %@." = "Läuft jetzt mit Hermesh %@.";
 "%@ update failed" = "Update von „%@“ fehlgeschlagen";
+
+/* Share notices (docs/collaboration.md §3.1) */
+"Someone" = "Jemand";
+"%@ accepted your invite" = "%@ hat deine Einladung angenommen";
+"They see the session only after you confirm." = "Erst nach deiner Bestätigung sieht die Person die Sitzung.";
+"%@ invited you to observe a session" = "%@ hat dich eingeladen, eine Sitzung zu beobachten";
+"You can observe it once you accept and they confirm." = "Sobald du annimmst und die Person bestätigt, kannst du zusehen.";
+"%@ confirmed the share" = "%@ hat die Freigabe bestätigt";
+"You can now observe the session." = "Du kannst die Sitzung jetzt beobachten.";

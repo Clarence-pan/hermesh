@@ -20,7 +20,7 @@ import {
   type MachineUpdateWatchState,
   type NoticeSnapshot,
 } from "@hermesh/core";
-import { LocalService, type Client, type GetStatusResponse, type Machine, type PairingDetails, type ShareRequest } from "@hermesh/proto/local";
+import { LocalService, type Client, type GetStatusResponse, type InviteForMe, type Machine, type PairingDetails, type SharedSession, type ShareRequest } from "@hermesh/proto/local";
 import { HerLatestKind } from "@hermesh/proto/machine";
 import { ActorKind, SessionService, SessionStatus, type Session } from "@hermesh/proto/session";
 import { app, BrowserWindow, nativeTheme, Notification } from "electron";
@@ -274,6 +274,37 @@ function noticeShareRequests(requests: ShareRequest[]) {
   for (const id of previous) if (!now.has(id)) withdraw(shareRequestId(id));
 }
 
+// An email invite to this account (§4.10), once; withdrawn once taken or gone.
+const shareInviteId = (offerId: string) => `share-invite-${offerId}`;
+let notifiedShareInvites = new Set<string>();
+
+function noticeShareInvites(invites: InviteForMe[]) {
+  const previous = notifiedShareInvites;
+  const now = new Set(invites.map((v) => v.offerId));
+  notifiedShareInvites = now;
+  for (const v of invites) {
+    if (previous.has(v.offerId)) continue;
+    const name = v.sharer?.name || (v.sharer?.ownerId ?? "").slice(0, 8);
+    post(shareInviteId(v.offerId), i18n.t("share:notice.invited", { name }), "", i18n.t("share:notice.invitedBody"), `shareInvite:${v.offerId}`, { icon: noticeIcon({ kind: "shield" }) });
+  }
+  for (const id of previous) if (!now.has(id)) withdraw(shareInviteId(id));
+}
+
+// A session someone confirmed sharing with this account, once; not those
+// already shared when the app started.
+let notifiedSharedWithMe: Set<string> | undefined;
+
+function noticeSharedWithMe(shared: SharedSession[]) {
+  const previous = notifiedSharedWithMe;
+  notifiedSharedWithMe = new Set(shared.map((x) => x.shareId));
+  if (!previous) return;
+  for (const x of shared) {
+    if (previous.has(x.shareId) || viewingNoticeTarget(`session:${x.sessionId}`)) continue;
+    const name = x.sharer?.name || (x.sharer?.ownerId ?? "").slice(0, 8);
+    post(`share-ready-${x.shareId}`, i18n.t("share:notice.ready", { name }), x.session ? displayTitle(x.session) : "", i18n.t("share:notice.readyBody"), `open:${x.sessionId}`, { icon: noticeIcon({ kind: "shield" }) });
+  }
+}
+
 let machineUpdatesSeen = new Map<string, MachineUpdateWatchState>();
 let machineUpdateFailures = new Set<string>();
 let machineUpdatesSeenStatus = new Set<string>();
@@ -378,7 +409,12 @@ export function watch() {
             guardNotice(noticeMachineUpdates);
           }
           if (w.pairings !== before.pairings) guardNotice(noticePairings);
-          if (w.sharing !== before.sharing) guardNotice(() => noticeShareRequests(w.sharing?.requests ?? []));
+          if (w.sharing !== before.sharing && w.sharing) {
+            const sh = w.sharing;
+            guardNotice(() => noticeShareRequests(sh.requests));
+            guardNotice(() => noticeShareInvites(sh.invitesForMe));
+            guardNotice(() => noticeSharedWithMe(sh.sharedWithMe));
+          }
           if (w !== before) changed();
         }
       } catch (e) {

@@ -436,7 +436,10 @@ message Usage {
 // What a trusted device is told on its lock screen, sealed to its notice key.
 message Notice {
   // "question", "session_request", "failure", "turn_done", "session_started",
-  // "pairing", "her", "machine_updated" or "machine_update_failed".
+  // "pairing", "her", "machine_updated", "machine_update_failed",
+  // "share_request" (someone accepted the owner's invite and waits for them
+  // to confirm), "share_invite" (someone invited the owner by email) or
+  // "share_ready" (the sharer confirmed: the owner can watch).
   string kind = 1;
   google.protobuf.Timestamp at = 2;
   string session_id = 3;
@@ -463,6 +466,10 @@ message Notice {
   string request_kind = 23;
   // For "turn_done": what the owner sent for this turn (empty when someone else sent it).
   string prompt = 24;
+  // For the share kinds: the other person's name, as their center has it.
+  string person = 25;
+  // For "share_request" and "share_invite": the invite it is about.
+  string offer_id = 26;
 }
 
 message Question {

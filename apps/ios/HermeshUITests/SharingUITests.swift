@@ -102,6 +102,19 @@ final class SharingUITests: XCTestCase {
         shot("observer-gone")
     }
 
+    /// A share notice tapped: an accepted invite opens its share panel, an email invite the accept sheet.
+    func testShareNoticeOpensItsPage() {
+        app.launchArguments += ["-DemoShareNotice", "offer-sam"]
+        app.launch()
+        tap("try-demo")
+        XCTAssertTrue(element("share-approve").waitForExistence(timeout: 15), "the share panel with Sam's invite to confirm")
+        app.terminate()
+        app.launchArguments = app.launchArguments.dropLast(2) + ["-DemoShareNotice", "offer-mo"]
+        app.launch()
+        tap("try-demo")
+        XCTAssertTrue(element("share-accept").waitForExistence(timeout: 15), "the accept sheet for Mo's invite")
+    }
+
     /// Settings › Sharing: the nickname, what this owner shares by person, and what is shared with it.
     func testSharingSettings() {
         app.launch()

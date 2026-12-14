@@ -78808,6 +78808,40 @@
           }
         }
       }
+    },
+    "Confirm it on the device where you made the invite.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Confirm it on the device where you made the invite."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在生成邀请的那台设备上确认。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待を作成したデバイスで確認してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대를 만든 기기에서 확인하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestätige auf dem Gerät, auf dem du die Einladung erstellt hast."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

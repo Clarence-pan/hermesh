@@ -1019,6 +1019,8 @@ final class AppModel {
                 }
             }
             sheet = .pairing(code)
+        } else if let offer = info["shareOffer"] as? String {
+            await openShareNotice(offer: offer)
         } else if !session.isEmpty {
             sheet = nil
             drawerOpen = false

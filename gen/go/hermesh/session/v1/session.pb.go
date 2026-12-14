@@ -3428,7 +3428,10 @@ func (x *Usage) GetCostUsd() float64 {
 type Notice struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "question", "session_request", "failure", "turn_done", "session_started",
-	// "pairing", "her", "machine_updated" or "machine_update_failed".
+	// "pairing", "her", "machine_updated", "machine_update_failed",
+	// "share_request" (someone accepted the owner's invite and waits for them
+	// to confirm), "share_invite" (someone invited the owner by email) or
+	// "share_ready" (the sharer confirmed: the owner can watch).
 	Kind             string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
 	At               *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
 	SessionId        string                 `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
@@ -3454,7 +3457,11 @@ type Notice struct {
 	// For "session_request": "tool_cmd", "tool", "plan" or "secret".
 	RequestKind string `protobuf:"bytes,23,opt,name=request_kind,json=requestKind,proto3" json:"request_kind,omitempty"`
 	// For "turn_done": what the owner sent for this turn (empty when someone else sent it).
-	Prompt        string `protobuf:"bytes,24,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	Prompt string `protobuf:"bytes,24,opt,name=prompt,proto3" json:"prompt,omitempty"`
+	// For the share kinds: the other person's name, as their center has it.
+	Person string `protobuf:"bytes,25,opt,name=person,proto3" json:"person,omitempty"`
+	// For "share_request" and "share_invite": the invite it is about.
+	OfferId       string `protobuf:"bytes,26,opt,name=offer_id,json=offerId,proto3" json:"offer_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3653,6 +3660,20 @@ func (x *Notice) GetRequestKind() string {
 func (x *Notice) GetPrompt() string {
 	if x != nil {
 		return x.Prompt
+	}
+	return ""
+}
+
+func (x *Notice) GetPerson() string {
+	if x != nil {
+		return x.Person
+	}
+	return ""
+}
+
+func (x *Notice) GetOfferId() string {
+	if x != nil {
+		return x.OfferId
 	}
 	return ""
 }
@@ -15675,7 +15696,7 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x05Usage\x12!\n" +
 	"\finput_tokens\x18\x01 \x01(\x04R\vinputTokens\x12#\n" +
 	"\routput_tokens\x18\x02 \x01(\x04R\foutputTokens\x12\x19\n" +
-	"\bcost_usd\x18\x03 \x01(\x01R\acostUsd\"\xbf\x06\n" +
+	"\bcost_usd\x18\x03 \x01(\x01R\acostUsd\"\xf2\x06\n" +
 	"\x06Notice\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12*\n" +
 	"\x02at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02at\x12\x1d\n" +
@@ -15703,7 +15724,9 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\bbot_name\x18\x15 \x01(\tR\abotName\x12\x12\n" +
 	"\x04text\x18\x16 \x01(\tR\x04text\x12!\n" +
 	"\frequest_kind\x18\x17 \x01(\tR\vrequestKind\x12\x16\n" +
-	"\x06prompt\x18\x18 \x01(\tR\x06prompt\"\x9f\x02\n" +
+	"\x06prompt\x18\x18 \x01(\tR\x06prompt\x12\x16\n" +
+	"\x06person\x18\x19 \x01(\tR\x06person\x12\x19\n" +
+	"\boffer_id\x18\x1a \x01(\tR\aofferId\"\x9f\x02\n" +
 	"\bQuestion\x12\x1f\n" +
 	"\vquestion_id\x18\x01 \x01(\tR\n" +
 	"questionId\x12\x12\n" +

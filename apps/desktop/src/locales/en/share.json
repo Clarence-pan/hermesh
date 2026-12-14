@@ -107,7 +107,11 @@
   },
   "notice": {
     "title": "{{name}} accepted your invite",
-    "body": "They see the session only after you confirm."
+    "body": "They see the session only after you confirm.",
+    "invited": "{{name}} invited you to observe a session",
+    "invitedBody": "You can observe it once you accept and they confirm.",
+    "ready": "{{name}} confirmed the share",
+    "readyBody": "You can now observe the session."
   },
   "attention": {
     "asks": "{{name}} accepted your invite to “{{title}}” and waits for you to confirm",

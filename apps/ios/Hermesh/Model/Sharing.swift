@@ -145,6 +145,29 @@ extension AppModel {
     }
 
     /// Closes a session's page wherever it is open.
+    /// A share notice tapped (docs/collaboration.md §3.1): the share panel
+    /// for an accepted invite this device made, the accept sheet for an
+    /// email invite. Only the device that made an invite confirms it.
+    func openShareNotice(offer: String) async {
+        func known() -> Bool {
+            sharing.requests.contains { $0.offerID == offer } || sharing.invitesForMe.contains { $0.offerID == offer }
+        }
+        for _ in 0 ..< 10 where !known() {
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        drawerOpen = false
+        if let r = sharing.requests.first(where: { $0.offerID == offer }) {
+            if r.here {
+                sheet = .share(r.sessionID)
+            } else {
+                sheet = nil
+                show(String(localized: "Confirm it on the device where you made the invite."))
+            }
+        } else if let v = sharing.invitesForMe.first(where: { $0.offerID == offer }) {
+            sheet = .acceptShare(v.link)
+        }
+    }
+
     func leaveSession(_ id: String) {
         path.removeAll { $0 == .session(id) }
         if case .session(let cur) = root, cur == id { root = .overview }

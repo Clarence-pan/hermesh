@@ -19,6 +19,9 @@ extension DemoService {
 extension DemoService {
     static var sharingDemo: Bool { ProcessInfo.processInfo.arguments.contains("-DemoSharing") }
 
+    /// -DemoShareNotice <offer id>: as if a share notice about it was tapped.
+    static var shareNoticeOffer: String? { UserDefaults.standard.string(forKey: "DemoShareNotice") }
+
     private static func person(_ id: String, _ name: String, hint: String = "") -> Hermesh_Local_V1_SharePerson {
         .with { $0.ownerID = id; $0.name = name; $0.provider = hint.isEmpty ? "" : "GitHub"; $0.accountHint = hint }
     }

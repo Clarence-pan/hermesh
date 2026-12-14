@@ -107,7 +107,11 @@
   },
   "notice": {
     "title": "{{name}} hat deine Einladung angenommen",
-    "body": "Erst nach deiner Bestätigung sieht die Person die Sitzung."
+    "body": "Erst nach deiner Bestätigung sieht die Person die Sitzung.",
+    "invited": "{{name}} hat dich eingeladen, eine Sitzung zu beobachten",
+    "invitedBody": "Sobald du annimmst und die Person bestätigt, kannst du zusehen.",
+    "ready": "{{name}} hat die Freigabe bestätigt",
+    "readyBody": "Du kannst die Sitzung jetzt beobachten."
   },
   "attention": {
     "asks": "{{name}} hat deine Einladung zu „{{title}}“ angenommen und wartet auf deine Bestätigung",

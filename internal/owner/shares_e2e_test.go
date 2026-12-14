@@ -41,12 +41,14 @@ type shareLab struct {
 	// emails is each account's address; mails the invites the center sent.
 	emails map[string]string
 	mails  []relay.ShareInviteMail
+	// pushes is what the center handed the push service.
+	pushes *capturePusher
 }
 
 func newShareLab(t *testing.T) *shareLab {
 	t.Helper()
-	l := &shareLab{t: t, st: relaytest.New(), names: map[string]string{}, emails: map[string]string{}}
-	rs, err := relay.New(relay.Config{Backend: l.st, Hosted: true,
+	l := &shareLab{t: t, st: relaytest.New(), names: map[string]string{}, emails: map[string]string{}, pushes: &capturePusher{}}
+	rs, err := relay.New(relay.Config{Backend: l.st, Hosted: true, Pusher: l.pushes,
 		AccountName:   func(id string) string { l.mu.Lock(); defer l.mu.Unlock(); return l.names[id] },
 		AccountAvatar: func(id string) string { return "https://avatars.test/" + id },
 		SetAccountName: func(id, name string) (string, error) {

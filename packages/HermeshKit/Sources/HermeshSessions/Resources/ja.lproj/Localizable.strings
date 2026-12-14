@@ -197,3 +197,12 @@
 "%@ · on %@" = "%1$@ · ブランチ %2$@";
 "%@ isn’t in it: its own default base branch" = "%@ がないため既定のベースブランチを使用";
 "Stopped before it was done" = "完了前に停止しました";
+
+/* Share notices (docs/collaboration.md §3.1) */
+"Someone" = "誰か";
+"%@ accepted your invite" = "%@ が招待を承諾しました";
+"They see the session only after you confirm." = "確認するまで、相手はこのセッションを見られません。";
+"%@ invited you to observe a session" = "%@ からセッションの閲覧に招待されました";
+"You can observe it once you accept and they confirm." = "承諾し、相手が確認すると閲覧できます。";
+"%@ confirmed the share" = "%@ が共有を確認しました";
+"You can now observe the session." = "このセッションを閲覧できるようになりました。";

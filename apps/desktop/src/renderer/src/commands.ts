@@ -99,6 +99,11 @@ function run(st: Store, c: Command) {
     case "share":
       // A notification's: a request to observe the session, in its share panel.
       return openSharePanel(st, arg);
+    case "shareInvite": {
+      // A notification's: an email invite, to accept as its link.
+      const v = st.sharing?.invitesForMe.find((x) => x.offerId === arg);
+      return v && st.set({ sheet: { kind: "shareAccept", url: v.link } });
+    }
   }
 }
 

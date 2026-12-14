@@ -15,6 +15,7 @@ import (
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
+	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/pkg/identity"
 )
 
@@ -571,6 +572,7 @@ func (o *ownerControl) RequestShare(ctx context.Context, req *relayv1.RequestSha
 		return nil, errNoOffer
 	}
 	s.wakeOwnerID(r.SharerOwnerId)
+	go s.notifyShare(r.SharerOwnerId, &sessionv1.Notice{Kind: "share_request", Person: s.person(p.t.ownerID, false).Name, OfferId: r.OfferId})
 	return &relayv1.RequestShareResponse{}, nil
 }
 
@@ -642,6 +644,7 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	// The person it is with, and those the same session is shared with,
 	// who see one another.
 	s.wakeSharedWith(t)
+	go s.notifyShare(with, &sessionv1.Notice{Kind: "share_ready", Person: s.person(t.ownerID, false).Name, SessionId: sh.GetSessionId()})
 	return &relayv1.PublishShareResponse{}, nil
 }
 
@@ -881,6 +884,7 @@ func (o *ownerControl) InviteShareByEmail(ctx context.Context, req *relayv1.Invi
 	} else if s.cfg.OwnerByEmail != nil {
 		if id := s.cfg.OwnerByEmail(to); id != "" {
 			s.wakeOwnerID(id)
+			go s.notifyShare(id, &sessionv1.Notice{Kind: "share_invite", Person: s.person(t.ownerID, false).Name, OfferId: off.OfferID})
 		}
 	}
 	s.wakeOwnerID(t.ownerID)
