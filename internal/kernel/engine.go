@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -58,22 +59,96 @@ type Principal struct {
 	CanApproveRequest bool
 	CanManageProvider bool
 	// A person the owner shared sessions with (VisitorPrincipal): the
-	// sessions it may see, and nothing else of the machine.
+	// sessions it may see, and nothing else of the machine, and the role its
+	// share gives it in each.
 	AllowedSessions []string
+	SessionRoles    map[string]identityv1.ShareRole
 	// ReadOnly callers reach no RPC marked ACCESS_WRITE (ReadOnlyDenied).
 	ReadOnly bool
 }
 
-// VisitorPrincipal is another person observing the sessions the owner shared
-// with them (docs/collaboration.md): it sees those sessions and changes
-// nothing. ownerID is that person's owner id, label the name their share
-// carries.
-func VisitorPrincipal(ownerID, label string, sessions []string) *Principal {
+// VisitorPrincipal is another person a session is shared with
+// (docs/collaboration.md): it sees the sessions in roles, and in those where
+// its role lets it, works in the conversation
+// (docs/collaboration-collaborator.md); it changes nothing else. ownerID is
+// that person's owner id, label the name their share carries.
+func VisitorPrincipal(ownerID, label string, roles map[string]identityv1.ShareRole) *Principal {
 	return &Principal{
 		Actor:           &sessionv1.Actor{Kind: sessionv1.ActorKind_ACTOR_KIND_PERSON, Id: ownerID, Label: label},
-		AllowedSessions: sessions,
+		AllowedSessions: slices.Sorted(maps.Keys(roles)),
+		SessionRoles:    roles,
 		ReadOnly:        true,
 	}
+}
+
+// Collaborates reports whether a share's role lets its person work in the
+// session's conversation.
+func Collaborates(r identityv1.ShareRole) bool {
+	return r == identityv1.ShareRole_SHARE_ROLE_COLLABORATOR || r == identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT
+}
+
+// collaboratorMaySend refuses a person's message the kernel must not run,
+// whatever the machine's door let through (docs/collaboration-collaborator.md
+// §5.9): from one who only observes the session; one that sets the
+// permission mode, which is the owner's; and, for now, one that must wait
+// for the owner's confirmation. Anyone else's message passes.
+func collaboratorMaySend(p *Principal, s *sessionv1.Session, req *sessionv1.DispatchMessageRequest) error {
+	if p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		return nil
+	}
+	ok, direct := p.collaboratorIn(s)
+	switch {
+	case !ok:
+		return connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you to observe"))
+	case req.RuntimeMode != identityv1.RuntimeMode_RUNTIME_MODE_UNSPECIFIED:
+		return connect.NewError(connect.CodePermissionDenied, errors.New("the session's permission mode is its owner's to choose"))
+	case !direct:
+		return connect.NewError(connect.CodeFailedPrecondition, errors.New("your messages wait for the owner to send them, which this machine does not support yet"))
+	}
+	return nil
+}
+
+// mayWorkIn reports whether p may act in session s's conversation beyond
+// reading it: anyone but a person who only observes it.
+func (p *Principal) mayWorkIn(s *sessionv1.Session) bool {
+	if p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		return true
+	}
+	ok, _ := p.collaboratorIn(s)
+	return ok
+}
+
+// collaboratorMayManageQueue keeps a person to editing and removing their
+// own queued messages: moving one up or steering with it now changes when
+// other people's run, which is the owner's to decide
+// (docs/collaboration-collaborator.md §5.6a).
+func (e *Engine) collaboratorMayManageQueue(p *Principal, s *sessionv1.Session, req *sessionv1.ManageQueueRequest) error {
+	if p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		return nil
+	}
+	if !p.mayWorkIn(s) {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("this session is shared with you to observe"))
+	}
+	if req.Operation != sessionv1.QueueOperation_QUEUE_OPERATION_EDIT && req.Operation != sessionv1.QueueOperation_QUEUE_OPERATION_CANCEL {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("only the session's owner changes the order of the queue"))
+	}
+	run, err := e.st.Run(req.RunId)
+	if err != nil || run.GetSessionId() != s.GetSessionId() || run.GetAuthor().GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON || run.GetAuthor().GetId() != p.Actor.GetId() {
+		return connect.NewError(connect.CodePermissionDenied, errors.New("you can change only your own queued messages"))
+	}
+	return nil
+}
+
+// collaboratorIn is how p may work in session s: not at all (a person who
+// only observes it, or not a person), or as a collaborator, whose messages
+// run at once (direct) or wait for the owner. The owner, Her and clients are
+// not collaborators: their own rules apply.
+func (p *Principal) collaboratorIn(s *sessionv1.Session) (ok, direct bool) {
+	if p == nil || p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON || !p.canViewSession(s) {
+		return false, false
+	}
+	r := p.SessionRoles[s.GetSessionId()]
+	return Collaborates(r), r == identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT
 }
 
 // ReadOnlyDenied is the error for a read-only caller of an RPC whose access
@@ -144,7 +219,10 @@ func (p *Principal) allowsAgent(instanceID, driverKind, acpFlavor string) bool {
 	if p == nil {
 		return false
 	}
-	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER || p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER {
+	// A collaborator picks a model as the owner does
+	// (docs/collaboration-collaborator.md D2); a person reaches no other use of it.
+	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER || p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER ||
+		p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_PERSON {
 		return true
 	}
 	return identity.Allows(p.AllowedAgents, instanceID) ||
@@ -2446,6 +2524,37 @@ func (e *Engine) InterruptByClient(ctx context.Context, clientID string) {
 	}
 }
 
+// EndPersonWork stops what a person started in a session they may no longer
+// work in, made an observer or no longer shared with
+// (docs/collaboration-collaborator.md §4.2, D13): their queued messages are
+// removed and the turn they started, if one runs, is interrupted. Other
+// people's work goes on.
+func (e *Engine) EndPersonWork(ctx context.Context, sessionID, personID string) {
+	if sessionID == "" || personID == "" {
+		return
+	}
+	byPerson := func(a *sessionv1.Actor) bool {
+		return a.GetKind() == sessionv1.ActorKind_ACTOR_KIND_PERSON && a.GetId() == personID
+	}
+	owner := OwnerPrincipal("owner", "Owner")
+	runs, err := e.st.Runs(sessionID)
+	if err != nil {
+		return
+	}
+	for _, r := range runs {
+		if r.Status == sessionv1.RunStatus_RUN_STATUS_QUEUED && byPerson(r.GetAuthor()) {
+			_, _ = e.ManageQueue(ctx, owner, &sessionv1.ManageQueueRequest{SessionId: sessionID, RunId: r.RunId, Operation: sessionv1.QueueOperation_QUEUE_OPERATION_CANCEL})
+		}
+	}
+	sess, err := e.st.Session(sessionID)
+	if err != nil || sess.ActiveRunId == "" {
+		return
+	}
+	if active, err := e.st.Run(sess.ActiveRunId); err == nil && byPerson(active.GetAuthor()) {
+		_, _ = e.InterruptSession(ctx, owner, &sessionv1.InterruptSessionRequest{SessionId: sessionID, RunId: active.RunId})
+	}
+}
+
 func (e *Engine) publish(events []*sessionv1.SessionEvent, deletedSessionIDs []string) {
 	if len(events) == 0 && len(deletedSessionIDs) == 0 {
 		return
@@ -3135,6 +3244,10 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied for session"))
 	}
+	if err := collaboratorMaySend(p, sess, req); err != nil {
+		unlock()
+		return nil, err
+	}
 	if sess.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED {
 		unlock()
 		if sess.GetLineage().GetMigratedToSessionId() != "" {
@@ -3158,10 +3271,12 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 
 	// A client's message to the question its own turn asks answers it
 	// (docs/agent-messages.md §7.2); the owner's goes past the question, as
-	// the apps' composer does, and so does a message naming another model.
+	// the apps' composer does, and so does a collaborator's and a message
+	// naming another model.
 	if _, shell := ParseShellShortcut(p.Actor, req.Text); !shell && intent == sessionv1.DispatchIntent_DISPATCH_INTENT_AUTO && req.ModelSelection == nil &&
 		sess.Status == sessionv1.SessionStatus_SESSION_STATUS_WAITING_INPUT && sess.PendingRequestId != "" &&
-		p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_OWNER && p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_HER {
+		p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_OWNER && p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_HER &&
+		p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON {
 		reqs, _ := e.st.RuntimeRequests(sess.SessionId)
 		for _, r := range reqs {
 			if r.RequestId != sess.PendingRequestId || r.Status != sessionv1.RuntimeRequestStatus_RUNTIME_REQUEST_STATUS_PENDING ||
@@ -8774,6 +8889,12 @@ func (e *Engine) canAnswerQuestion(p *Principal, sess *sessionv1.Session, run *s
 		p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER {
 		return true
 	}
+	// A collaborator whose messages run at once answers as the owner would;
+	// one whose messages wait for the owner does not answer directly.
+	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_PERSON {
+		_, direct := p.collaboratorIn(sess)
+		return direct
+	}
 	id := p.Actor.GetId()
 	if id == "" {
 		return false
@@ -8842,7 +8963,11 @@ func (e *Engine) RespondRuntimeRequest(ctx context.Context, p *Principal, req *s
 	if target.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_TOOL_APPROVAL ||
 		target.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_PLAN_REVIEW ||
 		target.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_SECRET_INPUT {
-		if !p.CanApproveRequest {
+		// A collaborator whose messages run at once may approve a plan, which
+		// only lets the agent go on in the session's permission mode
+		// (docs/collaboration-collaborator.md D8, D11).
+		_, direct := p.collaboratorIn(sess)
+		if !p.CanApproveRequest && !(direct && target.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_PLAN_REVIEW) {
 			unlock()
 			return nil, connect.NewError(connect.CodePermissionDenied, errors.New("only a trusted owner device may approve permissions, plans, or secrets"))
 		}
@@ -9100,7 +9225,7 @@ func (e *Engine) InterruptSession(ctx context.Context, p *Principal, req *sessio
 		unlock()
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
 	}
-	if !p.canStopSession(sess) {
+	if collab, _ := p.collaboratorIn(sess); !p.canStopSession(sess) && !collab {
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
@@ -9283,7 +9408,7 @@ func (e *Engine) StopBackgroundTask(ctx context.Context, p *Principal, req *sess
 		unlock()
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
 	}
-	if !p.canViewSession(sess) {
+	if !p.canViewSession(sess) || !p.mayWorkIn(sess) {
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
@@ -9414,6 +9539,10 @@ func (e *Engine) ManageQueue(ctx context.Context, p *Principal, req *sessionv1.M
 	if !p.canViewSession(sess) {
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
+	}
+	if err := e.collaboratorMayManageQueue(p, sess, req); err != nil {
+		unlock()
+		return nil, err
 	}
 	if err := e.migrationFrozen(sess.SessionId); err != nil {
 		unlock()

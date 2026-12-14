@@ -303,8 +303,14 @@ public nonisolated enum Hermesh_Identity_V1_ShareRole: SwiftProtobuf.Enum, Swift
   /// Writes nothing.
   case observer // = 1
 
-  /// Reserved: also sends messages. Machines refuse it for now.
+  /// Also works in the session's conversation (docs/collaboration-collaborator.md):
+  /// each message waits for the sharer to send it.
   case collaborator // = 2
+
+  /// Also works in the conversation, and each message runs at once, as the
+  /// sharer's own would. One role rather than a separate field: a field after
+  /// the oneofs would be written in a different place by Go and Swift.
+  case collaboratorDirect // = 3
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -316,6 +322,7 @@ public nonisolated enum Hermesh_Identity_V1_ShareRole: SwiftProtobuf.Enum, Swift
     case 0: self = .unspecified
     case 1: self = .observer
     case 2: self = .collaborator
+    case 3: self = .collaboratorDirect
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -325,6 +332,7 @@ public nonisolated enum Hermesh_Identity_V1_ShareRole: SwiftProtobuf.Enum, Swift
     case .unspecified: return 0
     case .observer: return 1
     case .collaborator: return 2
+    case .collaboratorDirect: return 3
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -334,6 +342,7 @@ public nonisolated enum Hermesh_Identity_V1_ShareRole: SwiftProtobuf.Enum, Swift
     .unspecified,
     .observer,
     .collaborator,
+    .collaboratorDirect,
   ]
 
 }
@@ -1997,7 +2006,7 @@ nonisolated extension Hermesh_Identity_V1_RuntimeMode: SwiftProtobuf._ProtoNameP
 }
 
 nonisolated extension Hermesh_Identity_V1_ShareRole: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SHARE_ROLE_UNSPECIFIED\0\u{1}SHARE_ROLE_OBSERVER\0\u{1}SHARE_ROLE_COLLABORATOR\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SHARE_ROLE_UNSPECIFIED\0\u{1}SHARE_ROLE_OBSERVER\0\u{1}SHARE_ROLE_COLLABORATOR\0\u{1}SHARE_ROLE_COLLABORATOR_DIRECT\0")
 }
 
 nonisolated extension Hermesh_Identity_V1_ProxyMode: SwiftProtobuf._ProtoNameProviding {

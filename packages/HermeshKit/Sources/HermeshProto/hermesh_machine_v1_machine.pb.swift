@@ -483,6 +483,9 @@ public nonisolated struct Hermesh_Machine_V1_SessionViewer: Sendable {
   /// Clears the value of `lastSeen`. Subsequent reads from it will return its default value.
   public mutating func clearLastSeen() {self._lastSeen = nil}
 
+  /// What their share lets them do in this session.
+  public var role: Hermesh_Identity_V1_ShareRole = .unspecified
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -2379,7 +2382,7 @@ nonisolated extension Hermesh_Machine_V1_SessionPresence: SwiftProtobuf.Message,
 
 nonisolated extension Hermesh_Machine_V1_SessionViewer: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SessionViewer"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{1}label\0\u{1}online\0\u{3}share_id\0\u{3}last_seen\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{1}label\0\u{1}online\0\u{3}share_id\0\u{3}last_seen\0\u{1}role\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -2392,6 +2395,7 @@ nonisolated extension Hermesh_Machine_V1_SessionViewer: SwiftProtobuf.Message, S
       case 3: try { try decoder.decodeSingularBoolField(value: &self.online) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.shareID) }()
       case 5: try { try decoder.decodeSingularMessageField(value: &self._lastSeen) }()
+      case 6: try { try decoder.decodeSingularEnumField(value: &self.role) }()
       default: break
       }
     }
@@ -2417,6 +2421,9 @@ nonisolated extension Hermesh_Machine_V1_SessionViewer: SwiftProtobuf.Message, S
     try { if let v = self._lastSeen {
       try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
     } }()
+    if self.role != .unspecified {
+      try visitor.visitSingularEnumField(value: self.role, fieldNumber: 6)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -2426,6 +2433,7 @@ nonisolated extension Hermesh_Machine_V1_SessionViewer: SwiftProtobuf.Message, S
     if lhs.online != rhs.online {return false}
     if lhs.shareID != rhs.shareID {return false}
     if lhs._lastSeen != rhs._lastSeen {return false}
+    if lhs.role != rhs.role {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

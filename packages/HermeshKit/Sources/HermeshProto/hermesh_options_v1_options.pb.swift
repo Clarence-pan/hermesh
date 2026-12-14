@@ -66,6 +66,10 @@ public nonisolated enum Hermesh_Options_V1_ShareAccess: SwiftProtobuf.Enum, Swif
   public typealias RawValue = Int
   case unspecified // = 0
   case observer // = 1
+
+  /// A collaborator of the session the request names, either kind; the
+  /// kernel checks that session and what the role lets them do there.
+  case collaborator // = 2
   case UNRECOGNIZED(Int)
 
   public init() {
@@ -76,6 +80,7 @@ public nonisolated enum Hermesh_Options_V1_ShareAccess: SwiftProtobuf.Enum, Swif
     switch rawValue {
     case 0: self = .unspecified
     case 1: self = .observer
+    case 2: self = .collaborator
     default: self = .UNRECOGNIZED(rawValue)
     }
   }
@@ -84,6 +89,7 @@ public nonisolated enum Hermesh_Options_V1_ShareAccess: SwiftProtobuf.Enum, Swif
     switch self {
     case .unspecified: return 0
     case .observer: return 1
+    case .collaborator: return 2
     case .UNRECOGNIZED(let i): return i
     }
   }
@@ -92,6 +98,7 @@ public nonisolated enum Hermesh_Options_V1_ShareAccess: SwiftProtobuf.Enum, Swif
   public static let allCases: [Hermesh_Options_V1_ShareAccess] = [
     .unspecified,
     .observer,
+    .collaborator,
   ]
 
 }
@@ -171,5 +178,5 @@ nonisolated extension Hermesh_Options_V1_Access: SwiftProtobuf._ProtoNameProvidi
 }
 
 nonisolated extension Hermesh_Options_V1_ShareAccess: SwiftProtobuf._ProtoNameProviding {
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SHARE_ACCESS_UNSPECIFIED\0\u{1}SHARE_ACCESS_OBSERVER\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0SHARE_ACCESS_UNSPECIFIED\0\u{1}SHARE_ACCESS_OBSERVER\0\u{1}SHARE_ACCESS_COLLABORATOR\0")
 }

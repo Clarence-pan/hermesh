@@ -17,6 +17,9 @@ enum Access {
 enum ShareAccess {
   SHARE_ACCESS_UNSPECIFIED = 0;
   SHARE_ACCESS_OBSERVER = 1;
+  // A collaborator of the session the request names, either kind; the
+  // kernel checks that session and what the role lets them do there.
+  SHARE_ACCESS_COLLABORATOR = 2;
 }
 
 extend google.protobuf.MethodOptions {

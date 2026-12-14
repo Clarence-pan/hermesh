@@ -59,7 +59,7 @@ func (s *machineSessionService) WatchSessions(ctx context.Context, req *sessionv
 
 // SubscribeSession, for a visitor, also notes when they stopped watching.
 func (s *machineSessionService) SubscribeSession(ctx context.Context, req *sessionv1.SubscribeSessionRequest, stream *connect.ServerStream[sessionv1.SessionEvent]) error {
-	if p := principalFrom(ctx); p != nil && p.Kind == PrincipalVisitor && slices.Contains(p.visitorSessions(), req.SessionId) {
+	if p := principalFrom(ctx); p != nil && p.Kind == PrincipalVisitor && p.sees(req.SessionId) {
 		s.n.audit.Log(AuditRecord{Kind: "share_view", Subject: p.ID(), Decision: "allow", Detail: "session " + req.SessionId + " under share " + p.Share.GetShareId()})
 		defer s.n.visitorLeft(p, req.SessionId)
 	}

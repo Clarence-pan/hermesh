@@ -229,8 +229,13 @@ enum ShareRole {
   // Reads the session: its conversation, command output and code changes.
   // Writes nothing.
   SHARE_ROLE_OBSERVER = 1;
-  // Reserved: also sends messages. Machines refuse it for now.
+  // Also works in the session's conversation (docs/collaboration-collaborator.md):
+  // each message waits for the sharer to send it.
   SHARE_ROLE_COLLABORATOR = 2;
+  // Also works in the conversation, and each message runs at once, as the
+  // sharer's own would. One role rather than a separate field: a field after
+  // the oneofs would be written in a different place by Go and Swift.
+  SHARE_ROLE_COLLABORATOR_DIRECT = 3;
 }
 
 // Share lets another person (another owner) into one of this owner's

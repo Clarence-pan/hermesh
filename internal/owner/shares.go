@@ -751,7 +751,7 @@ func (s *sharing) state() *localv1.Sharing {
 					p = proto.Clone(p).(*localv1.SharePerson)
 					p.Name = v.Label
 				}
-				lp.Viewers = append(lp.Viewers, &localv1.SessionViewer{Person: p, Online: v.Online, ShareId: v.ShareId, LastSeen: v.LastSeen})
+				lp.Viewers = append(lp.Viewers, &localv1.SessionViewer{Person: p, Online: v.Online, ShareId: v.ShareId, LastSeen: v.LastSeen, Role: v.Role})
 			}
 			out.Presence = append(out.Presence, lp)
 		}

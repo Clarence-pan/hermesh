@@ -352,8 +352,13 @@ const (
 	// Reads the session: its conversation, command output and code changes.
 	// Writes nothing.
 	ShareRole_SHARE_ROLE_OBSERVER ShareRole = 1
-	// Reserved: also sends messages. Machines refuse it for now.
+	// Also works in the session's conversation (docs/collaboration-collaborator.md):
+	// each message waits for the sharer to send it.
 	ShareRole_SHARE_ROLE_COLLABORATOR ShareRole = 2
+	// Also works in the conversation, and each message runs at once, as the
+	// sharer's own would. One role rather than a separate field: a field after
+	// the oneofs would be written in a different place by Go and Swift.
+	ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT ShareRole = 3
 )
 
 // Enum value maps for ShareRole.
@@ -362,11 +367,13 @@ var (
 		0: "SHARE_ROLE_UNSPECIFIED",
 		1: "SHARE_ROLE_OBSERVER",
 		2: "SHARE_ROLE_COLLABORATOR",
+		3: "SHARE_ROLE_COLLABORATOR_DIRECT",
 	}
 	ShareRole_value = map[string]int32{
-		"SHARE_ROLE_UNSPECIFIED":  0,
-		"SHARE_ROLE_OBSERVER":     1,
-		"SHARE_ROLE_COLLABORATOR": 2,
+		"SHARE_ROLE_UNSPECIFIED":         0,
+		"SHARE_ROLE_OBSERVER":            1,
+		"SHARE_ROLE_COLLABORATOR":        2,
+		"SHARE_ROLE_COLLABORATOR_DIRECT": 3,
 	}
 )
 
@@ -4438,11 +4445,12 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"\x17RUNTIME_MODE_SUPERVISED\x10\x01\x12\x1b\n" +
 	"\x17RUNTIME_MODE_AUTO_EDITS\x10\x02\x12\x15\n" +
 	"\x11RUNTIME_MODE_AUTO\x10\x03\x12\x1c\n" +
-	"\x18RUNTIME_MODE_FULL_ACCESS\x10\x04*]\n" +
+	"\x18RUNTIME_MODE_FULL_ACCESS\x10\x04*\x81\x01\n" +
 	"\tShareRole\x12\x1a\n" +
 	"\x16SHARE_ROLE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SHARE_ROLE_OBSERVER\x10\x01\x12\x1b\n" +
-	"\x17SHARE_ROLE_COLLABORATOR\x10\x02*l\n" +
+	"\x17SHARE_ROLE_COLLABORATOR\x10\x02\x12\"\n" +
+	"\x1eSHARE_ROLE_COLLABORATOR_DIRECT\x10\x03*l\n" +
 	"\tProxyMode\x12\x1a\n" +
 	"\x16PROXY_MODE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11PROXY_MODE_SYSTEM\x10\x01\x12\x15\n" +

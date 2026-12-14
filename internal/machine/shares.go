@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
+	"github.com/hermeshai/hermesh/internal/kernel"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/transport"
 )
@@ -106,10 +108,40 @@ func (n *Machine) checkShare(sh *identityv1.Share) error {
 	return n.shareProblemLocked(sh)
 }
 
+// liveShare is what the share a visitor presented counts as now: itself, or
+// a newer version of it this machine holds (the sharer changed the role), so
+// a change takes effect without the visitor connecting again
+// (docs/collaboration-collaborator.md §5.2a). What it lets the visitor do is
+// read from the shares held on each request (visitorSessions), never from
+// the version presented.
+func (n *Machine) liveShare(presented *identityv1.Share) error {
+	err := n.checkShare(presented)
+	if err == nil {
+		return nil
+	}
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if n.newerHeldLocked(presented) != nil {
+		return nil
+	}
+	return err
+}
+
+// newerHeldLocked is a usable version of sh newer than sh that this machine
+// holds, for the same person and session, else nil.
+func (n *Machine) newerHeldLocked(sh *identityv1.Share) *identityv1.Share {
+	held := n.shares[sh.GetShareId()]
+	if held == nil || held.GetVersion() <= sh.GetVersion() || held.GetPersonOwnerId() != sh.GetPersonOwnerId() ||
+		held.GetSessionId() != sh.GetSessionId() || n.shareProblemLocked(held) != nil {
+		return nil
+	}
+	return held
+}
+
 // acceptVisitor decides whether a visitor whose credentials verified may
 // connect now.
 func (n *Machine) acceptVisitor(sh *identityv1.Share) error {
-	if err := n.checkShare(sh); err != nil {
+	if err := n.liveShare(sh); err != nil {
 		return err
 	}
 	n.mu.Lock()
@@ -126,20 +158,22 @@ func (n *Machine) acceptVisitor(sh *identityv1.Share) error {
 	return nil
 }
 
-// visitorSessions is the sessions the person of share presented may see now:
-// that share's, and those of the other shares with the same person that the
-// relay sent and this machine verified. Read on each request, so a share
-// revoked or added since the visitor connected counts at once.
-func (n *Machine) visitorSessions(presented *identityv1.Share) []string {
+// visitorSessions is the sessions the person of share presented may see now,
+// each with the role their share gives them there: that share's, and those
+// of the other shares with the same person that the relay sent and this
+// machine verified. Read on each request, so a share revoked, added or
+// changed since the visitor connected counts at once.
+func (n *Machine) visitorSessions(presented *identityv1.Share) map[string]identityv1.ShareRole {
 	n.mu.Lock()
 	defer n.mu.Unlock()
-	var out []string
+	out := map[string]identityv1.ShareRole{}
 	add := func(sh *identityv1.Share) {
 		if sh.GetPersonOwnerId() != presented.GetPersonOwnerId() || n.shareProblemLocked(sh) != nil {
 			return
 		}
-		if id := sh.GetSessionId(); id != "" && !slices.Contains(out, id) {
-			out = append(out, id)
+		// Two shares of one session with one person: the one that lets them do more.
+		if id := sh.GetSessionId(); id != "" && sh.GetRole() > out[id] {
+			out[id] = sh.GetRole()
 		}
 	}
 	add(presented)
@@ -158,6 +192,11 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 	if trust == nil {
 		return
 	}
+	// Before checkShare below marks newer versions seen, which makes the
+	// versions held now count as superseded.
+	n.mu.Lock()
+	wasCollaborating := n.collaboratingLocked()
+	n.mu.Unlock()
 	var kept []*identityv1.Signed
 	shares := map[string]*identityv1.Share{}
 	for _, ss := range in.GetShares() {
@@ -215,15 +254,18 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 		if t.principal.Kind != PrincipalVisitor {
 			continue
 		}
-		if slices.Contains(changed, t.principal.Share.GetPersonOwnerId()) || n.shareProblemLocked(t.principal.Share) != nil {
+		sh := t.principal.Share
+		if slices.Contains(changed, sh.GetPersonOwnerId()) || (n.shareProblemLocked(sh) != nil && n.newerHeldLocked(sh) == nil) {
 			close = append(close, t)
 		}
 	}
+	stopped := n.stoppedCollaboratingLocked(wasCollaborating)
 	n.mu.Unlock()
 	n.saveShares()
 	for _, t := range close {
 		t.conn.Close()
 	}
+	n.endPersonWork(stopped)
 	for _, id := range changed {
 		n.audit.Log(AuditRecord{Kind: "visitor_chain", Subject: id, Detail: fmt.Sprintf("a visitor's trusted devices changed (root cert v%d)", n.visitorTrust(id).RootVersion())})
 	}
@@ -231,6 +273,42 @@ func (n *Machine) acceptShares(in *relayv1.MachineShares) {
 		n.changes().session(id)
 	}
 	n.changes().kick()
+}
+
+// collaboratingLocked is each session and person a share held now lets work
+// in the conversation.
+func (n *Machine) collaboratingLocked() map[[2]string]bool {
+	out := map[[2]string]bool{}
+	for _, sh := range n.shares {
+		if kernel.Collaborates(sh.GetRole()) && n.shareProblemLocked(sh) == nil {
+			out[[2]string{sh.GetSessionId(), sh.GetPersonOwnerId()}] = true
+		}
+	}
+	return out
+}
+
+// stoppedCollaboratingLocked is those of before no share lets work there now.
+func (n *Machine) stoppedCollaboratingLocked(before map[[2]string]bool) [][2]string {
+	now := n.collaboratingLocked()
+	var out [][2]string
+	for k := range before {
+		if !now[k] {
+			out = append(out, k)
+		}
+	}
+	return out
+}
+
+// endPersonWork stops the work of each person in the session they may no
+// longer work in (docs/collaboration-collaborator.md §4.2).
+func (n *Machine) endPersonWork(stopped [][2]string) {
+	if n.sessions == nil {
+		return
+	}
+	for _, k := range stopped {
+		n.sessions.EndPersonWork(context.Background(), k[0], k[1])
+		n.audit.Log(AuditRecord{Kind: "collaborator_stopped", Subject: k[1], Session: k[0]})
+	}
 }
 
 // saveShares stores the shares held and every visitor's chain, those of
@@ -293,7 +371,7 @@ func (n *Machine) visitorStatus() *machinev1.MachineStatus {
 func (n *Machine) visitorProjects(ctx context.Context, p *Principal) *machinev1.ListProjectsResponse {
 	out := &machinev1.ListProjectsResponse{}
 	seen := map[string]bool{}
-	for _, id := range p.visitorSessions() {
+	for _, id := range slices.Sorted(maps.Keys(p.visitorSessions())) {
 		s, err := n.GetSessionFor(ctx, p, id)
 		if err != nil || seen[s.ProjectId] {
 			continue
@@ -362,7 +440,7 @@ func (n *Machine) presenceFor(p *Principal) *machinev1.SessionPresenceList {
 	by := map[string]*machinev1.SessionPresence{}
 	for _, sh := range n.shares {
 		id := sh.GetSessionId()
-		if n.shareProblemLocked(sh) != nil || (p.Kind == PrincipalVisitor && !slices.Contains(mine, id)) {
+		if n.shareProblemLocked(sh) != nil || (p.Kind == PrincipalVisitor && mine[id] == identityv1.ShareRole_SHARE_ROLE_UNSPECIFIED) {
 			continue
 		}
 		sp := by[id]
@@ -371,7 +449,7 @@ func (n *Machine) presenceFor(p *Principal) *machinev1.SessionPresenceList {
 			by[id] = sp
 			out.Sessions = append(out.Sessions, sp)
 		}
-		v := &machinev1.SessionViewer{OwnerId: sh.GetPersonOwnerId(), Label: sh.GetGranteeLabel()}
+		v := &machinev1.SessionViewer{OwnerId: sh.GetPersonOwnerId(), Label: sh.GetGranteeLabel(), Role: sh.GetRole()}
 		if p.Kind == PrincipalOwner {
 			v.ShareId = sh.ShareId
 			if at := n.shareSeen[sh.ShareId]; at != 0 {

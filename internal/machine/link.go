@@ -247,7 +247,7 @@ func (n *Machine) tunnelPrincipal(sub *identity.Subject) *Principal {
 	}
 	if sub.Kind == identity.SubjectVisitor {
 		sh := sub.Share
-		return &Principal{Kind: PrincipalVisitor, Share: sh, sessions: func() []string { return n.visitorSessions(sh) }}
+		return &Principal{Kind: PrincipalVisitor, Share: sh, sessions: func() map[string]identityv1.ShareRole { return n.visitorSessions(sh) }}
 	}
 	if sub.Kind != identity.SubjectOwnerDevice {
 		return nil
@@ -392,10 +392,18 @@ func (n *Machine) authInterceptor() connect.Interceptor {
 		switch p.Kind {
 		case PrincipalOwner, PrincipalClient:
 		case PrincipalVisitor:
-			if err := n.checkShare(p.Share); err != nil {
+			if err := n.liveShare(p.Share); err != nil {
 				return connect.NewError(connect.CodePermissionDenied, err)
 			}
-			return visitorMay(spec)
+			if err := visitorMay(spec, p.visitorSessions()); err != nil {
+				return err
+			}
+			// What a collaborator asks the machine to do is kept in the audit log.
+			if shareAccess(spec) == optionsv1.ShareAccess_SHARE_ACCESS_COLLABORATOR {
+				n.audit.Log(AuditRecord{Kind: "collaborator_call", Subject: p.Share.GetPersonOwnerId(),
+					Detail: fmt.Sprintf("%s under share %s (v%d)", procedure, p.Share.GetShareId(), p.Share.GetVersion())})
+			}
+			return nil
 		default:
 			return connect.NewError(connect.CodePermissionDenied, errors.New("unknown caller"))
 		}
@@ -413,25 +421,48 @@ func (n *Machine) authInterceptor() connect.Interceptor {
 }
 
 // visitorMay reports whether a person a session is shared with may call an
-// RPC at all: only one whose definition marks it for observers
-// (hermesh.options.v1.share_access), and, checked apart, only one marked
-// ACCESS_READ. An RPC with no mark, or one this build cannot read the marks
-// of, is refused: a new RPC is closed to visitors until someone opens it.
-func visitorMay(spec connect.Spec) error {
+// RPC at all: only one whose definition marks it for them
+// (hermesh.options.v1.share_access). One marked for observers must, checked
+// apart, be marked ACCESS_READ too; one marked for collaborators needs the
+// person to be a collaborator of some session here, and the kernel then
+// checks the session the request names. An RPC with no mark, or one this
+// build cannot read the marks of, is refused: a new RPC is closed to
+// visitors until someone opens it.
+func visitorMay(spec connect.Spec, roles map[string]identityv1.ShareRole) error {
 	denied := connect.NewError(connect.CodePermissionDenied, errors.New("not available to a person a session is shared with"))
+	switch shareAccess(spec) {
+	case optionsv1.ShareAccess_SHARE_ACCESS_OBSERVER:
+		return kernel.ReadOnlyDenied(kernel.VisitorPrincipal("", "", nil), methodOption[optionsv1.Access](spec, optionsv1.E_Access))
+	case optionsv1.ShareAccess_SHARE_ACCESS_COLLABORATOR:
+		for _, r := range roles {
+			if kernel.Collaborates(r) {
+				return nil
+			}
+		}
+	}
+	return denied
+}
+
+// shareAccess is the share_access mark of the RPC spec names, unset when
+// it has none or this build cannot read it.
+func shareAccess(spec connect.Spec) optionsv1.ShareAccess {
+	return methodOption[optionsv1.ShareAccess](spec, optionsv1.E_ShareAccess)
+}
+
+// methodOption is the value of an option of the RPC spec names, its zero
+// value when unset or unreadable.
+func methodOption[T any](spec connect.Spec, ext protoreflect.ExtensionType) T {
+	var zero T
 	md, ok := spec.Schema.(protoreflect.MethodDescriptor)
 	if !ok {
-		return denied
+		return zero
 	}
 	opts, ok := md.Options().(*descriptorpb.MethodOptions)
 	if !ok || opts == nil {
-		return denied
+		return zero
 	}
-	if a, _ := proto.GetExtension(opts, optionsv1.E_ShareAccess).(optionsv1.ShareAccess); a != optionsv1.ShareAccess_SHARE_ACCESS_OBSERVER {
-		return denied
-	}
-	access, _ := proto.GetExtension(opts, optionsv1.E_Access).(optionsv1.Access)
-	return kernel.ReadOnlyDenied(kernel.VisitorPrincipal("", "", nil), access)
+	v, _ := proto.GetExtension(opts, ext).(T)
+	return v
 }
 
 func isAdminProcedure(p string) bool {

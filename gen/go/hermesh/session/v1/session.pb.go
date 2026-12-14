@@ -17157,7 +17157,7 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x14MigrationSessionKind\x12&\n" +
 	"\"MIGRATION_SESSION_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMIGRATION_SESSION_KIND_CODING\x10\x01\x12+\n" +
-	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\xff(\n" +
+	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\x93)\n" +
 	"\x0eSessionService\x12j\n" +
 	"\rListProviders\x12(.hermesh.session.v1.ListProvidersRequest\x1a).hermesh.session.v1.ListProvidersResponse\"\x04\x88\xb5\x18\x01\x12\x85\x01\n" +
 	"\x16UpsertProviderInstance\x121.hermesh.session.v1.UpsertProviderInstanceRequest\x1a2.hermesh.session.v1.UpsertProviderInstanceResponse\"\x04\x88\xb5\x18\x02\x12\x85\x01\n" +
@@ -17168,14 +17168,14 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\fListSessions\x12'.hermesh.session.v1.ListSessionsRequest\x1a(.hermesh.session.v1.ListSessionsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12m\n" +
 	"\x0eSearchSessions\x12).hermesh.session.v1.SearchSessionsRequest\x1a*.hermesh.session.v1.SearchSessionsResponse\"\x04\x88\xb5\x18\x01\x12l\n" +
 	"\rWatchSessions\x12(.hermesh.session.v1.WatchSessionsRequest\x1a).hermesh.session.v1.WatchSessionsResponse\"\x04\x88\xb5\x18\x010\x01\x12m\n" +
-	"\x10SubscribeSession\x12+.hermesh.session.v1.SubscribeSessionRequest\x1a .hermesh.session.v1.SessionEvent\"\b\x88\xb5\x18\x01\x90\xb5\x18\x010\x01\x12p\n" +
-	"\x0fDispatchMessage\x12*.hermesh.session.v1.DispatchMessageRequest\x1a+.hermesh.session.v1.DispatchMessageResponse\"\x04\x88\xb5\x18\x02\x12m\n" +
-	"\x0eDeliverMessage\x12).hermesh.session.v1.DeliverMessageRequest\x1a*.hermesh.session.v1.DeliverMessageResponse\"\x04\x88\xb5\x18\x02\x12s\n" +
-	"\x10InterruptSession\x12+.hermesh.session.v1.InterruptSessionRequest\x1a,.hermesh.session.v1.InterruptSessionResponse\"\x04\x88\xb5\x18\x02\x12y\n" +
-	"\x12StopBackgroundTask\x12-.hermesh.session.v1.StopBackgroundTaskRequest\x1a..hermesh.session.v1.StopBackgroundTaskResponse\"\x04\x88\xb5\x18\x02\x12d\n" +
-	"\vManageQueue\x12&.hermesh.session.v1.ManageQueueRequest\x1a'.hermesh.session.v1.ManageQueueResponse\"\x04\x88\xb5\x18\x02\x12j\n" +
-	"\rUpdateSession\x12(.hermesh.session.v1.UpdateSessionRequest\x1a).hermesh.session.v1.UpdateSessionResponse\"\x04\x88\xb5\x18\x02\x12\x82\x01\n" +
-	"\x15RespondRuntimeRequest\x120.hermesh.session.v1.RespondRuntimeRequestRequest\x1a1.hermesh.session.v1.RespondRuntimeRequestResponse\"\x04\x88\xb5\x18\x02\x12t\n" +
+	"\x10SubscribeSession\x12+.hermesh.session.v1.SubscribeSessionRequest\x1a .hermesh.session.v1.SessionEvent\"\b\x88\xb5\x18\x01\x90\xb5\x18\x010\x01\x12t\n" +
+	"\x0fDispatchMessage\x12*.hermesh.session.v1.DispatchMessageRequest\x1a+.hermesh.session.v1.DispatchMessageResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12m\n" +
+	"\x0eDeliverMessage\x12).hermesh.session.v1.DeliverMessageRequest\x1a*.hermesh.session.v1.DeliverMessageResponse\"\x04\x88\xb5\x18\x02\x12w\n" +
+	"\x10InterruptSession\x12+.hermesh.session.v1.InterruptSessionRequest\x1a,.hermesh.session.v1.InterruptSessionResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12}\n" +
+	"\x12StopBackgroundTask\x12-.hermesh.session.v1.StopBackgroundTaskRequest\x1a..hermesh.session.v1.StopBackgroundTaskResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12h\n" +
+	"\vManageQueue\x12&.hermesh.session.v1.ManageQueueRequest\x1a'.hermesh.session.v1.ManageQueueResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12j\n" +
+	"\rUpdateSession\x12(.hermesh.session.v1.UpdateSessionRequest\x1a).hermesh.session.v1.UpdateSessionResponse\"\x04\x88\xb5\x18\x02\x12\x86\x01\n" +
+	"\x15RespondRuntimeRequest\x120.hermesh.session.v1.RespondRuntimeRequestRequest\x1a1.hermesh.session.v1.RespondRuntimeRequestResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12t\n" +
 	"\x0fListCheckpoints\x12*.hermesh.session.v1.ListCheckpointsRequest\x1a+.hermesh.session.v1.ListCheckpointsResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12y\n" +
 	"\x12RollbackCheckpoint\x12-.hermesh.session.v1.RollbackCheckpointRequest\x1a..hermesh.session.v1.RollbackCheckpointResponse\"\x04\x88\xb5\x18\x02\x12\\\n" +
 	"\aGetDiff\x12\".hermesh.session.v1.GetDiffRequest\x1a#.hermesh.session.v1.GetDiffResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12d\n" +

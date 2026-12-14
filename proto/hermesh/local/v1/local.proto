@@ -403,6 +403,7 @@ message SessionViewer {
   // the session open (unset while online, or never).
   string share_id = 3;
   google.protobuf.Timestamp last_seen = 4;
+  hermesh.identity.v1.ShareRole role = 5;
 }
 
 message CreateShareInviteRequest {

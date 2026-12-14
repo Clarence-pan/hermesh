@@ -104,6 +104,8 @@ message SessionViewer {
   // the session open (unset: never, or it is open now).
   string share_id = 4;
   google.protobuf.Timestamp last_seen = 5;
+  // What their share lets them do in this session.
+  hermesh.identity.v1.ShareRole role = 6;
 }
 
 message PullWorkRequest {

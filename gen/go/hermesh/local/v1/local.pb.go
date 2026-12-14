@@ -1319,6 +1319,7 @@ type SessionViewer struct {
 	// the session open (unset while online, or never).
 	ShareId       string                 `protobuf:"bytes,3,opt,name=share_id,json=shareId,proto3" json:"share_id,omitempty"`
 	LastSeen      *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen,json=lastSeen,proto3" json:"last_seen,omitempty"`
+	Role          v11.ShareRole          `protobuf:"varint,5,opt,name=role,proto3,enum=hermesh.identity.v1.ShareRole" json:"role,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1379,6 +1380,13 @@ func (x *SessionViewer) GetLastSeen() *timestamppb.Timestamp {
 		return x.LastSeen
 	}
 	return nil
+}
+
+func (x *SessionViewer) GetRole() v11.ShareRole {
+	if x != nil {
+		return x.Role
+	}
+	return v11.ShareRole(0)
 }
 
 type CreateShareInviteRequest struct {
@@ -13344,12 +13352,13 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12!\n" +
 	"\fowner_online\x18\x02 \x01(\bR\vownerOnline\x129\n" +
-	"\aviewers\x18\x03 \x03(\v2\x1f.hermesh.local.v1.SessionViewerR\aviewers\"\xb2\x01\n" +
+	"\aviewers\x18\x03 \x03(\v2\x1f.hermesh.local.v1.SessionViewerR\aviewers\"\xe6\x01\n" +
 	"\rSessionViewer\x125\n" +
 	"\x06person\x18\x01 \x01(\v2\x1d.hermesh.local.v1.SharePersonR\x06person\x12\x16\n" +
 	"\x06online\x18\x02 \x01(\bR\x06online\x12\x19\n" +
 	"\bshare_id\x18\x03 \x01(\tR\ashareId\x127\n" +
-	"\tlast_seen\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\"X\n" +
+	"\tlast_seen\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\blastSeen\x122\n" +
+	"\x04role\x18\x05 \x01(\x0e2\x1e.hermesh.identity.v1.ShareRoleR\x04role\"X\n" +
 	"\x18CreateShareInviteRequest\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x1d\n" +
@@ -14577,32 +14586,33 @@ var file_hermesh_local_v1_local_proto_goTypes = []any{
 	(*v1.Session)(nil),                       // 224: hermesh.session.v1.Session
 	(*v1.SessionCursor)(nil),                 // 225: hermesh.session.v1.SessionCursor
 	(*timestamppb.Timestamp)(nil),            // 226: google.protobuf.Timestamp
-	(v11.PairingKind)(0),                     // 227: hermesh.identity.v1.PairingKind
-	(v11.TaskVisibility)(0),                  // 228: hermesh.identity.v1.TaskVisibility
-	(v11.RuntimeMode)(0),                     // 229: hermesh.identity.v1.RuntimeMode
-	(*v12.MachineStatus)(nil),                // 230: hermesh.machine.v1.MachineStatus
-	(*v12.HerStatus)(nil),                    // 231: hermesh.machine.v1.HerStatus
-	(*v11.MaintainProvider)(nil),             // 232: hermesh.identity.v1.MaintainProvider
-	(*v11.AgentDefaults)(nil),                // 233: hermesh.identity.v1.AgentDefaults
-	(*v11.NetworkProxyConfig)(nil),           // 234: hermesh.identity.v1.NetworkProxyConfig
-	(*v12.Repo)(nil),                         // 235: hermesh.machine.v1.Repo
-	(v11.Workspace)(0),                       // 236: hermesh.identity.v1.Workspace
-	(*v12.RepoIdentity)(nil),                 // 237: hermesh.machine.v1.RepoIdentity
-	(*v11.ProjectGroupMember)(nil),           // 238: hermesh.identity.v1.ProjectGroupMember
-	(*v11.SetProjectGroup)(nil),              // 239: hermesh.identity.v1.SetProjectGroup
-	(v1.SessionView)(0),                      // 240: hermesh.session.v1.SessionView
-	(*v11.SetHerCommandConnector)(nil),       // 241: hermesh.identity.v1.SetHerCommandConnector
-	(*v13.OpenRequest)(nil),                  // 242: hermesh.her.v1.OpenRequest
-	(*v13.CallRequest)(nil),                  // 243: hermesh.her.v1.CallRequest
-	(*v1.MigrationFileInfo)(nil),             // 244: hermesh.session.v1.MigrationFileInfo
-	(*v1.ModelSelection)(nil),                // 245: hermesh.session.v1.ModelSelection
-	(*v12.TestNetworkProxyResponse)(nil),     // 246: hermesh.machine.v1.TestNetworkProxyResponse
-	(*v12.ListFoldersResponse)(nil),          // 247: hermesh.machine.v1.ListFoldersResponse
-	(*v12.TestAgentResponse)(nil),            // 248: hermesh.machine.v1.TestAgentResponse
-	(*v12.ListWorkspacesResponse)(nil),       // 249: hermesh.machine.v1.ListWorkspacesResponse
-	(*v12.ReleaseWorkspacesResponse)(nil),    // 250: hermesh.machine.v1.ReleaseWorkspacesResponse
-	(*v13.OpenEvent)(nil),                    // 251: hermesh.her.v1.OpenEvent
-	(*v13.CallResponse)(nil),                 // 252: hermesh.her.v1.CallResponse
+	(v11.ShareRole)(0),                       // 227: hermesh.identity.v1.ShareRole
+	(v11.PairingKind)(0),                     // 228: hermesh.identity.v1.PairingKind
+	(v11.TaskVisibility)(0),                  // 229: hermesh.identity.v1.TaskVisibility
+	(v11.RuntimeMode)(0),                     // 230: hermesh.identity.v1.RuntimeMode
+	(*v12.MachineStatus)(nil),                // 231: hermesh.machine.v1.MachineStatus
+	(*v12.HerStatus)(nil),                    // 232: hermesh.machine.v1.HerStatus
+	(*v11.MaintainProvider)(nil),             // 233: hermesh.identity.v1.MaintainProvider
+	(*v11.AgentDefaults)(nil),                // 234: hermesh.identity.v1.AgentDefaults
+	(*v11.NetworkProxyConfig)(nil),           // 235: hermesh.identity.v1.NetworkProxyConfig
+	(*v12.Repo)(nil),                         // 236: hermesh.machine.v1.Repo
+	(v11.Workspace)(0),                       // 237: hermesh.identity.v1.Workspace
+	(*v12.RepoIdentity)(nil),                 // 238: hermesh.machine.v1.RepoIdentity
+	(*v11.ProjectGroupMember)(nil),           // 239: hermesh.identity.v1.ProjectGroupMember
+	(*v11.SetProjectGroup)(nil),              // 240: hermesh.identity.v1.SetProjectGroup
+	(v1.SessionView)(0),                      // 241: hermesh.session.v1.SessionView
+	(*v11.SetHerCommandConnector)(nil),       // 242: hermesh.identity.v1.SetHerCommandConnector
+	(*v13.OpenRequest)(nil),                  // 243: hermesh.her.v1.OpenRequest
+	(*v13.CallRequest)(nil),                  // 244: hermesh.her.v1.CallRequest
+	(*v1.MigrationFileInfo)(nil),             // 245: hermesh.session.v1.MigrationFileInfo
+	(*v1.ModelSelection)(nil),                // 246: hermesh.session.v1.ModelSelection
+	(*v12.TestNetworkProxyResponse)(nil),     // 247: hermesh.machine.v1.TestNetworkProxyResponse
+	(*v12.ListFoldersResponse)(nil),          // 248: hermesh.machine.v1.ListFoldersResponse
+	(*v12.TestAgentResponse)(nil),            // 249: hermesh.machine.v1.TestAgentResponse
+	(*v12.ListWorkspacesResponse)(nil),       // 250: hermesh.machine.v1.ListWorkspacesResponse
+	(*v12.ReleaseWorkspacesResponse)(nil),    // 251: hermesh.machine.v1.ReleaseWorkspacesResponse
+	(*v13.OpenEvent)(nil),                    // 252: hermesh.her.v1.OpenEvent
+	(*v13.CallResponse)(nil),                 // 253: hermesh.her.v1.CallResponse
 }
 var file_hermesh_local_v1_local_proto_depIdxs = []int32{
 	39,  // 0: hermesh.local.v1.WatchResponse.status:type_name -> hermesh.local.v1.GetStatusResponse
@@ -14637,295 +14647,296 @@ var file_hermesh_local_v1_local_proto_depIdxs = []int32{
 	16,  // 29: hermesh.local.v1.SessionPresence.viewers:type_name -> hermesh.local.v1.SessionViewer
 	10,  // 30: hermesh.local.v1.SessionViewer.person:type_name -> hermesh.local.v1.SharePerson
 	226, // 31: hermesh.local.v1.SessionViewer.last_seen:type_name -> google.protobuf.Timestamp
-	226, // 32: hermesh.local.v1.CreateShareInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	226, // 33: hermesh.local.v1.InviteShareByEmailResponse.expires_at:type_name -> google.protobuf.Timestamp
-	10,  // 34: hermesh.local.v1.PreviewShareInviteResponse.sharer:type_name -> hermesh.local.v1.SharePerson
-	226, // 35: hermesh.local.v1.PreviewShareInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	10,  // 36: hermesh.local.v1.AcceptShareInviteResponse.sharer:type_name -> hermesh.local.v1.SharePerson
-	76,  // 37: hermesh.local.v1.GetStatusResponse.erased:type_name -> hermesh.local.v1.Erased
-	80,  // 38: hermesh.local.v1.GetStatusResponse.signer:type_name -> hermesh.local.v1.SignerState
-	40,  // 39: hermesh.local.v1.GetStatusResponse.relay_health:type_name -> hermesh.local.v1.RelayHealth
-	43,  // 40: hermesh.local.v1.ListProfilesResponse.profiles:type_name -> hermesh.local.v1.Profile
-	226, // 41: hermesh.local.v1.RequestJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
-	60,  // 42: hermesh.local.v1.WaitJoinResponse.devices:type_name -> hermesh.local.v1.Device
-	60,  // 43: hermesh.local.v1.ListDevicesResponse.devices:type_name -> hermesh.local.v1.Device
-	73,  // 44: hermesh.local.v1.EraseStatusResponse.items:type_name -> hermesh.local.v1.EraseItem
-	226, // 45: hermesh.local.v1.Erased.at:type_name -> google.protobuf.Timestamp
-	82,  // 46: hermesh.local.v1.SigningRequest.caller:type_name -> hermesh.local.v1.Caller
-	227, // 47: hermesh.local.v1.PairingDetails.kind:type_name -> hermesh.identity.v1.PairingKind
-	226, // 48: hermesh.local.v1.PairingDetails.expires_at:type_name -> google.protobuf.Timestamp
-	226, // 49: hermesh.local.v1.CreateJoinInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
-	87,  // 50: hermesh.local.v1.ListPairingRequestsResponse.pairings:type_name -> hermesh.local.v1.PairingDetails
-	87,  // 51: hermesh.local.v1.LookupPairingResponse.details:type_name -> hermesh.local.v1.PairingDetails
-	228, // 52: hermesh.local.v1.GrantSpec.task_visibility:type_name -> hermesh.identity.v1.TaskVisibility
-	229, // 53: hermesh.local.v1.GrantSpec.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
-	96,  // 54: hermesh.local.v1.ApproveClientPairingRequest.spec:type_name -> hermesh.local.v1.GrantSpec
-	226, // 55: hermesh.local.v1.Machine.last_seen:type_name -> google.protobuf.Timestamp
-	230, // 56: hermesh.local.v1.Machine.status:type_name -> hermesh.machine.v1.MachineStatus
-	231, // 57: hermesh.local.v1.Machine.her:type_name -> hermesh.machine.v1.HerStatus
-	100, // 58: hermesh.local.v1.Machine.tunnel:type_name -> hermesh.local.v1.TunnelHealth
-	99,  // 59: hermesh.local.v1.ListMachinesResponse.machines:type_name -> hermesh.local.v1.Machine
-	232, // 60: hermesh.local.v1.MaintainProviderRequest.operation:type_name -> hermesh.identity.v1.MaintainProvider
-	233, // 61: hermesh.local.v1.SetAgentDefaultsRequest.defaults:type_name -> hermesh.identity.v1.AgentDefaults
-	234, // 62: hermesh.local.v1.SetNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
-	234, // 63: hermesh.local.v1.TestNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
-	223, // 64: hermesh.local.v1.ResolveTerminalProxyEnvResponse.set_env:type_name -> hermesh.local.v1.ResolveTerminalProxyEnvResponse.SetEnvEntry
-	235, // 65: hermesh.local.v1.ListMachineReposResponse.repos:type_name -> hermesh.machine.v1.Repo
-	229, // 66: hermesh.local.v1.SetMachineMaxRuntimeModeRequest.mode:type_name -> hermesh.identity.v1.RuntimeMode
-	236, // 67: hermesh.local.v1.Project.workspace:type_name -> hermesh.identity.v1.Workspace
-	237, // 68: hermesh.local.v1.Project.repo_identity:type_name -> hermesh.machine.v1.RepoIdentity
-	238, // 69: hermesh.local.v1.Project.members:type_name -> hermesh.identity.v1.ProjectGroupMember
-	136, // 70: hermesh.local.v1.ListProjectsResponse.projects:type_name -> hermesh.local.v1.Project
-	170, // 71: hermesh.local.v1.ListProjectsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
-	236, // 72: hermesh.local.v1.AddProjectRequest.workspace:type_name -> hermesh.identity.v1.Workspace
-	239, // 73: hermesh.local.v1.SetProjectGroupRequest.group:type_name -> hermesh.identity.v1.SetProjectGroup
-	96,  // 74: hermesh.local.v1.Client.spec:type_name -> hermesh.local.v1.GrantSpec
-	226, // 75: hermesh.local.v1.Client.expires_at:type_name -> google.protobuf.Timestamp
-	226, // 76: hermesh.local.v1.Client.last_seen:type_name -> google.protobuf.Timestamp
-	145, // 77: hermesh.local.v1.ListClientsResponse.clients:type_name -> hermesh.local.v1.Client
-	96,  // 78: hermesh.local.v1.UpdateClientRequest.spec:type_name -> hermesh.local.v1.GrantSpec
-	169, // 79: hermesh.local.v1.UpdateClientResponse.acks:type_name -> hermesh.local.v1.MachineAck
-	169, // 80: hermesh.local.v1.RevokeClientResponse.acks:type_name -> hermesh.local.v1.MachineAck
-	169, // 81: hermesh.local.v1.SetMCPAllowedResponse.acks:type_name -> hermesh.local.v1.MachineAck
-	226, // 82: hermesh.local.v1.Wake.last_ring_at:type_name -> google.protobuf.Timestamp
-	157, // 83: hermesh.local.v1.Wake.recent:type_name -> hermesh.local.v1.WakeRing
-	226, // 84: hermesh.local.v1.WakeRing.at:type_name -> google.protobuf.Timestamp
-	156, // 85: hermesh.local.v1.ListWakesResponse.wakes:type_name -> hermesh.local.v1.Wake
-	156, // 86: hermesh.local.v1.SetWakeResponse.wake:type_name -> hermesh.local.v1.Wake
-	158, // 87: hermesh.local.v1.SetWakeResponse.check:type_name -> hermesh.local.v1.WakeCheck
-	156, // 88: hermesh.local.v1.CheckWakeResponse.wake:type_name -> hermesh.local.v1.Wake
-	158, // 89: hermesh.local.v1.CheckWakeResponse.check:type_name -> hermesh.local.v1.WakeCheck
-	226, // 90: hermesh.local.v1.OpenWakeLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
-	225, // 91: hermesh.local.v1.ListSessionsRequest.before:type_name -> hermesh.session.v1.SessionCursor
-	240, // 92: hermesh.local.v1.ListSessionsRequest.view:type_name -> hermesh.session.v1.SessionView
-	224, // 93: hermesh.local.v1.ListSessionsResponse.sessions:type_name -> hermesh.session.v1.Session
-	170, // 94: hermesh.local.v1.ListSessionsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
-	225, // 95: hermesh.local.v1.ListSessionsResponse.next:type_name -> hermesh.session.v1.SessionCursor
-	224, // 96: hermesh.local.v1.WatchSessionsResponse.sessions:type_name -> hermesh.session.v1.Session
-	170, // 97: hermesh.local.v1.WatchSessionsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
-	0,   // 98: hermesh.local.v1.QueryWorkRequest.bucket:type_name -> hermesh.local.v1.WorkBucket
-	1,   // 99: hermesh.local.v1.QueryWorkRequest.group_by:type_name -> hermesh.local.v1.WorkDimension
-	176, // 100: hermesh.local.v1.QueryWorkRequest.filter:type_name -> hermesh.local.v1.WorkGroup
-	176, // 101: hermesh.local.v1.SessionCount.group:type_name -> hermesh.local.v1.WorkGroup
-	176, // 102: hermesh.local.v1.TurnCount.group:type_name -> hermesh.local.v1.WorkGroup
-	226, // 103: hermesh.local.v1.WorkSource.synced_at:type_name -> google.protobuf.Timestamp
-	177, // 104: hermesh.local.v1.QueryWorkResponse.sessions:type_name -> hermesh.local.v1.SessionCount
-	177, // 105: hermesh.local.v1.QueryWorkResponse.range_sessions:type_name -> hermesh.local.v1.SessionCount
-	178, // 106: hermesh.local.v1.QueryWorkResponse.turns:type_name -> hermesh.local.v1.TurnCount
-	178, // 107: hermesh.local.v1.QueryWorkResponse.range_turns:type_name -> hermesh.local.v1.TurnCount
-	179, // 108: hermesh.local.v1.QueryWorkResponse.sources:type_name -> hermesh.local.v1.WorkSource
-	177, // 109: hermesh.local.v1.QueryWorkResponse.previous_sessions:type_name -> hermesh.local.v1.SessionCount
-	178, // 110: hermesh.local.v1.QueryWorkResponse.previous_turns:type_name -> hermesh.local.v1.TurnCount
-	241, // 111: hermesh.local.v1.SetHerCommandConnectorRequest.connector:type_name -> hermesh.identity.v1.SetHerCommandConnector
-	242, // 112: hermesh.local.v1.HerOpenRequest.open:type_name -> hermesh.her.v1.OpenRequest
-	243, // 113: hermesh.local.v1.HerCallRequest.call:type_name -> hermesh.her.v1.CallRequest
-	191, // 114: hermesh.local.v1.HerSendRequest.pictures:type_name -> hermesh.local.v1.HerPicture
-	190, // 115: hermesh.local.v1.HerSendRequest.reply:type_name -> hermesh.local.v1.HerReply
-	190, // 116: hermesh.local.v1.HerSendRequest.quotes:type_name -> hermesh.local.v1.HerReply
-	197, // 117: hermesh.local.v1.HerSendResponse.waiting:type_name -> hermesh.local.v1.HerWaiting
-	197, // 118: hermesh.local.v1.ListHerWaitingResponse.waiting:type_name -> hermesh.local.v1.HerWaiting
-	226, // 119: hermesh.local.v1.HerWaiting.created_at:type_name -> google.protobuf.Timestamp
-	190, // 120: hermesh.local.v1.HerWaiting.reply:type_name -> hermesh.local.v1.HerReply
-	190, // 121: hermesh.local.v1.HerWaiting.quotes:type_name -> hermesh.local.v1.HerReply
-	4,   // 122: hermesh.local.v1.MigrationDecision.kind:type_name -> hermesh.local.v1.MigrationDecisionKind
-	244, // 123: hermesh.local.v1.MigrationDecision.oversize_files:type_name -> hermesh.session.v1.MigrationFileInfo
-	245, // 124: hermesh.local.v1.MigrateSessionRequest.target_model:type_name -> hermesh.session.v1.ModelSelection
-	2,   // 125: hermesh.local.v1.MigrateSessionRequest.running_policy:type_name -> hermesh.local.v1.MigrationRunningPolicy
-	3,   // 126: hermesh.local.v1.MigrateSessionProgress.phase:type_name -> hermesh.local.v1.MigrationPhase
-	218, // 127: hermesh.local.v1.MigrateSessionProgress.decision:type_name -> hermesh.local.v1.MigrationDecision
-	38,  // 128: hermesh.local.v1.LocalService.GetStatus:input_type -> hermesh.local.v1.GetStatusRequest
-	5,   // 129: hermesh.local.v1.LocalService.Watch:input_type -> hermesh.local.v1.WatchRequest
-	41,  // 130: hermesh.local.v1.LocalService.ListProfiles:input_type -> hermesh.local.v1.ListProfilesRequest
-	44,  // 131: hermesh.local.v1.LocalService.SwitchProfile:input_type -> hermesh.local.v1.SwitchProfileRequest
-	46,  // 132: hermesh.local.v1.LocalService.AddProfile:input_type -> hermesh.local.v1.AddProfileRequest
-	48,  // 133: hermesh.local.v1.LocalService.SignOut:input_type -> hermesh.local.v1.SignOutRequest
-	50,  // 134: hermesh.local.v1.LocalService.SignIn:input_type -> hermesh.local.v1.SignInRequest
-	52,  // 135: hermesh.local.v1.LocalService.Setup:input_type -> hermesh.local.v1.SetupRequest
-	54,  // 136: hermesh.local.v1.LocalService.RequestJoin:input_type -> hermesh.local.v1.RequestJoinRequest
-	56,  // 137: hermesh.local.v1.LocalService.WaitJoin:input_type -> hermesh.local.v1.WaitJoinRequest
-	58,  // 138: hermesh.local.v1.LocalService.ConfirmJoin:input_type -> hermesh.local.v1.ConfirmJoinRequest
-	61,  // 139: hermesh.local.v1.LocalService.ListDevices:input_type -> hermesh.local.v1.ListDevicesRequest
-	63,  // 140: hermesh.local.v1.LocalService.ApproveDevicePairing:input_type -> hermesh.local.v1.ApproveDevicePairingRequest
-	65,  // 141: hermesh.local.v1.LocalService.RemoveDevice:input_type -> hermesh.local.v1.RemoveDeviceRequest
-	67,  // 142: hermesh.local.v1.LocalService.Leave:input_type -> hermesh.local.v1.LeaveRequest
-	69,  // 143: hermesh.local.v1.LocalService.EraseEverything:input_type -> hermesh.local.v1.EraseEverythingRequest
-	71,  // 144: hermesh.local.v1.LocalService.EraseStatus:input_type -> hermesh.local.v1.EraseStatusRequest
-	74,  // 145: hermesh.local.v1.LocalService.FinishErase:input_type -> hermesh.local.v1.FinishEraseRequest
-	77,  // 146: hermesh.local.v1.LocalService.WatchSigningRequests:input_type -> hermesh.local.v1.WatchSigningRequestsRequest
-	83,  // 147: hermesh.local.v1.LocalService.CompleteSigningRequest:input_type -> hermesh.local.v1.CompleteSigningRequestRequest
-	78,  // 148: hermesh.local.v1.LocalService.ShowSigner:input_type -> hermesh.local.v1.ShowSignerRequest
-	85,  // 149: hermesh.local.v1.LocalService.SetLocalMachine:input_type -> hermesh.local.v1.SetLocalMachineRequest
-	92,  // 150: hermesh.local.v1.LocalService.LookupPairing:input_type -> hermesh.local.v1.LookupPairingRequest
-	90,  // 151: hermesh.local.v1.LocalService.ListPairingRequests:input_type -> hermesh.local.v1.ListPairingRequestsRequest
-	88,  // 152: hermesh.local.v1.LocalService.CreateJoinInvite:input_type -> hermesh.local.v1.CreateJoinInviteRequest
-	94,  // 153: hermesh.local.v1.LocalService.ApproveMachinePairing:input_type -> hermesh.local.v1.ApproveMachinePairingRequest
-	97,  // 154: hermesh.local.v1.LocalService.ApproveClientPairing:input_type -> hermesh.local.v1.ApproveClientPairingRequest
-	101, // 155: hermesh.local.v1.LocalService.ListMachines:input_type -> hermesh.local.v1.ListMachinesRequest
-	103, // 156: hermesh.local.v1.LocalService.RenameMachine:input_type -> hermesh.local.v1.RenameMachineRequest
-	105, // 157: hermesh.local.v1.LocalService.SetMachinePaused:input_type -> hermesh.local.v1.SetMachinePausedRequest
-	107, // 158: hermesh.local.v1.LocalService.UpdateMachine:input_type -> hermesh.local.v1.UpdateMachineRequest
-	109, // 159: hermesh.local.v1.LocalService.ReportLocalUpdate:input_type -> hermesh.local.v1.ReportLocalUpdateRequest
-	111, // 160: hermesh.local.v1.LocalService.MaintainProvider:input_type -> hermesh.local.v1.MaintainProviderRequest
-	113, // 161: hermesh.local.v1.LocalService.SetAgentDefaults:input_type -> hermesh.local.v1.SetAgentDefaultsRequest
-	115, // 162: hermesh.local.v1.LocalService.SetAgentEnabled:input_type -> hermesh.local.v1.SetAgentEnabledRequest
-	117, // 163: hermesh.local.v1.LocalService.SetNetworkProxy:input_type -> hermesh.local.v1.SetNetworkProxyRequest
-	119, // 164: hermesh.local.v1.LocalService.TestNetworkProxy:input_type -> hermesh.local.v1.TestNetworkProxyRequest
-	120, // 165: hermesh.local.v1.LocalService.ResolveTerminalProxyEnv:input_type -> hermesh.local.v1.ResolveTerminalProxyEnvRequest
-	134, // 166: hermesh.local.v1.LocalService.RemoveMachine:input_type -> hermesh.local.v1.RemoveMachineRequest
-	122, // 167: hermesh.local.v1.LocalService.CheckAgents:input_type -> hermesh.local.v1.CheckAgentsRequest
-	124, // 168: hermesh.local.v1.LocalService.ListMachineRepos:input_type -> hermesh.local.v1.ListMachineReposRequest
-	126, // 169: hermesh.local.v1.LocalService.ListMachineFolders:input_type -> hermesh.local.v1.ListMachineFoldersRequest
-	127, // 170: hermesh.local.v1.LocalService.CreateMachineFolder:input_type -> hermesh.local.v1.CreateMachineFolderRequest
-	129, // 171: hermesh.local.v1.LocalService.SetMachineMaxRuntimeMode:input_type -> hermesh.local.v1.SetMachineMaxRuntimeModeRequest
-	131, // 172: hermesh.local.v1.LocalService.TestMachineAgent:input_type -> hermesh.local.v1.TestMachineAgentRequest
-	132, // 173: hermesh.local.v1.LocalService.GetDiagnostics:input_type -> hermesh.local.v1.GetDiagnosticsRequest
-	208, // 174: hermesh.local.v1.LocalService.ListWorkspaces:input_type -> hermesh.local.v1.ListWorkspacesRequest
-	209, // 175: hermesh.local.v1.LocalService.ReleaseWorkspaces:input_type -> hermesh.local.v1.ReleaseWorkspacesRequest
-	210, // 176: hermesh.local.v1.LocalService.SetWorkspacePolicy:input_type -> hermesh.local.v1.SetWorkspacePolicyRequest
-	181, // 177: hermesh.local.v1.LocalService.SetHer:input_type -> hermesh.local.v1.SetHerRequest
-	183, // 178: hermesh.local.v1.LocalService.SetHerAssistantMode:input_type -> hermesh.local.v1.SetHerAssistantModeRequest
-	185, // 179: hermesh.local.v1.LocalService.SetHerCommandConnector:input_type -> hermesh.local.v1.SetHerCommandConnectorRequest
-	187, // 180: hermesh.local.v1.LocalService.HerOpen:input_type -> hermesh.local.v1.HerOpenRequest
-	188, // 181: hermesh.local.v1.LocalService.HerCall:input_type -> hermesh.local.v1.HerCallRequest
-	189, // 182: hermesh.local.v1.LocalService.HerSend:input_type -> hermesh.local.v1.HerSendRequest
-	193, // 183: hermesh.local.v1.LocalService.ListHerWaiting:input_type -> hermesh.local.v1.ListHerWaitingRequest
-	195, // 184: hermesh.local.v1.LocalService.DeleteHerWaiting:input_type -> hermesh.local.v1.DeleteHerWaitingRequest
-	198, // 185: hermesh.local.v1.LocalService.GetHerConversation:input_type -> hermesh.local.v1.GetHerConversationRequest
-	200, // 186: hermesh.local.v1.LocalService.HerUpload:input_type -> hermesh.local.v1.HerUploadRequest
-	202, // 187: hermesh.local.v1.LocalService.HerDownload:input_type -> hermesh.local.v1.HerDownloadRequest
-	206, // 188: hermesh.local.v1.LocalService.GetHerConsole:input_type -> hermesh.local.v1.GetHerConsoleRequest
-	204, // 189: hermesh.local.v1.LocalService.StopScreen:input_type -> hermesh.local.v1.StopScreenRequest
-	212, // 190: hermesh.local.v1.LocalService.SetScreenPolicy:input_type -> hermesh.local.v1.SetScreenPolicyRequest
-	214, // 191: hermesh.local.v1.LocalService.PromptScreenPermission:input_type -> hermesh.local.v1.PromptScreenPermissionRequest
-	216, // 192: hermesh.local.v1.LocalService.OpenScreenTicket:input_type -> hermesh.local.v1.OpenScreenTicketRequest
-	137, // 193: hermesh.local.v1.LocalService.ListProjects:input_type -> hermesh.local.v1.ListProjectsRequest
-	139, // 194: hermesh.local.v1.LocalService.AddProject:input_type -> hermesh.local.v1.AddProjectRequest
-	141, // 195: hermesh.local.v1.LocalService.RemoveProject:input_type -> hermesh.local.v1.RemoveProjectRequest
-	143, // 196: hermesh.local.v1.LocalService.SetProjectGroup:input_type -> hermesh.local.v1.SetProjectGroupRequest
-	146, // 197: hermesh.local.v1.LocalService.ListClients:input_type -> hermesh.local.v1.ListClientsRequest
-	148, // 198: hermesh.local.v1.LocalService.UpdateClient:input_type -> hermesh.local.v1.UpdateClientRequest
-	150, // 199: hermesh.local.v1.LocalService.RenameClient:input_type -> hermesh.local.v1.RenameClientRequest
-	152, // 200: hermesh.local.v1.LocalService.RevokeClient:input_type -> hermesh.local.v1.RevokeClientRequest
-	154, // 201: hermesh.local.v1.LocalService.SetMCPAllowed:input_type -> hermesh.local.v1.SetMCPAllowedRequest
-	159, // 202: hermesh.local.v1.LocalService.ListWakes:input_type -> hermesh.local.v1.ListWakesRequest
-	161, // 203: hermesh.local.v1.LocalService.SetWake:input_type -> hermesh.local.v1.SetWakeRequest
-	163, // 204: hermesh.local.v1.LocalService.CheckWake:input_type -> hermesh.local.v1.CheckWakeRequest
-	165, // 205: hermesh.local.v1.LocalService.ClearWake:input_type -> hermesh.local.v1.ClearWakeRequest
-	167, // 206: hermesh.local.v1.LocalService.OpenWakeLink:input_type -> hermesh.local.v1.OpenWakeLinkRequest
-	171, // 207: hermesh.local.v1.LocalService.ListSessions:input_type -> hermesh.local.v1.ListSessionsRequest
-	173, // 208: hermesh.local.v1.LocalService.WatchSessions:input_type -> hermesh.local.v1.WatchSessionsRequest
-	175, // 209: hermesh.local.v1.LocalService.QueryWork:input_type -> hermesh.local.v1.QueryWorkRequest
-	36,  // 210: hermesh.local.v1.LocalService.RegisterPush:input_type -> hermesh.local.v1.RegisterPushRequest
-	219, // 211: hermesh.local.v1.LocalService.MigrateSession:input_type -> hermesh.local.v1.MigrateSessionRequest
-	221, // 212: hermesh.local.v1.LocalService.CancelSessionMigration:input_type -> hermesh.local.v1.CancelSessionMigrationRequest
-	17,  // 213: hermesh.local.v1.LocalService.CreateShareInvite:input_type -> hermesh.local.v1.CreateShareInviteRequest
-	21,  // 214: hermesh.local.v1.LocalService.ApproveShareRequest:input_type -> hermesh.local.v1.ApproveShareRequestRequest
-	23,  // 215: hermesh.local.v1.LocalService.DeclineShareRequest:input_type -> hermesh.local.v1.DeclineShareRequestRequest
-	25,  // 216: hermesh.local.v1.LocalService.RevokeShare:input_type -> hermesh.local.v1.RevokeShareRequest
-	19,  // 217: hermesh.local.v1.LocalService.InviteShareByEmail:input_type -> hermesh.local.v1.InviteShareByEmailRequest
-	27,  // 218: hermesh.local.v1.LocalService.PreviewShareInvite:input_type -> hermesh.local.v1.PreviewShareInviteRequest
-	29,  // 219: hermesh.local.v1.LocalService.AcceptShareInvite:input_type -> hermesh.local.v1.AcceptShareInviteRequest
-	31,  // 220: hermesh.local.v1.LocalService.DropShare:input_type -> hermesh.local.v1.DropShareRequest
-	33,  // 221: hermesh.local.v1.LocalService.SetAccountName:input_type -> hermesh.local.v1.SetAccountNameRequest
-	39,  // 222: hermesh.local.v1.LocalService.GetStatus:output_type -> hermesh.local.v1.GetStatusResponse
-	6,   // 223: hermesh.local.v1.LocalService.Watch:output_type -> hermesh.local.v1.WatchResponse
-	42,  // 224: hermesh.local.v1.LocalService.ListProfiles:output_type -> hermesh.local.v1.ListProfilesResponse
-	45,  // 225: hermesh.local.v1.LocalService.SwitchProfile:output_type -> hermesh.local.v1.SwitchProfileResponse
-	47,  // 226: hermesh.local.v1.LocalService.AddProfile:output_type -> hermesh.local.v1.AddProfileResponse
-	49,  // 227: hermesh.local.v1.LocalService.SignOut:output_type -> hermesh.local.v1.SignOutResponse
-	51,  // 228: hermesh.local.v1.LocalService.SignIn:output_type -> hermesh.local.v1.SignInResponse
-	53,  // 229: hermesh.local.v1.LocalService.Setup:output_type -> hermesh.local.v1.SetupResponse
-	55,  // 230: hermesh.local.v1.LocalService.RequestJoin:output_type -> hermesh.local.v1.RequestJoinResponse
-	57,  // 231: hermesh.local.v1.LocalService.WaitJoin:output_type -> hermesh.local.v1.WaitJoinResponse
-	59,  // 232: hermesh.local.v1.LocalService.ConfirmJoin:output_type -> hermesh.local.v1.ConfirmJoinResponse
-	62,  // 233: hermesh.local.v1.LocalService.ListDevices:output_type -> hermesh.local.v1.ListDevicesResponse
-	64,  // 234: hermesh.local.v1.LocalService.ApproveDevicePairing:output_type -> hermesh.local.v1.ApproveDevicePairingResponse
-	66,  // 235: hermesh.local.v1.LocalService.RemoveDevice:output_type -> hermesh.local.v1.RemoveDeviceResponse
-	68,  // 236: hermesh.local.v1.LocalService.Leave:output_type -> hermesh.local.v1.LeaveResponse
-	70,  // 237: hermesh.local.v1.LocalService.EraseEverything:output_type -> hermesh.local.v1.EraseEverythingResponse
-	72,  // 238: hermesh.local.v1.LocalService.EraseStatus:output_type -> hermesh.local.v1.EraseStatusResponse
-	75,  // 239: hermesh.local.v1.LocalService.FinishErase:output_type -> hermesh.local.v1.FinishEraseResponse
-	81,  // 240: hermesh.local.v1.LocalService.WatchSigningRequests:output_type -> hermesh.local.v1.SigningRequest
-	84,  // 241: hermesh.local.v1.LocalService.CompleteSigningRequest:output_type -> hermesh.local.v1.CompleteSigningRequestResponse
-	79,  // 242: hermesh.local.v1.LocalService.ShowSigner:output_type -> hermesh.local.v1.ShowSignerResponse
-	86,  // 243: hermesh.local.v1.LocalService.SetLocalMachine:output_type -> hermesh.local.v1.SetLocalMachineResponse
-	93,  // 244: hermesh.local.v1.LocalService.LookupPairing:output_type -> hermesh.local.v1.LookupPairingResponse
-	91,  // 245: hermesh.local.v1.LocalService.ListPairingRequests:output_type -> hermesh.local.v1.ListPairingRequestsResponse
-	89,  // 246: hermesh.local.v1.LocalService.CreateJoinInvite:output_type -> hermesh.local.v1.CreateJoinInviteResponse
-	95,  // 247: hermesh.local.v1.LocalService.ApproveMachinePairing:output_type -> hermesh.local.v1.ApproveMachinePairingResponse
-	98,  // 248: hermesh.local.v1.LocalService.ApproveClientPairing:output_type -> hermesh.local.v1.ApproveClientPairingResponse
-	102, // 249: hermesh.local.v1.LocalService.ListMachines:output_type -> hermesh.local.v1.ListMachinesResponse
-	104, // 250: hermesh.local.v1.LocalService.RenameMachine:output_type -> hermesh.local.v1.RenameMachineResponse
-	106, // 251: hermesh.local.v1.LocalService.SetMachinePaused:output_type -> hermesh.local.v1.SetMachinePausedResponse
-	108, // 252: hermesh.local.v1.LocalService.UpdateMachine:output_type -> hermesh.local.v1.UpdateMachineResponse
-	110, // 253: hermesh.local.v1.LocalService.ReportLocalUpdate:output_type -> hermesh.local.v1.ReportLocalUpdateResponse
-	112, // 254: hermesh.local.v1.LocalService.MaintainProvider:output_type -> hermesh.local.v1.MaintainProviderResponse
-	114, // 255: hermesh.local.v1.LocalService.SetAgentDefaults:output_type -> hermesh.local.v1.SetAgentDefaultsResponse
-	116, // 256: hermesh.local.v1.LocalService.SetAgentEnabled:output_type -> hermesh.local.v1.SetAgentEnabledResponse
-	118, // 257: hermesh.local.v1.LocalService.SetNetworkProxy:output_type -> hermesh.local.v1.SetNetworkProxyResponse
-	246, // 258: hermesh.local.v1.LocalService.TestNetworkProxy:output_type -> hermesh.machine.v1.TestNetworkProxyResponse
-	121, // 259: hermesh.local.v1.LocalService.ResolveTerminalProxyEnv:output_type -> hermesh.local.v1.ResolveTerminalProxyEnvResponse
-	135, // 260: hermesh.local.v1.LocalService.RemoveMachine:output_type -> hermesh.local.v1.RemoveMachineResponse
-	123, // 261: hermesh.local.v1.LocalService.CheckAgents:output_type -> hermesh.local.v1.CheckAgentsResponse
-	125, // 262: hermesh.local.v1.LocalService.ListMachineRepos:output_type -> hermesh.local.v1.ListMachineReposResponse
-	247, // 263: hermesh.local.v1.LocalService.ListMachineFolders:output_type -> hermesh.machine.v1.ListFoldersResponse
-	128, // 264: hermesh.local.v1.LocalService.CreateMachineFolder:output_type -> hermesh.local.v1.CreateMachineFolderResponse
-	130, // 265: hermesh.local.v1.LocalService.SetMachineMaxRuntimeMode:output_type -> hermesh.local.v1.SetMachineMaxRuntimeModeResponse
-	248, // 266: hermesh.local.v1.LocalService.TestMachineAgent:output_type -> hermesh.machine.v1.TestAgentResponse
-	133, // 267: hermesh.local.v1.LocalService.GetDiagnostics:output_type -> hermesh.local.v1.GetDiagnosticsResponse
-	249, // 268: hermesh.local.v1.LocalService.ListWorkspaces:output_type -> hermesh.machine.v1.ListWorkspacesResponse
-	250, // 269: hermesh.local.v1.LocalService.ReleaseWorkspaces:output_type -> hermesh.machine.v1.ReleaseWorkspacesResponse
-	211, // 270: hermesh.local.v1.LocalService.SetWorkspacePolicy:output_type -> hermesh.local.v1.SetWorkspacePolicyResponse
-	182, // 271: hermesh.local.v1.LocalService.SetHer:output_type -> hermesh.local.v1.SetHerResponse
-	184, // 272: hermesh.local.v1.LocalService.SetHerAssistantMode:output_type -> hermesh.local.v1.SetHerAssistantModeResponse
-	186, // 273: hermesh.local.v1.LocalService.SetHerCommandConnector:output_type -> hermesh.local.v1.SetHerCommandConnectorResponse
-	251, // 274: hermesh.local.v1.LocalService.HerOpen:output_type -> hermesh.her.v1.OpenEvent
-	252, // 275: hermesh.local.v1.LocalService.HerCall:output_type -> hermesh.her.v1.CallResponse
-	192, // 276: hermesh.local.v1.LocalService.HerSend:output_type -> hermesh.local.v1.HerSendResponse
-	194, // 277: hermesh.local.v1.LocalService.ListHerWaiting:output_type -> hermesh.local.v1.ListHerWaitingResponse
-	196, // 278: hermesh.local.v1.LocalService.DeleteHerWaiting:output_type -> hermesh.local.v1.DeleteHerWaitingResponse
-	199, // 279: hermesh.local.v1.LocalService.GetHerConversation:output_type -> hermesh.local.v1.GetHerConversationResponse
-	201, // 280: hermesh.local.v1.LocalService.HerUpload:output_type -> hermesh.local.v1.HerUploadResponse
-	203, // 281: hermesh.local.v1.LocalService.HerDownload:output_type -> hermesh.local.v1.HerDownloadResponse
-	207, // 282: hermesh.local.v1.LocalService.GetHerConsole:output_type -> hermesh.local.v1.GetHerConsoleResponse
-	205, // 283: hermesh.local.v1.LocalService.StopScreen:output_type -> hermesh.local.v1.StopScreenResponse
-	213, // 284: hermesh.local.v1.LocalService.SetScreenPolicy:output_type -> hermesh.local.v1.SetScreenPolicyResponse
-	215, // 285: hermesh.local.v1.LocalService.PromptScreenPermission:output_type -> hermesh.local.v1.PromptScreenPermissionResponse
-	217, // 286: hermesh.local.v1.LocalService.OpenScreenTicket:output_type -> hermesh.local.v1.OpenScreenTicketResponse
-	138, // 287: hermesh.local.v1.LocalService.ListProjects:output_type -> hermesh.local.v1.ListProjectsResponse
-	140, // 288: hermesh.local.v1.LocalService.AddProject:output_type -> hermesh.local.v1.AddProjectResponse
-	142, // 289: hermesh.local.v1.LocalService.RemoveProject:output_type -> hermesh.local.v1.RemoveProjectResponse
-	144, // 290: hermesh.local.v1.LocalService.SetProjectGroup:output_type -> hermesh.local.v1.SetProjectGroupResponse
-	147, // 291: hermesh.local.v1.LocalService.ListClients:output_type -> hermesh.local.v1.ListClientsResponse
-	149, // 292: hermesh.local.v1.LocalService.UpdateClient:output_type -> hermesh.local.v1.UpdateClientResponse
-	151, // 293: hermesh.local.v1.LocalService.RenameClient:output_type -> hermesh.local.v1.RenameClientResponse
-	153, // 294: hermesh.local.v1.LocalService.RevokeClient:output_type -> hermesh.local.v1.RevokeClientResponse
-	155, // 295: hermesh.local.v1.LocalService.SetMCPAllowed:output_type -> hermesh.local.v1.SetMCPAllowedResponse
-	160, // 296: hermesh.local.v1.LocalService.ListWakes:output_type -> hermesh.local.v1.ListWakesResponse
-	162, // 297: hermesh.local.v1.LocalService.SetWake:output_type -> hermesh.local.v1.SetWakeResponse
-	164, // 298: hermesh.local.v1.LocalService.CheckWake:output_type -> hermesh.local.v1.CheckWakeResponse
-	166, // 299: hermesh.local.v1.LocalService.ClearWake:output_type -> hermesh.local.v1.ClearWakeResponse
-	168, // 300: hermesh.local.v1.LocalService.OpenWakeLink:output_type -> hermesh.local.v1.OpenWakeLinkResponse
-	172, // 301: hermesh.local.v1.LocalService.ListSessions:output_type -> hermesh.local.v1.ListSessionsResponse
-	174, // 302: hermesh.local.v1.LocalService.WatchSessions:output_type -> hermesh.local.v1.WatchSessionsResponse
-	180, // 303: hermesh.local.v1.LocalService.QueryWork:output_type -> hermesh.local.v1.QueryWorkResponse
-	37,  // 304: hermesh.local.v1.LocalService.RegisterPush:output_type -> hermesh.local.v1.RegisterPushResponse
-	220, // 305: hermesh.local.v1.LocalService.MigrateSession:output_type -> hermesh.local.v1.MigrateSessionProgress
-	222, // 306: hermesh.local.v1.LocalService.CancelSessionMigration:output_type -> hermesh.local.v1.CancelSessionMigrationResponse
-	18,  // 307: hermesh.local.v1.LocalService.CreateShareInvite:output_type -> hermesh.local.v1.CreateShareInviteResponse
-	22,  // 308: hermesh.local.v1.LocalService.ApproveShareRequest:output_type -> hermesh.local.v1.ApproveShareRequestResponse
-	24,  // 309: hermesh.local.v1.LocalService.DeclineShareRequest:output_type -> hermesh.local.v1.DeclineShareRequestResponse
-	26,  // 310: hermesh.local.v1.LocalService.RevokeShare:output_type -> hermesh.local.v1.RevokeShareResponse
-	20,  // 311: hermesh.local.v1.LocalService.InviteShareByEmail:output_type -> hermesh.local.v1.InviteShareByEmailResponse
-	28,  // 312: hermesh.local.v1.LocalService.PreviewShareInvite:output_type -> hermesh.local.v1.PreviewShareInviteResponse
-	30,  // 313: hermesh.local.v1.LocalService.AcceptShareInvite:output_type -> hermesh.local.v1.AcceptShareInviteResponse
-	32,  // 314: hermesh.local.v1.LocalService.DropShare:output_type -> hermesh.local.v1.DropShareResponse
-	34,  // 315: hermesh.local.v1.LocalService.SetAccountName:output_type -> hermesh.local.v1.SetAccountNameResponse
-	222, // [222:316] is the sub-list for method output_type
-	128, // [128:222] is the sub-list for method input_type
-	128, // [128:128] is the sub-list for extension type_name
-	128, // [128:128] is the sub-list for extension extendee
-	0,   // [0:128] is the sub-list for field type_name
+	227, // 32: hermesh.local.v1.SessionViewer.role:type_name -> hermesh.identity.v1.ShareRole
+	226, // 33: hermesh.local.v1.CreateShareInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	226, // 34: hermesh.local.v1.InviteShareByEmailResponse.expires_at:type_name -> google.protobuf.Timestamp
+	10,  // 35: hermesh.local.v1.PreviewShareInviteResponse.sharer:type_name -> hermesh.local.v1.SharePerson
+	226, // 36: hermesh.local.v1.PreviewShareInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	10,  // 37: hermesh.local.v1.AcceptShareInviteResponse.sharer:type_name -> hermesh.local.v1.SharePerson
+	76,  // 38: hermesh.local.v1.GetStatusResponse.erased:type_name -> hermesh.local.v1.Erased
+	80,  // 39: hermesh.local.v1.GetStatusResponse.signer:type_name -> hermesh.local.v1.SignerState
+	40,  // 40: hermesh.local.v1.GetStatusResponse.relay_health:type_name -> hermesh.local.v1.RelayHealth
+	43,  // 41: hermesh.local.v1.ListProfilesResponse.profiles:type_name -> hermesh.local.v1.Profile
+	226, // 42: hermesh.local.v1.RequestJoinResponse.expires_at:type_name -> google.protobuf.Timestamp
+	60,  // 43: hermesh.local.v1.WaitJoinResponse.devices:type_name -> hermesh.local.v1.Device
+	60,  // 44: hermesh.local.v1.ListDevicesResponse.devices:type_name -> hermesh.local.v1.Device
+	73,  // 45: hermesh.local.v1.EraseStatusResponse.items:type_name -> hermesh.local.v1.EraseItem
+	226, // 46: hermesh.local.v1.Erased.at:type_name -> google.protobuf.Timestamp
+	82,  // 47: hermesh.local.v1.SigningRequest.caller:type_name -> hermesh.local.v1.Caller
+	228, // 48: hermesh.local.v1.PairingDetails.kind:type_name -> hermesh.identity.v1.PairingKind
+	226, // 49: hermesh.local.v1.PairingDetails.expires_at:type_name -> google.protobuf.Timestamp
+	226, // 50: hermesh.local.v1.CreateJoinInviteResponse.expires_at:type_name -> google.protobuf.Timestamp
+	87,  // 51: hermesh.local.v1.ListPairingRequestsResponse.pairings:type_name -> hermesh.local.v1.PairingDetails
+	87,  // 52: hermesh.local.v1.LookupPairingResponse.details:type_name -> hermesh.local.v1.PairingDetails
+	229, // 53: hermesh.local.v1.GrantSpec.task_visibility:type_name -> hermesh.identity.v1.TaskVisibility
+	230, // 54: hermesh.local.v1.GrantSpec.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
+	96,  // 55: hermesh.local.v1.ApproveClientPairingRequest.spec:type_name -> hermesh.local.v1.GrantSpec
+	226, // 56: hermesh.local.v1.Machine.last_seen:type_name -> google.protobuf.Timestamp
+	231, // 57: hermesh.local.v1.Machine.status:type_name -> hermesh.machine.v1.MachineStatus
+	232, // 58: hermesh.local.v1.Machine.her:type_name -> hermesh.machine.v1.HerStatus
+	100, // 59: hermesh.local.v1.Machine.tunnel:type_name -> hermesh.local.v1.TunnelHealth
+	99,  // 60: hermesh.local.v1.ListMachinesResponse.machines:type_name -> hermesh.local.v1.Machine
+	233, // 61: hermesh.local.v1.MaintainProviderRequest.operation:type_name -> hermesh.identity.v1.MaintainProvider
+	234, // 62: hermesh.local.v1.SetAgentDefaultsRequest.defaults:type_name -> hermesh.identity.v1.AgentDefaults
+	235, // 63: hermesh.local.v1.SetNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
+	235, // 64: hermesh.local.v1.TestNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
+	223, // 65: hermesh.local.v1.ResolveTerminalProxyEnvResponse.set_env:type_name -> hermesh.local.v1.ResolveTerminalProxyEnvResponse.SetEnvEntry
+	236, // 66: hermesh.local.v1.ListMachineReposResponse.repos:type_name -> hermesh.machine.v1.Repo
+	230, // 67: hermesh.local.v1.SetMachineMaxRuntimeModeRequest.mode:type_name -> hermesh.identity.v1.RuntimeMode
+	237, // 68: hermesh.local.v1.Project.workspace:type_name -> hermesh.identity.v1.Workspace
+	238, // 69: hermesh.local.v1.Project.repo_identity:type_name -> hermesh.machine.v1.RepoIdentity
+	239, // 70: hermesh.local.v1.Project.members:type_name -> hermesh.identity.v1.ProjectGroupMember
+	136, // 71: hermesh.local.v1.ListProjectsResponse.projects:type_name -> hermesh.local.v1.Project
+	170, // 72: hermesh.local.v1.ListProjectsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
+	237, // 73: hermesh.local.v1.AddProjectRequest.workspace:type_name -> hermesh.identity.v1.Workspace
+	240, // 74: hermesh.local.v1.SetProjectGroupRequest.group:type_name -> hermesh.identity.v1.SetProjectGroup
+	96,  // 75: hermesh.local.v1.Client.spec:type_name -> hermesh.local.v1.GrantSpec
+	226, // 76: hermesh.local.v1.Client.expires_at:type_name -> google.protobuf.Timestamp
+	226, // 77: hermesh.local.v1.Client.last_seen:type_name -> google.protobuf.Timestamp
+	145, // 78: hermesh.local.v1.ListClientsResponse.clients:type_name -> hermesh.local.v1.Client
+	96,  // 79: hermesh.local.v1.UpdateClientRequest.spec:type_name -> hermesh.local.v1.GrantSpec
+	169, // 80: hermesh.local.v1.UpdateClientResponse.acks:type_name -> hermesh.local.v1.MachineAck
+	169, // 81: hermesh.local.v1.RevokeClientResponse.acks:type_name -> hermesh.local.v1.MachineAck
+	169, // 82: hermesh.local.v1.SetMCPAllowedResponse.acks:type_name -> hermesh.local.v1.MachineAck
+	226, // 83: hermesh.local.v1.Wake.last_ring_at:type_name -> google.protobuf.Timestamp
+	157, // 84: hermesh.local.v1.Wake.recent:type_name -> hermesh.local.v1.WakeRing
+	226, // 85: hermesh.local.v1.WakeRing.at:type_name -> google.protobuf.Timestamp
+	156, // 86: hermesh.local.v1.ListWakesResponse.wakes:type_name -> hermesh.local.v1.Wake
+	156, // 87: hermesh.local.v1.SetWakeResponse.wake:type_name -> hermesh.local.v1.Wake
+	158, // 88: hermesh.local.v1.SetWakeResponse.check:type_name -> hermesh.local.v1.WakeCheck
+	156, // 89: hermesh.local.v1.CheckWakeResponse.wake:type_name -> hermesh.local.v1.Wake
+	158, // 90: hermesh.local.v1.CheckWakeResponse.check:type_name -> hermesh.local.v1.WakeCheck
+	226, // 91: hermesh.local.v1.OpenWakeLinkResponse.expires_at:type_name -> google.protobuf.Timestamp
+	225, // 92: hermesh.local.v1.ListSessionsRequest.before:type_name -> hermesh.session.v1.SessionCursor
+	241, // 93: hermesh.local.v1.ListSessionsRequest.view:type_name -> hermesh.session.v1.SessionView
+	224, // 94: hermesh.local.v1.ListSessionsResponse.sessions:type_name -> hermesh.session.v1.Session
+	170, // 95: hermesh.local.v1.ListSessionsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
+	225, // 96: hermesh.local.v1.ListSessionsResponse.next:type_name -> hermesh.session.v1.SessionCursor
+	224, // 97: hermesh.local.v1.WatchSessionsResponse.sessions:type_name -> hermesh.session.v1.Session
+	170, // 98: hermesh.local.v1.WatchSessionsResponse.unreachable:type_name -> hermesh.local.v1.Unreachable
+	0,   // 99: hermesh.local.v1.QueryWorkRequest.bucket:type_name -> hermesh.local.v1.WorkBucket
+	1,   // 100: hermesh.local.v1.QueryWorkRequest.group_by:type_name -> hermesh.local.v1.WorkDimension
+	176, // 101: hermesh.local.v1.QueryWorkRequest.filter:type_name -> hermesh.local.v1.WorkGroup
+	176, // 102: hermesh.local.v1.SessionCount.group:type_name -> hermesh.local.v1.WorkGroup
+	176, // 103: hermesh.local.v1.TurnCount.group:type_name -> hermesh.local.v1.WorkGroup
+	226, // 104: hermesh.local.v1.WorkSource.synced_at:type_name -> google.protobuf.Timestamp
+	177, // 105: hermesh.local.v1.QueryWorkResponse.sessions:type_name -> hermesh.local.v1.SessionCount
+	177, // 106: hermesh.local.v1.QueryWorkResponse.range_sessions:type_name -> hermesh.local.v1.SessionCount
+	178, // 107: hermesh.local.v1.QueryWorkResponse.turns:type_name -> hermesh.local.v1.TurnCount
+	178, // 108: hermesh.local.v1.QueryWorkResponse.range_turns:type_name -> hermesh.local.v1.TurnCount
+	179, // 109: hermesh.local.v1.QueryWorkResponse.sources:type_name -> hermesh.local.v1.WorkSource
+	177, // 110: hermesh.local.v1.QueryWorkResponse.previous_sessions:type_name -> hermesh.local.v1.SessionCount
+	178, // 111: hermesh.local.v1.QueryWorkResponse.previous_turns:type_name -> hermesh.local.v1.TurnCount
+	242, // 112: hermesh.local.v1.SetHerCommandConnectorRequest.connector:type_name -> hermesh.identity.v1.SetHerCommandConnector
+	243, // 113: hermesh.local.v1.HerOpenRequest.open:type_name -> hermesh.her.v1.OpenRequest
+	244, // 114: hermesh.local.v1.HerCallRequest.call:type_name -> hermesh.her.v1.CallRequest
+	191, // 115: hermesh.local.v1.HerSendRequest.pictures:type_name -> hermesh.local.v1.HerPicture
+	190, // 116: hermesh.local.v1.HerSendRequest.reply:type_name -> hermesh.local.v1.HerReply
+	190, // 117: hermesh.local.v1.HerSendRequest.quotes:type_name -> hermesh.local.v1.HerReply
+	197, // 118: hermesh.local.v1.HerSendResponse.waiting:type_name -> hermesh.local.v1.HerWaiting
+	197, // 119: hermesh.local.v1.ListHerWaitingResponse.waiting:type_name -> hermesh.local.v1.HerWaiting
+	226, // 120: hermesh.local.v1.HerWaiting.created_at:type_name -> google.protobuf.Timestamp
+	190, // 121: hermesh.local.v1.HerWaiting.reply:type_name -> hermesh.local.v1.HerReply
+	190, // 122: hermesh.local.v1.HerWaiting.quotes:type_name -> hermesh.local.v1.HerReply
+	4,   // 123: hermesh.local.v1.MigrationDecision.kind:type_name -> hermesh.local.v1.MigrationDecisionKind
+	245, // 124: hermesh.local.v1.MigrationDecision.oversize_files:type_name -> hermesh.session.v1.MigrationFileInfo
+	246, // 125: hermesh.local.v1.MigrateSessionRequest.target_model:type_name -> hermesh.session.v1.ModelSelection
+	2,   // 126: hermesh.local.v1.MigrateSessionRequest.running_policy:type_name -> hermesh.local.v1.MigrationRunningPolicy
+	3,   // 127: hermesh.local.v1.MigrateSessionProgress.phase:type_name -> hermesh.local.v1.MigrationPhase
+	218, // 128: hermesh.local.v1.MigrateSessionProgress.decision:type_name -> hermesh.local.v1.MigrationDecision
+	38,  // 129: hermesh.local.v1.LocalService.GetStatus:input_type -> hermesh.local.v1.GetStatusRequest
+	5,   // 130: hermesh.local.v1.LocalService.Watch:input_type -> hermesh.local.v1.WatchRequest
+	41,  // 131: hermesh.local.v1.LocalService.ListProfiles:input_type -> hermesh.local.v1.ListProfilesRequest
+	44,  // 132: hermesh.local.v1.LocalService.SwitchProfile:input_type -> hermesh.local.v1.SwitchProfileRequest
+	46,  // 133: hermesh.local.v1.LocalService.AddProfile:input_type -> hermesh.local.v1.AddProfileRequest
+	48,  // 134: hermesh.local.v1.LocalService.SignOut:input_type -> hermesh.local.v1.SignOutRequest
+	50,  // 135: hermesh.local.v1.LocalService.SignIn:input_type -> hermesh.local.v1.SignInRequest
+	52,  // 136: hermesh.local.v1.LocalService.Setup:input_type -> hermesh.local.v1.SetupRequest
+	54,  // 137: hermesh.local.v1.LocalService.RequestJoin:input_type -> hermesh.local.v1.RequestJoinRequest
+	56,  // 138: hermesh.local.v1.LocalService.WaitJoin:input_type -> hermesh.local.v1.WaitJoinRequest
+	58,  // 139: hermesh.local.v1.LocalService.ConfirmJoin:input_type -> hermesh.local.v1.ConfirmJoinRequest
+	61,  // 140: hermesh.local.v1.LocalService.ListDevices:input_type -> hermesh.local.v1.ListDevicesRequest
+	63,  // 141: hermesh.local.v1.LocalService.ApproveDevicePairing:input_type -> hermesh.local.v1.ApproveDevicePairingRequest
+	65,  // 142: hermesh.local.v1.LocalService.RemoveDevice:input_type -> hermesh.local.v1.RemoveDeviceRequest
+	67,  // 143: hermesh.local.v1.LocalService.Leave:input_type -> hermesh.local.v1.LeaveRequest
+	69,  // 144: hermesh.local.v1.LocalService.EraseEverything:input_type -> hermesh.local.v1.EraseEverythingRequest
+	71,  // 145: hermesh.local.v1.LocalService.EraseStatus:input_type -> hermesh.local.v1.EraseStatusRequest
+	74,  // 146: hermesh.local.v1.LocalService.FinishErase:input_type -> hermesh.local.v1.FinishEraseRequest
+	77,  // 147: hermesh.local.v1.LocalService.WatchSigningRequests:input_type -> hermesh.local.v1.WatchSigningRequestsRequest
+	83,  // 148: hermesh.local.v1.LocalService.CompleteSigningRequest:input_type -> hermesh.local.v1.CompleteSigningRequestRequest
+	78,  // 149: hermesh.local.v1.LocalService.ShowSigner:input_type -> hermesh.local.v1.ShowSignerRequest
+	85,  // 150: hermesh.local.v1.LocalService.SetLocalMachine:input_type -> hermesh.local.v1.SetLocalMachineRequest
+	92,  // 151: hermesh.local.v1.LocalService.LookupPairing:input_type -> hermesh.local.v1.LookupPairingRequest
+	90,  // 152: hermesh.local.v1.LocalService.ListPairingRequests:input_type -> hermesh.local.v1.ListPairingRequestsRequest
+	88,  // 153: hermesh.local.v1.LocalService.CreateJoinInvite:input_type -> hermesh.local.v1.CreateJoinInviteRequest
+	94,  // 154: hermesh.local.v1.LocalService.ApproveMachinePairing:input_type -> hermesh.local.v1.ApproveMachinePairingRequest
+	97,  // 155: hermesh.local.v1.LocalService.ApproveClientPairing:input_type -> hermesh.local.v1.ApproveClientPairingRequest
+	101, // 156: hermesh.local.v1.LocalService.ListMachines:input_type -> hermesh.local.v1.ListMachinesRequest
+	103, // 157: hermesh.local.v1.LocalService.RenameMachine:input_type -> hermesh.local.v1.RenameMachineRequest
+	105, // 158: hermesh.local.v1.LocalService.SetMachinePaused:input_type -> hermesh.local.v1.SetMachinePausedRequest
+	107, // 159: hermesh.local.v1.LocalService.UpdateMachine:input_type -> hermesh.local.v1.UpdateMachineRequest
+	109, // 160: hermesh.local.v1.LocalService.ReportLocalUpdate:input_type -> hermesh.local.v1.ReportLocalUpdateRequest
+	111, // 161: hermesh.local.v1.LocalService.MaintainProvider:input_type -> hermesh.local.v1.MaintainProviderRequest
+	113, // 162: hermesh.local.v1.LocalService.SetAgentDefaults:input_type -> hermesh.local.v1.SetAgentDefaultsRequest
+	115, // 163: hermesh.local.v1.LocalService.SetAgentEnabled:input_type -> hermesh.local.v1.SetAgentEnabledRequest
+	117, // 164: hermesh.local.v1.LocalService.SetNetworkProxy:input_type -> hermesh.local.v1.SetNetworkProxyRequest
+	119, // 165: hermesh.local.v1.LocalService.TestNetworkProxy:input_type -> hermesh.local.v1.TestNetworkProxyRequest
+	120, // 166: hermesh.local.v1.LocalService.ResolveTerminalProxyEnv:input_type -> hermesh.local.v1.ResolveTerminalProxyEnvRequest
+	134, // 167: hermesh.local.v1.LocalService.RemoveMachine:input_type -> hermesh.local.v1.RemoveMachineRequest
+	122, // 168: hermesh.local.v1.LocalService.CheckAgents:input_type -> hermesh.local.v1.CheckAgentsRequest
+	124, // 169: hermesh.local.v1.LocalService.ListMachineRepos:input_type -> hermesh.local.v1.ListMachineReposRequest
+	126, // 170: hermesh.local.v1.LocalService.ListMachineFolders:input_type -> hermesh.local.v1.ListMachineFoldersRequest
+	127, // 171: hermesh.local.v1.LocalService.CreateMachineFolder:input_type -> hermesh.local.v1.CreateMachineFolderRequest
+	129, // 172: hermesh.local.v1.LocalService.SetMachineMaxRuntimeMode:input_type -> hermesh.local.v1.SetMachineMaxRuntimeModeRequest
+	131, // 173: hermesh.local.v1.LocalService.TestMachineAgent:input_type -> hermesh.local.v1.TestMachineAgentRequest
+	132, // 174: hermesh.local.v1.LocalService.GetDiagnostics:input_type -> hermesh.local.v1.GetDiagnosticsRequest
+	208, // 175: hermesh.local.v1.LocalService.ListWorkspaces:input_type -> hermesh.local.v1.ListWorkspacesRequest
+	209, // 176: hermesh.local.v1.LocalService.ReleaseWorkspaces:input_type -> hermesh.local.v1.ReleaseWorkspacesRequest
+	210, // 177: hermesh.local.v1.LocalService.SetWorkspacePolicy:input_type -> hermesh.local.v1.SetWorkspacePolicyRequest
+	181, // 178: hermesh.local.v1.LocalService.SetHer:input_type -> hermesh.local.v1.SetHerRequest
+	183, // 179: hermesh.local.v1.LocalService.SetHerAssistantMode:input_type -> hermesh.local.v1.SetHerAssistantModeRequest
+	185, // 180: hermesh.local.v1.LocalService.SetHerCommandConnector:input_type -> hermesh.local.v1.SetHerCommandConnectorRequest
+	187, // 181: hermesh.local.v1.LocalService.HerOpen:input_type -> hermesh.local.v1.HerOpenRequest
+	188, // 182: hermesh.local.v1.LocalService.HerCall:input_type -> hermesh.local.v1.HerCallRequest
+	189, // 183: hermesh.local.v1.LocalService.HerSend:input_type -> hermesh.local.v1.HerSendRequest
+	193, // 184: hermesh.local.v1.LocalService.ListHerWaiting:input_type -> hermesh.local.v1.ListHerWaitingRequest
+	195, // 185: hermesh.local.v1.LocalService.DeleteHerWaiting:input_type -> hermesh.local.v1.DeleteHerWaitingRequest
+	198, // 186: hermesh.local.v1.LocalService.GetHerConversation:input_type -> hermesh.local.v1.GetHerConversationRequest
+	200, // 187: hermesh.local.v1.LocalService.HerUpload:input_type -> hermesh.local.v1.HerUploadRequest
+	202, // 188: hermesh.local.v1.LocalService.HerDownload:input_type -> hermesh.local.v1.HerDownloadRequest
+	206, // 189: hermesh.local.v1.LocalService.GetHerConsole:input_type -> hermesh.local.v1.GetHerConsoleRequest
+	204, // 190: hermesh.local.v1.LocalService.StopScreen:input_type -> hermesh.local.v1.StopScreenRequest
+	212, // 191: hermesh.local.v1.LocalService.SetScreenPolicy:input_type -> hermesh.local.v1.SetScreenPolicyRequest
+	214, // 192: hermesh.local.v1.LocalService.PromptScreenPermission:input_type -> hermesh.local.v1.PromptScreenPermissionRequest
+	216, // 193: hermesh.local.v1.LocalService.OpenScreenTicket:input_type -> hermesh.local.v1.OpenScreenTicketRequest
+	137, // 194: hermesh.local.v1.LocalService.ListProjects:input_type -> hermesh.local.v1.ListProjectsRequest
+	139, // 195: hermesh.local.v1.LocalService.AddProject:input_type -> hermesh.local.v1.AddProjectRequest
+	141, // 196: hermesh.local.v1.LocalService.RemoveProject:input_type -> hermesh.local.v1.RemoveProjectRequest
+	143, // 197: hermesh.local.v1.LocalService.SetProjectGroup:input_type -> hermesh.local.v1.SetProjectGroupRequest
+	146, // 198: hermesh.local.v1.LocalService.ListClients:input_type -> hermesh.local.v1.ListClientsRequest
+	148, // 199: hermesh.local.v1.LocalService.UpdateClient:input_type -> hermesh.local.v1.UpdateClientRequest
+	150, // 200: hermesh.local.v1.LocalService.RenameClient:input_type -> hermesh.local.v1.RenameClientRequest
+	152, // 201: hermesh.local.v1.LocalService.RevokeClient:input_type -> hermesh.local.v1.RevokeClientRequest
+	154, // 202: hermesh.local.v1.LocalService.SetMCPAllowed:input_type -> hermesh.local.v1.SetMCPAllowedRequest
+	159, // 203: hermesh.local.v1.LocalService.ListWakes:input_type -> hermesh.local.v1.ListWakesRequest
+	161, // 204: hermesh.local.v1.LocalService.SetWake:input_type -> hermesh.local.v1.SetWakeRequest
+	163, // 205: hermesh.local.v1.LocalService.CheckWake:input_type -> hermesh.local.v1.CheckWakeRequest
+	165, // 206: hermesh.local.v1.LocalService.ClearWake:input_type -> hermesh.local.v1.ClearWakeRequest
+	167, // 207: hermesh.local.v1.LocalService.OpenWakeLink:input_type -> hermesh.local.v1.OpenWakeLinkRequest
+	171, // 208: hermesh.local.v1.LocalService.ListSessions:input_type -> hermesh.local.v1.ListSessionsRequest
+	173, // 209: hermesh.local.v1.LocalService.WatchSessions:input_type -> hermesh.local.v1.WatchSessionsRequest
+	175, // 210: hermesh.local.v1.LocalService.QueryWork:input_type -> hermesh.local.v1.QueryWorkRequest
+	36,  // 211: hermesh.local.v1.LocalService.RegisterPush:input_type -> hermesh.local.v1.RegisterPushRequest
+	219, // 212: hermesh.local.v1.LocalService.MigrateSession:input_type -> hermesh.local.v1.MigrateSessionRequest
+	221, // 213: hermesh.local.v1.LocalService.CancelSessionMigration:input_type -> hermesh.local.v1.CancelSessionMigrationRequest
+	17,  // 214: hermesh.local.v1.LocalService.CreateShareInvite:input_type -> hermesh.local.v1.CreateShareInviteRequest
+	21,  // 215: hermesh.local.v1.LocalService.ApproveShareRequest:input_type -> hermesh.local.v1.ApproveShareRequestRequest
+	23,  // 216: hermesh.local.v1.LocalService.DeclineShareRequest:input_type -> hermesh.local.v1.DeclineShareRequestRequest
+	25,  // 217: hermesh.local.v1.LocalService.RevokeShare:input_type -> hermesh.local.v1.RevokeShareRequest
+	19,  // 218: hermesh.local.v1.LocalService.InviteShareByEmail:input_type -> hermesh.local.v1.InviteShareByEmailRequest
+	27,  // 219: hermesh.local.v1.LocalService.PreviewShareInvite:input_type -> hermesh.local.v1.PreviewShareInviteRequest
+	29,  // 220: hermesh.local.v1.LocalService.AcceptShareInvite:input_type -> hermesh.local.v1.AcceptShareInviteRequest
+	31,  // 221: hermesh.local.v1.LocalService.DropShare:input_type -> hermesh.local.v1.DropShareRequest
+	33,  // 222: hermesh.local.v1.LocalService.SetAccountName:input_type -> hermesh.local.v1.SetAccountNameRequest
+	39,  // 223: hermesh.local.v1.LocalService.GetStatus:output_type -> hermesh.local.v1.GetStatusResponse
+	6,   // 224: hermesh.local.v1.LocalService.Watch:output_type -> hermesh.local.v1.WatchResponse
+	42,  // 225: hermesh.local.v1.LocalService.ListProfiles:output_type -> hermesh.local.v1.ListProfilesResponse
+	45,  // 226: hermesh.local.v1.LocalService.SwitchProfile:output_type -> hermesh.local.v1.SwitchProfileResponse
+	47,  // 227: hermesh.local.v1.LocalService.AddProfile:output_type -> hermesh.local.v1.AddProfileResponse
+	49,  // 228: hermesh.local.v1.LocalService.SignOut:output_type -> hermesh.local.v1.SignOutResponse
+	51,  // 229: hermesh.local.v1.LocalService.SignIn:output_type -> hermesh.local.v1.SignInResponse
+	53,  // 230: hermesh.local.v1.LocalService.Setup:output_type -> hermesh.local.v1.SetupResponse
+	55,  // 231: hermesh.local.v1.LocalService.RequestJoin:output_type -> hermesh.local.v1.RequestJoinResponse
+	57,  // 232: hermesh.local.v1.LocalService.WaitJoin:output_type -> hermesh.local.v1.WaitJoinResponse
+	59,  // 233: hermesh.local.v1.LocalService.ConfirmJoin:output_type -> hermesh.local.v1.ConfirmJoinResponse
+	62,  // 234: hermesh.local.v1.LocalService.ListDevices:output_type -> hermesh.local.v1.ListDevicesResponse
+	64,  // 235: hermesh.local.v1.LocalService.ApproveDevicePairing:output_type -> hermesh.local.v1.ApproveDevicePairingResponse
+	66,  // 236: hermesh.local.v1.LocalService.RemoveDevice:output_type -> hermesh.local.v1.RemoveDeviceResponse
+	68,  // 237: hermesh.local.v1.LocalService.Leave:output_type -> hermesh.local.v1.LeaveResponse
+	70,  // 238: hermesh.local.v1.LocalService.EraseEverything:output_type -> hermesh.local.v1.EraseEverythingResponse
+	72,  // 239: hermesh.local.v1.LocalService.EraseStatus:output_type -> hermesh.local.v1.EraseStatusResponse
+	75,  // 240: hermesh.local.v1.LocalService.FinishErase:output_type -> hermesh.local.v1.FinishEraseResponse
+	81,  // 241: hermesh.local.v1.LocalService.WatchSigningRequests:output_type -> hermesh.local.v1.SigningRequest
+	84,  // 242: hermesh.local.v1.LocalService.CompleteSigningRequest:output_type -> hermesh.local.v1.CompleteSigningRequestResponse
+	79,  // 243: hermesh.local.v1.LocalService.ShowSigner:output_type -> hermesh.local.v1.ShowSignerResponse
+	86,  // 244: hermesh.local.v1.LocalService.SetLocalMachine:output_type -> hermesh.local.v1.SetLocalMachineResponse
+	93,  // 245: hermesh.local.v1.LocalService.LookupPairing:output_type -> hermesh.local.v1.LookupPairingResponse
+	91,  // 246: hermesh.local.v1.LocalService.ListPairingRequests:output_type -> hermesh.local.v1.ListPairingRequestsResponse
+	89,  // 247: hermesh.local.v1.LocalService.CreateJoinInvite:output_type -> hermesh.local.v1.CreateJoinInviteResponse
+	95,  // 248: hermesh.local.v1.LocalService.ApproveMachinePairing:output_type -> hermesh.local.v1.ApproveMachinePairingResponse
+	98,  // 249: hermesh.local.v1.LocalService.ApproveClientPairing:output_type -> hermesh.local.v1.ApproveClientPairingResponse
+	102, // 250: hermesh.local.v1.LocalService.ListMachines:output_type -> hermesh.local.v1.ListMachinesResponse
+	104, // 251: hermesh.local.v1.LocalService.RenameMachine:output_type -> hermesh.local.v1.RenameMachineResponse
+	106, // 252: hermesh.local.v1.LocalService.SetMachinePaused:output_type -> hermesh.local.v1.SetMachinePausedResponse
+	108, // 253: hermesh.local.v1.LocalService.UpdateMachine:output_type -> hermesh.local.v1.UpdateMachineResponse
+	110, // 254: hermesh.local.v1.LocalService.ReportLocalUpdate:output_type -> hermesh.local.v1.ReportLocalUpdateResponse
+	112, // 255: hermesh.local.v1.LocalService.MaintainProvider:output_type -> hermesh.local.v1.MaintainProviderResponse
+	114, // 256: hermesh.local.v1.LocalService.SetAgentDefaults:output_type -> hermesh.local.v1.SetAgentDefaultsResponse
+	116, // 257: hermesh.local.v1.LocalService.SetAgentEnabled:output_type -> hermesh.local.v1.SetAgentEnabledResponse
+	118, // 258: hermesh.local.v1.LocalService.SetNetworkProxy:output_type -> hermesh.local.v1.SetNetworkProxyResponse
+	247, // 259: hermesh.local.v1.LocalService.TestNetworkProxy:output_type -> hermesh.machine.v1.TestNetworkProxyResponse
+	121, // 260: hermesh.local.v1.LocalService.ResolveTerminalProxyEnv:output_type -> hermesh.local.v1.ResolveTerminalProxyEnvResponse
+	135, // 261: hermesh.local.v1.LocalService.RemoveMachine:output_type -> hermesh.local.v1.RemoveMachineResponse
+	123, // 262: hermesh.local.v1.LocalService.CheckAgents:output_type -> hermesh.local.v1.CheckAgentsResponse
+	125, // 263: hermesh.local.v1.LocalService.ListMachineRepos:output_type -> hermesh.local.v1.ListMachineReposResponse
+	248, // 264: hermesh.local.v1.LocalService.ListMachineFolders:output_type -> hermesh.machine.v1.ListFoldersResponse
+	128, // 265: hermesh.local.v1.LocalService.CreateMachineFolder:output_type -> hermesh.local.v1.CreateMachineFolderResponse
+	130, // 266: hermesh.local.v1.LocalService.SetMachineMaxRuntimeMode:output_type -> hermesh.local.v1.SetMachineMaxRuntimeModeResponse
+	249, // 267: hermesh.local.v1.LocalService.TestMachineAgent:output_type -> hermesh.machine.v1.TestAgentResponse
+	133, // 268: hermesh.local.v1.LocalService.GetDiagnostics:output_type -> hermesh.local.v1.GetDiagnosticsResponse
+	250, // 269: hermesh.local.v1.LocalService.ListWorkspaces:output_type -> hermesh.machine.v1.ListWorkspacesResponse
+	251, // 270: hermesh.local.v1.LocalService.ReleaseWorkspaces:output_type -> hermesh.machine.v1.ReleaseWorkspacesResponse
+	211, // 271: hermesh.local.v1.LocalService.SetWorkspacePolicy:output_type -> hermesh.local.v1.SetWorkspacePolicyResponse
+	182, // 272: hermesh.local.v1.LocalService.SetHer:output_type -> hermesh.local.v1.SetHerResponse
+	184, // 273: hermesh.local.v1.LocalService.SetHerAssistantMode:output_type -> hermesh.local.v1.SetHerAssistantModeResponse
+	186, // 274: hermesh.local.v1.LocalService.SetHerCommandConnector:output_type -> hermesh.local.v1.SetHerCommandConnectorResponse
+	252, // 275: hermesh.local.v1.LocalService.HerOpen:output_type -> hermesh.her.v1.OpenEvent
+	253, // 276: hermesh.local.v1.LocalService.HerCall:output_type -> hermesh.her.v1.CallResponse
+	192, // 277: hermesh.local.v1.LocalService.HerSend:output_type -> hermesh.local.v1.HerSendResponse
+	194, // 278: hermesh.local.v1.LocalService.ListHerWaiting:output_type -> hermesh.local.v1.ListHerWaitingResponse
+	196, // 279: hermesh.local.v1.LocalService.DeleteHerWaiting:output_type -> hermesh.local.v1.DeleteHerWaitingResponse
+	199, // 280: hermesh.local.v1.LocalService.GetHerConversation:output_type -> hermesh.local.v1.GetHerConversationResponse
+	201, // 281: hermesh.local.v1.LocalService.HerUpload:output_type -> hermesh.local.v1.HerUploadResponse
+	203, // 282: hermesh.local.v1.LocalService.HerDownload:output_type -> hermesh.local.v1.HerDownloadResponse
+	207, // 283: hermesh.local.v1.LocalService.GetHerConsole:output_type -> hermesh.local.v1.GetHerConsoleResponse
+	205, // 284: hermesh.local.v1.LocalService.StopScreen:output_type -> hermesh.local.v1.StopScreenResponse
+	213, // 285: hermesh.local.v1.LocalService.SetScreenPolicy:output_type -> hermesh.local.v1.SetScreenPolicyResponse
+	215, // 286: hermesh.local.v1.LocalService.PromptScreenPermission:output_type -> hermesh.local.v1.PromptScreenPermissionResponse
+	217, // 287: hermesh.local.v1.LocalService.OpenScreenTicket:output_type -> hermesh.local.v1.OpenScreenTicketResponse
+	138, // 288: hermesh.local.v1.LocalService.ListProjects:output_type -> hermesh.local.v1.ListProjectsResponse
+	140, // 289: hermesh.local.v1.LocalService.AddProject:output_type -> hermesh.local.v1.AddProjectResponse
+	142, // 290: hermesh.local.v1.LocalService.RemoveProject:output_type -> hermesh.local.v1.RemoveProjectResponse
+	144, // 291: hermesh.local.v1.LocalService.SetProjectGroup:output_type -> hermesh.local.v1.SetProjectGroupResponse
+	147, // 292: hermesh.local.v1.LocalService.ListClients:output_type -> hermesh.local.v1.ListClientsResponse
+	149, // 293: hermesh.local.v1.LocalService.UpdateClient:output_type -> hermesh.local.v1.UpdateClientResponse
+	151, // 294: hermesh.local.v1.LocalService.RenameClient:output_type -> hermesh.local.v1.RenameClientResponse
+	153, // 295: hermesh.local.v1.LocalService.RevokeClient:output_type -> hermesh.local.v1.RevokeClientResponse
+	155, // 296: hermesh.local.v1.LocalService.SetMCPAllowed:output_type -> hermesh.local.v1.SetMCPAllowedResponse
+	160, // 297: hermesh.local.v1.LocalService.ListWakes:output_type -> hermesh.local.v1.ListWakesResponse
+	162, // 298: hermesh.local.v1.LocalService.SetWake:output_type -> hermesh.local.v1.SetWakeResponse
+	164, // 299: hermesh.local.v1.LocalService.CheckWake:output_type -> hermesh.local.v1.CheckWakeResponse
+	166, // 300: hermesh.local.v1.LocalService.ClearWake:output_type -> hermesh.local.v1.ClearWakeResponse
+	168, // 301: hermesh.local.v1.LocalService.OpenWakeLink:output_type -> hermesh.local.v1.OpenWakeLinkResponse
+	172, // 302: hermesh.local.v1.LocalService.ListSessions:output_type -> hermesh.local.v1.ListSessionsResponse
+	174, // 303: hermesh.local.v1.LocalService.WatchSessions:output_type -> hermesh.local.v1.WatchSessionsResponse
+	180, // 304: hermesh.local.v1.LocalService.QueryWork:output_type -> hermesh.local.v1.QueryWorkResponse
+	37,  // 305: hermesh.local.v1.LocalService.RegisterPush:output_type -> hermesh.local.v1.RegisterPushResponse
+	220, // 306: hermesh.local.v1.LocalService.MigrateSession:output_type -> hermesh.local.v1.MigrateSessionProgress
+	222, // 307: hermesh.local.v1.LocalService.CancelSessionMigration:output_type -> hermesh.local.v1.CancelSessionMigrationResponse
+	18,  // 308: hermesh.local.v1.LocalService.CreateShareInvite:output_type -> hermesh.local.v1.CreateShareInviteResponse
+	22,  // 309: hermesh.local.v1.LocalService.ApproveShareRequest:output_type -> hermesh.local.v1.ApproveShareRequestResponse
+	24,  // 310: hermesh.local.v1.LocalService.DeclineShareRequest:output_type -> hermesh.local.v1.DeclineShareRequestResponse
+	26,  // 311: hermesh.local.v1.LocalService.RevokeShare:output_type -> hermesh.local.v1.RevokeShareResponse
+	20,  // 312: hermesh.local.v1.LocalService.InviteShareByEmail:output_type -> hermesh.local.v1.InviteShareByEmailResponse
+	28,  // 313: hermesh.local.v1.LocalService.PreviewShareInvite:output_type -> hermesh.local.v1.PreviewShareInviteResponse
+	30,  // 314: hermesh.local.v1.LocalService.AcceptShareInvite:output_type -> hermesh.local.v1.AcceptShareInviteResponse
+	32,  // 315: hermesh.local.v1.LocalService.DropShare:output_type -> hermesh.local.v1.DropShareResponse
+	34,  // 316: hermesh.local.v1.LocalService.SetAccountName:output_type -> hermesh.local.v1.SetAccountNameResponse
+	223, // [223:317] is the sub-list for method output_type
+	129, // [129:223] is the sub-list for method input_type
+	129, // [129:129] is the sub-list for extension type_name
+	129, // [129:129] is the sub-list for extension extendee
+	0,   // [0:129] is the sub-list for field type_name
 }
 
 func init() { file_hermesh_local_v1_local_proto_init() }

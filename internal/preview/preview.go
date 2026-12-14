@@ -193,7 +193,8 @@ func card(r *localv1.SigningRequest, h Hints, reissue bool, w words) (Card, erro
 		if err := strict(r, m); err != nil {
 			return Card{}, err
 		}
-		if identity.ShareSupported(m) != nil {
+		// The card tells only an observer's share in full so far.
+		if identity.ShareSupported(m) != nil || m.Role != identityv1.ShareRole_SHARE_ROLE_OBSERVER {
 			return Card{}, &Refused{r.Type, "a kind of share this signer doesn't know"}
 		}
 		return shareCard(m, h, w), nil

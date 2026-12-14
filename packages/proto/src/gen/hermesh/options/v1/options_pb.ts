@@ -11,7 +11,7 @@ import { file_google_protobuf_descriptor } from "@bufbuild/protobuf/wkt";
  * Describes the file hermesh/options/v1/options.proto.
  */
 export const file_hermesh_options_v1_options: GenFile = /*@__PURE__*/
-  fileDesc("CiBoZXJtZXNoL29wdGlvbnMvdjEvb3B0aW9ucy5wcm90bxISaGVybWVzaC5vcHRpb25zLnYxKkMKBkFjY2VzcxIWChJBQ0NFU1NfVU5TUEVDSUZJRUQQABIPCgtBQ0NFU1NfUkVBRBABEhAKDEFDQ0VTU19XUklURRACKkYKC1NoYXJlQWNjZXNzEhwKGFNIQVJFX0FDQ0VTU19VTlNQRUNJRklFRBAAEhkKFVNIQVJFX0FDQ0VTU19PQlNFUlZFUhABOlQKBmFjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNGGAyABKA4yGi5oZXJtZXNoLm9wdGlvbnMudjEuQWNjZXNzUgZhY2Nlc3M6ZAoMc2hhcmVfYWNjZXNzEh4uZ29vZ2xlLnByb3RvYnVmLk1ldGhvZE9wdGlvbnMY0oYDIAEoDjIfLmhlcm1lc2gub3B0aW9ucy52MS5TaGFyZUFjY2Vzc1ILc2hhcmVBY2Nlc3NiBnByb3RvMw", [file_google_protobuf_descriptor]);
+  fileDesc("CiBoZXJtZXNoL29wdGlvbnMvdjEvb3B0aW9ucy5wcm90bxISaGVybWVzaC5vcHRpb25zLnYxKkMKBkFjY2VzcxIWChJBQ0NFU1NfVU5TUEVDSUZJRUQQABIPCgtBQ0NFU1NfUkVBRBABEhAKDEFDQ0VTU19XUklURRACKmUKC1NoYXJlQWNjZXNzEhwKGFNIQVJFX0FDQ0VTU19VTlNQRUNJRklFRBAAEhkKFVNIQVJFX0FDQ0VTU19PQlNFUlZFUhABEh0KGVNIQVJFX0FDQ0VTU19DT0xMQUJPUkFUT1IQAjpUCgZhY2Nlc3MSHi5nb29nbGUucHJvdG9idWYuTWV0aG9kT3B0aW9ucxjRhgMgASgOMhouaGVybWVzaC5vcHRpb25zLnYxLkFjY2Vzc1IGYWNjZXNzOmQKDHNoYXJlX2FjY2VzcxIeLmdvb2dsZS5wcm90b2J1Zi5NZXRob2RPcHRpb25zGNKGAyABKA4yHy5oZXJtZXNoLm9wdGlvbnMudjEuU2hhcmVBY2Nlc3NSC3NoYXJlQWNjZXNzYgZwcm90bzM", [file_google_protobuf_descriptor]);
 
 /**
  * Access classifies an RPC for authorization and audit.
@@ -58,6 +58,14 @@ export enum ShareAccess {
    * @generated from enum value: SHARE_ACCESS_OBSERVER = 1;
    */
   OBSERVER = 1,
+
+  /**
+   * A collaborator of the session the request names, either kind; the
+   * kernel checks that session and what the role lets them do there.
+   *
+   * @generated from enum value: SHARE_ACCESS_COLLABORATOR = 2;
+   */
+  COLLABORATOR = 2,
 }
 
 /**

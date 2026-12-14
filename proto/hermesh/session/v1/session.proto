@@ -44,6 +44,7 @@ service SessionService {
 
   rpc DispatchMessage(DispatchMessageRequest) returns (DispatchMessageResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
   }
   // DeliverMessage delivers a cryptographically signed inbox.v1.Message from
   // another agent of the owner into the session.
@@ -52,18 +53,22 @@ service SessionService {
   }
   rpc InterruptSession(InterruptSessionRequest) returns (InterruptSessionResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
   }
   rpc StopBackgroundTask(StopBackgroundTaskRequest) returns (StopBackgroundTaskResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
   }
   rpc ManageQueue(ManageQueueRequest) returns (ManageQueueResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
   }
   rpc UpdateSession(UpdateSessionRequest) returns (UpdateSessionResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
   rpc RespondRuntimeRequest(RespondRuntimeRequestRequest) returns (RespondRuntimeRequestResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_COLLABORATOR;
   }
 
   rpc ListCheckpoints(ListCheckpointsRequest) returns (ListCheckpointsResponse) {

@@ -80,6 +80,9 @@ type ShareAccess int32
 const (
 	ShareAccess_SHARE_ACCESS_UNSPECIFIED ShareAccess = 0
 	ShareAccess_SHARE_ACCESS_OBSERVER    ShareAccess = 1
+	// A collaborator of the session the request names, either kind; the
+	// kernel checks that session and what the role lets them do there.
+	ShareAccess_SHARE_ACCESS_COLLABORATOR ShareAccess = 2
 )
 
 // Enum value maps for ShareAccess.
@@ -87,10 +90,12 @@ var (
 	ShareAccess_name = map[int32]string{
 		0: "SHARE_ACCESS_UNSPECIFIED",
 		1: "SHARE_ACCESS_OBSERVER",
+		2: "SHARE_ACCESS_COLLABORATOR",
 	}
 	ShareAccess_value = map[string]int32{
-		"SHARE_ACCESS_UNSPECIFIED": 0,
-		"SHARE_ACCESS_OBSERVER":    1,
+		"SHARE_ACCESS_UNSPECIFIED":  0,
+		"SHARE_ACCESS_OBSERVER":     1,
+		"SHARE_ACCESS_COLLABORATOR": 2,
 	}
 )
 
@@ -156,10 +161,11 @@ const file_hermesh_options_v1_options_proto_rawDesc = "" +
 	"\x06Access\x12\x16\n" +
 	"\x12ACCESS_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vACCESS_READ\x10\x01\x12\x10\n" +
-	"\fACCESS_WRITE\x10\x02*F\n" +
+	"\fACCESS_WRITE\x10\x02*e\n" +
 	"\vShareAccess\x12\x1c\n" +
 	"\x18SHARE_ACCESS_UNSPECIFIED\x10\x00\x12\x19\n" +
-	"\x15SHARE_ACCESS_OBSERVER\x10\x01:T\n" +
+	"\x15SHARE_ACCESS_OBSERVER\x10\x01\x12\x1d\n" +
+	"\x19SHARE_ACCESS_COLLABORATOR\x10\x02:T\n" +
 	"\x06access\x12\x1e.google.protobuf.MethodOptions\x18ц\x03 \x01(\x0e2\x1a.hermesh.options.v1.AccessR\x06access:d\n" +
 	"\fshare_access\x12\x1e.google.protobuf.MethodOptions\x18҆\x03 \x01(\x0e2\x1f.hermesh.options.v1.ShareAccessR\vshareAccessB\xd2\x01\n" +
 	"\x16com.hermesh.options.v1B\fOptionsProtoP\x01Z@github.com/hermeshai/hermesh/gen/go/hermesh/options/v1;optionsv1\xa2\x02\x03HOX\xaa\x02\x12Hermesh.Options.V1\xca\x02\x12Hermesh\\Options\\V1\xe2\x02\x1eHermesh\\Options\\V1\\GPBMetadata\xea\x02\x14Hermesh::Options::V1b\x06proto3"

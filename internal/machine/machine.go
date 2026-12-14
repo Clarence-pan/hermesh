@@ -1040,13 +1040,15 @@ func (n *Machine) applyRevocations(r *identityv1.RevocationList) {
 		n.mu.Unlock()
 		return
 	}
+	wasCollaborating := n.collaboratingLocked()
 	n.revocations = cur
+	stopped := n.stoppedCollaboratingLocked(wasCollaborating)
 	var close []*tunnel
 	for t := range n.tunnels {
 		if t.principal.Kind == PrincipalClient && n.grantProblemLocked(t.principal.Grant) != nil {
 			close = append(close, t)
 		}
-		if t.principal.Kind == PrincipalVisitor && n.shareProblemLocked(t.principal.Share) != nil {
+		if t.principal.Kind == PrincipalVisitor && n.shareProblemLocked(t.principal.Share) != nil && n.newerHeldLocked(t.principal.Share) == nil {
 			close = append(close, t)
 		}
 	}
@@ -1055,6 +1057,7 @@ func (n *Machine) applyRevocations(r *identityv1.RevocationList) {
 	for _, t := range close {
 		t.conn.Close()
 	}
+	n.endPersonWork(stopped)
 	for _, id := range r.RevokedGrantIds {
 		for _, c := range n.clientsForGrant(id) {
 			if n.sessions != nil {

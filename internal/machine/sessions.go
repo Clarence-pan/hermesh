@@ -66,7 +66,7 @@ type Principal struct {
 	// A visitor: the share it presented, and the sessions its person may
 	// see now (Machine.visitorSessions).
 	Share    *identityv1.Share
-	sessions func() []string
+	sessions func() map[string]identityv1.ShareRole
 }
 
 func (p *Principal) ID() string {
@@ -80,7 +80,12 @@ func (p *Principal) ID() string {
 }
 
 // visitorSessions is the sessions a visitor may see now (nil for any other caller).
-func (p *Principal) visitorSessions() []string {
+// sees reports whether p is a visitor one of whose shares is of the session.
+func (p *Principal) sees(sessionID string) bool {
+	return p.visitorSessions()[sessionID] != identityv1.ShareRole_SHARE_ROLE_UNSPECIFIED
+}
+
+func (p *Principal) visitorSessions() map[string]identityv1.ShareRole {
 	if p == nil || p.Kind != PrincipalVisitor || p.sessions == nil {
 		return nil
 	}
@@ -717,7 +722,7 @@ func (n *Machine) deletedSince(p *Principal, t time.Time) []string {
 	}
 	var out []string
 	for _, r := range rows {
-		if n.canReadDeleted(p, r.ProjectID, r.CreatedBy) || slices.Contains(p.visitorSessions(), r.SessionID) {
+		if n.canReadDeleted(p, r.ProjectID, r.CreatedBy) || p.sees(r.SessionID) {
 			out = append(out, r.SessionID)
 		}
 	}
@@ -735,7 +740,7 @@ func (n *Machine) deletedFor(p *Principal, id string) bool {
 	if err != nil || r == nil {
 		return false
 	}
-	return n.canReadDeleted(p, r.ProjectID, r.CreatedBy) || slices.Contains(p.visitorSessions(), id)
+	return n.canReadDeleted(p, r.ProjectID, r.CreatedBy) || p.sees(id)
 }
 
 func (n *Machine) Janitor(ctx context.Context) {

@@ -222,6 +222,38 @@ var visitorRPCs = []string{
 	"hermesh.session.v1.SessionService.SubscribeSession",
 }
 
+// collaboratorRPCs are those a collaborator reaches beside visitorRPCs
+// (docs/collaboration-collaborator.md §5.4).
+var collaboratorRPCs = []string{
+	"hermesh.session.v1.SessionService.DispatchMessage",
+	"hermesh.session.v1.SessionService.InterruptSession",
+	"hermesh.session.v1.SessionService.ManageQueue",
+	"hermesh.session.v1.SessionService.RespondRuntimeRequest",
+	"hermesh.session.v1.SessionService.StopBackgroundTask",
+}
+
+// sessionAndMachineMethods is every RPC the machine serves.
+func sessionAndMachineMethods(t *testing.T) []protoreflect.MethodDescriptor {
+	t.Helper()
+	var out []protoreflect.MethodDescriptor
+	for _, file := range []string{"hermesh/machine/v1/machine.proto", "hermesh/session/v1/session.proto", "hermesh/her/v1/her.proto", "hermesh/screen/v1/screen.proto"} {
+		fd, err := protoregistry.GlobalFiles.FindFileByPath(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range fd.Services().Len() {
+			svc := fd.Services().Get(i)
+			for j := range svc.Methods().Len() {
+				out = append(out, svc.Methods().Get(j))
+			}
+		}
+	}
+	if len(out) < 60 {
+		t.Fatalf("only %d RPCs found: the list of services is wrong", len(out))
+	}
+	return out
+}
+
 // Every RPC the machine serves, called as a visitor with an empty request:
 // those not in visitorRPCs are refused as not permitted; those in it are
 // not. The owner's device, by the same calls, is never refused that way.
@@ -231,34 +263,20 @@ func TestVisitorReachesOnlyItsRPCs(t *testing.T) {
 	w.wait(id, idle)
 	visitor, owner := w.mustVisit(w.share("sh1", id, nil)), w.owner()
 
-	var all, allowed []string
-	for _, file := range []string{"hermesh/machine/v1/machine.proto", "hermesh/session/v1/session.proto", "hermesh/her/v1/her.proto", "hermesh/screen/v1/screen.proto"} {
-		fd, err := protoregistry.GlobalFiles.FindFileByPath(file)
-		if err != nil {
-			t.Fatal(err)
+	var allowed []string
+	for _, m := range sessionAndMachineMethods(t) {
+		name := string(m.FullName())
+		asVisitor, asOwner := callEmpty(visitor.hc, m), callEmpty(owner.hc, m)
+		if code(asVisitor) != connect.CodePermissionDenied {
+			allowed = append(allowed, name)
 		}
-		for i := range fd.Services().Len() {
-			svc := fd.Services().Get(i)
-			for j := range svc.Methods().Len() {
-				m := svc.Methods().Get(j)
-				name := string(m.FullName())
-				all = append(all, name)
-				asVisitor, asOwner := callEmpty(visitor.hc, m), callEmpty(owner.hc, m)
-				if code(asVisitor) != connect.CodePermissionDenied {
-					allowed = append(allowed, name)
-				}
-				if slices.Contains(visitorRPCs, name) && code(asOwner) == connect.CodePermissionDenied {
-					t.Errorf("%s refuses the owner: %v", name, asOwner)
-				}
-			}
+		if slices.Contains(visitorRPCs, name) && code(asOwner) == connect.CodePermissionDenied {
+			t.Errorf("%s refuses the owner: %v", name, asOwner)
 		}
 	}
 	slices.Sort(allowed)
 	if !slices.Equal(allowed, visitorRPCs) {
 		t.Errorf("a visitor reaches\n  %s\nwant\n  %s", strings.Join(allowed, "\n  "), strings.Join(visitorRPCs, "\n  "))
-	}
-	if len(all) < 60 {
-		t.Fatalf("only %d RPCs found: the list of services is wrong", len(all))
 	}
 	// What the machine serves beside RPCs.
 	res, err := visitor.hc.Get("https://machine/her/console/")
@@ -520,7 +538,6 @@ func TestVisitorRefused(t *testing.T) {
 		key   *identity.SoftwareKey
 		creds *identityv1.Credentials
 	}{
-		"a collaborator": {"", w.b.device, w.visitorCreds(w.share("x1", id, func(s *identityv1.Share) { s.Role = identityv1.ShareRole_SHARE_ROLE_COLLABORATOR }))},
 		"a project": {"", w.b.device, w.visitorCreds(w.share("x2", id, func(s *identityv1.Share) {
 			s.Resource = &identityv1.Share_ProjectId{ProjectId: "demo"}
 		}))},

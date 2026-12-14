@@ -78,8 +78,10 @@ func ShareSupported(sh *identityv1.Share) error {
 	if _, ok := sh.GetResource().(*identityv1.Share_SessionId); !ok || sh.GetSessionId() == "" {
 		return errors.New("share: only a share of one session is supported")
 	}
-	if sh.GetRole() != identityv1.ShareRole_SHARE_ROLE_OBSERVER {
-		return errors.New("share: only observers are supported")
+	switch sh.GetRole() {
+	case identityv1.ShareRole_SHARE_ROLE_OBSERVER, identityv1.ShareRole_SHARE_ROLE_COLLABORATOR, identityv1.ShareRole_SHARE_ROLE_COLLABORATOR_DIRECT:
+	default:
+		return errors.New("share: a role this version does not know")
 	}
 	if sh.GetViaTeamId() != "" {
 		return errors.New("share: shares through a team are not supported")
