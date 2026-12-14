@@ -18,12 +18,14 @@ import (
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/local/v1/localv1connect"
+	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/session/v1/sessionv1connect"
 	"github.com/hermeshai/hermesh/internal/kernel"
 	kstore "github.com/hermeshai/hermesh/internal/kernel/store"
 	"github.com/hermeshai/hermesh/internal/machine"
+	"github.com/hermeshai/hermesh/internal/peer"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/relay"
 	"github.com/hermeshai/hermesh/pkg/relay/relaytest"
@@ -784,5 +786,136 @@ func TestShareByEmail(t *testing.T) {
 	})
 	if _, err := c.local.PreviewShareInvite(bg, &localv1.PreviewShareInviteRequest{Link: l.mailedLink("dee@example.com")}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("a withdrawn invite opens: %v", err)
+	}
+}
+
+// A shared session its owner deletes is shared with nobody: the other
+// person loses it, and the machine itself turns away the share.
+func TestDeletingASharedSessionEndsItsShare(t *testing.T) {
+	l := newShareLab(t)
+	bg := context.Background()
+	an, bo := l.newOwner("An"), l.newOwner("Bo")
+	m, shared, _ := an.newMachine()
+	a, b := an.newDevice(), bo.newDevice()
+	l.share(a, b, m.MachineID(), shared)
+	l.eventually("Bo sees the shared session", func() bool {
+		s := b.state().SharedWithMe
+		return len(s) == 1 && s[0].Online && s[0].Session != nil
+	})
+
+	// What Bo's device presents to the machine under the share, kept to try again after.
+	held := b.d.owner().shr.dial(m.MachineID())
+	if held == nil {
+		t.Fatal("Bo's device holds no share for the machine")
+	}
+	addrs := combineDirectAddrs(m.Status().DirectQuicAddrs, m.Status().DirectAddrs)
+	direct := func() error {
+		d := b.d.owner().dialer()
+		d.Shared = func(string) *peer.SharedMachine { return held }
+		ctx, cancel := context.WithTimeout(bg, 5*time.Second)
+		defer cancel()
+		pm, err := d.DialDirect(ctx, m.MachineID(), addrs)
+		if err != nil {
+			return err
+		}
+		defer pm.Close()
+		_, err = pm.Info.GetInfo(ctx, &machinev1.GetInfoRequest{})
+		return err
+	}
+	if len(addrs) > 0 {
+		if err := direct(); err != nil {
+			t.Fatalf("Bo reaches the machine directly under the share: %v", err)
+		}
+	}
+
+	if _, err := a.sessions.DeleteSession(bg, &sessionv1.DeleteSessionRequest{SessionId: shared}); err != nil {
+		t.Fatal(err)
+	}
+	l.eventually("the share is gone for both", func() bool {
+		return len(a.state().Shares) == 0 && len(b.state().SharedWithMe) == 0
+	})
+	// The machine, reached past the relay, refuses the share Bo's device held.
+	if len(addrs) == 0 {
+		t.Log("this computer has no address for a direct door: the machine's own refusal is not checked")
+		return
+	}
+	l.eventually("the machine refuses Bo's share", func() bool { return direct() != nil })
+}
+
+// A relay someone runs for themselves serves one owner: the apps are told
+// there is nobody to share with, as its GetInfo says.
+func TestSharingUnavailableOnASelfHostedRelay(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	dir := t.TempDir()
+	rs, err := relay.New(relay.Config{DataDir: filepath.Join(dir, "relay")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { rs.Close() })
+	srv := httptest.NewServer(rs.Handler())
+	t.Cleanup(srv.Close)
+	claim, err := rs.ClaimCode()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The owner's first device claims the relay, signing with a new root key.
+	d, err := Open(Config{DataDir: filepath.Join(dir, "device"), NoLocalMachine: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(d.Close)
+	root, _ := identity.GenerateKey()
+	asked, stopSigner := d.hub.watch(false)
+	t.Cleanup(stopSigner)
+	go func() {
+		for req := range asked {
+			switch {
+			case req.CreateRootKey:
+				d.hub.complete(&localv1.CompleteSigningRequestRequest{RequestId: req.RequestId, PublicKey: identity.MarshalPublicKey(root.Public())})
+			case req.DeleteRootKey || req.Cancel || req.Show:
+			default:
+				sig, _ := root.SignMessage(req.Message)
+				d.hub.complete(&localv1.CompleteSigningRequestRequest{RequestId: req.RequestId, Signature: sig})
+			}
+		}
+	}()
+	if _, err := d.owner().Setup(ctx, &localv1.SetupRequest{RelayUrl: srv.URL, ClaimCode: claim, RootLabel: "Mac", RootPlatform: "macos"}); err != nil {
+		t.Fatal(err)
+	}
+	rctx, stop := context.WithCancel(ctx)
+	ran := make(chan struct{})
+	go func() { defer close(ran); d.Run(rctx) }()
+	t.Cleanup(func() { stop(); <-ran })
+
+	o := d.owner()
+	var info *relayv1.GetInfoResponse
+	for deadline := time.Now().Add(15 * time.Second); info == nil; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the device never learned what the relay is")
+		}
+		o.mu.Lock()
+		info = o.relayInfo
+		o.mu.Unlock()
+	}
+	if info.Hosted || info.Sharing {
+		t.Fatalf("the self-hosted relay says hosted=%v sharing=%v", info.Hosted, info.Sharing)
+	}
+	// A screen that opens now is told sharing is not available.
+	lsrv := httptest.NewServer(d.LocalHandler())
+	t.Cleanup(lsrv.Close)
+	wctx, wcancel := context.WithCancel(ctx)
+	defer wcancel()
+	stream, err := localv1connect.NewLocalServiceClient(lsrv.Client(), lsrv.URL).Watch(wctx, &localv1.WatchRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stream.Close()
+	if !stream.Receive() {
+		t.Fatalf("watch: %v", stream.Err())
+	}
+	if sh := stream.Msg().Sharing; sh == nil || sh.Available {
+		t.Fatalf("sharing on a self-hosted relay: %v", sh)
 	}
 }

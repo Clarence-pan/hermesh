@@ -506,6 +506,14 @@ func TestVisitorRefused(t *testing.T) {
 	w.wait(id, idle)
 	c := newPerson(t)
 	other, _ := identity.GenerateKey()
+	// A share a signed for one session, its body changed afterwards to name another.
+	tampered := w.share("x13", id, nil)
+	if sh := (&identityv1.Share{}); proto.Unmarshal(tampered.Body, sh) != nil {
+		t.Fatal("reading the share")
+	} else {
+		sh.Resource = &identityv1.Share_SessionId{SessionId: w.start("another")}
+		tampered.Body, _ = proto.Marshal(sh)
+	}
 
 	for name, tc := range map[string]struct {
 		via   string
@@ -532,6 +540,7 @@ func TestVisitorRefused(t *testing.T) {
 		"directly, without a share":     {directTCP, w.b.device, &identityv1.Credentials{RootChain: w.b.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: w.b.cert}}},
 		"directly, another person":      {directTCP, c.device, &identityv1.Credentials{RootChain: c.chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: c.cert}, Share: w.share("x11", id, nil)}},
 		"directly, expired":             {directTCP, w.b.device, w.visitorCreds(w.share("x12", id, func(s *identityv1.Share) { s.ExpiresAt = timestamppb.New(time.Now().Add(-time.Hour)) }))},
+		"changed after it was signed":   {"", w.b.device, w.visitorCreds(tampered)},
 	} {
 		if _, err := w.dial(tc.via, tc.key, tc.creds); err == nil {
 			t.Errorf("%s: let in", name)
