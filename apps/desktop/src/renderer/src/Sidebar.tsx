@@ -1354,21 +1354,6 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
         sessionMenu(store.current, s);
       }}
     >
-      {twist && (
-        <button
-          className={`twist ${twist}`}
-          title={t(twist === "shut" ? "sidebar.expand" : "sidebar.collapse")}
-          aria-label={t(twist === "shut" ? "sidebar.expand" : "sidebar.collapse")}
-          aria-expanded={twist === "open"}
-          onDoubleClick={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onTwist?.(s.sessionId);
-          }}
-        >
-          <Icon name="chevD" className="sm" />
-        </button>
-      )}
       {herConv && !logoInMeta && (
         <span className="slogo" aria-hidden="true">
           <SessionLogo s={s} size={16} />
@@ -1439,6 +1424,21 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
                 <Icon name="more" />
               </button>
             </span>
+          )}
+          {!renaming && twist && (
+            <button
+              className={`twist ${twist}`}
+              title={t(twist === "shut" ? "sidebar.expand" : "sidebar.collapse")}
+              aria-label={t(twist === "shut" ? "sidebar.expand" : "sidebar.collapse")}
+              aria-expanded={twist === "open"}
+              onDoubleClick={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                e.stopPropagation();
+                onTwist?.(s.sessionId);
+              }}
+            >
+              <Icon name="chevD" className="sm" />
+            </button>
           )}
           {menu && <RowMenu s={s} at={menu} store={store} onClose={() => setMenu(null)} />}
         </div>

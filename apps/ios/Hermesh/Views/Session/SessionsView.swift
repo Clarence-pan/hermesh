@@ -76,11 +76,13 @@ struct SessionListRow: View {
                     onPressChanged: { isPressed = $0 },
                     onRename: { renaming = true },
                     onConfirmArchiveTree: { archiving = true },
-                    onDelete: { deleting = true }
+                    onDelete: { deleting = true },
+                    excludedTopTrailingSize: twistShut != nil ? CGSize(width: 42, height: showMetadata ? 38 : CGFloat.greatestFiniteMagnitude) : .zero
                 )
             }
 
-        let base = HStack(alignment: showMetadata ? .top : .center, spacing: 0) {
+        let base = ZStack(alignment: showMetadata ? .topTrailing : .trailing) {
+            rowButton
             if let twistShut {
                 Button {
                     onTwist?()
@@ -89,15 +91,16 @@ struct SessionListRow: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .rotationEffect(.degrees(twistShut ? -90 : 0))
-                        .frame(width: 26, height: showMetadata ? 38 : 44)
+                        .frame(width: 14, alignment: .center)
+                        .padding(.leading, 12)
+                        .padding(.trailing, 16)
+                        .frame(height: showMetadata ? 38 : 44)
                         .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
-                .padding(.leading, 4)
                 .accessibilityLabel(twistShut ? Text("Expand") : Text("Collapse"))
                 .accessibilityIdentifier("twist-\(session.displayTitle)")
             }
-            rowButton
         }
         .padding(.leading, isChild ? 26 : 0)
         .background {
@@ -208,6 +211,11 @@ struct MenuSessionRow: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .shimmer(running || session.titleGenerating, paused: paused)
                     mark(running: running, paused: paused)
+                    if hasTwist {
+                        Color.clear
+                            .frame(width: 14, height: 1)
+                            .accessibilityHidden(true)
+                    }
                 }
                 if metadata || showMigStatus {
                     HStack(spacing: 8) {
@@ -229,7 +237,7 @@ struct MenuSessionRow: View {
                 }
             }
         }
-        .padding(.leading, hasTwist ? 4 : (isChild ? 12 : 16))
+        .padding(.leading, isChild ? 12 : 16)
         .padding(.trailing, 16)
         .padding(.vertical, isChild ? (metadata ? 6 : 8) : (metadata ? 8 : 11))
         .frame(minHeight: isChild ? 38 : 44)

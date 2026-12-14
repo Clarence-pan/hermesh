@@ -383,16 +383,17 @@ html.vibrant .grp-hrow{position:static;background:transparent}
 .srow.dragging-src{opacity:.28;background:var(--fill)}
 .stree.dragging-src{opacity:.28}
 .stree.drag-ghost .srow.dragging-src{opacity:1}
-/* A conversation with Her and the work it sent (docs/her-conversations.md §3.4): inline disclosure chevron, work indented under a line. */
+/* A conversation with Her and the work it sent (docs/her-conversations.md §3.4): trailing disclosure chevron, work indented under a line. */
 .srow.tree{position:relative}
-.twist{flex:none;width:12px;height:20px;margin:0 -2px;border:0;padding:0;background:none;color:var(--l3);display:grid;place-items:center}
-.twist:hover{color:var(--l1)}
+.twist{flex:none;width:24px;height:24px;margin:-2px -5px -2px 2px;border:0;border-radius:var(--r-sm);padding:0;background:none;color:var(--l3);display:grid;place-items:center}
+.twist:hover{background:var(--fill2);color:var(--l1)}
 .twist .ic{width:12px;height:12px;transition:transform .14s var(--ease-out)}
 .twist.shut .ic{transform:rotate(-90deg)}
 .kids{margin-left:15px;border-left:1px solid var(--sep);padding-left:2px}
 .kids .srow{padding-top:4px;padding-bottom:4px}
 .kids .stitle{font-size:13.5px}
 .rowacts{display:none;align-items:center;gap:2px;flex:none;margin:-2px -5px -2px 6px}
+.srow.tree .rowacts{margin-right:0}
 .rowact{display:inline-flex;border:0;background:none;width:24px;height:24px;border-radius:var(--r-sm);align-items:center;justify-content:center;color:var(--l2);padding:0;flex:none}
 .rowact .ic{stroke-width:1.35}
 .rowact:hover{background:var(--fill2);color:var(--l1)}
@@ -431,9 +432,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .stitle .shine-win{position:absolute;top:0;bottom:0;left:0;width:var(--shine-beam,96px);overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 48%,#000 54%,rgba(0,0,0,.35) 78%,transparent 100%);mask-image:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 22%,#000 48%,#000 54%,rgba(0,0,0,.35) 78%,transparent 100%);will-change:transform;animation:stitle-glint-go var(--shimmer-dur) var(--shimmer-ease) infinite}
 .stitle .shine-txt{position:absolute;top:0;left:0;width:100cqi;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--shine-peak);will-change:transform;animation:stitle-glint-back var(--shimmer-dur) var(--shimmer-ease) infinite}
 .stitle .shine-txt::before{content:attr(data-t)}
-.srow.tree .stitle{--shine-x:14px}
 .srow:has(>.slogo) .stitle{--shine-x:22px}
-.srow.tree:has(>.slogo) .stitle{--shine-x:36px}
 .kids .stitle{--shine-x:18px}
 @keyframes stitle-glint-go{0%{transform:translate3d(calc(-106px - var(--shine-x,0px)),0,0)}76%,100%{transform:translate3d(calc(var(--shine-track,240px) - var(--shine-x,0px)),0,0)}}
 @keyframes stitle-glint-back{0%{transform:translate3d(calc(106px + var(--shine-x,0px)),0,0)}76%,100%{transform:translate3d(calc(var(--shine-x,0px) - var(--shine-track,240px)),0,0)}}
