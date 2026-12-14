@@ -51,23 +51,28 @@ func herPlaceLine(_ s: Session, machine: String) -> String {
     return [channel, kind, machine].joined(separator: " · ")
 }
 
-/// A channel's mark: its initial on its colour, where an assistant's logo would be.
+/// A channel's mark: its app's icon, where an assistant's logo would be. Lark wears Feishu's: they are one app.
+///
+/// The icons (Assets.xcassets/Channels, which the desktop app and Android's sync-assets.mjs take too) are 128 pt square
+/// vector tiles, full bleed, rounded where they are drawn; coordinates kept to two decimals. They are their makers'
+/// trademarks, used only to name each channel:
+///   feishu: the three-colour bird of open.feishu.cn's favicon-logo.svg, on white.
+///   weixin: Simple Icons' wechat (CC0), white on WeChat green #07C160.
+///   telegram: the plane of SVG Logos' telegram (CC0), white on Telegram blue #2AABEE.
 struct ChannelMark: View {
     let kind: HerChannelKind
     var size: CGFloat = 28
 
     var body: some View {
-        let letter = switch kind {
-        case .feishu: "飞"
-        case .lark: "L"
-        case .telegram: "T"
-        case .weixin: "微"
-        }
-        Text(verbatim: letter)
-            .font(.system(size: size * 0.5, weight: .bold))
-            .foregroundStyle(.white)
+        let asset = kind == .lark ? "feishu" : kind.rawValue
+        Image("Channels/\(asset)").resizable().interpolation(.high)
             .frame(width: size, height: size)
-            .background(Color("Channels/\(kind.rawValue)"), in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: size * 0.26, style: .continuous))
+            .overlay {
+                // Feishu's white tile keeps an edge on a light page.
+                RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
+            }
+            .accessibilityElement()
             .accessibilityLabel(Text(herChannelName(kind)))
     }
 }

@@ -1024,7 +1024,7 @@ button.hp-card:active{transform:scale(.985)}
   color: var(--warn, #f59e0b);
 }
 /* Her's chat channels (docs/her-channels.md §4.6): the pages, and who asked in a conversation */
-.ch-mark{display:inline-grid;place-items:center;flex:none;color:white;font-weight:700;line-height:1}
+.ch-mark{display:block;flex:none;box-shadow:0 0 0 .5px var(--sep)}
 .ch-lead{margin:0 4px}
 .ch-steps{margin:0;padding:0 4px 0 24px;display:flex;flex-direction:column;gap:6px;font-size:13px;line-height:1.5;color:var(--l1)}
 .ch-qr{align-self:center;width:188px;height:188px;padding:8px;border-radius:12px;background:white;display:grid;place-items:center;box-shadow:0 0 0 .5px var(--sep)}

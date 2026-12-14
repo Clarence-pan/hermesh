@@ -2,7 +2,9 @@
 
 package io.hermesh.android.her
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,12 +24,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -36,9 +39,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import hermesh.session.v1.SessionOuterClass.Session
 import io.hermesh.android.LocalModel
+import io.hermesh.android.R
 import io.hermesh.android.Route
 import io.hermesh.android.ui.ActivityIndicator
 import io.hermesh.android.ui.AgentLogo
@@ -126,19 +129,22 @@ fun herClearNote(group: Boolean, kind: HerChannelKind): String =
         L("Clears this direct chat’s conversation and stops what Her is doing there; the same as deleting it from the session list. Her’s memory is not affected; the next message starts a new conversation.")
     }
 
-/** A channel's mark: its initial on its colour, where an assistant's logo would be. */
+/** A channel's mark: its app's icon, where an assistant's logo would be (sources in ChannelMark in the iOS app). Lark wears Feishu's: they are one app. */
 @Composable
 fun ChannelMark(kind: HerChannelKind, size: Dp = 28.dp) {
-    val (letter, color) = when (kind) {
-        HerChannelKind.Feishu -> "飞" to Color(0xFF3370FF)
-        HerChannelKind.Lark -> "L" to Color(0xFF00B3A1)
-        HerChannelKind.Telegram -> "T" to Color(0xFF2AABEE)
-        HerChannelKind.Weixin -> "微" to Color(0xFF07C160)
+    val icon = when (kind) {
+        HerChannelKind.Feishu, HerChannelKind.Lark -> R.drawable.channel_feishu
+        HerChannelKind.Telegram -> R.drawable.channel_telegram
+        HerChannelKind.Weixin -> R.drawable.channel_weixin
     }
-    val name = herChannelName(kind)
-    Box(Modifier.size(size).background(color, Rounded(size * 0.26f)).semantics { contentDescription = name }, contentAlignment = Alignment.Center) {
-        T(letter, style = Type.body.copy(fontSize = (size.value * 0.5f).sp, fontWeight = FontWeight.Bold), color = Color.White)
-    }
+    val shape = Rounded(size * 0.26f)
+    // The hairline keeps Feishu's white tile an edge on a light page.
+    Image(
+        painterResource(icon),
+        herChannelName(kind),
+        Modifier.size(size).clip(shape).border(0.5.dp, colors.label.copy(alpha = 0.08f), shape),
+        contentScale = ContentScale.Fit,
+    )
 }
 
 /** A session's logo: its channel's mark for a chat place's conversation, else its agent's. */

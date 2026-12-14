@@ -169,12 +169,15 @@ test("Her's chat channels: the card, the pages, adding one, and the places' conv
   // The places in the session list: the channel's mark, the place's name, channel and kind; the approval waits.
   const list = await sessionList(page);
   const front = list.getByRole("listitem").filter({ hasText: "前端组" });
-  await expect(front.locator(".slogo .ch-mark")).toHaveText("T", { timeout: 60_000 });
+  const mark = front.locator(".slogo .ch-mark");
+  await expect(mark).toHaveAttribute("data-kind", "telegram", { timeout: 60_000 });
+  // Telegram's app icon, drawn: the picture loaded, at the list's size.
+  expect(await mark.evaluate((m: HTMLImageElement) => [m.complete && m.naturalWidth > 0, m.getBoundingClientRect().width])).toEqual([true, 16]);
   // The hover card says where the place is.
   await front.hover();
   const hover = page.getByTestId("session-hover-card");
   await expect(hover).toContainText(/Telegram · 群 · (her-server|owner-mac|linux-her)/);
-  await expect(hover.locator(".shover-logo .ch-mark")).toHaveText("T");
+  await expect(hover.locator(".shover-logo .ch-mark")).toHaveAttribute("data-kind", "telegram");
   await snap(page, "channels-session-hover");
   await expect(front.locator(".dot-u")).toHaveCount(0);
   await expect(list.getByRole("group", { name: "需要处理" }).getByRole("listitem").filter({ hasText: "发版群" }).locator(".dot-w")).toBeVisible({ timeout: 60_000 });

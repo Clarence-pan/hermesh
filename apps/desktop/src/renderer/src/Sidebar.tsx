@@ -7,10 +7,9 @@ import {
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
-import { AgentLogo } from "@hermesh/ui";
 import { i18n } from "../../shared/i18n";
 import { GitDeliveryBox } from "./GitDeliveryBox";
-import { ChannelMark } from "./her/ChannelMark";
+import { SessionLogo } from "./her/ChannelMark";
 import { createHoverController, type HoverCardState, type HoverController, type Rect } from "./hoverIntent";
 import { buildSessionExcerpt } from "./searchModel";
 import { lastProjects, remembered } from "./session/choices";
@@ -1372,7 +1371,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       )}
       {herConv && !logoInMeta && (
         <span className="slogo" aria-hidden="true">
-          {s.herSource ? <ChannelMark kind={s.herSource.channel} size={16} /> : <AgentLogo agent={s.agent} size={16} />}
+          <SessionLogo s={s} size={16} />
         </span>
       )}
       <div className="smain">
@@ -1447,7 +1446,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
           <div className="sl2">
             {logoInMeta && (
               <span className="slogo slogo-meta" aria-hidden="true">
-                {s.herSource ? <ChannelMark kind={s.herSource.channel} size={13} /> : <AgentLogo agent={s.agent} size={13} />}
+                <SessionLogo s={s} size={13} />
               </span>
             )}
             <span className={`sl2t ${migFailed ? "mig-err" : ""}`}>
@@ -1763,7 +1762,7 @@ function SessionHoverCard({ s, place, now, anchor, onMeasure, onOpen, onMouseEnt
           }
         }}
       >
-        <span className="shover-logo">{s.herSource ? <ChannelMark kind={s.herSource.channel} size={18} /> : <AgentLogo agent={s.agent} size={18} />}</span>
+        <span className="shover-logo"><SessionLogo s={s} size={18} /></span>
         <div className="shover-hmain">
           <div className="shover-title">{title}</div>
           <div className="shover-sub">{subParts.join(" · ")}</div>
