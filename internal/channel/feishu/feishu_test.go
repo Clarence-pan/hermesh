@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -293,5 +294,141 @@ func TestCards(t *testing.T) {
 	}
 	if muted := card(channel.Out{Kind: channel.Progress, Text: "已完成", Muted: true}, channel.Place{}); !strings.Contains(muted, "grey") {
 		t.Fatalf("muted: %s", muted)
+	}
+}
+
+func TestHistoryGroupMessagesPaginationAndOrdering(t *testing.T) {
+	f := newFake(t)
+	g := f.NewGroup("研发群")
+	alice := f.Person("小周")
+	bob := f.Person("王磊")
+	f.AddMember(g, alice)
+	f.AddMember(g, bob)
+
+	base := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	f.addHistory(g.ID, map[string]any{
+		"message_id":  "om_h1",
+		"msg_type":    "text",
+		"create_time": fmt.Sprint(base.UnixMilli()),
+		"sender":      map[string]any{"id": alice.ID, "id_type": "open_id", "sender_type": "user"},
+		"body":        map[string]any{"content": mustJSON(map[string]string{"text": "周三封板，周四灰度"})},
+	})
+	f.addHistory(g.ID, map[string]any{
+		"message_id":  "om_h2",
+		"msg_type":    "interactive",
+		"create_time": fmt.Sprint(base.Add(time.Minute).UnixMilli()),
+		"sender":      map[string]any{"id": "cli_test", "id_type": "app_id", "sender_type": "app"},
+		"body":        map[string]any{"content": mustJSON(map[string]any{"title": "发版记录", "elements": [][]map[string]string{{{"tag": "text", "text": "已记录周三封板"}}}})},
+	})
+	f.addHistory(g.ID, map[string]any{
+		"message_id":  "om_h3",
+		"msg_type":    "text",
+		"create_time": fmt.Sprint(base.Add(2 * time.Minute).UnixMilli()),
+		"deleted":     true,
+		"sender":      map[string]any{"id": bob.ID, "id_type": "open_id", "sender_type": "user"},
+		"body":        map[string]any{"content": "{}"},
+	})
+	f.addHistory(g.ID, map[string]any{
+		"message_id":  "om_h4",
+		"msg_type":    "text",
+		"create_time": fmt.Sprint(base.Add(3 * time.Minute).UnixMilli()),
+		"parent_id":   "om_h1",
+		"sender":      map[string]any{"id": bob.ID, "id_type": "open_id", "sender_type": "user"},
+		"body":        map[string]any{"content": mustJSON(map[string]string{"text": "@_user_1 收到，我来跟进"})},
+		"mentions":    []map[string]any{{"key": "@_user_1", "id": alice.ID, "name": alice.Name}},
+	})
+
+	ad := f.Adapter().(*Adapter)
+	if _, err := ad.Check(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Page 1 (limit 2): newest 2 messages, returned oldest-first (om_h3 then om_h4).
+	p1, err := ad.History(context.Background(), g, channel.HistoryQuery{Limit: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !p1.HasMore || p1.NextToken == "" || len(p1.Messages) != 2 {
+		t.Fatalf("page 1: %+v", p1)
+	}
+	if p1.Messages[0].ID != "om_h3" || p1.Messages[0].Text != "[消息已撤回]" {
+		t.Fatalf("msg 0: %+v", p1.Messages[0])
+	}
+	if p1.Messages[1].ID != "om_h4" || p1.Messages[1].From.Name != "王磊" || p1.Messages[1].Text != "@小周 收到，我来跟进" || p1.Messages[1].ReplyTo != "om_h1" {
+		t.Fatalf("msg 1: %+v", p1.Messages[1])
+	}
+
+	// Page 2 using NextToken: older 2 messages (om_h1 then om_h2).
+	p2, err := ad.History(context.Background(), g, channel.HistoryQuery{Limit: 2, PageToken: p1.NextToken})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p2.HasMore || len(p2.Messages) != 2 {
+		t.Fatalf("page 2: %+v", p2)
+	}
+	if p2.Messages[0].ID != "om_h1" || p2.Messages[0].From.Name != "小周" || p2.Messages[0].Text != "周三封板，周四灰度" {
+		t.Fatalf("page 2 msg 0: %+v", p2.Messages[0])
+	}
+	if p2.Messages[1].ID != "om_h2" || !p2.Messages[1].FromSelf || !strings.Contains(p2.Messages[1].Text, "已记录周三封板") {
+		t.Fatalf("page 2 msg 1: %+v", p2.Messages[1])
+	}
+}
+
+func TestHistoryMissingScopeAndDMRejection(t *testing.T) {
+	f := newFake(t)
+	g := f.NewGroup("研发群")
+	ad := f.Adapter().(*Adapter)
+
+	// Missing im:message.group_msg (99991672) degrades to ErrMissingScope + Permanent.
+	f.mu.Lock()
+	f.historyErrCode = 99991672
+	f.mu.Unlock()
+	_, err := ad.History(context.Background(), g, channel.HistoryQuery{Limit: 10})
+	if !errors.Is(err, channel.ErrMissingScope) || !channel.IsPermanent(err) || !strings.Contains(err.Error(), "im:message.group_msg") {
+		t.Fatalf("expected ErrMissingScope with hint, got: %v", err)
+	}
+
+	// Phase 1 rejects DM history requests.
+	_, err = ad.History(context.Background(), channel.Place{ID: "ou_1", Kind: channel.DM}, channel.HistoryQuery{Limit: 10})
+	if err == nil || !channel.IsPermanent(err) {
+		t.Fatalf("expected permanent error for DM history, got: %v", err)
+	}
+}
+
+func TestMembersListsCachesAndHandlesMissingScope(t *testing.T) {
+	f := newFake(t)
+	g := f.NewGroup("研发群")
+	alice := f.Person("小周")
+	bob := f.Person("王磊")
+	f.AddMember(g, alice)
+	f.AddMember(g, bob)
+
+	ad := f.Adapter().(*Adapter)
+	members, err := ad.Members(context.Background(), g)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(members) != 2 || members[0].Name != "小周" || members[1].Name != "王磊" {
+		t.Fatalf("members (expected sorted): %+v", members)
+	}
+	// Second call hits the 1-minute cache without hitting Feishu API again.
+	if _, err := ad.Members(context.Background(), g); err != nil {
+		t.Fatal(err)
+	}
+	f.mu.Lock()
+	calls := f.membersCalls
+	f.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("expected cached members lookup (1 API call), got %d", calls)
+	}
+
+	// Missing scope on a different group surfaces ErrMissingScope cleanly.
+	g2 := f.NewGroup("新群")
+	f.mu.Lock()
+	f.membersErrCode = 99991672
+	f.mu.Unlock()
+	_, err = ad.Members(context.Background(), g2)
+	if !errors.Is(err, channel.ErrMissingScope) || !channel.IsPermanent(err) {
+		t.Fatalf("expected ErrMissingScope for members, got: %v", err)
 	}
 }

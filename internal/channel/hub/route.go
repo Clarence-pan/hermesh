@@ -78,7 +78,7 @@ func route(in routeIn) decision {
 		return decision{drop, "no one owns the bot yet"}
 	}
 	if m.Place.Kind == channel.Group && !m.MentionsBot && !m.ReplyToBot {
-		if in.Paused || in.Blocked || strings.TrimSpace(m.Text) == "" {
+		if in.Paused || in.Blocked || (strings.TrimSpace(m.Text) == "" && len(m.Files) == 0) {
 			return decision{drop, "not for the bot"}
 		}
 		return decision{background, ""}

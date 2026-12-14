@@ -52,6 +52,9 @@ pub struct Place {
     pub label: String,
     /// What the bot is told of the place, after its system prompt.
     pub note: String,
+    /// Host tool scopes activated for this place (e.g. `["channel:feishu:group"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<String>,
 }
 
 pub const SEND_TO_USER: &str = "send_to_user";

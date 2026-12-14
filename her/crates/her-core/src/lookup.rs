@@ -221,7 +221,7 @@ mod tests {
         h.bot = Some(BotRef {
             id: bot.into(),
             name: "Her".into(),
-            place: place.map(|label| crate::bot::Place { label: label.into(), note: "note".into() }),
+            place: place.map(|label| crate::bot::Place { label: label.into(), note: "note".into(), scopes: Vec::new() }),
         });
         h
     }

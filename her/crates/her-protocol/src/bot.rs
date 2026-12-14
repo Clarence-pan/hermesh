@@ -482,6 +482,9 @@ pub struct BotPlaceParams {
     /// What the bot is told of the place, after its system prompt: who is there, who sees what
     /// it sends, how messages name who said them.
     pub note: String,
+    /// Host tool scopes this place activates (e.g. `["channel:feishu:group"]`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<String>,
 }
 
 /// One of a bot's conversations besides its main one.

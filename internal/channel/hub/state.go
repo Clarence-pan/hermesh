@@ -19,7 +19,46 @@ type Store interface {
 
 const accountsKey = "channels/accounts"
 
-func stateKey(account string) string { return "channels/account/" + account }
+func stateKey(account string) string        { return "channels/account/" + account }
+func recentKey(account, pKey string) string { return "channels/recent/" + account + "/" + pKey }
+
+// bgEntry is one group message kept in the per-place background ring buffer.
+type bgEntry struct {
+	ID           string    `json:"id"`
+	FromID       string    `json:"from_id"`
+	FromName     string    `json:"from_name,omitempty"`
+	Time         time.Time `json:"time"`
+	Text         string    `json:"text,omitempty"`
+	MediaSummary string    `json:"media_summary,omitempty"`
+	ReplyTo      string    `json:"reply_to,omitempty"`
+}
+
+func loadRecent(st Store, account, pKey string) []bgEntry {
+	b, err := st.Get(recentKey(account, pKey))
+	if err != nil || len(b) == 0 {
+		return nil
+	}
+	var out []bgEntry
+	if json.Unmarshal(b, &out) != nil {
+		return nil
+	}
+	return out
+}
+
+func saveRecent(st Store, account, pKey string, entries []bgEntry) error {
+	if len(entries) == 0 {
+		return st.Delete(recentKey(account, pKey))
+	}
+	b, err := json.Marshal(entries)
+	if err != nil {
+		return err
+	}
+	return st.Set(recentKey(account, pKey), b)
+}
+
+func deleteRecent(st Store, account, pKey string) {
+	_ = st.Delete(recentKey(account, pKey))
+}
 
 // Account is a bot on a channel that Her talks through.
 type Account struct {

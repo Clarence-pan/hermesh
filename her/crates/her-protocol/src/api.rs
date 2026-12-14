@@ -463,7 +463,8 @@ pub struct DocxSerializeResult {
     pub bytes: u64,
 }
 
-/// Parameters of `mesh/host`: the `mesh` group as the host gives it.
+/// Parameters of `mesh/host`: the `mesh` group and any additional scoped groups as the host gives
+/// them.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct MeshHostParams {
     /// The group's line in the catalog of deferred tools.
@@ -478,6 +479,35 @@ pub struct MeshHostParams {
     /// The group's tools; none removes the group.
     #[serde(default)]
     pub tools: Vec<MeshTool>,
+    /// Additional host-provided deferred tool groups (e.g. channel-specific tools).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extra_groups: Vec<MeshHostGroup>,
+    /// Scopes mapped by conversation session id, for conversations created before `place.scopes`
+    /// existed or whose capabilities changed at runtime.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub conversation_scopes: std::collections::BTreeMap<String, Vec<String>>,
+}
+
+/// One additional deferred tool group offered by the host, optionally scoped to conversations
+/// matching at least one of `scopes`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct MeshHostGroup {
+    /// The group's name in `<deferred_tools>` and `tool_search(server: ...)`.
+    pub name: String,
+    /// The group's line in the catalog of deferred tools.
+    pub summary: String,
+    /// Stable environment facts shown in the system prompt while the group is offered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    /// What the model reads with the group's definitions, a line each.
+    #[serde(default)]
+    pub guidelines: Vec<String>,
+    /// The group's tools; none removes the group.
+    #[serde(default)]
+    pub tools: Vec<MeshTool>,
+    /// When non-empty, only conversations carrying at least one matching scope see this group.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub scopes: Vec<String>,
 }
 
 /// One tool of the `mesh` group.

@@ -62,7 +62,17 @@ func weixinState(botID string) string { return "channels/weixin/" + botID }
 func (n *Machine) startChannels() {
 	files := filepath.Join(n.cfg.DataDir, "channels", "files")
 	c := &channelRuntime{n: n, regs: map[string]*channelReg{}, ads: map[string]channel.Adapter{}}
-	c.hub = hub.New(hub.Config{Store: n.st, Her: channelHer{n}, Log: n.log.With("part", "channels"), Files: files})
+	c.hub = hub.New(hub.Config{
+		Store: n.st,
+		Her:   channelHer{n},
+		Log:   n.log.With("part", "channels"),
+		Files: files,
+		Changed: func() {
+			if n.her != nil {
+				go n.her.MeshChanged()
+			}
+		},
+	})
 	n.mu.Lock()
 	n.channels = c
 	n.mu.Unlock()
@@ -232,7 +242,7 @@ func (c channelHer) Start(ctx context.Context, p hub.NewPlace) (string, error) {
 	if c.n.sessions == nil {
 		return "", errors.New("sessions are not running")
 	}
-	conv, err := h.NewPlaceConversation(ctx, p.Label, p.Note)
+	conv, err := h.NewPlaceConversation(ctx, p.Label, p.Note, p.Scopes)
 	if err != nil {
 		return "", err
 	}

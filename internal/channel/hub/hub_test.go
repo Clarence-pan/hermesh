@@ -653,3 +653,246 @@ func TestTheOwnersNameIsLearned(t *testing.T) {
 		t.Fatalf("after the name is known: %q", n[1].Out.Title)
 	}
 }
+
+// historyChannel wraps channeltest.Channel with HistoryReader and MemberLister.
+type historyChannel struct {
+	*channeltest.Channel
+	kind string
+
+	hmu          sync.Mutex
+	historyPages []channel.HistoryPage
+	historyErr   error
+	historyCalls int
+	members      []channel.Person
+}
+
+func (c *historyChannel) Kind() string {
+	if c.kind != "" {
+		return c.kind
+	}
+	return c.Channel.Kind()
+}
+
+func (c *historyChannel) History(_ context.Context, _ channel.Place, _ channel.HistoryQuery) (channel.HistoryPage, error) {
+	c.hmu.Lock()
+	defer c.hmu.Unlock()
+	c.historyCalls++
+	if c.historyErr != nil {
+		return channel.HistoryPage{}, c.historyErr
+	}
+	if len(c.historyPages) == 0 {
+		return channel.HistoryPage{}, nil
+	}
+	p := c.historyPages[0]
+	if len(c.historyPages) > 1 {
+		c.historyPages = c.historyPages[1:]
+	}
+	return p, nil
+}
+
+func (c *historyChannel) Members(_ context.Context, _ channel.Place) ([]channel.Person, error) {
+	c.hmu.Lock()
+	defer c.hmu.Unlock()
+	return append([]channel.Person(nil), c.members...), nil
+}
+
+func TestBackgroundPersistenceAcrossRestartAndMediaPlaceholders(t *testing.T) {
+	e := newEnv(t, owner)
+	now := time.Now()
+
+	// Pure image and pure file messages enter background with media placeholders; duplicate IDs are ignored.
+	e.ch.Say(channel.Message{
+		Place: team, From: zhou, ID: "bg_img", Time: now.Add(-3 * time.Minute),
+		Files: []channel.File{{Key: "img:1", Name: "shot.png", Image: true}},
+	})
+	e.ch.Say(channel.Message{
+		Place: team, From: zhou, ID: "bg_img", Time: now.Add(-3 * time.Minute),
+		Files: []channel.File{{Key: "img:1", Name: "shot.png", Image: true}},
+	})
+	e.ch.Say(channel.Message{
+		Place: team, From: wang, ID: "bg_file", Time: now.Add(-2 * time.Minute),
+		Files: []channel.File{{Key: "file:1", Name: "周报.pdf"}},
+	})
+	e.wait("persisted recent ring buffer", func() bool {
+		b, _ := e.store.Get("channels/recent/fs-1/g:" + team.ID)
+		return len(b) > 0 && strings.Contains(string(b), "bg_file")
+	})
+
+	// Simulate hermeshd restart on the same Store.
+	e.h.Close()
+	e.start(owner)
+
+	e.say(team, zhou, "帮我看看刚才发的文件", true)
+	e.wait("prompt after restart", func() bool { return len(e.prompts()) == 1 })
+	text := e.prompts()[0].Prompt.Text
+	want := "<background>\n小周：[图片]\n王磊：[文件: 周报.pdf]\n</background>"
+	if !strings.Contains(text, want) {
+		t.Fatalf("expected persisted media placeholders in background:\nwant substring: %q\ngot: %q", want, text)
+	}
+	// Consuming background clears persisted recent storage.
+	if b, _ := e.store.Get("channels/recent/fs-1/g:" + team.ID); len(b) != 0 {
+		t.Fatalf("expected persisted recent to be cleared after consumption, got %s", b)
+	}
+}
+
+func TestBackgroundColdStartBackfillDedupAndGracefulDegradation(t *testing.T) {
+	store := &memStore{m: map[string][]byte{}}
+	her := channeltest.NewHer(t.TempDir())
+	now := time.Now()
+	hc := &historyChannel{
+		Channel: channeltest.NewChannel(),
+		kind:    "feishu",
+		historyPages: []channel.HistoryPage{{
+			Messages: []channel.Message{
+				{ID: "bf_old", Place: team, From: zhou, Time: now.Add(-3 * time.Hour), Text: "太旧的消息"},
+				{ID: "bf_self", Place: team, From: channel.Person{ID: "ou_bot", Name: "Her"}, Time: now.Add(-15 * time.Minute), Text: "机器人自己说的", FromSelf: true},
+				{ID: "bf_1", Place: team, From: zhou, Time: now.Add(-10 * time.Minute), Text: "周三发版方案定了"},
+				{ID: "rt_1", Place: team, From: wang, Time: now.Add(-5 * time.Minute), Text: "实时收到的消息"},
+				{ID: "trig_1", Place: team, From: zhou, Time: now.Add(-1 * time.Minute), Text: "触发消息本身"},
+			},
+		}},
+		members: []channel.Person{zhou, wang},
+	}
+	h := hub.New(hub.Config{Store: store, Her: her, Files: t.TempDir()})
+	t.Cleanup(h.Close)
+	if err := h.Add(hub.Account{ID: "fs-1", Kind: "feishu", Name: "Her", Owner: owner, Created: now.Add(-4 * time.Hour)}, hc); err != nil {
+		t.Fatal(err)
+	}
+	hc.Ready()
+
+	// Local real-time message already buffered before first @.
+	hc.Say(channel.Message{Place: team, From: wang, ID: "rt_1", Time: now.Add(-5 * time.Minute), Text: "实时收到的消息"})
+	channeltest.Eventually(t, "local recent saved", func() bool {
+		b, _ := store.Get("channels/recent/fs-1/g:" + team.ID)
+		return len(b) > 0
+	})
+
+	// First @ triggers cold-start backfill, merges & deduplicates across backfill/local/self/trigger/age.
+	hc.Say(channel.Message{Place: team, From: zhou, ID: "trig_1", Time: now.Add(-1 * time.Minute), Text: "总结一下刚才说的", MentionsBot: true})
+	channeltest.Eventually(t, "first prompt", func() bool { return len(her.GotPrompts()) == 1 })
+	p1 := her.GotPrompts()[0].Prompt.Text
+	if !strings.Contains(p1, "<background>\n小周：周三发版方案定了\n王磊：实时收到的消息\n</background>") {
+		t.Fatalf("unexpected merged background: %q", p1)
+	}
+	if strings.Contains(p1, "太旧的消息") || strings.Contains(p1, "机器人自己说的") || strings.Count(p1, "实时收到的消息") != 1 {
+		t.Fatalf("dedup/filter failed: %q", p1)
+	}
+
+	// Second @ on warm place does NOT trigger backfill again.
+	hc.Say(channel.Message{Place: team, From: wang, ID: "trig_2", Time: now, Text: "再问一次", MentionsBot: true})
+	channeltest.Eventually(t, "second prompt", func() bool { return len(her.GotPrompts()) == 2 })
+	hc.hmu.Lock()
+	calls := hc.historyCalls
+	hc.hmu.Unlock()
+	if calls != 1 {
+		t.Fatalf("expected backfill only on cold start (1 call), got %d", calls)
+	}
+
+	// Missing permission on a new group degrades gracefully without blocking reply.
+	team2 := channel.Place{ID: "oc_team2", Kind: channel.Group, Name: "后端组"}
+	hc.hmu.Lock()
+	hc.historyErr = channel.ErrMissingScope
+	hc.hmu.Unlock()
+	hc.Say(channel.Message{Place: team2, From: zhou, ID: "rt_2", Time: now.Add(-2 * time.Minute), Text: "后端消息"})
+	channeltest.Eventually(t, "team2 recent saved", func() bool {
+		b, _ := store.Get("channels/recent/fs-1/g:" + team2.ID)
+		return len(b) > 0
+	})
+	hc.Say(channel.Message{Place: team2, From: zhou, ID: "trig_3", Time: now, Text: "帮忙看看", MentionsBot: true})
+	channeltest.Eventually(t, "third prompt despite missing scope", func() bool { return len(her.GotPrompts()) == 3 })
+	if p3 := her.GotPrompts()[2].Prompt.Text; !strings.Contains(p3, "<background>\n小周：后端消息\n</background>") {
+		t.Fatalf("expected graceful fallback to local recent, got %q", p3)
+	}
+}
+
+func TestScopesConversationResolutionAndToolCapabilities(t *testing.T) {
+	store := &memStore{m: map[string][]byte{}}
+	her := channeltest.NewHer(t.TempDir())
+	now := time.Now()
+
+	feishuCh := &historyChannel{Channel: channeltest.NewChannel(), kind: "feishu"}
+	tgCh := channeltest.NewChannel() // does NOT implement HistoryReader / MemberLister
+	tgCh.KindName = "telegram"
+
+	h := hub.New(hub.Config{Store: store, Her: her, Files: t.TempDir()})
+	t.Cleanup(h.Close)
+	if err := h.Add(hub.Account{ID: "fs-1", Kind: "feishu", Name: "Her", Owner: owner, Created: now.Add(-time.Hour)}, feishuCh); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Add(hub.Account{ID: "tg-1", Kind: "telegram", Name: "HerTG", Owner: owner, Created: now.Add(-time.Hour)}, tgCh); err != nil {
+		t.Fatal(err)
+	}
+	feishuCh.Ready()
+	tgCh.Ready()
+
+	// ToolCapabilities lists only feishu (NOT telegram).
+	caps := h.ToolCapabilities()
+	if len(caps) != 1 || caps[0].Kind != "feishu" || !caps[0].HasHistory || !caps[0].HasMembers {
+		t.Fatalf("ToolCapabilities: %+v", caps)
+	}
+
+	// Feishu group gets scope ["channel:feishu:group"].
+	feishuCh.Say(channel.Message{Place: team, From: zhou, ID: "m_fg", Time: now, Text: "hello", MentionsBot: true})
+	// Feishu non-owner DM gets NO scopes (Phase 1 group-only).
+	feishuCh.AddMember(team, zhou.ID)
+	zhouDM := channel.Place{ID: zhou.ID, Kind: channel.DM, Name: zhou.Name}
+	feishuCh.Say(channel.Message{Place: zhouDM, From: zhou, ID: "m_fdm", Time: now, Text: "hi dm"})
+	// Telegram group gets NO scopes.
+	tgGroup := channel.Place{ID: "-100123", Kind: channel.Group, Name: "TG群"}
+	tgCh.Say(channel.Message{Place: tgGroup, From: zhou, ID: "m_tgg", Time: now, Text: "hi tg", MentionsBot: true})
+
+	channeltest.Eventually(t, "three place conversations started", func() bool { return len(her.Starts) == 3 })
+
+	var feishuGroupConv, feishuDMConv, tgGroupConv string
+	for i, np := range her.Starts {
+		convID := "conv" + string(rune('1'+i))
+		switch {
+		case np.Channel == "feishu" && np.Place.Kind == channel.Group:
+			feishuGroupConv = convID
+			if !slices.Equal(np.Scopes, []string{"channel:feishu:group"}) {
+				t.Fatalf("feishu group scopes: %v", np.Scopes)
+			}
+		case np.Channel == "feishu" && np.Place.Kind == channel.DM:
+			feishuDMConv = convID
+			if len(np.Scopes) != 0 {
+				t.Fatalf("feishu DM must not have scopes, got %v", np.Scopes)
+			}
+		case np.Channel == "telegram" && np.Place.Kind == channel.Group:
+			tgGroupConv = convID
+			if len(np.Scopes) != 0 {
+				t.Fatalf("telegram group must not have scopes, got %v", np.Scopes)
+			}
+		}
+	}
+
+	// ConversationScopes contains ONLY the Feishu group conversation.
+	convScopes := h.ConversationScopes()
+	if len(convScopes) != 1 || !slices.Equal(convScopes[feishuGroupConv], []string{"channel:feishu:group"}) {
+		t.Fatalf("ConversationScopes: %+v", convScopes)
+	}
+
+	// ResolveConversation refuses "" (main conversation) and resolves bound places accurately.
+	if _, ok := h.ResolveConversation(""); ok {
+		t.Fatal("empty conversation id must never resolve")
+	}
+	b, ok := h.ResolveConversation(feishuGroupConv)
+	if !ok || b.AccountID != "fs-1" || b.Place.ID != team.ID || b.Place.Kind != channel.Group || b.Gone {
+		t.Fatalf("ResolveConversation(feishu group): %+v, ok=%v", b, ok)
+	}
+	if bDM, ok := h.ResolveConversation(feishuDMConv); !ok || bDM.Place.Kind != channel.DM {
+		t.Fatalf("ResolveConversation(feishu dm): %+v, ok=%v", bDM, ok)
+	}
+	if _, ok := h.ResolveConversation(tgGroupConv); !ok {
+		t.Fatal("expected telegram group to resolve")
+	}
+
+	// Once bot leaves group, Gone=true and ConversationScopes drops it.
+	feishuCh.Leave(team)
+	channeltest.Eventually(t, "group marked gone", func() bool {
+		b, ok := h.ResolveConversation(feishuGroupConv)
+		return ok && b.Gone
+	})
+	if cs := h.ConversationScopes(); len(cs) != 0 {
+		t.Fatalf("expected gone group removed from ConversationScopes, got %+v", cs)
+	}
+}

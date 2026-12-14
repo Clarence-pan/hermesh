@@ -53,7 +53,7 @@ impl Shown {
 
     /// A group changed: its guidelines and definitions are shown again.
     pub(crate) fn forget(&mut self, group: &Group) {
-        self.servers.remove(group.name);
+        self.servers.remove(group.name.as_ref());
         for tool in &group.tools {
             self.tools.remove(&tool.spec().name);
         }
@@ -218,7 +218,7 @@ fn group_matches(group: &Group, query: &str) -> bool {
         .map(str::to_lowercase)
         .filter(|w| !w.is_empty())
         .any(|word| {
-            word == group.name
+            word == group.name.as_ref()
                 || group.tools.iter().any(|t| {
                     let name = t.spec().name.as_str();
                     name == word || name.split('_').skip(1).any(|part| part == word)

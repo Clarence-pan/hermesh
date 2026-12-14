@@ -683,7 +683,7 @@ impl Server {
         let (main_model, main_thinking, main_mode) = settings.unwrap_or(defaults.clone());
         let permission_mode = registry.permission_mode(id).or(defaults.2).or(main_mode);
         let start = (model.or(main_model), thinking.or(main_thinking), permission_mode);
-        let place = place.map(|p| her_core::BotPlace { label: p.label, note: p.note });
+        let place = place.map(|p| her_core::BotPlace { label: p.label, note: p.note, scopes: p.scopes });
         let session = self.start_bot_session(id, name, start, None, false, place).await?;
         registry.with_bot(id, |bot| bot.file.conversations.push(session.clone()))?;
         let (saving, bot) = (registry.clone(), id.to_string());
@@ -806,7 +806,8 @@ impl Server {
         deps.routines = Some(self.0.routines.clone());
         deps.connectors = Some(self.0.connectors.clone());
         let conversation = Arc::new(std::sync::OnceLock::new());
-        deps.mesh = Some(self.bot_mesh(id, conversation.clone()));
+        let place_scopes = place.as_ref().map(|p| p.scopes.clone()).unwrap_or_default();
+        deps.mesh = Some(self.bot_mesh(id, conversation.clone(), place_scopes));
         let default_thinking = match workspace.config.thinking {
             ThinkingLevel::Default => ThinkingLevel::Off,
             configured => configured,

@@ -138,11 +138,12 @@ func (h *Hub) Add(info Account, ad channel.Adapter) error {
 	ctx, cancel := context.WithCancel(h.ctx)
 	a := &acct{
 		h: h, ad: ad, st: st, ctx: ctx, cancel: cancel,
-		account: info,
-		status:  channel.Status{State: channel.Connecting},
-		places:  map[string]*place{},
-		recent:  map[string][]channel.Message{},
-		members: map[string]memberCheck{},
+		account:      info,
+		status:       channel.Status{State: channel.Connecting},
+		places:       map[string]*place{},
+		recent:       map[string][]bgEntry{},
+		recentLoaded: map[string]bool{},
+		members:      map[string]memberCheck{},
 	}
 	h.mu.Lock()
 	h.accounts[info.ID] = a
@@ -159,8 +160,28 @@ func (h *Hub) Remove(id string) error {
 	a := h.accounts[id]
 	delete(h.accounts, id)
 	h.mu.Unlock()
+	var recentKeys []string
 	if a != nil {
 		a.stop()
+		a.mu.Lock()
+		seen := map[string]bool{}
+		for k := range a.st.Places {
+			seen[k] = true
+			recentKeys = append(recentKeys, k)
+		}
+		for k := range a.recent {
+			if !seen[k] {
+				recentKeys = append(recentKeys, k)
+			}
+		}
+		a.mu.Unlock()
+	} else if st, err := loadState(h.cfg.Store, id); err == nil {
+		for k := range st.Places {
+			recentKeys = append(recentKeys, k)
+		}
+	}
+	for _, k := range recentKeys {
+		deleteRecent(h.cfg.Store, id, k)
 	}
 	all, err := h.Saved()
 	if err != nil {
@@ -199,11 +220,12 @@ type acct struct {
 	status  channel.Status
 	places  map[string]*place
 	// recent are a group's latest messages not for the bot: the background of the next one that is.
-	recent  map[string][]channel.Message
-	members map[string]memberCheck
-	groups  []channel.Place
-	groupAt time.Time
-	claim   *claimState
+	recent       map[string][]bgEntry
+	recentLoaded map[string]bool
+	members      map[string]memberCheck
+	groups       []channel.Place
+	groupAt      time.Time
+	claim        *claimState
 }
 
 type memberCheck struct {
@@ -228,6 +250,8 @@ type place struct {
 	asker string
 	// typing: the channel shows the bot typing here (channel.Typer).
 	typing bool
+	// warm: this place has handled at least one turn since process startup (for cold-start backfill).
+	warm bool
 }
 
 func (a *acct) info() Account {
@@ -469,11 +493,16 @@ func (a *acct) refollow(p *place, conv string) {
 			}
 			if conv != "" && !a.h.cfg.Her.Exists(a.ctx, conv) {
 				a.mu.Lock()
+				cleared := false
 				if rec.Conv == conv {
 					rec.Conv = ""
 					a.save()
+					cleared = true
 				}
 				a.mu.Unlock()
+				if cleared {
+					a.h.changed()
+				}
 				return
 			}
 			a.follow(p, conv)
@@ -738,11 +767,20 @@ func (a *acct) Message(m channel.Message) {
 		a.mu.Unlock()
 		return
 	case background:
-		r := append(a.recent[key], m)
-		if len(r) > 20 {
-			r = r[len(r)-20:]
+		a.ensureRecent(key)
+		r := a.recent[key]
+		if m.ID != "" && hasBgID(r, m.ID) {
+			a.mu.Unlock()
+			return
+		}
+		r = append(r, toBgEntry(m))
+		if len(r) > bgRingCap {
+			r = r[len(r)-bgRingCap:]
 		}
 		a.recent[key] = r
+		if err := saveRecent(a.h.cfg.Store, a.account.ID, key, r); err != nil {
+			a.log().Warn("keeping group background", "place", key, "err", err)
+		}
 		a.mu.Unlock()
 		return
 	case claim:
@@ -822,25 +860,59 @@ func (a *acct) take(p *place, m channel.Message) {
 	if !strings.HasPrefix(m.ID, "click:") {
 		a.enqueue(p.key, &op{Kind: "react", Target: m.ID})
 	}
-	var bg []channel.Message
-	if m.Place.Kind == channel.Group {
-		cutoff := a.now().Add(-time.Hour)
-		for _, x := range a.recent[p.key] {
-			if x.Time.IsZero() || x.Time.After(cutoff) {
-				bg = append(bg, x)
-			}
-		}
-		if len(bg) > 10 {
-			bg = bg[len(bg)-10:]
-		}
-		delete(a.recent, p.key)
-	}
-	steer := p.busy && p.asker == m.From.ID
+	var bg []bgEntry
+	var backfillHR channel.HistoryReader
+	var backfillCutoff time.Time
+	now := a.now()
 	conv := rec.Conv
 	place := rec.Place
+	if m.Place.Kind == channel.Group {
+		a.ensureRecent(p.key)
+		cutoff := now.Add(-bgMaxAge)
+		local := filterRecent(a.recent[p.key], cutoff)
+		hr, canHistory := a.ad.(channel.HistoryReader)
+		needBackfill := canHistory && ((conv == "" && len(local) < bgMaxCount) || (!p.warm && len(local) < bgMaxCount))
+		if needBackfill {
+			backfillHR = hr
+			backfillCutoff = cutoff
+		} else {
+			bg = takeRecent(local, bgMaxCount)
+			markBgSeen(a.st.Seen, bg, now)
+			delete(a.recent, p.key)
+			a.recentLoaded[p.key] = true
+			deleteRecent(a.h.cfg.Store, a.account.ID, p.key)
+			p.warm = true
+		}
+	} else {
+		p.warm = true
+	}
+	steer := p.busy && p.asker == m.From.ID
 	a.save()
 	a.mu.Unlock()
 	poke(p.kick)
+
+	if backfillHR != nil {
+		bctx, bcancel := context.WithTimeout(a.ctx, backfillTimeout)
+		page, err := backfillHR.History(bctx, place, channel.HistoryQuery{
+			Limit: bgMaxCount,
+			After: backfillCutoff,
+		})
+		bcancel()
+		if err != nil {
+			a.log().Info("backfilling group background", "place", p.key, "err", err)
+		}
+		a.mu.Lock()
+		now = a.now()
+		local := filterRecent(a.recent[p.key], backfillCutoff)
+		bg = mergeBackfill(local, page.Messages, m.ID, backfillCutoff, a.st.Seen, bgMaxCount)
+		markBgSeen(a.st.Seen, bg, now)
+		delete(a.recent, p.key)
+		a.recentLoaded[p.key] = true
+		deleteRecent(a.h.cfg.Store, a.account.ID, p.key)
+		p.warm = true
+		a.save()
+		a.mu.Unlock()
+	}
 
 	var text strings.Builder
 	text.WriteString(header(kind, place, from, num))
@@ -857,11 +929,15 @@ func (a *acct) take(p *place, m channel.Message) {
 	if len(bg) > 0 {
 		text.WriteString("\n\n<background>\n")
 		for _, x := range bg {
-			name := x.From.Name
+			name := x.FromName
 			if name == "" {
-				name = x.From.ID
+				name = x.FromID
 			}
-			fmt.Fprintf(&text, "%s：%s\n", name, strings.TrimSpace(x.Text))
+			body := formatBgBody(x)
+			if body == "" {
+				continue
+			}
+			fmt.Fprintf(&text, "%s：%s\n", name, body)
 		}
 		text.WriteString("</background>")
 	}
@@ -876,6 +952,7 @@ func (a *acct) take(p *place, m channel.Message) {
 				Title:   placeTitle(place),
 				Label:   label(kind, place),
 				Note:    placeNote(kind, place, ownerName(owner)),
+				Scopes:  placeScopes(a.ad, place),
 				// The message's own id: the numbers start again when a place is cleared.
 				Key: a.account.ID + "/" + p.key + "/" + m.ID,
 			})

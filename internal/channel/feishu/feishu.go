@@ -15,6 +15,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -387,9 +388,51 @@ func content(kind, raw, id string) (string, []channel.File) {
 	case "sticker":
 		return "[表情]", nil
 	case "interactive":
+		if text := interactiveText(raw); text != "" {
+			return text, nil
+		}
 		return "[卡片消息]", nil
 	}
 	return "", nil
+}
+
+// interactiveText extracts readable text from a Feishu interactive card's history representation,
+// returning "" when none can be parsed so callers fall back to "[卡片消息]".
+func interactiveText(raw string) string {
+	var card struct {
+		Title    string       `json:"title"`
+		Elements [][]postNode `json:"elements"`
+	}
+	if json.Unmarshal([]byte(raw), &card) != nil {
+		return ""
+	}
+	var lines []string
+	if t := strings.TrimSpace(card.Title); t != "" {
+		lines = append(lines, t)
+	}
+	for _, row := range card.Elements {
+		var b strings.Builder
+		for _, n := range row {
+			switch n.Tag {
+			case "text", "md", "lark_md":
+				b.WriteString(n.Text)
+			case "a":
+				if n.Text != "" && n.Text != n.Href {
+					b.WriteString(n.Text + " (" + n.Href + ")")
+				} else {
+					b.WriteString(n.Href)
+				}
+			case "at":
+				if n.UserName != "" {
+					b.WriteString("@" + n.UserName)
+				}
+			}
+		}
+		if s := strings.TrimSpace(b.String()); s != "" {
+			lines = append(lines, s)
+		}
+	}
+	return strings.TrimSpace(strings.Join(lines, "\n"))
 }
 
 type postNode struct {
@@ -778,6 +821,185 @@ func (a *Adapter) Groups(ctx context.Context) ([]channel.Place, error) {
 		}
 		token = r.PageToken
 	}
+	return out, nil
+}
+
+var (
+	_ channel.Adapter       = (*Adapter)(nil)
+	_ channel.HistoryReader = (*Adapter)(nil)
+	_ channel.MemberLister  = (*Adapter)(nil)
+)
+
+const (
+	defaultHistoryLimit = 20
+	maxHistoryLimit     = 50
+)
+
+// History fetches earlier messages of a Feishu/Lark group chat via GET /open-apis/im/v1/messages.
+// Phase 1 scopes history reading strictly to group chats.
+func (a *Adapter) History(ctx context.Context, place channel.Place, q channel.HistoryQuery) (channel.HistoryPage, error) {
+	if place.Kind != channel.Group || place.ID == "" {
+		return channel.HistoryPage{}, &channel.Permanent{Err: errors.New("history is only supported for group chats")}
+	}
+	limit := q.Limit
+	if limit <= 0 {
+		limit = defaultHistoryLimit
+	} else if limit > maxHistoryLimit {
+		limit = maxHistoryLimit
+	}
+	params := url.Values{
+		"container_id_type": {"chat"},
+		"container_id":      {place.ID},
+		"sort_type":         {"ByCreateTimeDesc"},
+		"page_size":         {strconv.Itoa(limit)},
+	}
+	if !q.After.IsZero() {
+		params.Set("start_time", strconv.FormatInt(q.After.Unix(), 10))
+	}
+	if !q.Before.IsZero() {
+		params.Set("end_time", strconv.FormatInt(q.Before.Unix(), 10))
+	}
+	if q.PageToken != "" {
+		params.Set("page_token", q.PageToken)
+	}
+	var r struct {
+		HasMore   bool   `json:"has_more"`
+		PageToken string `json:"page_token"`
+		Items     []struct {
+			MessageID  string `json:"message_id"`
+			ParentID   string `json:"parent_id"`
+			MsgType    string `json:"msg_type"`
+			CreateTime string `json:"create_time"`
+			Deleted    bool   `json:"deleted"`
+			Sender     struct {
+				ID         string `json:"id"`
+				IDType     string `json:"id_type"`
+				SenderType string `json:"sender_type"`
+			} `json:"sender"`
+			Body struct {
+				Content string `json:"content"`
+			} `json:"body"`
+			Mentions []struct {
+				Key  string `json:"key"`
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"mentions"`
+		} `json:"items"`
+	}
+	if err := a.api.call(ctx, http.MethodGet, "/open-apis/im/v1/messages?"+params.Encode(), nil, &r); err != nil {
+		if isNotAllowed(err) {
+			return channel.HistoryPage{}, &channel.Permanent{
+				Err: fmt.Errorf("%w: 飞书应用缺少读取群聊历史消息的权限（请确认已开通 im:message.group_msg 或 im:message:readonly 并重新发布应用）: %v", channel.ErrMissingScope, err),
+			}
+		}
+		if isAPI(err, 230002) {
+			return channel.HistoryPage{}, &channel.Permanent{Err: fmt.Errorf("机器人已不在该群聊中: %v", err)}
+		}
+		return channel.HistoryPage{}, err
+	}
+
+	// Best-effort cached member lookup so we resolve sender names without N+1 API calls.
+	memberNames, _ := a.members(ctx, place.ID)
+	self := a.Self()
+	resolvedPlace := place
+	if resolvedPlace.Name == "" {
+		a.mu.Lock()
+		if g := a.groups[place.ID]; g != nil {
+			resolvedPlace.Name = g.name
+		}
+		a.mu.Unlock()
+	}
+
+	msgs := make([]channel.Message, 0, len(r.Items))
+	for _, it := range r.Items {
+		fromSelf := (it.Sender.SenderType == "app" && it.Sender.ID == a.cfg.AppID) ||
+			(self.ID != "" && it.Sender.ID == self.ID)
+		from := channel.Person{ID: it.Sender.ID}
+		if fromSelf {
+			from.Name = self.Name
+			if from.Name == "" {
+				from.Name = "Her"
+			}
+		} else {
+			from.Name = memberNames[it.Sender.ID]
+			if from.Name == "" {
+				a.mu.Lock()
+				from.Name = a.people[it.Sender.ID]
+				a.mu.Unlock()
+			}
+		}
+		var ts time.Time
+		if ms, err := strconv.ParseInt(it.CreateTime, 10, 64); err == nil {
+			ts = time.UnixMilli(ms)
+		}
+		mentions := make([]mention, 0, len(it.Mentions))
+		mentionsBot := false
+		for _, mn := range it.Mentions {
+			mentions = append(mentions, mention{Key: mn.Key, ID: userID{OpenID: mn.ID}, Name: mn.Name})
+			if self.ID != "" && mn.ID == self.ID {
+				mentionsBot = true
+			} else if mn.ID != "" && mn.Name != "" {
+				a.mu.Lock()
+				a.people[mn.ID] = mn.Name
+				a.mu.Unlock()
+			}
+		}
+		var text string
+		var files []channel.File
+		if it.Deleted {
+			text = "[消息已撤回]"
+		} else {
+			rawText, rawFiles := content(it.MsgType, it.Body.Content, it.MessageID)
+			text, files = writeOut(rawText, mentions, self.ID), rawFiles
+		}
+		msgs = append(msgs, channel.Message{
+			Place:       resolvedPlace,
+			From:        from,
+			ID:          it.MessageID,
+			Time:        ts,
+			Text:        text,
+			Files:       files,
+			FromSelf:    fromSelf,
+			MentionsBot: mentionsBot,
+			ReplyTo:     it.ParentID,
+		})
+	}
+	// API returned ByCreateTimeDesc (newest first); reverse to chronological order (oldest first).
+	slices.Reverse(msgs)
+	return channel.HistoryPage{
+		Messages:  msgs,
+		HasMore:   r.HasMore,
+		NextToken: r.PageToken,
+	}, nil
+}
+
+// Members lists the members of a Feishu/Lark group chat, reusing the adapter's cached member table.
+func (a *Adapter) Members(ctx context.Context, group channel.Place) ([]channel.Person, error) {
+	if group.Kind != channel.Group || group.ID == "" {
+		return nil, &channel.Permanent{Err: errors.New("members is only supported for group chats")}
+	}
+	m, err := a.members(ctx, group.ID)
+	if err != nil {
+		if isNotAllowed(err) {
+			return nil, &channel.Permanent{
+				Err: fmt.Errorf("%w: 飞书应用缺少读取群成员列表的权限（请确认已开通 im:chat:readonly 或 im:chat.members:read 并重新发布应用）: %v", channel.ErrMissingScope, err),
+			}
+		}
+		if isAPI(err, 230002) {
+			return nil, &channel.Permanent{Err: fmt.Errorf("机器人已不在该群聊中: %v", err)}
+		}
+		return nil, err
+	}
+	out := make([]channel.Person, 0, len(m))
+	for id, name := range m {
+		out = append(out, channel.Person{ID: id, Name: name})
+	}
+	slices.SortFunc(out, func(x, y channel.Person) int {
+		if c := strings.Compare(x.Name, y.Name); c != 0 {
+			return c
+		}
+		return strings.Compare(x.ID, y.ID)
+	})
 	return out, nil
 }
 

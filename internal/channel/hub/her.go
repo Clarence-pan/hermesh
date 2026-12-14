@@ -45,6 +45,8 @@ type NewPlace struct {
 	Label string
 	// Note is what Her is told of the place, after her system prompt.
 	Note string
+	// Scopes are host tool scopes activated for this place (e.g. ["channel:feishu:group"]).
+	Scopes []string
 	// Key makes it once: the same key, the same conversation.
 	Key string
 }

@@ -193,6 +193,9 @@ func (h *Hub) Clear(ctx context.Context, account, key string) error {
 		rec.Conv, rec.NextRef, rec.Last = "", 0, ""
 		rec.Refs = map[string]ref{}
 	}
+	delete(a.recent, key)
+	delete(a.recentLoaded, key)
+	deleteRecent(h.cfg.Store, account, key)
 	if p := a.places[key]; p != nil && p.stopFollow != nil && !main {
 		p.stopFollow()
 		p.followed = false

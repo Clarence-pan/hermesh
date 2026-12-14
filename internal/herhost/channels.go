@@ -14,14 +14,19 @@ import (
 
 // NewPlaceConversation starts a conversation of Her's for a place on a chat channel: label names
 // the place where she searches her conversations, note is what she is told of it after her
-// system prompt. Gives the conversation's id.
-func (h *Host) NewPlaceConversation(ctx context.Context, label, note string) (string, error) {
+// system prompt, and scopes lists optional host tool scopes activated for this place. Gives the
+// conversation's id.
+func (h *Host) NewPlaceConversation(ctx context.Context, label, note string, scopes []string) (string, error) {
 	c := conversations{h}
 	bot, err := c.bot()
 	if err != nil {
 		return "", err
 	}
-	raw, err := c.call(ctx, "bots/conversation_new", map[string]any{"bot_id": bot, "place": map[string]string{"label": label, "note": note}})
+	place := map[string]any{"label": label, "note": note}
+	if len(scopes) > 0 {
+		place["scopes"] = scopes
+	}
+	raw, err := c.call(ctx, "bots/conversation_new", map[string]any{"bot_id": bot, "place": place})
 	if err != nil {
 		return "", err
 	}

@@ -1898,7 +1898,7 @@ async fn a_places_note_follows_the_prompt_even_a_rebuilt_one() {
     assert!(!api.requests().last().unwrap().system.contains("<place>"));
 
     // The group's.
-    let place = her_core::BotPlace { label: "飞书群「前端组」".into(), note: note.into() };
+    let place = her_core::BotPlace { label: "飞书群「前端组」".into(), note: note.into(), scopes: Vec::new() };
     api.push(Script::tool_call("c2", "search_conversations", json!({ "query": "发版 周五" })));
     api.push(send_last("c3", "周五发版。"));
     let mut group = Kernel::start(start(Some(place)), deps(&api, &folder, &home)).await.unwrap();

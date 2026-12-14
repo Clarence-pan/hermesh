@@ -261,8 +261,40 @@ type Typer interface {
 	Typing(ctx context.Context, place Place, on bool)
 }
 
+// HistoryQuery selects a page of earlier messages from a place.
+type HistoryQuery struct {
+	// Limit is the maximum number of messages to return (0 uses the adapter's default).
+	Limit int
+	// Before and After bound message timestamps when non-zero.
+	Before time.Time
+	After  time.Time
+	// PageToken continues an earlier History call (opaque, adapter-defined).
+	PageToken string
+}
+
+// HistoryPage is one page of messages from HistoryReader.History, ordered oldest first.
+type HistoryPage struct {
+	Messages  []Message
+	HasMore   bool
+	NextToken string
+}
+
+// HistoryReader is an optional capability for channels whose API can fetch earlier messages
+// of a place on demand.
+type HistoryReader interface {
+	History(ctx context.Context, place Place, q HistoryQuery) (HistoryPage, error)
+}
+
+// MemberLister is an optional capability for channels whose API can list a group's members.
+type MemberLister interface {
+	Members(ctx context.Context, group Place) ([]Person, error)
+}
+
 // ErrUnauthorized is the channel refusing the credentials.
 var ErrUnauthorized = errors.New("the channel refused the credentials")
+
+// ErrMissingScope is the channel refusing an operation because the app lacks a required permission.
+var ErrMissingScope = errors.New("the channel app lacks required permission")
 
 // ErrTooLarge is a file or text over what the channel takes.
 var ErrTooLarge = errors.New("too large for the channel")

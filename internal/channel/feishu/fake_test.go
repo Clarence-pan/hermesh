@@ -45,6 +45,11 @@ type fake struct {
 	eventLog map[string]fakeEvent // every event, by its message id, for Redeliver
 	// fragments is how many frames each event is cut into.
 	fragments int
+	// history holds stored group messages per chat id (oldest first) for GET /open-apis/im/v1/messages.
+	history        map[string][]map[string]any
+	historyErrCode int
+	membersErrCode int
+	membersCalls   int
 }
 
 type fakeGroup struct {
@@ -63,7 +68,7 @@ var _ channeltest.Harness = (*fake)(nil)
 func newFake(t *testing.T) *fake {
 	f := &fake{t: t, people: map[string]channel.Person{}, groups: map[string]*fakeGroup{}, files: map[string][]byte{},
 		names: map[string]string{}, sentBy: map[string]bool{}, buttons: map[string]json.RawMessage{},
-		wake: make(chan struct{}, 1), eventLog: map[string]fakeEvent{}}
+		wake: make(chan struct{}, 1), eventLog: map[string]fakeEvent{}, history: map[string][]map[string]any{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(f.serve))
 	t.Cleanup(f.srv.Close)
 	return f
@@ -325,6 +330,8 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case p == "/open-apis/bot/v3/info":
 		reply(200, map[string]any{"code": 0, "msg": "ok", "bot": map[string]any{"app_name": "Her", "open_id": "ou_bot", "activate_status": 2}})
+	case p == "/open-apis/im/v1/messages" && r.Method == http.MethodGet:
+		f.serveHistory(r, reply, ok)
 	case p == "/open-apis/im/v1/messages" && r.Method == http.MethodPost:
 		ok(f.send(r.URL.Query().Get("receive_id_type"), fmt.Sprint(body["receive_id"]), "", body))
 	case replyPath.MatchString(p):
@@ -389,14 +396,21 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 		ok(map[string]any{"items": items, "has_more": false})
 	case membersPath.MatchString(p):
 		id := membersPath.FindStringSubmatch(p)[1]
-		var items []any
 		f.mu.Lock()
-		if g := f.groups[id]; g != nil {
+		f.membersCalls++
+		errCode := f.membersErrCode
+		g := f.groups[id]
+		var items []any
+		if errCode == 0 && g != nil {
 			for m, n := range g.members {
 				items = append(items, map[string]any{"member_id": m, "name": n, "member_id_type": "open_id"})
 			}
 		}
 		f.mu.Unlock()
+		if errCode != 0 {
+			reply(400, map[string]any{"code": errCode, "msg": "no permission"})
+			return
+		}
 		ok(map[string]any{"items": items, "has_more": false})
 	case chatPath.MatchString(p):
 		id := chatPath.FindStringSubmatch(p)[1]
@@ -411,6 +425,73 @@ func (f *fake) serve(w http.ResponseWriter, r *http.Request) {
 	default:
 		reply(404, map[string]any{"code": 404, "msg": "not in the fake: " + r.Method + " " + p})
 	}
+}
+
+func (f *fake) addHistory(chat string, item map[string]any) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.history[chat] = append(f.history[chat], item)
+}
+
+func (f *fake) serveHistory(r *http.Request, reply func(int, any), ok func(any)) {
+	q := r.URL.Query()
+	if q.Get("container_id_type") != "chat" {
+		reply(400, map[string]any{"code": 230001, "msg": "invalid container_id_type"})
+		return
+	}
+	chat := q.Get("container_id")
+	f.mu.Lock()
+	errCode := f.historyErrCode
+	all := append([]map[string]any(nil), f.history[chat]...)
+	f.mu.Unlock()
+	if errCode != 0 {
+		reply(400, map[string]any{"code": errCode, "msg": "no permission"})
+		return
+	}
+	var startSec, endSec int64
+	if s := q.Get("start_time"); s != "" {
+		startSec, _ = strconv.ParseInt(s, 10, 64)
+	}
+	if s := q.Get("end_time"); s != "" {
+		endSec, _ = strconv.ParseInt(s, 10, 64)
+	}
+	// Filter and order newest first when ByCreateTimeDesc.
+	filtered := make([]map[string]any, 0, len(all))
+	for _, it := range all {
+		ms, _ := strconv.ParseInt(fmt.Sprint(it["create_time"]), 10, 64)
+		sec := ms / 1000
+		if startSec > 0 && sec < startSec {
+			continue
+		}
+		if endSec > 0 && sec > endSec {
+			continue
+		}
+		filtered = append(filtered, it)
+	}
+	if q.Get("sort_type") == "ByCreateTimeDesc" {
+		for i, j := 0, len(filtered)-1; i < j; i, j = i+1, j-1 {
+			filtered[i], filtered[j] = filtered[j], filtered[i]
+		}
+	}
+	pageSize := 20
+	if ps, err := strconv.Atoi(q.Get("page_size")); err == nil && ps > 0 {
+		pageSize = ps
+	}
+	offset := 0
+	if tok := q.Get("page_token"); tok != "" {
+		offset, _ = strconv.Atoi(tok)
+	}
+	if offset > len(filtered) {
+		offset = len(filtered)
+	}
+	end := min(offset+pageSize, len(filtered))
+	page := filtered[offset:end]
+	hasMore := end < len(filtered)
+	nextToken := ""
+	if hasMore {
+		nextToken = strconv.Itoa(end)
+	}
+	ok(map[string]any{"items": page, "has_more": hasMore, "page_token": nextToken})
 }
 
 func (f *fake) send(idType, to, replyTo string, body map[string]any) map[string]any {

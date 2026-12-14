@@ -233,3 +233,8 @@ func isAPI(err error, code int) bool {
 	var e *apiError
 	return errors.As(err, &e) && e.Code == code
 }
+
+func isNotAllowed(err error) bool {
+	var e *apiError
+	return errors.As(err, &e) && notAllowed[e.Code]
+}
