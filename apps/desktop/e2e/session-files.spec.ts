@@ -1,7 +1,7 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import fs from "node:fs";
 import path from "node:path";
-import { answerMenu, fixture, launch, onWindows, sessionList, snap } from "./app";
+import { answerMenu, fixture, launch, onMac, onWindows, sessionList, snap } from "./app";
 
 // A coding session's files (docs/session-files.md): the files a reply links are tags, each opening a
 // tab of the side panel; a page runs there, offline, reading its own folder from the session's machine
@@ -41,6 +41,181 @@ function pageView(app: ElectronApplication) {
     return null;
   });
 }
+
+/** The size of the PNG picture on the system's clipboard, or null. */
+function pictureOnClipboard(app: ElectronApplication) {
+  return app.evaluate(async ({ clipboard, nativeImage }) => {
+    const item = (await clipboard.read()).find((i) => i.types.includes("image/png"));
+    if (!item) return null;
+    const blob = (await item.getType("image/png")) as Blob;
+    return nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer())).getSize();
+  });
+}
+
+// The Lightbox as macOS's Preview (docs/image-viewer.md): before the test below, which takes files-mac away at its end.
+test("the Lightbox fits a long screenshot, zooms at the pointer, pans by wheel, keys and scroller, copies the picture, and strips every picture along its foot", async () => {
+  test.setTimeout(120_000);
+  const { app, page } = await launch();
+  const mod = onMac ? "Meta" : "Control";
+  await open(page, "长图查看");
+  const log = page.getByRole("log", { name: "对话" });
+  const reply = log.locator(".am").filter({ hasText: "长图与横幅：" });
+  const card = reply.locator('[data-testid=session-image][data-path$="long_screenshot.png"]');
+  await expect(card.locator("img")).toBeVisible();
+  await card.click();
+
+  const lb = page.getByTestId("image-lightbox");
+  const stage = lb.getByTestId("lightbox-stage");
+  const image = lb.getByTestId("lightbox-image");
+  const level = lb.getByTestId("lightbox-zoom-level");
+  const title = lb.getByTestId("lightbox-title");
+  await expect(lb.getByTestId("lightbox-meta")).toContainText("1 / 2 · 1206 × 2622");
+  await expect(lb).toHaveAttribute("data-fitted", "true");
+  // A step's 180ms move over, the picture where it lands.
+  const settled = () => expect.poll(() => image.evaluate((el) => el.getAnimations().length)).toBe(0);
+  const box = async () => {
+    await settled();
+    return { s: (await stage.boundingBox())!, i: (await image.boundingBox())! };
+  };
+  const near = (a: number, b: number, eps = 2) => expect(Math.abs(a - b), `${a} vs ${b}`).toBeLessThanOrEqual(eps);
+
+  // Fit: all of it, 20px from the stage's top and bottom, smaller than 100%; − is off; a wheel moves nothing.
+  let { s, i } = await box();
+  near(i.y, s.y + 20);
+  near(i.y + i.height, s.y + s.height - 20);
+  expect(i.height / 2622).toBeLessThan(1);
+  expect(Number(await lb.getAttribute("data-zoom"))).toBeLessThan(100);
+  await expect(lb.getByTestId("lightbox-zoom-out")).toBeDisabled();
+  await expect(lb.getByTestId("lightbox-strip").getByTestId("lightbox-thumb")).toHaveCount(2);
+  await expect(lb.getByTestId("lightbox-thumb").first()).toHaveAttribute("aria-current", "true");
+  await snap(page, "image-viewer-fit");
+  await page.mouse.move(s.x + s.width / 2, s.y + s.height / 2);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(150);
+  expect((await box()).i).toEqual(i);
+
+  // Double-click a quarter down: 100%, that pixel staying under the pointer.
+  const p = { x: s.x + s.width / 2, y: i.y + i.height / 4 };
+  const before = (p.y - i.y) / (i.height / 2622);
+  await page.mouse.dblclick(p.x, p.y);
+  await expect(level).toHaveText("100%");
+  await expect(lb).toHaveAttribute("data-fitted", "false");
+  ({ s, i } = await box());
+  near(i.height, 2622);
+  near(p.y - i.y, before);
+  await expect(lb.getByTestId("lightbox-scroller-y")).toBeAttached();
+  await snap(page, "image-viewer-100");
+
+  // The wheel pans now; End, Home and Space as a scroll view's; it stops at the edges.
+  const y0 = i.y;
+  await page.mouse.wheel(0, 400);
+  await expect.poll(async () => (await image.boundingBox())!.y).toBeCloseTo(y0 - 400, 0);
+  await page.keyboard.press("End");
+  ({ s, i } = await box());
+  near(i.y + i.height, s.y + s.height);
+  await page.mouse.wheel(0, 500);
+  await page.waitForTimeout(150);
+  near((await box()).i.y, i.y);
+  await page.keyboard.press("Home");
+  ({ s, i } = await box());
+  near(i.y, s.y);
+  await page.keyboard.press("Space");
+  near((await box()).i.y, s.y - s.height * 0.9);
+  await page.keyboard.press("ArrowUp");
+  near((await box()).i.y, s.y - s.height * 0.9 + 40);
+
+  // Dragging the overlay scroller's thumb moves the picture the other way, further than the thumb.
+  await page.keyboard.press("Home");
+  ({ s, i } = await box());
+  const thumb = (await lb.getByTestId("lightbox-scroller-y").locator(".slb-sthumb").boundingBox())!;
+  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2 + 100, { steps: 4 });
+  await page.mouse.up();
+  expect((await box()).i.y).toBeLessThan(i.y - 100);
+
+  // A pinch (ctrl + wheel) zooms at the pointer.
+  ({ s, i } = await box());
+  const q = { x: s.x + s.width * 0.3, y: s.y + s.height * 0.6 };
+  const qBefore = { x: (q.x - i.x) / i.width, y: (q.y - i.y) / i.height };
+  await page.mouse.move(q.x, q.y);
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, -40);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => Number(await lb.getAttribute("data-zoom"))).toBeGreaterThan(120);
+  ({ s, i } = await box());
+  near((q.x - i.x) / i.width, qBefore.x, 0.002);
+  near((q.y - i.y) / i.height, qBefore.y, 0.002);
+
+  // Preview's keys: ⌘9 fit, ⌘0 actual size, ⌘+ a step up, ⌘− back down to fit.
+  await page.keyboard.press(`${mod}+9`);
+  await expect(lb).toHaveAttribute("data-fitted", "true");
+  ({ s, i } = await box());
+  near(i.y, s.y + 20);
+  await page.keyboard.press(`${mod}+0`);
+  await expect(level).toHaveText("100%");
+  await page.keyboard.press(`${mod}+9`);
+  const fitPct = Number(await lb.getAttribute("data-zoom"));
+  await page.keyboard.press(`${mod}+=`);
+  await expect.poll(async () => Number(await lb.getAttribute("data-zoom"))).toBeGreaterThan(fitPct);
+  await expect(lb).toHaveAttribute("data-fitted", "false");
+  await page.keyboard.press(`${mod}+-`);
+  await expect(lb).toHaveAttribute("data-fitted", "true");
+
+  // ⌘C: the picture itself on the clipboard.
+  await app.evaluate(({ clipboard }) => clipboard.clear());
+  await page.keyboard.press(`${mod}+c`);
+  await expect.poll(() => pictureOnClipboard(app)).toEqual({ width: 1206, height: 2622 });
+
+  // A resize keeps fit fit, and 100% at 100%.
+  const win = await app.browserWindow(page);
+  const size = await win.evaluate((w) => w.getSize());
+  await win.evaluate((w, [width, height]) => w.setSize(width, height), [size[0]!, size[1]! - 120]);
+  await expect.poll(async () => (await stage.boundingBox())!.height).toBeLessThan(s.height - 60);
+  ({ s, i } = await box());
+  near(i.y + i.height, s.y + s.height - 20);
+  await page.keyboard.press(`${mod}+0`);
+  await expect(level).toHaveText("100%");
+  await win.evaluate((w, [width, height]) => w.setSize(width, height), [size[0]!, size[1]!]);
+  await expect.poll(async () => (await stage.boundingBox())!.height).toBeGreaterThan(s.height + 60);
+  await expect(level).toHaveText("100%");
+
+  // ← → step pictures while the picture's width fits; zoomed wider than the stage, they pan instead.
+  await page.keyboard.press(`${mod}+9`);
+  await page.keyboard.press("ArrowRight");
+  await expect(title).toHaveText("wide_banner.png");
+  await expect(lb.getByTestId("lightbox-meta")).toContainText("2 / 2 · 2400 × 900");
+  await expect(lb).toHaveAttribute("data-fitted", "true");
+  ({ s, i } = await box());
+  near(i.width, s.width - 128);
+  await expect(lb.getByTestId("lightbox-thumb").nth(1)).toHaveAttribute("aria-current", "true");
+  await snap(page, "image-viewer-wide");
+  await page.keyboard.press(`${mod}+0`);
+  await expect(level).toHaveText("100%");
+  ({ s, i } = await box());
+  await page.keyboard.press("ArrowLeft");
+  near((await box()).i.x, i.x + 40);
+  await expect(title).toHaveText("wide_banner.png");
+  await expect(lb.getByTestId("lightbox-scroller-x")).toBeAttached();
+
+  // The filmstrip: a click shows another picture, at fit.
+  await lb.getByTestId("lightbox-thumb").first().click();
+  await expect(title).toHaveText("long_screenshot.png");
+  await expect(lb).toHaveAttribute("data-fitted", "true");
+
+  // The percentage's menu (Actual Size), and ⋯'s Copy Image.
+  await answerMenu(app, "actual");
+  await level.click();
+  await expect(level).toHaveText("100%");
+  await app.evaluate(({ clipboard }) => clipboard.clear());
+  await answerMenu(app, "copy");
+  await lb.getByTestId("lightbox-more").click();
+  await expect.poll(() => pictureOnClipboard(app)).toEqual({ width: 1206, height: 2622 });
+
+  await page.keyboard.press("Escape");
+  await expect(lb).toBeHidden();
+  await app.close();
+});
 
 test("a reply's files are tags opening side panel tabs; a page runs there offline; code at its line, the tree in its own tab or beside it; a turn's file and the current one", async () => {
   test.skip(onWindows, "it stops the other machine by its process group");
@@ -226,7 +401,8 @@ test("a reply's files are tags opening side panel tabs; a page runs there offlin
   await expect(lb).toBeVisible();
   await expect(lb.getByTestId("lightbox-title")).toHaveText("ios_simulator_screenshot.png");
   await expect(lb.getByTestId("lightbox-meta")).toContainText("1 / 3 · 120 × 260");
-  await expect(lb.locator(".slb-actions button")).toHaveCount(2);
+  await expect(lb.locator(".slb-actions > .slb-btn")).toHaveCount(2);
+  await expect(lb.getByTestId("lightbox-zoom")).toBeVisible();
   await expect(lb.getByTestId("lightbox-image")).toBeVisible();
   await snap(page, "files-image-lightbox");
   await page.keyboard.press("ArrowRight");

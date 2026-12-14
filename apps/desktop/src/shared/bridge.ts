@@ -10,7 +10,8 @@ export type { Appearance, DarkPalette, LightPalette };
 // the page needs comes from hermeshd through app://hermesh/api.
 
 /** detail: a second line under the label (macOS; elsewhere it follows the label). submenu: the item opens it and is not itself a choice. */
-export type MenuItem = { id: string; label: string; enabled?: boolean; checked?: boolean; detail?: string; submenu?: MenuItem[] } | { separator: true };
+/** accelerator: a key shown beside the item (Electron's syntax), not registered: the page handles the key itself. */
+export type MenuItem = { id: string; label: string; enabled?: boolean; checked?: boolean; detail?: string; accelerator?: string; submenu?: MenuItem[] } | { separator: true };
 
 /** Commands from the app menu and the menu bar, handled by the page. */
 export type Command =

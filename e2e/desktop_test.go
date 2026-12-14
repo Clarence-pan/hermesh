@@ -103,7 +103,7 @@ var linuxSpecs = map[string]bool{"shell": true, "motion": true, "search": true, 
 // These specs read back what they copied. The clipboard is the whole
 // computer's, so they run one at a time, before the specs that run side by
 // side (a parallel subtest starts only when the serial ones are done).
-var clipboardSpecs = map[string]bool{"health": true, "session": true, "settings": true, "sheets": true}
+var clipboardSpecs = map[string]bool{"health": true, "session": true, "session-files": true, "settings": true, "sheets": true}
 
 // TestDesktop runs the desktop app's end-to-end tests: Playwright drives
 // the real Electron app (apps/desktop/e2e) against sessions in every state
@@ -1286,6 +1286,24 @@ func otherMacFiles(t *testing.T, f desktopFixture) int {
 		t.Fatalf("walkthrough strip turn: %+v", r)
 	}
 	f.Sessions["走查预览"] = walkSession.SessionID
+
+	// The Lightbox's viewer (docs/image-viewer.md): a phone's long screenshot and a wide banner, both larger than the window.
+	viewerDir := t.TempDir()
+	longShot := filepath.Join(viewerDir, "long_screenshot.png")
+	wideShot := filepath.Join(viewerDir, "wide_banner.png")
+	if err := os.WriteFile(longShot, makeE2EPNG(t, 1206, 2622, 70, 90, 140), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wideShot, makeE2EPNG(t, 2400, 900, 150, 80, 60), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	viewerPrompt := "say 长图与横幅：\\n\\n![长截图](" + longShot + ")\\n\\n![横幅](" + wideShot + ")"
+	var viewer sessionJSON
+	eventually(t, time.Minute, "viewer session on files-mac", func() bool {
+		viewer = firstSession(w.cli(2*time.Minute, "session", "start", "--project", "files-mac/site", "-o", "json", "--agent", "gemini", "--title", "长图查看", "--prompt", viewerPrompt, "--wait").stdout)
+		return viewer.SessionID != ""
+	})
+	f.Sessions["长图查看"] = viewer.SessionID
 
 	histRepo := gitRepo(t, map[string]string{
 		"README.md":            "# hermesh\n",

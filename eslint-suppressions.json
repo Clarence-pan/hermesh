@@ -520,7 +520,7 @@
   },
   "apps/desktop/src/renderer/src/session/files/ImageLightbox.tsx": {
     "react-hooks/exhaustive-deps": {
-      "count": 7
+      "count": 5
     }
   },
   "apps/desktop/src/renderer/src/session/files/InlineImages.tsx": {
