@@ -113,7 +113,7 @@ func (s *memStore) Set(k string, v []byte) error {
 
 func run(t *testing.T, f *weixinfake.Fake, c weixin.Credentials, st *memStore) (*weixin.Adapter, *sink, context.CancelFunc, chan error) {
 	t.Helper()
-	a := weixin.New(weixin.Config{Token: c.Token, BotID: c.BotID, Owner: c.Owner, Base: c.Base, CDN: f.URL + "/c2c", Store: st, StateKey: "wx", PollTimeout: time.Second})
+	a := weixin.New(weixin.Config{Token: c.Token, BotID: c.BotID, Owner: c.Owner, Base: c.Base, CDN: f.URL + "/c2c", Store: st, StateKey: "wx", PollTimeout: time.Second, TypingEvery: 100 * time.Millisecond})
 	s := &sink{}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
@@ -257,6 +257,45 @@ func TestMessagesAndMedia(t *testing.T) {
 	}
 	if last := f.Sent()[len(f.Sent())-1]; len(f.Sent()) != before+1 || last.Text != "【已连接】\n在" {
 		t.Fatalf("notice %+v", last)
+	}
+}
+
+// The bot shown typing, as movieclaw does it: a ticket from getconfig (asked for once and kept),
+// "typing" at once and again every few seconds, and a cancel at the end.
+func TestTyping(t *testing.T) {
+	f := weixinfake.New()
+	defer f.Close()
+	a, s, _, _ := run(t, f, signIn(t, f, ""), &memStore{m: map[string][]byte{}})
+	m := s.message(t, f.Text("wx-lin", "你好"))
+	ctx := context.Background()
+	a.Typing(ctx, m.Place, true)
+	ons := func() int {
+		n := 0
+		for _, x := range f.Typing() {
+			if x.To == "wx-lin" && x.On {
+				n++
+			}
+		}
+		return n
+	}
+	eventually(t, "typing shown again", func() bool { return ons() >= 3 })
+	a.Typing(ctx, m.Place, false)
+	stopped := func() bool { ty := f.Typing(); return len(ty) > 0 && !ty[len(ty)-1].On }
+	eventually(t, "typing stopped", stopped)
+	n := len(f.Typing())
+	time.Sleep(300 * time.Millisecond)
+	if len(f.Typing()) != n {
+		t.Fatalf("typing went on after it stopped: %+v", f.Typing()[n:])
+	}
+
+	// Started and stopped at once, again and again: it ends stopped, on the ticket kept.
+	for range 5 {
+		a.Typing(ctx, m.Place, true)
+		a.Typing(ctx, m.Place, false)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if !stopped() || f.Configs() != 1 {
+		t.Fatalf("typing %+v, %d tickets asked for", f.Typing(), f.Configs())
 	}
 }
 

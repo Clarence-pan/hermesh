@@ -31,6 +31,12 @@ type Sent struct {
 	KeyOK bool `json:"key_ok"`
 }
 
+// Typing is the bot shown typing to a person (On), or stopped being shown.
+type Typing struct {
+	To string `json:"to"`
+	On bool   `json:"on"`
+}
+
 // Fake is the gateway; URL is its address, and the CDN's is URL+"/c2c".
 type Fake struct {
 	srv *httptest.Server
@@ -54,6 +60,8 @@ type Fake struct {
 	files   map[string][]byte // ciphertext on the CDN, by download param
 	sent    []Sent
 	started int
+	typing  []Typing
+	configs int // getconfig calls
 }
 
 type upload struct {
@@ -124,6 +132,20 @@ func (f *Fake) Sent() []Sent {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]Sent(nil), f.sent...)
+}
+
+// Typing is what showed the bot typing, in order.
+func (f *Fake) Typing() []Typing {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]Typing(nil), f.typing...)
+}
+
+// Configs is how many times the bot asked for its config (a typing ticket).
+func (f *Fake) Configs() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.configs
 }
 
 // Text is from writing words to the bot; it returns the message's id.
@@ -282,6 +304,37 @@ func (f *Fake) serve(w http.ResponseWriter, r *http.Request) {
 		}
 	case "/ilink/bot/sendmessage":
 		f.sendMessage(in["msg"], reply)
+	case "/ilink/bot/getconfig":
+		// A typing ticket, for someone who wrote, given their context token.
+		var req struct {
+			To    string `json:"ilink_user_id"`
+			Token string `json:"context_token"`
+		}
+		json.Unmarshal(body, &req)
+		f.mu.Lock()
+		f.configs++
+		ok := req.Token != "" && f.tokens[req.To] == req.Token
+		f.mu.Unlock()
+		if !ok {
+			reply(map[string]any{"ret": -1, "errmsg": "no context token"})
+			return
+		}
+		reply(map[string]any{"ret": 0, "typing_ticket": "typing-" + req.To})
+	case "/ilink/bot/sendtyping":
+		var req struct {
+			To     string `json:"ilink_user_id"`
+			Ticket string `json:"typing_ticket"`
+			Status int    `json:"status"`
+		}
+		json.Unmarshal(body, &req)
+		if req.Ticket != "typing-"+req.To || req.Status != 1 && req.Status != 2 {
+			reply(map[string]any{"ret": -1, "errmsg": "bad typing request"})
+			return
+		}
+		f.mu.Lock()
+		f.typing = append(f.typing, Typing{To: req.To, On: req.Status == 1})
+		f.mu.Unlock()
+		reply(map[string]any{"ret": 0})
 	case "/ilink/bot/getuploadurl":
 		var req struct {
 			Filekey string `json:"filekey"`

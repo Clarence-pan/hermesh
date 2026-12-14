@@ -247,6 +247,37 @@ func (c *client) send(ctx context.Context, to, contextToken string, item map[str
 	return id, nil
 }
 
+// typingTicket is what showing a person the bot typing takes; "" when the gateway gives none.
+func (c *client) typingTicket(ctx context.Context, to, contextToken string) (string, error) {
+	var r struct {
+		Ret    int    `json:"ret"`
+		Code   int    `json:"errcode"`
+		Msg    string `json:"errmsg"`
+		Ticket string `json:"typing_ticket"`
+	}
+	if err := c.post(ctx, "ilink/bot/getconfig", map[string]any{"ilink_user_id": to, "context_token": contextToken}, 10*time.Second, &r); err != nil {
+		return "", err
+	}
+	return r.Ticket, checkRet(r.Ret, r.Code, r.Msg)
+}
+
+// typing shows the person the bot typing, or stops showing it.
+func (c *client) typing(ctx context.Context, to, ticket string, on bool) error {
+	status := 2
+	if on {
+		status = 1
+	}
+	var r struct {
+		Ret  int    `json:"ret"`
+		Code int    `json:"errcode"`
+		Msg  string `json:"errmsg"`
+	}
+	if err := c.post(ctx, "ilink/bot/sendtyping", map[string]any{"ilink_user_id": to, "typing_ticket": ticket, "status": status}, 10*time.Second, &r); err != nil {
+		return err
+	}
+	return checkRet(r.Ret, r.Code, r.Msg)
+}
+
 // notify tells the gateway the bot starts or stops taking messages ("notifystart",
 // "notifystop"); it only logs on the gateway's side, so a failure is not one.
 func (c *client) notify(ctx context.Context, what string) {

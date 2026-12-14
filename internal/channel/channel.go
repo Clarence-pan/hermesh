@@ -253,6 +253,14 @@ type Adapter interface {
 	Groups(ctx context.Context) ([]Place, error)
 }
 
+// Typer is a channel that can show the bot as typing in a direct chat (WeChat, which has no
+// reactions). The hub shows it while a turn the place is told runs.
+type Typer interface {
+	// Typing shows the bot typing in place from now until it is called with false or ctx
+	// ends. It does not wait, and a failure only loses the sign.
+	Typing(ctx context.Context, place Place, on bool)
+}
+
 // ErrUnauthorized is the channel refusing the credentials.
 var ErrUnauthorized = errors.New("the channel refused the credentials")
 

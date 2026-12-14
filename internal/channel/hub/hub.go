@@ -226,6 +226,8 @@ type place struct {
 	// busy: a turn runs; asker is who asked in it.
 	busy  bool
 	asker string
+	// typing: the channel shows the bot typing here (channel.Typer).
+	typing bool
 }
 
 func (a *acct) info() Account {
@@ -519,12 +521,20 @@ func (a *acct) apply(p *place, effects []effect) {
 	poke(p.kick)
 }
 
-// noteTurn keeps whether a turn runs in the place, and who asked; a.mu is held.
+// noteTurn keeps whether a turn runs in the place, and who asked; where the channel can, it
+// shows the bot typing while a turn the place is told runs. a.mu is held.
 func (a *acct) noteTurn(p *place) {
-	if t := p.r.turn; t != nil {
+	t := p.r.turn
+	if t != nil {
 		p.busy, p.asker = true, t.asker
 	} else {
 		p.busy, p.asker = false, ""
+	}
+	if ty, ok := a.ad.(channel.Typer); ok {
+		if on := t != nil && t.decided && t.show; on != p.typing {
+			p.typing = on
+			ty.Typing(p.ctx, p.r.place, on)
+		}
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -151,6 +152,47 @@ func TestOwnersAppTurnsStayInTheApp(t *testing.T) {
 	e.wait("the report", func() bool { return len(e.sent(kind(channel.Reply))) == 5 })
 	if rs := e.sent(kind(channel.Reply)); rs[4].Out.Text != "发版做完了" {
 		t.Fatalf("the report: %+v", rs[4])
+	}
+}
+
+// typer is the test channel, able to show the bot typing as WeChat can.
+type typer struct {
+	*channeltest.Channel
+	mu  sync.Mutex
+	got []bool
+}
+
+func (c *typer) Typing(_ context.Context, _ channel.Place, on bool) {
+	c.mu.Lock()
+	c.got = append(c.got, on)
+	c.mu.Unlock()
+}
+
+func (c *typer) shown() []bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Clone(c.got)
+}
+
+// Where the channel can show the bot typing, it does while a turn the place is told runs, and
+// not for a turn the owner started in the app.
+func TestTypingWhileATurnRunsHere(t *testing.T) {
+	e := &env{t: t, store: &memStore{m: map[string][]byte{}}, her: channeltest.NewHer(t.TempDir()), ch: channeltest.NewChannel()}
+	ty := &typer{Channel: e.ch}
+	e.h = hub.New(hub.Config{Store: e.store, Her: e.her, Files: t.TempDir()})
+	if err := e.h.Add(hub.Account{ID: "wx-1", Kind: "weixin", Name: "Her", Owner: owner, Created: time.Now().Add(-time.Hour)}, ty); err != nil {
+		t.Fatal(err)
+	}
+	e.ch.Ready()
+	t.Cleanup(e.h.Close)
+
+	e.say(ownerD, owner, "帮我看看明天的日程", false)
+	e.wait("the reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	e.wait("typing shown, then stopped", func() bool { return slices.Equal(ty.shown(), []bool{true, false}) })
+	e.her.Emit("", channeltest.Turn("在 App 里说的话", channeltest.Reply("App 里的回答"))...)
+	time.Sleep(300 * time.Millisecond)
+	if got := ty.shown(); !slices.Equal(got, []bool{true, false}) {
+		t.Fatalf("typing for a turn from the app: %v", got)
 	}
 }
 

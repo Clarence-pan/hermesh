@@ -45,12 +45,16 @@ type Config struct {
 	StateKey string
 	// PollTimeout is how long one getupdates waits; 35 seconds when zero.
 	PollTimeout time.Duration
+	// TypingEvery is how often the bot shown typing is shown again; 5 seconds when zero.
+	TypingEvery time.Duration
 }
 
 const (
 	// maxRunes is the most one text message carries; longer goes as several.
 	maxRunes = 3800
 	maxFile  = 100 << 20
+	// ticketLife is how long a typing ticket is used before a new one is asked for.
+	ticketLife = 12 * time.Hour
 )
 
 // Adapter is one WeChat bot.
@@ -61,6 +65,21 @@ type Adapter struct {
 
 	mu    sync.Mutex
 	state savedState
+	// typing keeps the bot shown typing, by person; tickets are what that takes.
+	typing  map[string]*typist
+	tickets map[string]ticket
+}
+
+// typist keeps the bot shown typing to one person until stopped; done closes once it has
+// stopped showing it.
+type typist struct {
+	stop context.CancelFunc
+	done chan struct{}
+}
+
+type ticket struct {
+	value string
+	until time.Time
 }
 
 type savedState struct {
@@ -80,7 +99,10 @@ func New(cfg Config) *Adapter {
 	if cfg.PollTimeout == 0 {
 		cfg.PollTimeout = 35 * time.Second
 	}
-	a := &Adapter{cfg: cfg, log: cfg.Logger, state: savedState{Tokens: map[string]string{}}}
+	if cfg.TypingEvery == 0 {
+		cfg.TypingEvery = 5 * time.Second
+	}
+	a := &Adapter{cfg: cfg, log: cfg.Logger, state: savedState{Tokens: map[string]string{}}, typing: map[string]*typist{}, tickets: map[string]ticket{}}
 	hc := cfg.HTTP
 	if hc == nil {
 		hc = &http.Client{}
@@ -391,8 +413,85 @@ func (a *Adapter) Edit(context.Context, channel.Place, string, channel.Out) erro
 	return &channel.Permanent{Err: errors.New("weixin: messages cannot be edited")}
 }
 
-// React: WeChat has no reactions for bots; nothing happens.
+// React: WeChat has no reactions for bots; nothing happens. Typing shows a turn under way.
 func (a *Adapter) React(context.Context, channel.Place, string, string) error { return nil }
+
+// Typing shows the person the bot typing (channel.Typer), as movieclaw's WeChat channel does:
+// a ticket from getconfig, kept for 12 hours; "typing" sent at once and again every few seconds,
+// since WeChat lets it lapse; and a cancel when the turn ends. A failure only loses the sign.
+func (a *Adapter) Typing(ctx context.Context, place channel.Place, on bool) {
+	if place.Kind != channel.DM {
+		return
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	prev := a.typing[place.ID]
+	if prev != nil {
+		prev.stop()
+		delete(a.typing, place.ID)
+	}
+	if !on {
+		return
+	}
+	ctx, stop := context.WithCancel(ctx)
+	t := &typist{stop: stop, done: make(chan struct{})}
+	a.typing[place.ID] = t
+	go a.keepTyping(ctx, place.ID, prev, t.done)
+}
+
+// keepTyping shows the person the bot typing until ctx ends, then stops showing it; it starts once the
+// one before it (prev) has finished, so a cancel never lands after a new start.
+func (a *Adapter) keepTyping(ctx context.Context, to string, prev *typist, done chan struct{}) {
+	defer close(done)
+	if prev != nil {
+		<-prev.done
+	}
+	tk := a.ticket(ctx, to)
+	if tk == "" {
+		return
+	}
+	defer func() {
+		stop, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := a.c.typing(stop, to, tk, false); err != nil {
+			a.log.Debug("weixin: stopping typing", "err", err)
+		}
+	}()
+	for {
+		if err := a.c.typing(ctx, to, tk, true); err != nil && ctx.Err() == nil {
+			a.log.Debug("weixin: typing", "err", err)
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(a.cfg.TypingEvery):
+		}
+	}
+}
+
+// ticket is the typing ticket for a person, asked for when there is none still good; "" when
+// the gateway gives none, which is asked again next time.
+func (a *Adapter) ticket(ctx context.Context, to string) string {
+	a.mu.Lock()
+	t, token := a.tickets[to], a.state.Tokens[to]
+	a.mu.Unlock()
+	if t.value != "" && time.Now().Before(t.until) {
+		return t.value
+	}
+	v, err := a.c.typingTicket(ctx, to, token)
+	if err != nil {
+		if ctx.Err() == nil {
+			a.log.Info("weixin: no typing ticket", "err", err)
+		}
+		return ""
+	}
+	if v != "" {
+		a.mu.Lock()
+		a.tickets[to] = ticket{value: v, until: time.Now().Add(ticketLife)}
+		a.mu.Unlock()
+	}
+	return v
+}
 
 // Download fetches a file that came with a message, decrypting it.
 func (a *Adapter) Download(ctx context.Context, _ channel.Message, f channel.File) (io.ReadCloser, error) {

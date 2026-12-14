@@ -14,7 +14,7 @@ import (
 
 // Her on WeChat (docs/her-channels.md §6.8), against a fake WeChat: the owner scans a code (and
 // types the digits WeChat asks for), the bot is theirs at once, and their chat is Her's main
-// conversation. Each thing Her sends is a WeChat message of its own; pictures and files go both
+// conversation; while she works, the bot is shown typing. Each thing Her sends is a WeChat message of its own; pictures and files go both
 // ways, encrypted as WeChat does.
 func TestHerChannelsWeixin(t *testing.T) {
 	wx := weixinfake.New()
@@ -102,6 +102,11 @@ func TestHerChannelsWeixin(t *testing.T) {
 	if p := sentText("处理中"); p != "" {
 		t.Fatalf("a progress message on WeChat: %q", p)
 	}
+	// While Her works on it, WeChat shows the bot typing; it stops once she is done.
+	wait("typing shown, then stopped", func() bool {
+		ty := wx.Typing()
+		return len(ty) >= 2 && ty[0].To == owner && ty[0].On && !ty[len(ty)-1].On
+	})
 	stream, opened, _ := openAssistant(t, ctx, env)
 	stream.Close()
 	if !strings.Contains(string(opened.Responses[0].Result), "早上好") {
