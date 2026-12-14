@@ -46,7 +46,6 @@
 .md pre code{font-size:var(--md-code-size);line-height:1.6;overflow-wrap:normal}
 .md pre{tab-size:4}
 .md .cblock pre{max-height:520px;overscroll-behavior-x:contain}
-.md-color{display:inline-block;width:.75em;height:.75em;margin-inline-end:.35em;border-radius:2px;box-shadow:0 0 0 1px var(--field-bd)}
 .md-details{border:1px solid var(--sep);border-radius:var(--r-md);padding:10px 14px}
 .md-details>summary{cursor:pointer;font-weight:600;color:var(--md-link)}
 .md-details[open]>summary{margin-bottom:.75em}

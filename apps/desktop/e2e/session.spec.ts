@@ -1308,7 +1308,7 @@ test("an agent's Markdown shows as GitHub shows it, without HTML, images or unsa
 
 test("formulas, diagrams, callouts, folds, footnotes and tables show as the reply means them", async () => {
   const reply = [
-    "公式 \\(x_i^2 + \\frac{a}{b}\\)，金额 $100 和 $200 保持原文。颜色 `#1F6BFF`。",
+    "公式 \\(x_i^2 + \\frac{a}{b}\\)，金额 $100 和 $200 保持原文。",
     "",
     "$$",
     "E = mc^2",
@@ -1349,7 +1349,6 @@ test("formulas, diagrams, callouts, folds, footnotes and tables show as the repl
   await expect(md).toContainText("$100 和 $200");
   const [sub, base] = await md.locator(".katex").first().evaluate((k) => [parseFloat(getComputedStyle(k.querySelector(".msupsub .mord")!).fontSize), parseFloat(getComputedStyle(k).fontSize)]);
   expect(sub).toBeLessThan(base * 0.8);
-  await expect(md.locator("code .md-color")).toHaveCount(1);
   await expect(md.locator(".md-callout[data-kind=note]")).toContainText("这是提示。");
   // A fold opens and shuts.
   const fold = md.locator("details.md-details");
