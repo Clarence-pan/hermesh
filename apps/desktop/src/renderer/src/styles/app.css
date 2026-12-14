@@ -275,8 +275,15 @@ button{font:inherit;color:inherit}
 .sdot.a{box-shadow:inset 0 0 0 1.5px var(--l4)}
 @keyframes spin{to{transform:rotate(360deg)}}
 /* main window */
-.mainwrap{position:relative;display:grid;grid-template-columns:272px minmax(0,1fr);height:100%;transition:grid-template-columns .3s cubic-bezier(.2,0,0,1)}
+.mainwrap{--side-w:288px;position:relative;display:grid;grid-template-columns:var(--side-w) minmax(0,1fr);height:100%;transition:grid-template-columns .3s cubic-bezier(.2,0,0,1)}
 .mainwrap.noside{grid-template-columns:0 minmax(0,1fr)}
+.mainwrap.resizing{transition:none;user-select:none}
+/* Drag handle on the docked sidebar's right edge: a narrow hit strip that lights up as a crisp accent line on hover or drag. */
+.side-grip{position:absolute;top:0;bottom:0;left:calc(var(--side-w) - 3px);width:7px;z-index:8;cursor:col-resize;outline:none;touch-action:none;-webkit-app-region:no-drag}
+.side-grip::after{content:"";position:absolute;top:0;bottom:0;left:2px;width:2px;background:var(--accent);opacity:0;pointer-events:none;transition:opacity .12s .08s}
+.side-grip:hover::after,.side-grip:focus-visible::after,.mainwrap.resizing .side-grip::after{opacity:1}
+.side-grip:focus-visible::after,.mainwrap.resizing .side-grip::after{transition-delay:0s}
+@media (prefers-reduced-motion:reduce){.side-grip::after{transition:none}}
 /* Hidden, the sidebar leaves its toggle where it was, over the page's toolbar, which makes room for it. */
 .side-float{position:absolute;top:0;left:0;z-index:6;height:44px;display:flex;align-items:center;gap:2px;padding-left:79px}
 .side-float-tb{position:relative}
@@ -286,7 +293,7 @@ button{font:inherit;color:inherit}
 .side{background:var(--side);border-right:.5px solid var(--sep);display:flex;flex-direction:column;min-height:0;overflow:hidden}
 .mainwrap>.content{grid-column:2}
 /* No room for the sidebar beside the conversation, but asked for: over it, opaque, until a click beside it (layout.ts). */
-.mainwrap.peek .side{position:absolute;top:0;left:0;bottom:0;z-index:20;width:272px;opacity:1;pointer-events:auto;background:var(--side);
+.mainwrap.peek .side{position:absolute;top:0;left:0;bottom:0;z-index:20;width:min(var(--side-w),calc(100% - 48px));opacity:1;pointer-events:auto;background:var(--side);
   box-shadow:10px 0 30px rgba(0,0,0,.14);animation:peek-in .22s cubic-bezier(.2,0,0,1)}
 .peek-scrim{position:absolute;inset:0;z-index:19;background:rgba(0,0,0,.08);-webkit-app-region:no-drag;animation:scrim-in .2s}
 @keyframes scrim-in{from{opacity:0}}

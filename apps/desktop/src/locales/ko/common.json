@@ -49,6 +49,7 @@
   },
   "sidebar": {
     "label": "사이드바",
+    "resize": "사이드바 크기 조절",
     "search": "검색",
     "attention_other": "{{count}}개 항목 확인 필요",
     "sessions": "작업",

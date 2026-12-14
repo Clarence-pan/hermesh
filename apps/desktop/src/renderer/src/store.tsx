@@ -22,7 +22,7 @@ import {
   type SessionReadState,
   type SessionView,
 } from "@hermesh/core";
-import type { Peek } from "./layout";
+import { clampSidebarWidth, sidebarWidth as defaultSidebarWidth, type Peek } from "./layout";
 import { useFirstRunDone, useProgress } from "./firstrun/progress";
 import { notNow, setNotNow, startPage } from "./start";
 import { useWorld } from "./useWorld";
@@ -155,6 +155,7 @@ type UI = {
   /** The background task open in the background panel. */
   bgTask: string | null;
   sidebar: boolean;
+  sidebarWidth: number;
   peek: Peek;
   view: SessionView;
   viewChosen: boolean;
@@ -251,7 +252,7 @@ export function save(key: string, v: boolean) {
   }
 }
 
-type SavedView = Pick<UI, "selection" | "sidebar" | "view" | "viewChosen" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder">;
+type SavedView = Pick<UI, "selection" | "sidebar" | "sidebarWidth" | "view" | "viewChosen" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder">;
 function parseSectionOrder(raw: unknown): Record<string, string[]> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const out: Record<string, string[]> = {};
@@ -280,6 +281,7 @@ function savedView(): Partial<SavedView> {
     return {
       selection,
       sidebar: v.sidebar,
+      sidebarWidth: typeof v.sidebarWidth === "number" && Number.isFinite(v.sidebarWidth) ? clampSidebarWidth(v.sidebarWidth) : undefined,
       view: chosen ? sessionView(v.view) : undefined,
       viewChosen: chosen,
       archived: v.archived,
@@ -335,6 +337,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     background: false,
     bgTask: null,
     sidebar: true,
+    sidebarWidth: defaultSidebarWidth,
     peek: null,
     view: defaultView(),
     viewChosen: false,
@@ -380,6 +383,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
         JSON.stringify({
           selection: ui.selection,
           sidebar: ui.sidebar,
+          sidebarWidth: ui.sidebarWidth,
           view: ui.view,
           viewChosen: ui.viewChosen,
           archived: ui.archived,
@@ -390,7 +394,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
         }),
       );
     } catch { /* Main-window context is optional when storage is unavailable. */ }
-  }, [ui.selection, ui.sidebar, ui.view, ui.viewChosen, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder]);
+  }, [ui.selection, ui.sidebar, ui.sidebarWidth, ui.view, ui.viewChosen, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder]);
   const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
     const resize = () => setWidth(window.innerWidth);

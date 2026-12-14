@@ -50,6 +50,7 @@
   },
   "sidebar": {
     "label": "Seitenleiste",
+    "resize": "Breite der Seitenleiste ändern",
     "search": "Suchen",
     "attention_one": "{{count}} Eintrag braucht dich",
     "attention_other": "{{count}} Einträge brauchen dich",

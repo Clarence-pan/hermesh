@@ -50,6 +50,7 @@
   },
   "sidebar": {
     "label": "Sidebar",
+    "resize": "Resize sidebar",
     "search": "Search",
     "attention_one": "{{count}} item needs you",
     "attention_other": "{{count}} items need you",

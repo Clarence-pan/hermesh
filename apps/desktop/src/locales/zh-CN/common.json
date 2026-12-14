@@ -49,6 +49,7 @@
   },
   "sidebar": {
     "label": "边栏",
+    "resize": "调整边栏宽度",
     "search": "搜索",
     "attention_other": "{{count}} 项需要处理",
     "sessions": "任务",

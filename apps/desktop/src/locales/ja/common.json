@@ -49,6 +49,7 @@
   },
   "sidebar": {
     "label": "サイドバー",
+    "resize": "サイドバーの幅を調整",
     "search": "検索",
     "attention_other": "{{count}} 件の対応が必要",
     "sessions": "タスク",
