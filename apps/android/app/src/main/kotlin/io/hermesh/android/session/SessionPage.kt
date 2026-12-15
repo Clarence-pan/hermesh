@@ -641,7 +641,7 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
             })
         }
         if (mig != null) add(Row("migration", "banner") { SessionMigrationBanner(mig) })
-        if (archived) add(Row("archived", "note") { ArchivedNote(s) })
+        if (archived) add(Row("archived", "note") { ArchivedNote(s, if (observing) owner else null) })
         if (activeProj?.hasEarlierItems == true && st.loadingEarlierItems) {
             add(Row("earlier", "spinner") { Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) { ActivityIndicator(size = 16.dp) } })
         }

@@ -80748,6 +80748,92 @@
           }
         }
       }
+    },
+    "%lld people it’s shared with will lose access.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld person it’s shared with will lose access."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld people it’s shared with will lose access."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 位协作者将无法再查看。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共同作業者 %lld 人が閲覧できなくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "협업자 %lld명이 더 이상 볼 수 없게 됩니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Person, für die sie freigegeben ist, verliert den Zugriff."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Personen, für die sie freigegeben ist, verlieren den Zugriff."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%@ archived this session. It’s read-only.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已归档这个会话，现在只能查看。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ がこのセッションをアーカイブしました。閲覧のみ可能です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 님이 이 세션을 보관했습니다. 보기만 할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat diese Sitzung archiviert. Sie ist schreibgeschützt."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

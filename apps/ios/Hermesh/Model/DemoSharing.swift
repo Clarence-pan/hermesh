@@ -55,6 +55,8 @@ extension DemoService {
         if Self.collabDemo { seedCollab(lin: lin, alex: alex) }
         shared = world.sessions.first { $0.sessionID == sharedID } ?? shared
         world.sessions.removeAll { $0.sessionID == sharedID }
+        // -DemoSharingArchived: its owner archived it.
+        if ProcessInfo.processInfo.arguments.contains("-DemoSharingArchived") { shared.status = .archived }
 
         world.sharing = .with {
             $0.available = true

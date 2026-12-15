@@ -120,6 +120,7 @@
     "deleteButton": "删除",
     "deleted": "已删除「{{title}}」",
     "stillRunning": "还有任务在进行",
+    "deleteEndsSharing_other": "{{count}} 位协作者将无法再查看。",
     "deleteKeepsChildren": "它派出的任务会保留。",
     "addRepo": "添加仓库",
     "addRepoIdle": "会话空闲时才能添加仓库",

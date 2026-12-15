@@ -120,6 +120,7 @@
     "deleteButton": "삭제",
     "deleted": "\"{{title}}\" 작업을 삭제했습니다",
     "stillRunning": "아직 실행 중인 작업이 있습니다",
+    "deleteEndsSharing_other": "협업자 {{count}}명이 더 이상 볼 수 없게 됩니다.",
     "deleteKeepsChildren": "이 작업이 보낸 하위 작업은 유지됩니다.",
     "addRepo": "저장소 추가",
     "addRepoIdle": "저장소는 세션이 유휴 상태일 때 추가할 수 있습니다",

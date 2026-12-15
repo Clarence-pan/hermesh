@@ -85,6 +85,7 @@
     "bar": "Observing only",
     "barText": "This is {{name}}’s session. You can’t send messages.",
     "offline": "{{name}}’s {{machine}} is offline. This is what was last read.",
+    "archived": "{{name}} archived this session. It’s read-only.",
     "goneTitle": "{{name}} stopped sharing this session",
     "goneBody": "What this device saved of it is cleared. To see it again, {{name}} needs to invite you again.",
     "goneOk": "OK",

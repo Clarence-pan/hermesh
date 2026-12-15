@@ -3004,11 +3004,11 @@ export function SessionPage() {
                           {tsh("observer.offline", { name: sharerName, machine: shared.machineName || shared.machineId })}
                         </div>
                       )}
-                      {archived && session && !observing && (
-                        <div className="anote">
+                      {archived && session && (
+                        <div className="anote" data-testid="archived-note">
                           <Icon name="archive" className="sm" />
-                          {ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
-                          <button className="link" onClick={() => unarchive(st, session)}>{ts("chat.unarchive")}</button>
+                          {observing ? tsh("observer.archived", { name: sharerName }) : ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
+                          {!observing && <button className="link" onClick={() => unarchive(st, session)}>{ts("chat.unarchive")}</button>}
                         </div>
                       )}
                       {session?.importedFrom && (

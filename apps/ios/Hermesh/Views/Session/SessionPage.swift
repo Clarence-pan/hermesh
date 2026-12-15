@@ -1259,7 +1259,7 @@ struct SessionPage: View {
                 if let mig = model.migrations[s.sessionID], mig.phase.isActive || mig.phase == .failed {
                     SessionMigrationBanner(job: mig)
                 }
-                if s.status == .archived { ArchivedNote(session: s) }
+                if s.status == .archived { ArchivedNote(session: s, sharer: observing ? owner : nil) }
                 if visibleStart == 0 && activeProj?.hasEarlierItems == true && loadingEarlierItems {
                     ProgressView()
                         .controlSize(.small)

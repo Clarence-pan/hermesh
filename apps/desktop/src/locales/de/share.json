@@ -85,6 +85,7 @@
     "bar": "Nur beobachten",
     "barText": "Das ist die Sitzung von {{name}}. Du kannst keine Nachrichten senden.",
     "offline": "{{machine}} von {{name}} ist offline. Das ist der zuletzt gelesene Stand.",
+    "archived": "{{name}} hat diese Sitzung archiviert. Sie ist schreibgeschützt.",
     "goneTitle": "{{name}} hat die Freigabe dieser Sitzung beendet",
     "goneBody": "Was dieses Gerät davon gespeichert hat, wurde gelöscht. Um sie wieder zu sehen, muss {{name}} dich erneut einladen.",
     "goneOk": "OK",

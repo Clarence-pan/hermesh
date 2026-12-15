@@ -1121,6 +1121,8 @@ private struct SessionDialogs: ViewModifier {
         var parts = [gone]
         if session.isActive { parts.append(String(localized: "Its turn in progress is interrupted first.")) }
         if session.isHerConversation { parts.append(String(localized: "The tasks it sent are kept.")) }
+        let people = model.sharedWithCount(session.sessionID)
+        if people > 0 { parts.append(String(localized: "\(people) people it’s shared with will lose access.")) }
         return parts.joined(separator: " ")
     }
 }

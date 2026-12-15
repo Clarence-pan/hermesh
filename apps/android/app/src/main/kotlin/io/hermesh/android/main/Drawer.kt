@@ -55,6 +55,7 @@ import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
 import io.hermesh.android.SessionDropHighlight
 import io.hermesh.android.SheetKind
+import io.hermesh.android.sharedWithCount
 import io.hermesh.android.ui.AccountPicture
 import io.hermesh.android.ui.Alert
 import io.hermesh.android.ui.AlertButton
@@ -995,6 +996,8 @@ fun SessionDialogs(
         )
         if (s.isActive) parts += L("Its turn in progress is interrupted first.")
         if (s.isHerConversation) parts += L("The tasks it sent are kept.")
+        val people = model.sharedWithCount(s.sessionId)
+        if (people > 0) parts += L("%lld people it’s shared with will lose access.", people)
         Alert(
             L("Delete “%@”?", s.displayTitle), parts.joinToString(" "), dismiss = endDelete,
             buttons = listOf(AlertButton(L("Delete"), AlertButton.Role.DESTRUCTIVE, "delete-confirm") { model.scope.launch { model.delete(s) } }, AlertButton(L("Cancel"), AlertButton.Role.CANCEL)),

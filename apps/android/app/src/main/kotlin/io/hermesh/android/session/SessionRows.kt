@@ -152,9 +152,12 @@ import java.time.format.FormatStyle
 // A port of SessionView.swift's rows: the conversation's rows, endings and failures, shared by the session's page and
 // Her's sub-agent records.
 
-/** The archived note at the top of a conversation, with Unarchive. */
+/**
+ * The archived note at the top of a conversation, with Unarchive for its owner. [sharer]: who shares the session with
+ * this owner, when it is another's.
+ */
 @Composable
-fun ArchivedNote(session: Session) {
+fun ArchivedNote(session: Session, sharer: String? = null) {
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
     val p = colors
@@ -171,11 +174,12 @@ fun ArchivedNote(session: Session) {
         ) {
             Sym("archivebox", 15.dp)
             T(
-                if (session.workspaceStrategy.worktreeKept) L("Archived: read-only; the worktree is kept for local files.")
+                if (sharer != null) L("%@ archived this session. It’s read-only.", sharer)
+                else if (session.workspaceStrategy.worktreeKept) L("Archived: read-only; the worktree is kept for local files.")
                 else L("Archived: read-only; the worktree is released and the changes stay on the branch."),
                 Modifier.weight(1f),
             )
-            T(L("Unarchive"), Modifier.tap { scope.launch { model.setArchived(session, false) } }, color = p.accent)
+            if (sharer == null) T(L("Unarchive"), Modifier.tap { scope.launch { model.setArchived(session, false) } }, color = p.accent)
         }
     }
 }

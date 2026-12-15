@@ -1,7 +1,10 @@
 import { create, fromBinary, toBinary, type DescMessage, type MessageInitShape, type MessageShape } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-node";
 import { ShareRole } from "@hermesh/proto/identity";
 import { LocalService, SharingSchema, WatchResponseSchema, type Sharing } from "@hermesh/proto/local";
+import { SessionService } from "@hermesh/proto/session";
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import http from "node:http";
@@ -119,6 +122,8 @@ async function sharingWorld(init: MessageInitShape<typeof SharingSchema>) {
     socket,
     state,
     calls,
+    /** Says the state again, after a test changed it. */
+    changed,
     holdApproval: () => {
       let go = () => {};
       hold = new Promise((ok) => (go = ok));
@@ -360,6 +365,48 @@ test("who is here, for someone invited: the owner and the others, and nothing to
     await page.waitForTimeout(250);
     await snap(page, "share-who");
   } finally {
+    await app.close();
+    w.close();
+  }
+});
+
+test("a shared session deleted or archived: its owner is told who loses it, those invited that it is read-only", async () => {
+  const api = createClient(SessionService, createConnectTransport({ httpVersion: "1.1", baseUrl: "http://localhost", nodeOptions: { socketPath: fixture.socket } }));
+  const w = await sharingWorld({
+    shares: [
+      { shareId: "s-lan", sessionId, person: person("o-lan", "林岚"), role: ShareRole.COLLABORATOR_DIRECT },
+      { shareId: "s-zhou", sessionId, person: person("o-zhou", "周一鸣"), role: ShareRole.OBSERVER },
+    ],
+  });
+  const { app, page } = await launch(w.socket);
+  try {
+    await openWork(app, page);
+    await answerMenu(app, "delete");
+    await page.locator(".srow").filter({ hasText: title }).first().click({ button: "right" });
+    await expect(page.getByText("2 位协作者将无法再查看。")).toBeVisible();
+    await snap(page, "share-delete");
+    await page.keyboard.press("Escape");
+
+    await page.locator(".srow").filter({ hasText: title }).first().click();
+    const note = page.getByTestId("archived-note");
+    const composer = page.getByTestId("composer-bar");
+    await expect(composer).toBeVisible();
+    await api.updateSession({ sessionId, hasArchived: true, archived: true });
+    await expect(note.getByRole("button", { name: "取消归档" })).toBeVisible();
+    // The same page for someone it is shared with, a collaborator and then an observer.
+    w.state.shares = [];
+    for (const role of [ShareRole.COLLABORATOR, ShareRole.OBSERVER]) {
+      w.state.sharedWithMe = create(SharingSchema, { sharedWithMe: [{ shareId: "s-me", sharer: person("o-lan", "Lan"), online: true, sessionId, role }] }).sharedWithMe;
+      w.changed();
+      await expect(note).toHaveText("Lan 已归档这个会话，现在只能查看。");
+      await expect(note.getByRole("button")).toHaveCount(0);
+      await expect(page.getByTestId("observer-bar")).toHaveCount(role === ShareRole.OBSERVER ? 1 : 0);
+      await snap(page, `share-archived-${role === ShareRole.OBSERVER ? "observer" : "collaborator"}`);
+    }
+    await api.updateSession({ sessionId, hasArchived: true, archived: false });
+    await expect(note).toHaveCount(0);
+  } finally {
+    await api.updateSession({ sessionId, hasArchived: true, archived: false });
     await app.close();
     w.close();
   }

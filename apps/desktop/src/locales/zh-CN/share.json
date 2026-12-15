@@ -84,6 +84,7 @@
     "bar": "仅观察",
     "barText": "这是 {{name}} 的会话，你不能发送消息",
     "offline": "{{name}} 的 {{machine}} 离线了，这里是上次读到的内容。",
+    "archived": "{{name}} 已归档这个会话，现在只能查看。",
     "goneTitle": "{{name}} 已停止共享这个会话",
     "goneBody": "这台设备上保存的内容已经清除。要再看，需要 {{name}} 重新邀请。",
     "goneOk": "好",

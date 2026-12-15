@@ -129,6 +129,8 @@
     "deleteButton": "Delete",
     "deleted": "Deleted “{{title}}”",
     "stillRunning": "Tasks are still running",
+    "deleteEndsSharing_one": "{{count}} person it’s shared with will lose access.",
+    "deleteEndsSharing_other": "{{count}} people it’s shared with will lose access.",
     "deleteKeepsChildren": "The tasks it sent are kept.",
     "addRepo": "Add Repository",
     "addRepoIdle": "Repositories are added while the session is idle",

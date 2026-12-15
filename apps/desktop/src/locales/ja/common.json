@@ -120,6 +120,7 @@
     "deleteButton": "削除",
     "deleted": "「{{title}}」を削除しました",
     "stillRunning": "実行中のタスクがあります",
+    "deleteEndsSharing_other": "共同作業者 {{count}} 人が閲覧できなくなります。",
     "deleteKeepsChildren": "このタスクが依頼したタスクは保持されます。",
     "addRepo": "リポジトリを追加",
     "addRepoIdle": "リポジトリはセッションが待機中のときに追加できます",

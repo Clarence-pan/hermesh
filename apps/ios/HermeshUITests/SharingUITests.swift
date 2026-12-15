@@ -120,6 +120,27 @@ final class SharingUITests: XCTestCase {
         shot("observer-gone")
     }
 
+    /// Its owner archived the shared session (-DemoSharingArchived): the page says so, with nothing to unarchive it.
+    /// Deleting one's own shared session says how many people lose it.
+    func testArchivedAndDeleted() {
+        app.launchArguments.append("-DemoSharingArchived")
+        app.launch()
+        tap("try-demo")
+        openMenu()
+        tap("shared-demo-shared-session")
+        XCTAssertTrue(labelled("Alex Kim 已归档这个会话").exists)
+        XCTAssertFalse(app.buttons["取消归档"].exists, "only its owner unarchives it")
+        shot("observer-archived")
+
+        openMenu()
+        labelled("添加欢迎页面").tap()
+        tap("session-more")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "删除")).firstMatch.tap()
+        XCTAssertTrue(element("delete-confirm").waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 位协作者将无法再查看。")).firstMatch.exists)
+        shot("owner-delete")
+    }
+
     /// A session on a machine too old to be observed (-DemoSharingOutdated): the panel says to update it, and
     /// offers no invite.
     func testOutdatedMachineOffersNoInvite() {

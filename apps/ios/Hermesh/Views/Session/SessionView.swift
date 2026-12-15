@@ -8,23 +8,30 @@ import UIKit
 // Shared conversation row, ending, scroll-follow, toolbar, and failure components used by
 // SessionPage and Her sub-agent records (ProgressPage).
 
-/// The archived note at the top of a conversation, with Unarchive.
+/// The archived note at the top of a conversation, with Unarchive for its owner.
 struct ArchivedNote: View {
     @Environment(AppModel.self) private var model
     let session: Session
+    /// Who shares the session with this owner, when it is another's: only they unarchive it.
+    var sharer: String? = nil
 
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "archivebox")
-            if session.workspaceStrategy.worktreeKept {
+            if let sharer {
+                Text("\(sharer) archived this session. It’s read-only.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else if session.workspaceStrategy.worktreeKept {
                 Text("Archived: read-only; the worktree is kept for local files.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 Text("Archived: read-only; the worktree is released and the changes stay on the branch.")
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Button("Unarchive") { Task { await model.setArchived(session, false) } }
-                .foregroundStyle(.tint)
+            if sharer == nil {
+                Button("Unarchive") { Task { await model.setArchived(session, false) } }
+                    .foregroundStyle(.tint)
+            }
         }
         .font(.footnote).foregroundStyle(.secondary)
         .padding(.horizontal, 12).padding(.vertical, 8)

@@ -107,6 +107,9 @@ val AppModel.canShare: Boolean get() = sharing.available
 /** Who this owner shares a session with. */
 fun AppModel.shares(sessionID: String): List<Local.Share> = sharing.sharesList.filter { it.sessionId == sessionID }
 
+/** How many people this owner shares a session with. */
+fun AppModel.sharedWithCount(sessionID: String): Int = shares(sessionID).distinctBy { it.person.ownerId }.size
+
 /** Requests that this device can answer: only the device that made the link knows its session. */
 val AppModel.shareRequestsHere: List<Local.ShareRequest> get() = sharing.requestsList.filter { it.here }
 

@@ -30,7 +30,7 @@ import { canShowRemoteDesktopInMenu } from "./screenModel";
 import { continueOnMenuEntry, continueOnNativeMenuItem, isMigrationActivePhase, migrationDropBadgeText, preflightForDesktop, type MigrationJob } from "./migration";
 import { useNow, useStore, type Store } from "./store";
 import { SharedWithMe } from "./share/SharedList";
-import { canShare } from "./share/model";
+import { canShare, sharedWithCount } from "./share/model";
 import { openSharePanel } from "./commands";
 import { forgetSessionDraft } from "./session/draftMemory";
 import { accountFootModel, type AccountFootModel } from "./accountFoot";
@@ -221,10 +221,12 @@ export function confirmDelete(st: Store, s: Session) {
     });
     return;
   }
+  const people = sharedWithCount(st.sharing, s.sessionId);
   const message = [
     i18n.t(s.branch ? "common:sessionMenu.deleteMessage" : "common:sessionMenu.deleteMessageNoBranch", { branch: s.branch }),
     isActive(s) ? i18n.t("common:sessionMenu.deleteRunning") : "",
     sentFrom(st, s).length > 0 ? i18n.t("common:sessionMenu.deleteKeepsChildren") : "",
+    people > 0 ? i18n.t("common:sessionMenu.deleteEndsSharing", { count: people }) : "",
   ].filter(Boolean).join(" ");
   st.set({
     sheet: {

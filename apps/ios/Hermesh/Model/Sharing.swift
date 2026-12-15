@@ -113,6 +113,9 @@ extension AppModel {
     /// Who this owner shares a session with.
     func shares(of sessionID: String) -> [SessionShare] { sharing.shares.filter { $0.sessionID == sessionID } }
 
+    /// How many people this owner shares a session with.
+    func sharedWithCount(_ sessionID: String) -> Int { Set(shares(of: sessionID).map(\.person.ownerID)).count }
+
     /// Requests to observe that this device can answer: only the device that made the link knows its session.
     var shareRequestsHere: [ShareRequest] { sharing.requests.filter(\.here) }
 
