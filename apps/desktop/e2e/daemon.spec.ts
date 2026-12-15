@@ -1,9 +1,13 @@
 import { expect, test, type ElectronApplication, type Page } from "@playwright/test";
 import type { BrowserWindow, Menu } from "electron";
+import fs from "node:fs";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
 import type { DaemonInfo } from "../src/shared/daemon";
 import type { TrayView } from "../src/shared/bridge";
 import { cli, fixture, sessionList, snap } from "./app";
-import { installer, restartInstaller, type Hook as InstallHook } from "./install-app";
+import { daemonSocket, installer, restartInstaller, type Hook as InstallHook } from "./install-app";
 
 test.skip(process.platform !== "darwin", "macOS managed daemon lifecycle");
 
@@ -383,4 +387,56 @@ test("desktop Mac without a lid hides Keep Running with Lid Closed from Settings
 
   const tray = await menuSnapshot(app, "context");
   expect(tray.some((i) => i.id === "lidAwake")).toBe(false);
+});
+
+test("a background service that takes the connection and never answers: the window says so, and restarting it recovers", async () => {
+  const socket = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hmstuck-")), "d.sock");
+  const held = new Set<net.Socket>();
+  const stuck = net.createServer((c) => void held.add(c.on("error", () => {}).resume()));
+  await new Promise<void>((resolve) => stuck.listen(socket, resolve));
+  try {
+    const app = await installer(true, "success", { socket });
+    const main = await app.firstWindow();
+    await expect(main.getByText("正在连接后台服务…")).toBeVisible();
+    expect(held.size).toBeGreaterThan(0);
+    const restart = main.getByRole("button", { name: "重新启动后台服务" });
+    await expect(restart).toBeHidden();
+    await expect(restart).toBeVisible({ timeout: 15_000 });
+    await expect(main.getByText("Hermesh 的后台服务没有响应", { exact: false })).toBeVisible();
+    await snap(main, "start-04-stuck");
+
+    // Starting it does nothing for one that runs: not answering still, it is booted out and started anew.
+    await restart.click();
+    await expect(main.getByText("正在启动后台服务…")).toBeVisible();
+    await expect.poll(async () => (await launchctlCalls(app)).map(([v]) => v)).toEqual(["kickstart", "kickstart"]);
+    await app.evaluate(() => (globalThis as unknown as MainHook).installTest.advance(8_000));
+    await expect.poll(async () => (await launchctlCalls(app)).map(([v]) => v)).toEqual(["kickstart", "kickstart", "bootout", "print", "print", "kickstart"]);
+    daemonSocket(app, fixture.socket);
+    held.forEach((c) => c.destroy());
+    await expect(await sessionList(main)).toContainText("写 hello");
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).hermeshTest.daemon().info.state)).toBe("running");
+  } finally {
+    held.forEach((c) => c.destroy());
+    stuck.close();
+  }
+});
+
+test("the background service waits for Login Items: once allowed there it starts by itself", async () => {
+  const none = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "hmnone-")), "d.sock");
+  const app = await installer(true, "success", { socket: none, daemonStatus: "requires-approval" });
+  const main = await app.firstWindow();
+  const allow = main.getByText("Hermesh 的后台服务需要你在“系统设置 › 登录项”里允许后才能运行。");
+  await expect(allow).toBeVisible();
+  await snap(main, "start-05-needs-approval");
+  const kickstarts = async () => (await launchctlCalls(app)).filter(([v]) => v === "kickstart").length;
+  const before = await kickstarts();
+
+  await app.evaluate(() => { (globalThis as unknown as MainHook).installTest.daemonStatus = "enabled"; });
+  await expect(allow).toBeHidden();
+  await expect.poll(kickstarts).toBe(before + 1);
+  daemonSocket(app, fixture.socket);
+  await expect(await sessionList(main)).toContainText("写 hello");
+  // Started, it is not started again.
+  await main.waitForTimeout(2_500);
+  expect(await kickstarts()).toBe(before + 1);
 });

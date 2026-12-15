@@ -136,6 +136,7 @@ type Machine struct {
 	disabled      map[string]bool
 	proxy         *netproxy.Manager
 	proxyDraining atomic.Bool
+	readingShell  atomic.Bool // statusEnv reads the login shell behind
 	limits        map[string]*machinev1.AgentLimits
 	maxMode       identityv1.RuntimeMode
 	maxModeSet    bool
@@ -824,12 +825,30 @@ func (n *Machine) Discover(ctx context.Context) map[string]rt.Info {
 	return maps.Clone(n.infos)
 }
 
+// statusEnv is the environment Status finds the system's proxy in. Every
+// screen waits for the status before it shows anything, so it doesn't wait
+// for the login shell, which may be slow or stuck: that is read behind, and
+// the screens are told once it was.
+func (n *Machine) statusEnv() []string {
+	env, ready := shellenv.Cached()
+	if !ready && n.readingShell.CompareAndSwap(false, true) {
+		go func() {
+			shellenv.Path()
+			n.readingShell.Store(false)
+			if _, ready := shellenv.Cached(); ready {
+				n.notifyStateChanged()
+			}
+		}()
+	}
+	return env
+}
+
 func (n *Machine) Status() *machinev1.MachineStatus {
 	n.freshHealth()
 	maxMode := n.maxRuntimeMode()
 	var envProxy *machinev1.NetworkProxyStatus
 	if !n.cfg.TestBeforeHer && n.proxy != nil {
-		envProxy = n.proxy.EnvStatus(shellenv.Environ())
+		envProxy = n.proxy.EnvStatus(n.statusEnv())
 	}
 	n.mu.Lock()
 	deviceKind, deviceModel := hostDevice()

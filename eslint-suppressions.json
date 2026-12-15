@@ -106,7 +106,7 @@
   },
   "apps/desktop/src/renderer/src/App.tsx": {
     "@typescript-eslint/no-floating-promises": {
-      "count": 2
+      "count": 1
     }
   },
   "apps/desktop/src/renderer/src/FirstRun.tsx": {

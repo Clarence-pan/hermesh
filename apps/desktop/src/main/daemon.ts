@@ -75,10 +75,31 @@ function dialogOptions(title: string, detail: string, buttons: string[], default
   };
 }
 
-/** Starts the background service and waits briefly for it to reconnect. */
+/** Waits until hermeshd answers, at most ms. */
+function answers(ms: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const done = (ok: boolean) => {
+      clearTimeout(timer);
+      worldListeners.delete(check);
+      resolve(ok);
+    };
+    const check = () => {
+      if (world.status !== null) done(true);
+    };
+    const timer = setTimeout(() => done(false), ms);
+    worldListeners.add(check);
+    check();
+  });
+}
+
+/**
+ * Starts the background service and waits briefly for it to reconnect. One that was not stopped,
+ * and does not answer once started either, may be running but stuck: it is restarted.
+ */
 export async function startBackgroundService(): Promise<void> {
   if (!daemonControlAvailable() || transition !== null) return;
-  if (daemonState() === "running") return;
+  const was = daemonState();
+  if (was === "running") return;
   userStopped = false;
   transition = "starting";
   setGatewayPaused(false);
@@ -87,21 +108,9 @@ export async function startBackgroundService(): Promise<void> {
   try {
     await platform.startDaemon();
     wakeWatch();
-    if (world.status === null) {
-      await new Promise<void>((resolve) => {
-        const timer = setTimeout(() => {
-          worldListeners.delete(check);
-          resolve();
-        }, 8_000);
-        const check = () => {
-          if (world.status !== null) {
-            clearTimeout(timer);
-            worldListeners.delete(check);
-            resolve();
-          }
-        };
-        worldListeners.add(check);
-      });
+    if (!(await answers(8_000)) && was === "unavailable" && !platform.daemonNeedsApproval()) {
+      platform.restartDaemon("it does not answer");
+      await answers(20_000);
     }
   } finally {
     if (transition === "starting") transition = null;
