@@ -133,6 +133,15 @@ func TestRemoteControlKeepsLocalUse(t *testing.T) {
 	if local().Paired() {
 		t.Fatal("this Mac's machine was paired without remote control")
 	}
+	// Erasing everything lists the Mac once: its machine, which no relay
+	// reaches to say it erased, goes with it.
+	erase, err := lc.EraseStatus(ctx, &localv1.EraseStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(erase.Items) != 1 || erase.Items[0].Kind != "device" || !erase.Items[0].ThisDevice {
+		t.Fatalf("what an erase reaches: %v", erase.Items)
+	}
 
 	// On: paired with one signature, and reachable.
 	signedBefore := signed
