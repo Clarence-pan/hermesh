@@ -134,6 +134,10 @@ func (m *Manager) detectMode() {
 // available updates even when automatic background installation is off or the
 // desktop UI window is closed.
 func (m *Manager) Start(ctx context.Context) {
+	// 不轮询发布源。测试构建仍走原来的周期检查。
+	if !Enabled() {
+		return
+	}
 	m.mu.Lock()
 	m.ctx = ctx
 	mode := m.mode
@@ -191,6 +195,9 @@ func (m *Manager) refreshLatest(ctx context.Context) {
 }
 
 func (m *Manager) CheckNow(ctx context.Context) {
+	if !Enabled() {
+		return
+	}
 	cooldown := 15 * time.Second
 	if testInterval != "" {
 		cooldown = 0
@@ -232,6 +239,9 @@ func (m *Manager) interruptIfImmediate(ctx context.Context) {
 }
 
 func (m *Manager) Status() *machinev1.MachineUpdateStatus {
+	if !Enabled() {
+		return &machinev1.MachineUpdateStatus{}
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	avail := m.available
@@ -280,6 +290,9 @@ func randomReqID() string {
 }
 
 func (m *Manager) Trigger(_ context.Context, whenIdle bool) error {
+	if !Enabled() {
+		return errors.New("updates are disabled")
+	}
 	m.mu.Lock()
 	if m.mode == modeNone {
 		m.mu.Unlock()

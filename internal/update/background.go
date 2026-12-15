@@ -12,6 +12,10 @@ import (
 // it installs them and returns true so hermeshd exits and its service
 // starts it again.
 func Background(ctx context.Context, dataDir, current string, busy func() int, log *slog.Logger) bool {
+	// 总开关关闭时立刻返回，不进入等待，也不会去拉最新版本。
+	if !Enabled() {
+		return false
+	}
 	wait := func(d, jitter time.Duration) bool {
 		if testInterval != "" {
 			d, _ = time.ParseDuration(testInterval)

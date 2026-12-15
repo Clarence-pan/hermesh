@@ -27,11 +27,23 @@ export type Update =
  */
 export type UpdateFailure = "network" | "location" | "download";
 
+/**
+ * 是否允许检查、下载和安装 Hermesh 更新。
+ * 默认关闭；更新器自己的测试设置 HERMESH_UPDATES=1。
+ * 渲染进程的 tsconfig 没有 Node 类型，所以从 globalThis 读，不直接写 process。
+ */
+export function updatesEnabled(): boolean {
+  const env = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env;
+  return env?.HERMESH_UPDATES === "1";
+}
+
 export type UpdateInfo = {
   /** The running app's version. */
   version: string;
   /** Download updates automatically. */
   autoDownload: boolean;
+  /** False: no release check, download, or install. */
+  updatesEnabled: boolean;
   /** Last successful feed check (ms since the epoch), or null. */
   checkedAt: number | null;
   update: Update;
