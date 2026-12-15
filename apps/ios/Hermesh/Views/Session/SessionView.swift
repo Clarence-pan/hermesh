@@ -173,8 +173,9 @@ struct StepView: View, Equatable {
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .accessibilityIdentifier("message-byline")
                 }
-                // A person's words are theirs, not an agent's: no agent's face on them.
+                // A person's words are theirs, not an agent's: no agent header on them; other humans still use the quiet bubble.
                 PromptBubble(text: text, sent: at, from: byline != nil ? nil : sender(asker.isEmpty ? session.createdBy : asker),
+                             quiet: byline != nil && !byline!.text.isEmpty,
                              attachments: attachments, sessionID: session.sessionID, machineID: session.machineID,
                              faded: session.offlineQueued,
                              note: note, turn: turn, turnActions: turnActions, seq: item.seq, quotes: quotes) { EmptyView() }
@@ -549,13 +550,15 @@ func isSessionImageAttachment(_ ref: Hermesh_Session_V1_AttachmentRef) -> Bool {
     ref.mimeType.lowercased().hasPrefix("image/") || fileView(ref.name) == .image
 }
 
-/// What was sent to the agent, on the right, under `sender`; a long press copies it. The owner's is a blue bubble;
-/// one another of the owner's agents sent (`from`) is a quiet one with that agent's face on its corner.
+/// What was sent to the agent, on the right, under `sender`; a long press copies it. The current viewer speaks in the
+/// primary blue bubble; other humans (`quiet`) and agents (`from`) speak in a quiet neutral bubble with a header above it.
 struct PromptBubble<Sender: View>: View {
     @Environment(AppModel.self) private var model
     let text: String
     let sent: Date?
     var from: PromptSender?
+    /// Another human wrote it: quiet bubble without an agent header (their byline sits above).
+    var quiet = false
     var attachments: [Hermesh_Session_V1_AttachmentRef] = []
     var sessionID = ""
     var machineID = ""
@@ -599,8 +602,10 @@ struct PromptBubble<Sender: View>: View {
     var body: some View {
         let store = SessionAttachmentStore.shared
         let hasText = !text.isEmpty || attachments.isEmpty
+        let isOther = from != nil || quiet
         VStack(alignment: .trailing, spacing: 5) {
             sender()
+            if let from { agentHeader(from) }
             VStack(alignment: .trailing, spacing: 6) {
                 if !attachments.isEmpty {
                     HerWrap(spacing: 6) {
@@ -609,20 +614,18 @@ struct PromptBubble<Sender: View>: View {
                         }
                     }
                     .contextMenu { if !hasText { bubbleMenu } }
-                    .overlay(alignment: .topLeading) { if !hasText, let from { badge(from).offset(x: -10, y: -10) } }
                 }
                 if hasText || !quotes.isEmpty {
                     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
                     VStack(alignment: .leading, spacing: 7) {
                         if !quotes.isEmpty, let quoting {
-                            QuotedInBubble(quotes: quotes.map(QuoteDraft.init), name: quoting.name, wholeAsReply: false, onBlue: from == nil, show: quoting.show)
+                            QuotedInBubble(quotes: quotes.map(QuoteDraft.init), name: quoting.name, wholeAsReply: false, onBlue: !isOther, show: quoting.show)
                         }
                         if !text.isEmpty { words }
                     }
-                    .foregroundStyle(from == nil ? Palette.bubbleText : Color.primary)
+                    .foregroundStyle(!isOther ? Palette.bubbleText : Color.primary)
                     .padding(.horizontal, 14).padding(.vertical, 9)
-                    .background(from == nil ? Palette.bubble : Palette.fill2, in: shape)
-                    .overlay(alignment: .topLeading) { if let from { badge(from).offset(x: -10, y: -10) } }
+                    .background(!isOther ? Palette.bubble : Palette.fill2, in: shape)
                 }
             }
             .opacity(faded ? 0.62 : 1)
@@ -630,7 +633,7 @@ struct PromptBubble<Sender: View>: View {
         }
         .padding(.leading, 48)
         .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.top, from == nil ? 8 : 14).padding(.bottom, 8)
+        .padding(.top, 8).padding(.bottom, 8)
         .quickLookPreview($preview)
         .fullScreenCover(item: $lightbox) { SessionImageLightbox(presentation: $0) }
     }
@@ -730,13 +733,21 @@ struct PromptBubble<Sender: View>: View {
         if mark { quoting.mark(q) } else { quoting.reply(q) }
     }
 
-    /// The sender's face on the bubble's corner: its grant's avatar (Her's cat, an app's logo, an initial), ringed by the page.
-    private func badge(_ from: PromptSender) -> some View {
-        Group {
-            if let c = from.client { GrantAvatar(client: c, size: 20) } else { AgentLogo(id: from.name, size: 20, initialOnly: true) }
+    /// Unified header above an agent-sent bubble (Scheme A): its grant's avatar (or neutral cpu glyph), name, and Agent tag.
+    private func agentHeader(_ from: PromptSender) -> some View {
+        HStack(spacing: 5) {
+            if let c = from.client {
+                GrantAvatar(client: c, size: 16)
+            } else {
+                Image(systemName: "cpu")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16, height: 16)
+                    .background(Palette.fill2, in: .circle)
+            }
+            Text(verbatim: from.name).fontWeight(.medium).lineLimit(1)
         }
-        .padding(2)
-        .background(Color(UIColor.systemBackground), in: .circle)
+        .font(.caption).foregroundStyle(.secondary)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sent by \(from.name)"))
         .accessibilityIdentifier("prompt-sender")

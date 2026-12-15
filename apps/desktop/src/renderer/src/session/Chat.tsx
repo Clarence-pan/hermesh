@@ -12,12 +12,13 @@ import {
 import { deliverableLabel, sameImagePath, scanReplyDeliverables, type ReplyDeliverable } from "@hermesh/her-client";
 import { AgentLogo, Mark, agentName } from "@hermesh/ui";
 import { sessions as sessionApi } from "../api";
-import { GrantAvatar, PopMenu, type MenuEntry } from "../components";
+import { AgentSenderAvatar, PopMenu, type MenuEntry } from "../components";
 import { Tile } from "../her/Composer";
 import { FileIcon, Icon } from "../icons";
 import { HEAVY_ROWS, releaseAfterLeaving } from "../memory";
-import { archive, machineName, senderName } from "../Sidebar";
+import { archive, machineName } from "../Sidebar";
 import { useNow, useStore, useStoreRef } from "../store";
+import { resolveUserSender, type ResolvedUserSender } from "./senderModel";
 import { attachmentSnapshot, isImageAttachment, loadAttachmentBlob, opensInApp, subscribeAttachments } from "./attachments";
 import { openBackground } from "./Background";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
@@ -42,20 +43,33 @@ export const QuoteShow = createContext<((q: Quote) => void) | null>(null);
  */
 export const People = createContext<{ me: string; owner?: string; person?: (id: string, label: string) => SharePerson }>({ me: "" });
 
-/** The line above a message someone else wrote: their picture and name, and who sent it for them. */
-function Byline({ it }: { it: Extract<Step, { kind: "user" }> }) {
-  const { t } = useTranslation("share");
+/** Unified header above a non-self prompt bubble (Scheme A): another person or an agent (Her / external grant). */
+function SenderHeader({ sender }: { sender: Exclude<ResolvedUserSender, { kind: "self" }> }) {
+  const { t } = useTranslation(["session", "common", "thread", "sheets"]);
   const people = useContext(People);
-  const approved = it.approved ? (people.owner ? t("chat.approvedBy", { name: people.owner }) : t("chat.approvedByYou")) : "";
-  const mine = it.person !== undefined && it.asker === people.me;
-  const name = it.person ?? (people.owner && it.asker === "owner" ? people.owner : undefined);
-  if (!name || mine) return approved ? <span className="u-name" data-testid="message-by"><span className="by">{approved}</span></span> : null;
-  const person = people.person?.(it.person !== undefined ? it.asker : "", name);
+  if (sender.kind === "human") {
+    const person = people.person?.(sender.id, sender.name);
+    return (
+      <span className="u-name" data-testid="message-by">
+        {person && <PersonAvatar person={person} size="xs" />}
+        <span className="u-label">{sender.name}</span>
+      </span>
+    );
+  }
+  const disconnectedLabel = t("common:sidebar.disconnectedGrant");
   return (
-    <span className="u-name" data-testid="message-by">
-      {person && <PersonAvatar person={person} size="xs" />}
-      {name}
-      {approved && <span className="by">· {approved}</span>}
+    <span
+      className="u-name"
+      aria-label={t("session:chat.sentBy", { name: sender.name })}
+      title={t("session:chat.sentBy", { name: sender.name })}
+      data-testid="prompt-sender"
+    >
+      <AgentSenderAvatar client={sender.client} isHer={sender.isHer} />
+      <span className="u-label">{sender.name}</span>
+      <span className="u-tag agent">{t("thread:launch.roleAgent")}</span>
+      {sender.disconnected && sender.name !== disconnectedLabel && (
+        <span className="u-tag disc">{t("sheets:erase.disconnected")}</span>
+      )}
     </span>
   );
 }
@@ -483,7 +497,7 @@ function sameStep(a: Step, b: Step): boolean {
       const u = b as typeof a;
       const aa = a.attachments ?? [];
       const ba = u.attachments ?? [];
-      return a.text === u.text && a.asker === u.asker && a.turn === u.turn && a.person === u.person && a.approved === u.approved && aa.length === ba.length && aa.every((x, i) => x.blobSha256 === ba[i]?.blobSha256) && (a.quotes?.length ?? 0) === (u.quotes?.length ?? 0);
+      return a.text === u.text && a.asker === u.asker && a.turn === u.turn && a.person === u.person && a.actorKind === u.actorKind && a.actorLabel === u.actorLabel && aa.length === ba.length && aa.every((x, i) => x.blobSha256 === ba[i]?.blobSha256) && (a.quotes?.length ?? 0) === (u.quotes?.length ?? 0);
     }
     case "agent":
       return a.text === (b as typeof a).text;
@@ -510,6 +524,7 @@ function sameStep(a: Step, b: Step): boolean {
 
 function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, providers, clients, starter, previous, checkpoint, onOpenWakeTask, onRewindTurn, onForkTurn }: RowProps) {
   const { t } = useTranslation("session");
+  const people = useContext(People);
   switch (it.kind) {
     case "turn":
       return (
@@ -519,15 +534,15 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
         </>
       );
     case "user": {
-      // Who asked for the turn speaks on the right: the owner in the blue bubble, with nothing on it; another of the
-      // owner's agents (Her, a granted one) in a quiet bubble with its face on the corner. Each turn says its own: a
-      // session Her started can hold the owner's words too.
-      const by = it.asker || starter;
-      const from = by === "owner" ? undefined : { name: senderName({ clients }, by), client: clients.find((c) => c.clientId === by) };
+      // Scheme A: all prompts align on the right. The current viewer speaks in the primary blue bubble with no header;
+      // other humans and agents (Her, external grants) speak in a quiet neutral bubble with a unified header above it.
+      const sender = resolveUserSender(it, starter, clients, people, t("sidebar.disconnectedGrant", { ns: "common" }));
       const turn = it.turn && it.turn > 0 ? it.turn : undefined;
       return (
         <UserBubble
-          byline={<Byline it={it} />}
+          byline={sender.kind === "self" ? undefined : <SenderHeader sender={sender} />}
+          tone={sender.kind}
+          fromName={sender.kind === "self" ? undefined : sender.name}
           text={it.text}
           itemId={it.itemId}
           stateId={rowKey}
@@ -536,7 +551,6 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
           sessionId={sessionId}
           machineId={machineId}
           at={it.at}
-          from={from}
           onRewind={turn && onRewindTurn ? () => onRewindTurn(turn, it.text, it.attachments ?? []) : undefined}
           onFork={turn && onForkTurn ? () => onForkTurn(turn, it.text, it.attachments ?? []) : undefined}
         />
@@ -692,9 +706,6 @@ function MigrationDivider({ row, sessionId }: { row: MigrationRow; sessionId: st
   );
 }
 
-/** Who sent work in when it isn't the owner: Her, or another of the owner's agents (its grant, while still known). */
-export type PromptSender = { name: string; client: Client | undefined };
-
 function UserAttachments({ attachments, sessionId, machineId }: { attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
   const urls = useSyncExternalStore(subscribeAttachments, attachmentSnapshot);
   useEffect(() => {
@@ -743,13 +754,15 @@ function UserAttachments({ attachments, sessionId, machineId }: { attachments: A
 }
 
 /**
- * What was sent to the agent, on the right. The owner's is a blue bubble with nothing on it; one another of the
- * owner's agents sent (`from`) is a quiet one with that agent's face on its corner. On hover, who sent it (not the
- * owner), when, and Copy.
+ * What was sent to the agent, on the right. The current viewer speaks in the primary blue bubble with nothing above it;
+ * other humans and agents (`tone !== "self"`) speak in a quiet neutral bubble with a unified header (`byline`) above it.
  */
-export function UserBubble({ byline, text, itemId, stateId, quotes, at, from, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
-  /** Above it: who of the people in the session wrote it. */
+export function UserBubble({ byline, tone = "self", fromName, text, itemId, stateId, quotes, at, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
+  /** Above it: who wrote it (another human or an agent). */
   byline?: ReactNode;
+  tone?: "self" | "human" | "agent";
+  /** Shown in the hover footer when sent by someone other than the current viewer. */
+  fromName?: string;
   text: string;
   /** Its turn item: what words selected in it are quoted by (docs/message-select-reply.md). */
   itemId?: string;
@@ -758,7 +771,6 @@ export function UserBubble({ byline, text, itemId, stateId, quotes, at, from, at
   /** What it quotes or marks, sent from the iPhone (docs/message-select-reply.md): each at the bubble's top. */
   quotes?: MessageQuote[];
   at?: Date;
-  from?: PromptSender;
   attachments?: AttachmentRef[];
   sessionId?: string;
   machineId?: string;
@@ -771,19 +783,13 @@ export function UserBubble({ byline, text, itemId, stateId, quotes, at, from, at
   const show = useContext(QuoteShow);
   const hasAtt = !!attachments && attachments.length > 0;
   const hasText = text !== "" || !hasAtt || !!quotes?.length;
-  const badge = from && (
-    <span className="um-badge" role="img" aria-label={t("chat.sentBy", { name: from.name })} title={t("chat.sentBy", { name: from.name })} data-testid="prompt-sender">
-      <GrantAvatar c={from.client ?? { label: from.name }} />
-    </span>
-  );
+  const toneClass = tone === "self" ? "" : tone === "agent" ? "from from-agent" : "from";
   return (
-    <div className={`um ${from ? "from" : ""} ${waiting ? "waiting" : ""}`} data-reply-key={itemId && text ? itemId : undefined} data-reply-own="">
+    <div className={`um ${toneClass} ${waiting ? "waiting" : ""}`} data-reply-key={itemId && text ? itemId : undefined} data-reply-own="">
       {byline}
-      {!hasText && badge}
       {hasAtt && <UserAttachments attachments={attachments} sessionId={sessionId} machineId={machineId} />}
       {hasText && (
         <div className="bub sel-text">
-          {badge}
           {quotes?.map((q, i) => (
             <button key={i} className="mq" data-testid="message-quote" onClick={() => show?.({ ref: q.itemId, own: q.own, text: q.text, partial: q.partial })}>
               <b>{q.own ? t("chat.quoteOwn") : t("chat.quoteAgent")}</b>
@@ -795,7 +801,7 @@ export function UserBubble({ byline, text, itemId, stateId, quotes, at, from, at
         </div>
       )}
       {note}
-      {!note && <Copy text={text} at={at} from={from?.name} onRewind={onRewind} onFork={onFork} />}
+      {!note && <Copy text={text} at={at} from={fromName} onRewind={onRewind} onFork={onFork} />}
     </div>
   );
 }

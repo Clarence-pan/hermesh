@@ -1209,7 +1209,13 @@ class AppModel(demo: DemoService? = null) {
     fun grant(id: String): Local.Client? = clients.firstOrNull { it.grantId == id }
 
     /** Who started a session, as the person knows them. */
-    fun grantLabel(s: Session): String = if (s.createdBy == "owner") L("You") else clientLabel(s.createdBy)
+    fun grantLabel(s: Session): String {
+        if (s.createdBy == "owner" || s.createdBy.isEmpty()) {
+            sharedSession(s.sessionId)?.let { return personName(it.sharer) }
+            return L("You")
+        }
+        return clientLabel(s.createdBy)
+    }
 
     /** A client by its id (a session's created_by), as the person knows it. */
     fun clientLabel(clientID: String): String = clients.firstOrNull { it.clientId == clientID }?.label ?: L("Disconnected agent")

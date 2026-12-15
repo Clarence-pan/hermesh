@@ -837,7 +837,7 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
 }
 
 /**
- * Who wrote a message and who confirmed it, over its bubble (docs/collaboration-collaborator.md §3.4): a person the
+ * Who wrote a message over its bubble (docs/collaboration-collaborator.md §3.4): a person the
  * session is shared with, or its owner when it is shared with this one.
  */
 private fun messageByline(model: AppModel, step: Step, bylines: Map<Long, io.hermesh.sessions.Byline>, me: String, shared: Local.SharedSession?): MessageByline? {
@@ -845,9 +845,8 @@ private fun messageByline(model: AppModel, step: Step, bylines: Map<Long, io.her
     val owner = io.hermesh.android.personName(shared?.sharer)
     val b = bylines[item.seq]
     if (b != null) {
-        val approved = if (!b.approved) "" else if (shared != null) L("Confirmed by %@", owner) else L("Confirmed by you")
-        if (b.personID == me) return MessageByline(null, approved)
-        return MessageByline(model.person(b.personID, b.name), if (approved.isEmpty()) b.name else "${b.name} · $approved")
+        if (b.personID == me) return MessageByline(null, "")
+        return MessageByline(model.person(b.personID, b.name), b.name)
     }
     if (shared != null && (item.asker.isEmpty() || item.asker == "owner")) return MessageByline(shared.sharer, owner)
     return null

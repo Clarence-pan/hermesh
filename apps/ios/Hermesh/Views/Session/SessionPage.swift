@@ -3164,15 +3164,14 @@ struct SessionPage: View {
         }
     }
 
-    /// Who wrote a message and who confirmed it, over its bubble (docs/collaboration-collaborator.md §3.4): a person
+    /// Who wrote a message over its bubble (docs/collaboration-collaborator.md §3.4): a person
     /// the session is shared with, or its owner when it is shared with this one.
     private func messageByline(_ step: Step, _ bylines: [UInt64: Byline], me: String, shared: SharedSession?) -> MessageByline? {
         guard case .item(let item) = step, case .user(_, _, _, let asker, _, _, _, _, _) = item else { return nil }
         let owner = personName(shared?.sharer)
         if let b = bylines[item.seq] {
-            let approved = !b.approved ? "" : shared != nil ? String(localized: "Confirmed by \(owner)") : String(localized: "Confirmed by you")
-            if b.personID == me { return MessageByline(person: nil, text: approved) }
-            return MessageByline(person: model.person(b.personID, label: b.name), text: approved.isEmpty ? b.name : "\(b.name) · \(approved)")
+            if b.personID == me { return MessageByline(person: nil, text: "") }
+            return MessageByline(person: model.person(b.personID, label: b.name), text: b.name)
         }
         if let shared, asker.isEmpty || asker == "owner" { return MessageByline(person: shared.sharer, text: owner) }
         return nil

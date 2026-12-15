@@ -1341,7 +1341,13 @@ final class AppModel {
     func grant(id: String) -> Client? { clients.first { $0.grantID == id } }
 
     /// Who started a session, as the person knows them.
-    func grantLabel(_ s: Session) -> String { s.createdBy == "owner" ? String(localized: "You") : clientLabel(s.createdBy) }
+    func grantLabel(_ s: Session) -> String {
+        if s.createdBy == "owner" || s.createdBy.isEmpty {
+            if let shared = sharedSession(s.sessionID) { return personName(shared.sharer) }
+            return String(localized: "You")
+        }
+        return clientLabel(s.createdBy)
+    }
 
     /// A client by its id (a session's created_by), as the person knows it.
     func clientLabel(_ clientID: String) -> String {
