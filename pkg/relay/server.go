@@ -161,8 +161,9 @@ type tenant struct {
 	inboxWatchers map[string]map[chan struct{}]struct{}
 	// sharedWith is the owners this one shares with, and visitors their
 	// tunnels to its machines held here (shares.go).
-	sharedWith map[string]bool
-	visitors   map[*visitorTunnel]struct{}
+	sharedWith      map[string]bool
+	visitorVersions map[string]uint64
+	visitors        map[*visitorTunnel]struct{}
 	// On a node of several: the Backend's version of the root chain and
 	// revocations held here, and when the tenant was last loaded or used.
 	version uint64
@@ -374,6 +375,7 @@ func (s *Server) loadTenant(ownerID string) (*tenant, error) {
 		for _, sh := range shares {
 			t.sharedWith[sh.GetPersonOwnerId()] = true
 		}
+		t.visitorVersions = s.visitorVersionsFor(t.sharedWith)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

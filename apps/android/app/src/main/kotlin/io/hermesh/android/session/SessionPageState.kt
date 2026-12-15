@@ -188,16 +188,18 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
     /** Saved as the next version of the same waiting message, where it was (§3.3). */
     fun saveProposal(p: MessageProposal, text: String, files: List<Attached>) {
         val key = draftKey
+        val sentQuotes = quotes.map { it.messageQuote }
         proposalCall(p) { api ->
             api.updateProposal(
                 UpdateProposalRequest.newBuilder().setCommandId(UUID.randomUUID().toString()).setSessionId(sessionID).setProposalId(p.proposalId)
                     .setRevision(p.revision)
-                    .setEdit(MessageEdit.newBuilder().setText(text).addAllAttachments(files.map { it.ref }).addAllQuotes(p.quotesList))
+                    .setEdit(MessageEdit.newBuilder().setText(text).addAllAttachments(files.map { it.ref }).addAllQuotes(sentQuotes))
                     .build(),
             )
             model.drafts.clear(key)
             draft = ""
             attached = emptyList()
+            quotes = emptyList()
             editingProposal = null
         }
     }
@@ -218,6 +220,10 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
     // What the page reads off the model and its projection.
 
     val listedSession: Session? get() = if (isNew) null else model.session(sessionID)
+
+    val canKeepConversation: Boolean
+        get() = !isNew && sharerGone == null &&
+            (model.sessions.any { it.sessionId == sessionID } || model.sharing.sharedWithMeList.any { it.sessionId == sessionID })
 
     val activeProjection: SessionProjection?
         get() {
@@ -451,7 +457,7 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
                         val changed = p == null || curSeq != next.session.progress.lastEventSeq || staleStream || p.itemsCount != next.itemsCount ||
                             p.hasEarlierItems != next.hasEarlierItems || p.session != next.session
                         if (changed) projection = next
-                        if (next.itemsCount > 0 || next.hasSession()) model.conversations.keep(sessionID, next)
+                        if (canKeepConversation && (next.itemsCount > 0 || next.hasSession())) model.conversations.keep(sessionID, next)
                         following = true
                         failures = 0
                     } else {

@@ -117,6 +117,20 @@ struct NeedCard: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("need-share-request")
             }
+        case .proposals(let id):
+            if let s = (team.waiting + team.running + team.failed + team.finished).first(where: { $0.sessionID == id }) {
+                let authors = s.pendingProposalAuthors.joined(separator: ", ")
+                let detail = authors.isEmpty ? s.displayTitle : "\(authors) · \(s.displayTitle)"
+                card(dot: .orange, label: Text("Waiting for You"), trailing: Text(listTime(s.updatedDate, now: model.now)),
+                     title: Text("\(Int(s.pendingProposals)) messages wait for you"), detail: Text(verbatim: detail),
+                     open: { model.openSession(s.sessionID) }, openID: "session-\(s.displayTitle)") {
+                    SessionLogo(session: s, size: 30)
+                } actions: {
+                    act(Text("Review"), prominent: true, id: "proposals-review") { model.openSession(s.sessionID) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("need-proposals")
+            }
         case .shareInvite(let id):
             if let i = model.sharing.invitesForMe.first(where: { $0.offerID == id }) {
                 card(label: Text("Sharing"), title: Text("\(personName(i.sharer)) invited you to collaborate on a session"),

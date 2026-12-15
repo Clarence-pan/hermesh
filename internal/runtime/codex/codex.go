@@ -1542,28 +1542,11 @@ func (s *session) handleServerRequest(ctx context.Context, id json.RawMessage, m
 			reply(map[string]any{"answers": map[string]any{}})
 			return
 		}
-		if len(p.Questions) == 1 && p.Questions[0].IsSecret {
-			res, err := gate(ctx, runtime.ToolGateRequest{
-				Kind: sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_SECRET_INPUT,
-				Secret: &sessionv1.SecretInputPayload{
-					Label:    p.Questions[0].Header,
-					Reason:   p.Questions[0].Question,
-					Delivery: "memory",
-				},
-			})
-			if err != nil || !res.Allowed {
-				reply(map[string]any{"answers": map[string]any{}})
-				return
-			}
-			reply(map[string]any{
-				"answers": map[string]any{
-					p.Questions[0].ID: map[string]any{"answers": []string{res.SecretValue}},
-				},
-			})
-			return
-		}
 		var qItems []*sessionv1.QuestionItem
 		for _, q := range p.Questions {
+			if q.IsSecret {
+				continue
+			}
 			var opts []*sessionv1.QuestionOption
 			for _, o := range q.Options {
 				opts = append(opts, &sessionv1.QuestionOption{Id: o.Label, Label: o.Label, Description: o.Description})
@@ -1577,24 +1560,47 @@ func (s *session) handleServerRequest(ctx context.Context, id json.RawMessage, m
 				Optional:   false,
 			})
 		}
-		res, err := gate(ctx, runtime.ToolGateRequest{
-			Kind:      sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_USER_INPUT,
-			UserInput: &sessionv1.UserInputPayload{Questions: qItems},
-		})
-		if err != nil || !res.Allowed {
-			reply(map[string]any{"answers": map[string]any{}})
-			return
-		}
 		answersOut := map[string]any{}
-		for _, q := range p.Questions {
-			list := []string{}
-			if ans := res.Answers[q.ID]; ans != nil {
-				list = append(list, ans.SelectedOptions...)
-				if ans.CustomText != "" {
-					list = append(list, ans.CustomText)
-				}
+		if len(qItems) > 0 {
+			res, err := gate(ctx, runtime.ToolGateRequest{
+				Kind:      sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_USER_INPUT,
+				UserInput: &sessionv1.UserInputPayload{Questions: qItems},
+			})
+			if err != nil || !res.Allowed {
+				reply(map[string]any{"answers": map[string]any{}})
+				return
 			}
-			answersOut[q.ID] = map[string]any{"answers": list}
+			for _, q := range p.Questions {
+				if q.IsSecret {
+					continue
+				}
+				list := []string{}
+				if ans := res.Answers[q.ID]; ans != nil {
+					list = append(list, ans.SelectedOptions...)
+					if ans.CustomText != "" {
+						list = append(list, ans.CustomText)
+					}
+				}
+				answersOut[q.ID] = map[string]any{"answers": list}
+			}
+		}
+		for _, q := range p.Questions {
+			if !q.IsSecret {
+				continue
+			}
+			res, err := gate(ctx, runtime.ToolGateRequest{
+				Kind: sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_SECRET_INPUT,
+				Secret: &sessionv1.SecretInputPayload{
+					Label:    cmp.Or(q.Header, q.ID),
+					Reason:   q.Question,
+					Delivery: "memory",
+				},
+			})
+			if err != nil || !res.Allowed {
+				reply(map[string]any{"answers": map[string]any{}})
+				return
+			}
+			answersOut[q.ID] = map[string]any{"answers": []string{res.SecretValue}}
 		}
 		reply(map[string]any{"answers": answersOut})
 

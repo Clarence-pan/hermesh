@@ -48,20 +48,42 @@ const byName = (a: Machine, b: Machine) => a.machineName.localeCompare(b.machine
 const byLabel = (a: Client, b: Client) => a.label.localeCompare(b.label);
 const projectKey = (p: { machineId: string; projectId: string }) => `${p.machineId}/${p.projectId}`;
 
+/** Session IDs that were previously in `sharedWithMe`, are no longer in `nextSharing.sharedWithMe`, and do not belong to `ownMachines`. */
+export function removedSharedSessionIds(
+  prevSharing: Sharing | undefined,
+  nextSharing: Sharing | undefined,
+  ownMachines: readonly Machine[],
+): string[] {
+  if (!prevSharing || !nextSharing || prevSharing === nextSharing) return [];
+  const stillShared = new Set(nextSharing.sharedWithMe.map((s) => s.sessionId));
+  const ownMachineIds = new Set(ownMachines.map((m) => m.machineId));
+  const out: string[] = [];
+  for (const s of prevSharing.sharedWithMe) {
+    if (s.sessionId && !stillShared.has(s.sessionId) && !ownMachineIds.has(s.machineId) && !out.includes(s.sessionId)) {
+      out.push(s.sessionId);
+    }
+  }
+  return out;
+}
+
 /** The world with a Watch message applied (w itself when it changed nothing). */
 export function applyWatch(w: World, m: WatchResponse): World {
   const base: World = m.reset ? { ...emptyWorld, sessions: w.sessions, next: w.next, loaded: w.loaded, status: w.status, workVersion: w.workVersion, sharing: w.sharing } : w;
+  const machines = upsert(base.machines, m.machines, m.removedMachineIds, (x) => x.machineId);
+  const sharing = m.sharing ?? base.sharing;
+  const evictedShared = m.sharing ? removedSharedSessionIds(w.sharing, sharing, machines) : [];
+  const deletedSessionIds = evictedShared.length > 0 ? [...m.deletedSessionIds, ...evictedShared] : m.deletedSessionIds;
   const next: World = {
     ...base,
     status: m.status ?? base.status,
     workVersion: m.workVersion ? Number(m.workVersion) : base.workVersion,
-    sharing: m.sharing ?? base.sharing,
-    machines: upsert(base.machines, m.machines, m.removedMachineIds, (x) => x.machineId),
+    sharing,
+    machines,
     clients: upsert(base.clients, m.clients, m.removedGrantIds, (x) => x.grantId),
     devices: upsert(base.devices, m.devices, m.removedDeviceKeyIds, (x) => x.keyId),
     projects: upsert(base.projects, m.projects, m.removedProjects.map(projectKey), projectKey),
     pairings: upsert(base.pairings, m.pairings, m.removedPairingCodes, (x) => x.code),
-    sessions: mergeSessions(base.sessions, m.sessions, m.deletedSessionIds),
+    sessions: mergeSessions(base.sessions, m.sessions, deletedSessionIds),
     loaded: true,
   };
   if (m.reset) next.next = w.loaded ? relistedCursor(w.next, m.next) : m.next;

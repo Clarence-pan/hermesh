@@ -446,6 +446,9 @@ class AppModel(demo: DemoService? = null) {
     /** A hermesh:// link the app was opened with, for onboarding. */
     var onboardingLink by observed<URI?>(null)
 
+    /** A hermesh://share invite link opened before the app entered Ready. */
+    var pendingShareInvite by observed<URI?>(null)
+
     /** The first run's sample workspace shows: it keeps the app's own look, not the first run's ink. */
     var inDemo by observed(false)
 
@@ -579,13 +582,8 @@ class AppModel(demo: DemoService? = null) {
         }
         phase = if (status.initialized && !status.signedOut) Phase.Ready else Phase.Onboarding
         if (active && phase == Phase.Ready) begin()
-        val url = onboardingLink
-        if (phase == Phase.Ready && url != null) {
-            val code = PairingLink.code(url)
-            if (code != null) {
-                onboardingLink = null
-                openPairingCode(code)
-            }
+        if (phase == Phase.Ready) {
+            consumePendingLinksOnReady()
         }
     }
 
@@ -832,6 +830,7 @@ class AppModel(demo: DemoService? = null) {
         conversations.forgetAll()
         drafts.forgetAll()
         sessionFiles.forgetAll()
+        io.hermesh.android.ui.clearWebPictureCache()
     }
 
     /** Set up or joined: show the app. */
@@ -839,6 +838,7 @@ class AppModel(demo: DemoService? = null) {
         refreshStatus()
         phase = Phase.Ready
         begin()
+        consumePendingLinksOnReady()
         askForNotifications()
     }
 
@@ -1106,7 +1106,17 @@ class AppModel(demo: DemoService? = null) {
             r.removedProjectsList.map { "${it.machineId}/${it.projectId}" },
         ) { "${it.machineId}/${it.projectId}" }
         if (nextProjects != projects) projects = nextProjects
+        val prevSharedWithMe = sharing.sharedWithMeList
         if (r.hasSharing() && r.sharing != sharing) sharing = r.sharing
+        val evictedShared = if (r.hasSharing()) {
+            val stillShared = r.sharing.sharedWithMeList.map { it.sessionId }.toSet()
+            prevSharedWithMe
+                .filter { it.sessionId.isNotEmpty() && it.sessionId !in stillShared && it.machineId !in activeMachineIDs }
+                .map { it.sessionId }
+        } else {
+            emptyList()
+        }
+        val deletedSessionIDs = if (evictedShared.isEmpty()) r.deletedSessionIdsList else r.deletedSessionIdsList + evictedShared
         for (p in r.pairingsList) lookedUpPairings.remove(p.code)
         for (code in r.removedPairingCodesList) lookedUpPairings.remove(code)
         val nowAt = Instant.now()
@@ -1124,15 +1134,15 @@ class AppModel(demo: DemoService? = null) {
             heldSessions = mergeSessions(
                 resetSessions(heldSessions, r.sessionsList, if (r.hasNext()) r.next else null, readNow),
                 emptyList(),
-                r.deletedSessionIdsList,
+                deletedSessionIDs,
             )
             reconcileArchiveUpdates(r.sessionsList)
-            reconcileReadState(deletedIDs = r.deletedSessionIdsList)
+            reconcileReadState(deletedIDs = deletedSessionIDs)
             if (active) sweepGitStatus(resetCooldown = true)
-        } else if (r.sessionsCount > 0 || r.deletedSessionIdsCount > 0) {
-            heldSessions = mergeSessions(heldSessions, r.sessionsList, r.deletedSessionIdsList)
+        } else if (r.sessionsCount > 0 || deletedSessionIDs.isNotEmpty()) {
+            heldSessions = mergeSessions(heldSessions, r.sessionsList, deletedSessionIDs)
             reconcileArchiveUpdates(r.sessionsList)
-            reconcileReadState(deletedIDs = r.deletedSessionIdsList)
+            reconcileReadState(deletedIDs = deletedSessionIDs)
         }
         if (!r.reset && active) for (mid in newlyReadyMachineIDs) sweepGitStatus(machineID = mid)
         if (r.workVersion != 0L && r.workVersion != workVersion) {
@@ -1143,7 +1153,7 @@ class AppModel(demo: DemoService? = null) {
             herKeptVersion = r.herKeptVersion
             her.reloadKept()
         }
-        for (id in r.deletedSessionIdsList) {
+        for (id in deletedSessionIDs) {
             conversations.forget(id)
             drafts.forget(id)
             sessionFiles.forget(id)
@@ -1618,13 +1628,37 @@ class AppModel(demo: DemoService? = null) {
         }
     }
 
+    private suspend fun consumePendingLinksOnReady() {
+        val shareURL = pendingShareInvite
+        if (shareURL != null) {
+            pendingShareInvite = null
+            sheet = SheetKind.AcceptShare(shareURL.toString())
+        }
+        val url = onboardingLink
+        if (url != null) {
+            if (ShareLinks.isInvite(url)) {
+                onboardingLink = null
+                sheet = SheetKind.AcceptShare(url.toString())
+            } else {
+                val code = PairingLink.code(url)
+                if (code != null) {
+                    onboardingLink = null
+                    openPairingCode(code)
+                }
+            }
+        }
+    }
+
     /** A link the app was opened with: a pairing code (a scanned machine, an agent's link) once set up, else onboarding's. */
     fun open(url: URI) {
         val code = if (phase == Phase.Ready) PairingLink.code(url) else null
         when {
             code != null -> scope.launch { openPairingCode(code) }
             // Someone's invite to a session (docs/collaboration.md §3.2).
-            phase == Phase.Ready && ShareLinks.isInvite(url) -> sheet = SheetKind.AcceptShare(url.toString())
+            ShareLinks.isInvite(url) -> {
+                if (phase == Phase.Ready) sheet = SheetKind.AcceptShare(url.toString())
+                else pendingShareInvite = url
+            }
             // A computer's QR, scanned with the Camera once this phone joined: nothing to do.
             phase == Phase.Ready && InviteLink.of(url) != null -> show(L("This iPhone has already joined"))
             else -> onboardingLink = url

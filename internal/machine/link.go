@@ -247,7 +247,12 @@ func (n *Machine) tunnelPrincipal(sub *identity.Subject) *Principal {
 	}
 	if sub.Kind == identity.SubjectVisitor {
 		sh := sub.Share
-		return &Principal{Kind: PrincipalVisitor, Share: sh, sessions: func() map[string]identityv1.ShareRole { return n.visitorSessions(sh) }}
+		return &Principal{
+			Kind:         PrincipalVisitor,
+			Share:        sh,
+			sessions:     func() map[string]identityv1.ShareRole { return n.visitorSessions(sh) },
+			shareChanged: n.shareChangedChan,
+		}
 	}
 	if sub.Kind != identity.SubjectOwnerDevice {
 		return nil
@@ -300,6 +305,10 @@ func (n *Machine) serveTunnel(ctx context.Context, raw net.Conn, via string, dir
 	t := &tunnel{principal: p, conn: tc}
 	n.mu.Lock()
 	n.tunnels[t] = struct{}{}
+	if p.Kind == PrincipalVisitor {
+		n.lastCollaborators = n.collaboratingLocked()
+		n.validShareIDs = n.validSharesLocked()
+	}
 	n.mu.Unlock()
 	defer func() {
 		n.mu.Lock()
@@ -342,6 +351,10 @@ func (n *Machine) serveQUICTunnel(ctx context.Context, qconn *quic.Conn, via str
 	t := &tunnel{principal: p, conn: quicCloser{qconn}}
 	n.mu.Lock()
 	n.tunnels[t] = struct{}{}
+	if p.Kind == PrincipalVisitor {
+		n.lastCollaborators = n.collaboratingLocked()
+		n.validShareIDs = n.validSharesLocked()
+	}
 	n.mu.Unlock()
 	defer func() {
 		n.mu.Lock()

@@ -571,9 +571,17 @@ struct SigningSheet: View {
                         }
                         if let code = card.code { CodeTiles(code: code, caption: "Must match what the other side shows").frame(maxWidth: .infinity) }
                         ForEach(card.rows, id: \.kind) { r in LabeledContent(r.label, value: r.value) }
-                        if card.rows.isEmpty { ForEach(card.lines, id: \.self) { Text($0).font(.subheadline) } }
+                        ForEach(card.lines, id: \.self) { Text($0).font(.subheadline) }
                         Text(card.why).font(.subheadline).foregroundStyle(.secondary)
                         if let w = card.warning { Label(w, systemImage: "exclamationmark.triangle").font(.subheadline).foregroundStyle(.orange) }
+                        if !card.ids.isEmpty {
+                            VStack(alignment: .leading, spacing: 4) {
+                                ForEach(card.ids, id: \.self) {
+                                    Text(verbatim: $0).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                }
+                            }
+                            .textSelection(.enabled)
+                        }
                     }
                 }
             }

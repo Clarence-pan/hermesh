@@ -294,12 +294,21 @@ struct SessionPage: View {
     /// Whose session this is, while another owner shares it with this one.
     private var sharerNow: String? { isNew ? nil : model.sharedSession(sessionID).map { personName($0.sharer) } }
 
+    private var canKeepConversation: Bool {
+        guard !isNew, sharerGone == nil else { return false }
+        return model.sessions.contains { $0.sessionID == sessionID } || model.sharing.sharedWithMe.contains { $0.sessionID == sessionID }
+    }
+
     private func sharerChanged(_ was: String?, _ now: String?) {
         bgPanelState.canStop = now == nil
         if let now {
             sharer = now
         } else if was != nil, model.droppingShare != sessionID {
             // Its owner stopped sharing it while it was open; leaving it here is no news (SharedGoneView).
+            projection = nil
+            model.conversations.forget(sessionID)
+            model.drafts.forget(sessionID: sessionID)
+            model.sessionFiles.forget(sessionID)
             sharerGone = was
         }
     }
@@ -519,11 +528,11 @@ struct SessionPage: View {
         .onDisappear {
             if !isNew {
                 model.sessionFiles.model(sessionID, api: model.api).backgroundPanelOpen = false
-                if let projection, projection.session.sessionID == sessionID { model.conversations.keep(sessionID, projection) }
+                if canKeepConversation, let projection, projection.session.sessionID == sessionID { model.conversations.keep(sessionID, projection) }
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background, !isNew, let projection, projection.session.sessionID == sessionID {
+            if phase == .background, canKeepConversation, let projection, projection.session.sessionID == sessionID {
                 model.conversations.keep(sessionID, projection)
             }
         }
@@ -2846,7 +2855,7 @@ struct SessionPage: View {
                         if changed {
                             projection = nextProj
                         }
-                        if !nextProj.items.isEmpty || nextProj.hasSession {
+                        if canKeepConversation, (!nextProj.items.isEmpty || nextProj.hasSession) {
                             model.conversations.keep(sessionID, nextProj)
                         }
                         following = true
@@ -3212,6 +3221,10 @@ struct SessionPage: View {
         return ProposalCards(
             proposals: proposals, me: me, isOwner: shared == nil, ownerName: personName(shared?.sharer),
             mode: s.effectiveRuntimeMode == .unspecified ? "" : runtimeModeName(s.effectiveRuntimeMode),
+            sessionID: s.sessionID, machineID: s.machineID, sessionAgent: s.agent,
+            sessionModel: s.hasModelSelection ? s.modelSelection : nil,
+            sessionInteractionMode: s.interactionMode == .plan ? .plan : .code,
+            quoting: quoting,
             person: { model.person($0, label: $1) }, busy: proposalBusy,
             act: ProposalActions(
                 send: { resolve($0, true) },
@@ -3220,6 +3233,7 @@ struct SessionPage: View {
                     draft = p.text
                     let store = SessionAttachmentStore.shared
                     attached = p.attachments.map { Attached(ref: $0, picture: store.pictures[$0.blobSha256] ?? nil) }
+                    quotes = p.quotes.map(QuoteDraft.init)
                     editingProposal = p
                     focused = true
                 },
@@ -3233,6 +3247,7 @@ struct SessionPage: View {
     private func saveProposal(_ p: MessageProposal, text: String, files: [Attached]) {
         guard let api = model.api else { return }
         let key = draftKey
+        let sentQuotes = quotes.map(\.messageQuote)
         proposalBusy = p.proposalID
         Task {
             defer { proposalBusy = "" }
@@ -3242,11 +3257,12 @@ struct SessionPage: View {
                     $0.sessionID = sessionID
                     $0.proposalID = p.proposalID
                     $0.revision = p.revision
-                    $0.edit = .with { $0.text = text; $0.attachments = files.map(\.ref); $0.quotes = p.quotes }
+                    $0.edit = .with { $0.text = text; $0.attachments = files.map(\.ref); $0.quotes = sentQuotes }
                 })
                 model.drafts.clear(key)
                 draft = ""
                 attached = []
+                quotes = []
                 editingProposal = nil
             } catch {
                 model.report(error)

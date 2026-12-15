@@ -171,8 +171,8 @@ struct OverviewView: View {
     /// The nodes of the map a need is about, and its session's line.
     private func about(_ need: Need?, team: TeamState) -> (nodes: Set<String>, line: String?) {
         switch need {
-        case .question(let id), .failed(let id):
-            guard let s = (team.waiting + team.failed).first(where: { $0.sessionID == id }) else { return ([], nil) }
+        case .question(let id), .proposals(let id), .failed(let id):
+            guard let s = (team.waiting + team.running + team.failed + team.finished).first(where: { $0.sessionID == id }) else { return ([], nil) }
             let a = LinkMap.sender(s.createdBy), b = LinkMap.environment(s.machineID)
             return ([a, b], LinkMap.line(sender: a, environment: b))
         case .expiring(let id):

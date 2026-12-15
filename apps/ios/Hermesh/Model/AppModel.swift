@@ -464,6 +464,8 @@ final class AppModel {
     }
     /// A hermesh:// link the app was opened with, for onboarding.
     var onboardingLink: URL?
+    /// A hermesh://share invite link opened before the app entered `.ready`.
+    var pendingShareInvite: URL?
     /// The first run's sample workspace shows: it keeps the app's own look, not the first run's ink.
     var inDemo = false
     /// Just set up or joined: the first page after the first run is met once (Her's arrival).
@@ -597,9 +599,8 @@ final class AppModel {
         }
         phase = (status.initialized && !status.signedOut) ? .ready : .onboarding
         if active && phase == .ready { begin() }
-        if phase == .ready, let url = onboardingLink, let code = PairingLink.code(url) {
-            onboardingLink = nil
-            await openPairingCode(code)
+        if phase == .ready {
+            await consumePendingLinksOnReady()
         }
     }
 
@@ -898,6 +899,7 @@ final class AppModel {
         await refreshStatus()
         phase = .ready
         begin()
+        await consumePendingLinksOnReady()
         await askForNotifications()
     }
 
@@ -1229,7 +1231,16 @@ final class AppModel {
         if nextDevices != devices { devices = nextDevices }
         let nextProjects = upsert(r.reset ? [] : projects, r.projects, removed: r.removedProjects.map { "\($0.machineID)/\($0.projectID)" }, key: { "\($0.machineID)/\($0.projectID)" })
         if nextProjects != projects { projects = nextProjects }
+        let prevSharedWithMe = sharing.sharedWithMe
         if r.hasSharing, r.sharing != sharing { sharing = r.sharing }
+        let evictedShared: [String] = if r.hasSharing {
+            prevSharedWithMe
+                .filter { s in !s.sessionID.isEmpty && !r.sharing.sharedWithMe.contains(where: { $0.sessionID == s.sessionID }) && !activeMachineIDs.contains(s.machineID) }
+                .map(\.sessionID)
+        } else {
+            []
+        }
+        let deletedSessionIDs = evictedShared.isEmpty ? r.deletedSessionIds : r.deletedSessionIds + evictedShared
         for p in r.pairings { lookedUpPairings.removeValue(forKey: p.code) }
         for code in r.removedPairingCodes { lookedUpPairings.removeValue(forKey: code) }
         lookedUpPairings = lookedUpPairings.filter { !$0.value.hasExpiresAt || $0.value.expiresAt.date > Date() }
@@ -1249,16 +1260,16 @@ final class AppModel {
         if nextUnreachable != unreachable { unreachable = nextUnreachable }
         if r.reset {
             let readNow = Set(machines.filter { $0.online && $0.unreachable.isEmpty && !$0.syncing }.map(\.machineID))
-            heldSessions = mergeSessions(resetSessions(heldSessions, r.sessions, next: r.hasNext ? r.next : nil, readNow: readNow), [], deleted: r.deletedSessionIds)
+            heldSessions = mergeSessions(resetSessions(heldSessions, r.sessions, next: r.hasNext ? r.next : nil, readNow: readNow), [], deleted: deletedSessionIDs)
             reconcileArchiveUpdates(r.sessions)
-            reconcileReadState(deletedIDs: r.deletedSessionIds)
+            reconcileReadState(deletedIDs: deletedSessionIDs)
             if active {
                 sweepGitStatus(resetCooldown: true)
             }
-        } else if !r.sessions.isEmpty || !r.deletedSessionIds.isEmpty {
-            heldSessions = mergeSessions(heldSessions, r.sessions, deleted: r.deletedSessionIds)
+        } else if !r.sessions.isEmpty || !deletedSessionIDs.isEmpty {
+            heldSessions = mergeSessions(heldSessions, r.sessions, deleted: deletedSessionIDs)
             reconcileArchiveUpdates(r.sessions)
-            reconcileReadState(deletedIDs: r.deletedSessionIds)
+            reconcileReadState(deletedIDs: deletedSessionIDs)
         }
         if !r.reset && active {
             for mid in newlyReadyMachineIDs {
@@ -1273,9 +1284,9 @@ final class AppModel {
             herKeptVersion = r.herKeptVersion
             her.reloadKept()
         }
-        r.deletedSessionIds.forEach(conversations.forget)
-        r.deletedSessionIds.forEach(drafts.forget(sessionID:))
-        r.deletedSessionIds.forEach(sessionFiles.forget)
+        deletedSessionIDs.forEach(conversations.forget)
+        deletedSessionIDs.forEach(drafts.forget(sessionID:))
+        deletedSessionIDs.forEach(sessionFiles.forget)
         if watched { saveSoon() }
         syncBadge()
         // Status-only snapshots before joining know no machines yet. Choose from the initialized owner's first
@@ -1818,14 +1829,34 @@ final class AppModel {
         }
     }
 
+    private func consumePendingLinksOnReady() async {
+        if let shareURL = pendingShareInvite {
+            pendingShareInvite = nil
+            sheet = .acceptShare(shareURL.absoluteString)
+        }
+        if let url = onboardingLink {
+            if ShareLinks.isInvite(url) {
+                onboardingLink = nil
+                sheet = .acceptShare(url.absoluteString)
+            } else if let code = PairingLink.code(url) {
+                onboardingLink = nil
+                await openPairingCode(code)
+            }
+        }
+    }
+
     /// A link the app was opened with: a pairing code (a scanned machine,
     /// an agent's link) once set up, else onboarding's.
     func open(_ url: URL) {
         if phase == .ready, let code = PairingLink.code(url) {
             Task { await openPairingCode(code) }
-        } else if phase == .ready, ShareLinks.isInvite(url) {
+        } else if ShareLinks.isInvite(url) {
             // Someone's invite to observe a session (docs/collaboration.md §3.2).
-            sheet = .acceptShare(url.absoluteString)
+            if phase == .ready {
+                sheet = .acceptShare(url.absoluteString)
+            } else {
+                pendingShareInvite = url
+            }
         } else if phase == .ready, InviteLink(url) != nil {
             // A computer's QR, scanned with the Camera once this iPhone joined: nothing to do.
             show(String(localized: "This iPhone has already joined"))
