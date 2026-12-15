@@ -123,7 +123,6 @@ enum SheetKind: Identifiable, Hashable {
     /// Sharing a session with another person (docs/collaboration.md §3): its share panel, by session id; who can
     /// see a session shared with this owner; an invite link opened here.
     case share(String)
-    case shareWho(String)
     case acceptShare(String)
 
     var id: Self { self }

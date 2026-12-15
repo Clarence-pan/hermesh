@@ -33,7 +33,7 @@ func collaborates(_ r: Hermesh_Identity_V1_ShareRole?) -> Bool { r == .collabora
 /// A role's name; one this version doesn't know is read as observing.
 func roleName(_ r: Hermesh_Identity_V1_ShareRole) -> String {
     switch r {
-    case .collaborator: String(localized: "Collaborator · I Confirm")
+    case .collaborator: String(localized: "Collaborator · Reviewed")
     case .collaboratorDirect: String(localized: "Collaborator · Sends Directly")
     default: String(localized: "Observer")
     }
@@ -143,8 +143,8 @@ extension AppModel {
         return p
     }
 
-    /// The people a session's top bar shows, others than this owner: for its owner, who it is shared with; for an
-    /// observer, its owner and the other observers.
+    /// The people a session's top bar shows, others than this owner: for its owner, who it is shared with; for
+    /// someone it is shared with, its owner and the others.
     func faces(of sessionID: String) -> [ShareFace] {
         let p = presence(of: sessionID)
         if let shared = sharedSession(sessionID) {

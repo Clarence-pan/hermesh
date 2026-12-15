@@ -846,14 +846,16 @@ struct SessionBar: View {
     static let facesWidth: CGFloat = 60
 
     var body: some View {
-        // A session another owner shares with this one: watched only (docs/collaboration.md §3.2).
-        let observing = session.map { model.sharedSession($0.sessionID) != nil } ?? false
+        // A session another owner shares with this one (docs/collaboration.md §3.2).
+        let shared = session.flatMap { model.sharedSession($0.sessionID) }
+        let observing = shared != nil
+        let collab = collaborates(shared?.role)
         let wide = model.wide != nil && session != nil && !observing
-        // Who else can see the owner's session, lit while they have it open (§3.4); an observer's are in its bar.
-        let faces = observing ? [] : session.map { model.faces(of: $0.sessionID) } ?? []
+        // Who else can see the session, lit while they have it open (§3.4); an observer's are in the composer's place.
+        let faces = observing && !collab ? [] : session.map { model.faces(of: $0.sessionID) } ?? []
         // As wide on the left as on the right, so the title is in the middle.
-        let buttons = 1 + (wide || observing ? 1 : 0)
-        let side: CGFloat = sideBars ? 0 : CGFloat(buttons) * 44 + CGFloat(buttons - 1) * 8 + (faces.isEmpty ? 0 : Self.facesWidth + 8)
+        let buttons = 1 + (wide || (observing && !collab) ? 1 : 0)
+        let side: CGFloat = (sideBars ? 0 : CGFloat(buttons) * 44 + CGFloat(buttons - 1) * 8) + (faces.isEmpty ? 0 : Self.facesWidth + 8)
         HStack(spacing: 8) {
             HStack(spacing: 8) {
                 if sideBars {
@@ -871,20 +873,17 @@ struct SessionBar: View {
             if let session { title(session).layoutPriority(1) } else if let starting { capsule(starting.title, starting.place).layoutPriority(1) }
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                if let session, !sideBars, observing {
-                    ObserverButtons(session: session)
-                } else if let session, !sideBars {
-                    if !faces.isEmpty {
-                        Button { model.sheet = .share(session.sessionID) } label: {
-                            ShareFaces(faces: Array(faces.prefix(2)), size: 24)
-                                .frame(width: Self.facesWidth, height: 44)
-                                .glassEffect(.regular.interactive(), in: .capsule)
-                                .contentShape(.capsule)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(ShareFaces.label(faces))
-                        .accessibilityIdentifier("share-faces")
+                if let session, !faces.isEmpty {
+                    ShareFacesButton(sessionID: session.sessionID) {
+                        ShareFaces(faces: Array($0.prefix(2)), size: 24)
+                            .frame(width: Self.facesWidth, height: 44)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .contentShape(.capsule)
                     }
+                }
+                if let session, !sideBars, observing {
+                    ObserverButtons(session: session, collab: collab)
+                } else if let session, !sideBars {
                     if wide { SidePanelButton(sessionID: session.sessionID) }
                     Menu {
                         SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
@@ -1000,19 +999,27 @@ private struct SidePanelButton: View {
     }
 }
 
-/// An observer's buttons in a shared session's bar (docs/collaboration.md §3.2): its code changes, and ⋯ with
-/// only Remove This Share.
+/// The buttons in a shared session's bar for someone it is shared with (docs/collaboration.md §3.2): its code changes,
+/// and ⋯ with Remove This Share. A collaborator's bar has the faces, so their code changes are in ⋯.
 private struct ObserverButtons: View {
     @Environment(AppModel.self) private var model
     let session: Session
+    let collab: Bool
     @State private var removing = false
 
     var body: some View {
-        Button { model.sheet = .sessionChanges(session.sessionID, 0) } label: { BarIcon(systemImage: "plusminus") }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Changes")
-            .accessibilityIdentifier("observer-changes")
+        if !collab {
+            Button { model.sheet = .sessionChanges(session.sessionID, 0) } label: { BarIcon(systemImage: "plusminus") }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Changes")
+                .accessibilityIdentifier("observer-changes")
+        }
         Menu {
+            if collab {
+                Button("Changes", systemImage: "plusminus") { model.sheet = .sessionChanges(session.sessionID, 0) }
+                    .accessibilityIdentifier("observer-changes")
+                Divider()
+            }
             Button("Remove This Share…", systemImage: "person.crop.circle.badge.minus", role: .destructive) { removing = true }
                 .accessibilityIdentifier("share-remove")
         } label: {
