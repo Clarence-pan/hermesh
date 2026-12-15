@@ -26,6 +26,8 @@ var Agents = []Agent{
 	{Name: "codebuddy", Command: "codebuddy", Args: []string{"--acp"}},
 	{Name: "minimax", Command: "mcode", Args: []string{"acp"}, InstallDirEnv: "MCODE_INSTALL_DIR", Paths: []string{".minimax-code/bin/mcode", ".minimax-code/mcode"}, DesktopApps: []string{"MiniMax Code.app"}},
 	{Name: "grok", Command: "grok", Args: []string{"--no-auto-update", "agent", "stdio"}, Auth: []string{"cached_token", "xai.api_key"}},
+	// 官方 pi 只说 RPC（pi --mode rpc）。ACP 由适配器 pi-acp 转发，且 PATH 上还要有 pi。
+	{Name: "pi", Command: "pi-acp"},
 }
 
 func AgentByName(name string) (Agent, bool) {

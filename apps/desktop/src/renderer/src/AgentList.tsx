@@ -67,6 +67,7 @@ export const installUrls: Record<string, string> = {
   kiro: "https://kiro.dev/docs/getting-started/installation/",
   deepseek: "https://github.com/deepseek-ai/deepseek-harness",
   minimax: "https://code.minimax.io",
+  pi: "https://pi.dev",
 };
 
 /**
@@ -218,6 +219,7 @@ export const logins: Record<string, { key: TerminalCommand; text: string }> = {
   minimax: { key: "minimaxLogin", text: "mcode login" },
   grok: { key: "grokLogin", text: "grok" },
   auggie: { key: "auggieLogin", text: "auggie login" },
+  pi: { key: "piLogin", text: "pi" },
 };
 
 /**

@@ -161,12 +161,13 @@ val installPage = mapOf(
     "kiro" to "https://kiro.dev/docs/getting-started/installation/",
     "deepseek" to "https://github.com/deepseek-ai/deepseek-harness",
     "minimax" to "https://code.minimax.io",
+    "pi" to "https://pi.dev",
 )
 
 val providerLoginCommands = mapOf(
     "claude" to "claude", "codex" to "codex login", "antigravity" to "hermesh agent login antigravity", "copilot" to "copilot",
     "opencode" to "opencode auth login", "qoder" to "qodercli", "qoder-cn" to "qoderclicn", "qwen" to "qwen", "kimi" to "kimi",
-    "codebuddy" to "codebuddy", "minimax" to "mcode login", "grok" to "grok", "auggie" to "auggie login",
+    "codebuddy" to "codebuddy", "minimax" to "mcode login", "grok" to "grok", "auggie" to "auggie login", "pi" to "pi",
 )
 
 /** The command that installs or updates Hermesh on a Mac or Linux machine. */

@@ -172,6 +172,7 @@ func DefaultInstances(includeScripted bool) []*sessionv1.ProviderInstanceConfig 
 		"codebuddy":   "CodeBuddy",
 		"minimax":     "MiniMax Code",
 		"grok":        "Grok",
+		"pi":          "Pi",
 	}
 	for _, a := range acp.Agents {
 		dn := displayNames[a.Name]

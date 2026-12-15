@@ -270,6 +270,7 @@ public func agentTitle(_ id: String) -> String {
     case "codebuddy": "CodeBuddy Code"
     case "minimax": "MiniMax Code"
     case "grok": "Grok"
+    case "pi": "Pi"
     // Her, the provider of her own conversations (docs/her-conversations.md).
     case "her": "Her"
     default: id

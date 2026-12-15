@@ -74,7 +74,8 @@ export type TerminalCommand =
   | "codebuddyLogin"
   | "minimaxLogin"
   | "grokLogin"
-  | "auggieLogin";
+  | "auggieLogin"
+  | "piLogin";
 
 /** A macOS permission Her's computer use needs on this Mac (docs/her-server.md §4.4). */
 export type ComputerPermission = "accessibility" | "screen";

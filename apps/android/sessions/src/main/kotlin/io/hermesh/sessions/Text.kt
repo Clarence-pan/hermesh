@@ -256,6 +256,7 @@ fun agentTitle(id: String): String = when (id) {
     "codebuddy" -> "CodeBuddy Code"
     "minimax" -> "MiniMax Code"
     "grok" -> "Grok"
+    "pi" -> "Pi"
     // Her, the provider of her own conversations (docs/her-conversations.md).
     "her" -> "Her"
     else -> id
