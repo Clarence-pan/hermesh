@@ -86,6 +86,7 @@ import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DesktopWindows
+import androidx.compose.material.icons.outlined.Devices
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DragHandle
@@ -299,6 +300,7 @@ object Symbols {
         "keyboard.fill" to Icons.Filled.Keyboard,
         "keyboard.chevron.compact.down" to Icons.Outlined.KeyboardHide,
         "laptopcomputer" to Icons.Outlined.Laptop,
+        "laptopcomputer.and.iphone" to Icons.Outlined.Devices,
         "macbook" to Icons.Outlined.Laptop,
         "macmini.fill" to Icons.Filled.Computer,
         "macpro.gen3.fill" to Icons.Filled.Computer,

@@ -93,8 +93,7 @@
     "herSection": "Her"
   },
   "accountMenu": {
-    "settings": "設定…",
-    "newGrant": "エージェントを接続…"
+    "settings": "設定…"
   },
   "sessionMenu": {
     "open": "開く",

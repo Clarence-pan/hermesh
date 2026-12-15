@@ -74,7 +74,7 @@ struct EnvironmentRows: View {
 }
 
 /// An environment: its icon, name and state; paused, a banner to resume; its name, agent providers,
-/// projects, Her and storage, each a page; its system and Hermesh; pausing and removing it.
+/// projects, Her and storage, each a page; its system and Hermesh; removing it.
 struct EnvironmentView: View {
     @Environment(AppModel.self) private var model
     let id: String
@@ -237,14 +237,6 @@ struct EnvironmentView: View {
                     } else {
                         Text(verbatim: "")
                     }
-                }
-            }
-            if m.online {
-                Section {
-                    Button(m.status.paused ? "Accept New Tasks" : "Stop Accepting New Tasks") { Task { await model.setPaused(m, !m.status.paused) } }
-                        .accessibilityIdentifier("accept-sessions")
-                } footer: {
-                    Text("Running tasks aren’t affected.")
                 }
             }
             Section {

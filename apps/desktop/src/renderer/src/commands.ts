@@ -3,9 +3,9 @@ import { SessionStatus, type Session } from "@hermesh/proto/session";
 import { displayTitle, isActive, isInterruptible, needsAttention, pendingQuestion } from "@hermesh/core";
 import type { Command, MenuState } from "../../shared/bridge";
 import { i18n } from "../../shared/i18n";
+import { local } from "./api";
 import { layoutOf, setCard, setSidebar } from "./layout";
 import { copySessionId, focusAnswer, interrupt } from "./session/actions";
-import { openHerPanel } from "./her/carried";
 import { frontRequest } from "./RequestCards";
 import { panelOf } from "./session/files/panel";
 import { archive, canArchive, grantLabel, listSections, unarchive } from "./Sidebar";
@@ -83,6 +83,12 @@ function run(st: Store, c: Command) {
       return s?.status === SessionStatus.ARCHIVED && unarchive(st, s, i18n.t("common:sidebar.unarchived", { title: displayTitle(s) }));
     case "copySessionId":
       return s && copySessionId(st, s);
+    case "copyDiagnostics":
+      // What to send us with a report (Help).
+      return void st.run(async () => {
+        const { text } = await local.getDiagnostics({});
+        await navigator.clipboard.writeText(text);
+      }, i18n.t("settings:machines.diagnosticsCopied"));
     case "undo":
       return undo(st);
     case "upgrade":
@@ -94,12 +100,9 @@ function run(st: Store, c: Command) {
       return open(st, arg);
     case "pairing":
       return frontRequest(st, arg);
-    case "her": {
-      // A notification's: the Her entry, in its environment; Remote Control's: with her browser or computer panel open.
-      const [machine, panel] = arg.split("/");
-      if (panel === "browser" || panel === "computer") openHerPanel(machine, { kind: panel });
-      return st.set({ selection: { kind: "her", machine } });
-    }
+    case "her":
+      // A notification's: the Her entry, in its environment.
+      return st.set({ selection: { kind: "her", machine: arg } });
     case "share":
       // A notification's: a request to observe the session, in its share panel.
       return openSharePanel(st, arg);

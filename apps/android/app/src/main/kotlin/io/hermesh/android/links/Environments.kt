@@ -400,13 +400,6 @@ fun EnvironmentView(id: String) {
                     }
                 }
             }
-            if (m.online) {
-                section("accept", footer = L("Running tasks aren’t affected.")) {
-                    ButtonRow(if (m.status.paused) L("Accept New Tasks") else L("Stop Accepting New Tasks"), id = "accept-sessions") {
-                        scope.launch { model.setPaused(m, !m.status.paused) }
-                    }
-                }
-            }
             section("remove", footer = if (device != null) L("“%@” is also your trusted device: removing it removes the device too.", m.machineName) else null) {
                 ButtonRow(L("Remove…"), id = "env-remove", destructive = true, center = true) { confirm = Confirm.Remove }
             }

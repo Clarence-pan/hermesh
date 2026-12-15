@@ -1090,13 +1090,12 @@ function Sessions({ now }: { now: Date }) {
   );
 }
 
-type AccountItem = { id: "settings" | "newGrant"; icon: string; shortcut?: string };
 
 /**
  * The account menu, from the avatar at the sidebar's foot: it opens upward, as wide as the foot. Its head is the
  * account and its link to the server (a ring around the avatar, one line under the name) and opens the account's
- * settings; under it, only what is used most. Environments and pairing codes are in the File menu, the palette and
- * the overview.
+ * settings; under it, Settings. Connecting an agent, environments and pairing codes are in the File menu, the
+ * palette and the overview.
  */
 export function AccountMenu() {
   const st = useStore();
@@ -1109,11 +1108,6 @@ export function AccountMenu() {
   const foot = useRef<HTMLButtonElement>(null);
   const model = useMemo(() => accountFootModel(st.status, window.hermesh?.userName), [st.status]);
   const avatarBroken = !!model.avatarUrl && brokenAvatar === model.avatarUrl;
-  // A machine only adds nothing to the owner's.
-  const items: AccountItem[] = [
-    ...(st.status?.machineOnly ? [] : [{ id: "newGrant" as const, icon: "key", shortcut: keys("Shift+CmdOrCtrl+N") }]),
-    { id: "settings", icon: "gear", shortcut: keys("CmdOrCtrl+,") },
-  ];
   useEffect(() => {
     if (!open) return;
     (open === "key" ? menu.current?.querySelector<HTMLElement>("[role=menuitem]") : menu.current)?.focus();
@@ -1126,11 +1120,9 @@ export function AccountMenu() {
       window.removeEventListener("blur", blur);
     };
   }, [open]);
-  const choose = (id: AccountItem["id"] | "account") => {
+  const choose = (page?: "account") => {
     setOpen(false);
-    if (id === "settings") window.hermesh?.openSettings();
-    else if (id === "account") window.hermesh?.openSettings("account");
-    else st.set({ sheet: { kind: id } });
+    window.hermesh?.openSettings(page);
   };
   // The keyboard, as in a native menu: arrows move, Esc closes back to the avatar.
   const onKeyDown = (e: ReactKeyboardEvent) => {
@@ -1183,13 +1175,11 @@ export function AccountMenu() {
             <Icon name="chevR" className="sm" />
           </button>
           <div className="msep" role="separator" />
-          {items.map((it) => (
-            <button key={it.id} className="mi" role="menuitem" tabIndex={-1} onMouseEnter={(e) => e.currentTarget.focus()} onClick={() => choose(it.id)}>
-              <Icon name={it.icon} />
-              <span>{t(`accountMenu.${it.id}`)}</span>
-              {it.shortcut && <span className="kbd">{it.shortcut}</span>}
-            </button>
-          ))}
+          <button className="mi" role="menuitem" tabIndex={-1} onMouseEnter={(e) => e.currentTarget.focus()} onClick={() => choose()}>
+            <Icon name="gear" />
+            <span>{t("accountMenu.settings")}</span>
+            <span className="kbd">{keys("CmdOrCtrl+,")}</span>
+          </button>
         </div>
       )}
       <button

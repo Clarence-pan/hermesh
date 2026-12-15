@@ -62,6 +62,7 @@
       "title": "Help",
       "help": "Hermesh Help",
       "shortcuts": "Keyboard Shortcuts",
+      "copyDiagnostics": "Copy Diagnostics",
       "report": "Report an Issue…",
       "whatsNew": "What’s New"
     }

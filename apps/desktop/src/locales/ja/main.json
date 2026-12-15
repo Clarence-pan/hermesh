@@ -62,6 +62,7 @@
       "title": "ヘルプ",
       "help": "Hermesh ヘルプ",
       "shortcuts": "キーボードショートカット",
+      "copyDiagnostics": "診断情報をコピー",
       "report": "問題を報告…",
       "whatsNew": "新機能"
     }

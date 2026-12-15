@@ -5,7 +5,7 @@ import { localEnvItem, settingsRoute, settingsUp } from "./settingsRoute.ts";
 test("settings links, old and new", () => {
   assert.deepEqual(settingsRoute(""), { page: "account", item: "" });
   assert.deepEqual(settingsRoute("notifications"), { page: "notifications", item: "" });
-  assert.deepEqual(settingsRoute("devices"), { page: "account", item: "" });
+  assert.deepEqual(settingsRoute("devices"), { page: "devices", item: "" });
   assert.deepEqual(settingsRoute("grants/g_1"), { page: "grants", item: "g_1" });
   assert.deepEqual(settingsRoute("remote"), { page: "remote", item: "" });
   assert.deepEqual(settingsRoute("providers/codex"), { page: "providers", item: "codex" });

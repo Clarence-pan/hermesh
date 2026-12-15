@@ -11,6 +11,7 @@ import { SheetHost } from "./Sheets";
 import { localEnvItem, localPages, settingsRoute, settingsUp, type SettingsPage } from "./settingsRoute";
 import { useNow, useStore, type Store } from "./store";
 import { Account } from "./settings/Account";
+import { Devices } from "./settings/Devices";
 import { Environment, NoLocalMachine, envItemTitle, useDaemon } from "./settings/Environment";
 import { General } from "./settings/General";
 import { Grants, GrantsConnect, GrantsHelp } from "./settings/Grants";
@@ -44,9 +45,9 @@ export function SettingsWindow() {
   const [page, setPage] = useState<SettingsPage>(start.page);
   const [item, setItem] = useState(start.item);
   const [forward, setForward] = useState<string[]>([]);
-  // A machine only sets what is this Mac's: no grants, no sharing, no Her, and no other machine.
+  // A machine only sets what is this Mac's: no devices, no grants, no sharing, no Her, and no other machine.
   const only = st.status?.machineOnly === true;
-  const shown: SettingsPage = only && (page === "grants" || page === "share" || page === "her") ? "general" : page;
+  const shown: SettingsPage = only && (page === "grants" || page === "devices" || page === "share" || page === "her") ? "general" : page;
   const local = st.machines.find((m) => m.local);
   const localId = local?.machineId;
   useWatchPendingAgents(local);
@@ -84,7 +85,7 @@ export function SettingsWindow() {
   const envs = sidebarEnvs(st);
   const title = (it: string) => {
     if (shown === "env") return envItemTitle(t, it, envs.find((m) => m.machineId === it.split("/")[0]));
-    if (shown === "account") return t(only ? "pages.accountOnly" : "pages.account");
+    if (shown === "account") return t("pages.account");
     const e = localId ? localEnvItem(shown, it, localId) : undefined;
     return e ? envItemTitle(t, e, local) : t(`pages.${shown}`);
   };
@@ -138,7 +139,7 @@ export function SettingsWindow() {
       <aside className="side set-side">
         <div className="set-side-top drag" />
         <nav className="side-nav" aria-label={t("title")}>
-          <button className={`set-me ${shown === "account" ? "sel" : ""}`} aria-label={t(only ? "pages.accountOnly" : "pages.account")} aria-current={shown === "account" ? "page" : undefined} onClick={() => open("account")}>
+          <button className={`set-me ${shown === "account" ? "sel" : ""}`} aria-label={t("pages.account")} aria-current={shown === "account" ? "page" : undefined} onClick={() => open("account")}>
             {/* Without an account: a figure and "Not signed in" (docs/cold-start-prd.md §7.1). */}
             {out ? (
               <span className="av me out" aria-hidden="true"><Icon name="user" /></span>
@@ -147,7 +148,7 @@ export function SettingsWindow() {
             )}
             <span>
               <b>{out ? t("account.notSignedIn") : user}</b>
-              <small>{t(only ? "pages.accountOnly" : "pages.account")}</small>
+              <small>{t("pages.account")}</small>
             </span>
           </button>
           <div className="set-gap" />
@@ -159,6 +160,7 @@ export function SettingsWindow() {
           {!only && navItem("her", "her")}
           <div className="set-gap" />
           {navItem("remote", "remote")}
+          {!only && navItem("devices", "devices")}
           {!only && navItem("grants", "key", soon > 0 && <span className="set-soon">{t("expiringSoon", { count: soon })}</span>)}
           {!only && canShare(st.sharing) && navItem("share", "share")}
           {!only && (
@@ -199,6 +201,7 @@ export function SettingsWindow() {
           {shown === "notifications" && <Notifications />}
           {shown === "grants" && <Grants open={item} select={go} />}
           {shown === "account" && <Account />}
+          {shown === "devices" && <Devices />}
           {shown === "share" && <SharingSettings />}
           {shown === "env" && <Environment key={envId} item={resolved} go={go} openGrants={only ? undefined : () => open("grants")} />}
         </div>

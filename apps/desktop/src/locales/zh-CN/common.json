@@ -93,8 +93,7 @@
     "herSection": "Her"
   },
   "accountMenu": {
-    "settings": "设置…",
-    "newGrant": "连接 agent…"
+    "settings": "设置…"
   },
   "sessionMenu": {
     "open": "打开",

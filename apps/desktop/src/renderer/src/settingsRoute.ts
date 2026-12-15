@@ -1,6 +1,6 @@
 // The settings window's pages (#settings/<page>[/<item>], docs/settings-environments.md §4.3).
 
-export const settingsPages = ["account", "general", "notifications", "providers", "projects", "her", "remote", "grants", "share", "env"] as const;
+export const settingsPages = ["account", "general", "notifications", "providers", "projects", "her", "remote", "devices", "grants", "share", "env"] as const;
 export type SettingsPage = (typeof settingsPages)[number];
 
 /** The pages that are this computer's own environment, as they are in the sidebar. */
@@ -11,12 +11,11 @@ export const localPages = ["providers", "projects", "her", "remote"] as const;
  * ("storage"), Agent providers ("<agent>", "history", "network"), Projects, Her, Remote Control.
  * Another environment's item is its machine id and what of it is open: "<id>", "<id>/providers",
  * "<id>/providers/<agent>", "<id>/projects", "<id>/her", "<id>/screen", "<id>/storage". Older
- * links still work: "devices" (now account), "machines[/<id>[/<agent>]]", and "env/this[/...]" or
+ * links still work: "machines[/<id>[/<agent>]]", and "env/this[/...]" or
  * "env/<this computer's id>[/...]" (localId), which go to this computer's pages.
  */
 export function settingsRoute(hash: string, localId?: string): { page: SettingsPage; item: string } {
   const [p, ...rest] = hash.split("/").filter(Boolean);
-  if (p === "devices") return { page: "account", item: "" };
   if (p === "machines") {
     const [id, agent] = rest;
     return settingsRoute(`env/${!id ? "this" : agent ? `${id}/providers/${agent}` : id}`, localId);

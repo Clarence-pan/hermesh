@@ -13,9 +13,9 @@ import "../her-computer/computer.css";
  * active controller notice, macOS Screen Recording & Accessibility permissions (queried
  * directly from hermeshd without Her), and opening a session on a remote environment.
  * This computer's is part of Remote Control (RemoteControl.tsx): there its switch waits for
- * remote control (off), and rows of Remote Control's follow it in its group (rows).
+ * remote control (off).
  */
-export function RemoteDesktop({ m, onOpenScreen, off, rows: more }: { m: Machine; onOpenScreen?: (machineId: string) => void; off?: boolean; rows?: React.ReactNode }) {
+export function RemoteDesktop({ m, onOpenScreen, off }: { m: Machine; onOpenScreen?: (machineId: string) => void; off?: boolean }) {
   const { t } = useTranslation("settings");
   const tc = useTranslation("computer").t;
   const st = useStore();
@@ -84,7 +84,6 @@ export function RemoteDesktop({ m, onOpenScreen, off, rows: more }: { m: Machine
               disabled={pending !== null || !live || off}
             />
           </SRow>
-          {more}
         </div>
       </div>
 

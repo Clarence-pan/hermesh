@@ -4,7 +4,7 @@ import type { Machine } from "@hermesh/proto/local";
 import { AgentProblem } from "@hermesh/proto/machine";
 import { codingAgentTitle, hasProviderUpdate } from "@hermesh/core";
 import { AgentLogo, AgentTile, Mark } from "@hermesh/ui";
-import { BrokenState, Defaults, broken, installUrls, logins, sortAgents, useMissingAgentList, whyBroken } from "../AgentList";
+import { BrokenState, Defaults, broken, installUrls, logins, sortAgents, whyBroken } from "../AgentList";
 import { noteLoginStarted, useCheckAgents, useLoginPending } from "../agents";
 import { local, sessions as sessionApi } from "../api";
 import { agentOf, dismissImport, importAgent, resumeImport, stopImport, summaryOf, useImportable, useImportables, useImporters, useImportJob, waiting } from "../importJobs";
@@ -12,7 +12,6 @@ import { Cat } from "../her/Cat";
 import { ProviderMaintenance, providerActive, providerPhaseKey, useHerProviderInstall, useProviderOperationRunner } from "./ProviderMaintenance";
 import { ProviderNetworkSection } from "./Network";
 import { networkEntrySummary, providerOverrideBadge } from "./networkModel";
-import { MaxModeRow } from "./MaxMode";
 import { machineAnswers } from "../skew";
 import { SRow, Switch } from "./common";
 import { Icon } from "../icons";
@@ -30,8 +29,7 @@ export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: 
   const [pendingEnabled, setPendingEnabled] = useState<Record<string, boolean>>({});
   const live = m.online || m.local;
   const agents = sortAgents(m.status?.agents);
-  const { installed, troubled, checking, missing, known } = agents;
-  const missingList = useMissingAgentList(agents);
+  const { installed, troubled, checking, missing, moreMissing, known } = agents;
   // How many of each agent's own conversations wait to be imported: said quietly on its row (docs/session-import.md §2.1).
   const importers = useImporters(live ? m.machineId : undefined);
   const importables = useImportables(m.machineId, (importers ?? []).map((p) => p.instanceId), !!importers?.length);
@@ -73,7 +71,16 @@ export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: 
   );
 
   // Managed one-click installable providers appear ahead of external-only providers.
-  const orderedMissing = [...missingList.names].sort((a, b) => Number(!!capOf(b)?.package) - Number(!!capOf(a)?.package));
+  const orderedMissing = [...missing].sort((a, b) => Number(moreMissing.includes(a)) - Number(moreMissing.includes(b)) || Number(!!capOf(b)?.package) - Number(!!capOf(a)?.package));
+  // Folded under its count, until there is something in it to act on or follow: an install, or nothing installed at all.
+  const [missingOpen, setMissingOpen] = useState(false);
+  const missingMatters = known && ((installed.length === 0 && troubled.length === 0) || missing.some((name) => {
+    const phase = latestOf(name)?.phase;
+    return providerActive(phase) || phase === "failed" || phase === "interrupted" || herInstall.startingAgent === name || !!herInstall.linkedOf(name);
+  }));
+  useEffect(() => {
+    if (missingMatters) setMissingOpen(true);
+  }, [missingMatters]);
   const hasHistory = (m.status?.providerOperations.length ?? 0) > 0;
 
   return (
@@ -167,9 +174,8 @@ export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: 
         </div>
         <p className="set-foot">{t("providers.note")}</p>
       </div>
-      {/* What every provider here goes by: the most its sessions may do, and how it reaches the network. */}
+      {/* What every provider here goes by: how it reaches the network. */}
       <div className="fgroup">
-        <MaxModeRow m={m} />
         <button className="frow go" aria-label={t("env.network")} disabled={!live} onClick={openNetwork}>
           <div className="ft">
             <div className="fn">{t("env.network")}</div>
@@ -180,8 +186,11 @@ export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: 
       </div>
       {known && missing.length > 0 && (
         <div>
-          <div className="fhead">{t("providers.notInstalled")}</div>
-          <div className="fgroup" role="list" aria-label={t("providers.notInstalled")} hidden={!orderedMissing.length}>
+          <button type="button" className="ag-add ag-more" aria-expanded={missingOpen} onClick={() => setMissingOpen(!missingOpen)}>
+            <Icon name={missingOpen ? "chevD" : "chevR"} />
+            {t("providers.notInstalledCount", { count: missing.length })}
+          </button>
+          {missingOpen && <div className="fgroup" role="list" aria-label={t("providers.notInstalled")}>
             {orderedMissing.map((name) => {
               const cap = capOf(name);
               const canManage = !!cap?.package;
@@ -318,9 +327,8 @@ export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: 
                 </div>
               );
             })}
-          </div>
-          {missingList.toggle}
-          {rootAccount && <p className="set-foot">{t("maintenance.rootAccount")}</p>}
+          </div>}
+          {missingOpen && rootAccount && <p className="set-foot">{t("maintenance.rootAccount")}</p>}
         </div>
       )}
       {(hasHistory || m.local || m.online) && (

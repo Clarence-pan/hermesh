@@ -51,7 +51,8 @@ enum Route: Hashable {
     case remoteDesktop(String) // machine id
     case storage(String) // machine id
     case storageProject(String, String) // machine id, project id
-    case account // the account and its devices, from Settings
+    case account // the account, from Settings
+    case devices // the trusted devices, from Settings
     case sharing // what this owner shares and what is shared with it (docs/collaboration.md §3.1)
     case appearance
     case herSettings // the environment's Her shown

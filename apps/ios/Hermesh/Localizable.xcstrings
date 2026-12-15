@@ -7102,34 +7102,6 @@
         }
       }
     },
-    "Accept New Tasks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "恢复接受新任务"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新しいタスクの受付を再開"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 작업 수락 재개"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Neue Aufgaben annehmen"
-          }
-        }
-      }
-    },
     "Access": {
       "localizations": {
         "zh-Hans": {
@@ -7216,34 +7188,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Konto"
-          }
-        }
-      }
-    },
-    "Account and Devices": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "账号与设备"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アカウントとデバイス"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "계정 및 기기"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Konto & Geräte"
           }
         }
       }
@@ -19632,6 +19576,34 @@
         }
       }
     },
+    "Devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デバイス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geräte"
+          }
+        }
+      }
+    },
     "Diagram": {
       "localizations": {
         "zh-Hans": {
@@ -28619,31 +28591,31 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台设备仍是你的可信设备。请先在另一台可信设备的“账号与设备”页面将它移除，然后再退出登录。"
+            "value": "这台设备仍是你的可信设备。请先在另一台可信设备的“设备”页面将它移除，然后再退出登录。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このデバイスはまだ信頼済みデバイスに登録されています。先に別の信頼済みデバイスの「アカウントとデバイス」から削除し、その後ここでログアウトしてください。"
+            "value": "このデバイスはまだ信頼済みデバイスに登録されています。先に別の信頼済みデバイスの「デバイス」から削除し、その後ここでログアウトしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 기기는 아직 신뢰할 수 있는 기기로 등록되어 있습니다. 먼저 다른 신뢰할 수 있는 기기의 ‘계정 및 기기’에서 이 기기를 제거한 후 여기서 로그아웃하세요."
+            "value": "이 기기는 아직 신뢰할 수 있는 기기로 등록되어 있습니다. 먼저 다른 신뢰할 수 있는 기기의 ‘기기’에서 이 기기를 제거한 후 여기서 로그아웃하세요."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This iPhone is still a trusted device. First remove it on another trusted device under Account & Devices, then sign out here."
+            "value": "This iPhone is still a trusted device. First remove it on another trusted device under Devices, then sign out here."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dieses Gerät ist noch als vertrauenswürdiges Gerät eingetragen. Entferne es zuerst auf einem anderen vertrauenswürdigen Gerät unter „Konto & Geräte“ und melde dich danach hier ab."
+            "value": "Dieses Gerät ist noch als vertrauenswürdiges Gerät eingetragen. Entferne es zuerst auf einem anderen vertrauenswürdigen Gerät unter „Geräte“ und melde dich danach hier ab."
           }
         }
       }
@@ -43132,34 +43104,6 @@
         }
       }
     },
-    "Running tasks aren’t affected.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "正在跑的任务不受影响。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "実行中のタスクには影響しません。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "실행 중인 작업은 영향을 받지 않습니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Laufende Aufgaben sind nicht betroffen."
-          }
-        }
-      }
-    },
     "Running tasks go on; new ones start once you resume.": {
       "localizations": {
         "zh-Hans": {
@@ -48528,34 +48472,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Stopp"
-          }
-        }
-      }
-    },
-    "Stop Accepting New Tasks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂停接受新任务"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "新規タスクの受付を停止"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "새 작업 수락 중단"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Keine neuen Aufgaben annehmen"
           }
         }
       }
@@ -54960,30 +54876,30 @@
         }
       }
     },
-    "Type the connection address one of your trusted devices shows (on a Mac: Settings › Account and Devices).": {
+    "Type the connection address one of your trusted devices shows (on a Mac: Settings › Account).": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入你的一台可信设备上显示的连接地址（在 Mac 上：设置 › 账号与设备）。"
+            "value": "输入你的一台可信设备上显示的连接地址（在 Mac 上：设置 › 账号）。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "信頼済みデバイスに表示されている接続アドレスを入力してください（Macの場合: 「設定」›「アカウントとデバイス」）。"
+            "value": "信頼済みデバイスに表示されている接続アドレスを入力してください（Macの場合: 「設定」›「アカウント」）。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "신뢰할 수 있는 기기에 표시된 연결 주소를 입력하세요(Mac의 경우: 설정 › 계정 및 기기)."
+            "value": "신뢰할 수 있는 기기에 표시된 연결 주소를 입력하세요(Mac의 경우: 설정 › 계정)."
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gib die Verbindungsadresse ein, die eines deiner vertrauenswürdigen Geräte anzeigt (auf dem Mac: Einstellungen › Konto & Geräte)."
+            "value": "Gib die Verbindungsadresse ein, die eines deiner vertrauenswürdigen Geräte anzeigt (auf dem Mac: Einstellungen › Konto)."
           }
         }
       }

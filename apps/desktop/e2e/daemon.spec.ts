@@ -77,16 +77,16 @@ test("opened at login hides the Dock icon until a window opens; closing the wind
   const dock = await menuSnapshot(app, "dock");
   expect(dock).toContainEqual({ id: "daemonStatus", label: "后台服务：运行中", enabled: false });
   expect(dock).toContainEqual({ id: "stopDaemon", label: "停止后台服务…", enabled: true });
-  expect(dock).toContainEqual({ id: "quitKeep", label: "仅退出界面（保持后台运行）", enabled: true });
+  expect(dock).toContainEqual({ id: "quitStop", label: "退出并停止后台服务…", enabled: true });
 
   const tray = await menuSnapshot(app, "context");
   expect(tray).toContainEqual({ id: "daemonStatus", label: "后台服务：运行中", enabled: false });
   expect(tray).toContainEqual({ id: "stopDaemon", label: "停止后台服务…", enabled: true });
-  expect(tray).toContainEqual({ id: "quitKeep", label: "仅退出界面（保持后台运行）", enabled: true });
-  expect(tray).toContainEqual({ id: "quit", label: "退出 Hermesh", enabled: true });
+  expect(tray).toContainEqual({ id: "quit", label: "仅退出界面（保持后台运行）", enabled: true });
+  expect(tray).toContainEqual({ id: "quitStop", label: "退出并停止后台服务…", enabled: true });
 });
 
-test("quitting with active local tasks and pending approval explains every impact; Cancel aborts and Keep Running leaves daemon alive", async () => {
+test("Quit & Stop with active local tasks and pending approval explains every impact; Cancel aborts and Keep Running leaves daemon alive", async () => {
   const app = await installer(true);
   const main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("跑很久");
@@ -94,8 +94,8 @@ test("quitting with active local tasks and pending approval explains every impac
   // Simulate an active Touch ID signing prompt as well.
   await app.evaluate(() => (globalThis as unknown as MainHook).installTest.signing(true));
 
-  // Trigger standard Cmd+Q / app.quit(): must intercept and show detailed impact warning.
-  await app.evaluate(({ app }) => { setImmediate(() => app.quit()); });
+  // Quit & Stop shows the detailed impact warning.
+  await clickNativeMenu(app, "context", "quitStop");
   await expect.poll(async () => (await dialogs(app)).length).toBe(1);
   const d = (await dialogs(app))[0];
   expect(d.message).toBe("要退出 Hermesh 并停止后台服务吗？");
@@ -115,20 +115,20 @@ test("quitting with active local tasks and pending approval explains every impac
   expect(await app.evaluate(() => (globalThis as unknown as MainHook).hermeshTest.daemon().info.state)).toBe("running");
 
   // 2) Choosing "保持后台运行" exits Electron without stopping hermeshd.
-  await app.evaluate(({ app }) => { setImmediate(() => app.quit()); });
+  await clickNativeMenu(app, "context", "quitStop");
   await expect.poll(async () => (await dialogs(app)).length).toBe(2);
   const closed = app.waitForEvent("close");
   await respond(app, 1);
   await closed;
 });
 
-test("quitting with active tasks and choosing Stop Service & Quit sends launchctl kill SIGTERM before exiting", async () => {
+test("Quit & Stop with active tasks, choosing Stop Service & Quit, sends launchctl kill SIGTERM before exiting", async () => {
   const app = await installer(true);
   const main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("跑很久");
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).hermeshTest.tray().view.running)).toBeGreaterThanOrEqual(1);
 
-  await app.evaluate(({ app }) => { setImmediate(() => app.quit()); });
+  await clickNativeMenu(app, "context", "quitStop");
   await expect.poll(async () => (await dialogs(app)).length).toBe(1);
   expect((await dialogs(app))[0].detail).toContain("跑很久");
 
@@ -209,22 +209,22 @@ test("stopping the background service from the Dock explains impact, shows clean
   expect(await menuSnapshot(app, "dock")).toContainEqual({ id: "stopDaemon", label: "停止后台服务…", enabled: true });
 });
 
-test("turning on Run in Background opens Hermesh at login and skips the dialog on a normal Quit, while explicit Quit & Stop still confirms", async () => {
+test("Open at Login is its own switch; a normal Quit never asks or stops the service, while Quit & Stop confirms", async () => {
   let app = await installer(true);
   let main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("写 hello");
 
   const [settings] = await Promise.all([app.waitForEvent("window"), main.evaluate(() => window.hermesh?.openSettings("env"))]);
   await settings.waitForLoadState();
-  const sw = settings.getByRole("switch", { name: "后台运行" });
+  await expect(settings.getByRole("switch", { name: "后台运行" })).toHaveCount(0);
+  const sw = settings.getByRole("switch", { name: "开机自动启动" });
   await expect(sw).toHaveAttribute("aria-checked", "false");
-  await expect(settings.getByRole("main", { name: "通用" })).toContainText("开机后自动启动");
   await sw.click();
   await expect(sw).toHaveAttribute("aria-checked", "true");
   // The login item follows it.
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).installTest.loginItems)).toContainEqual({ type: "mainAppService", openAtLogin: true });
 
-  // Menus adapt to offer explicit "退出并停止后台服务…".
+  // The menus always offer "退出并停止后台服务…".
   await expect.poll(() => menuSnapshot(app, "context")).toContainEqual({ id: "quitStop", label: "退出并停止后台服务…", enabled: true });
   await expect.poll(() => menuSnapshot(app, "dock")).toContainEqual({ id: "quitStop", label: "退出并停止后台服务…", enabled: true });
 
@@ -235,7 +235,7 @@ test("turning on Run in Background opens Hermesh at login and skips the dialog o
   app = await restartInstaller(app);
   main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("写 hello");
-  expect((await main.evaluate(() => window.hermesh?.getPreferences()))?.stayOnline).toBe(true);
+  expect((await main.evaluate(() => window.hermesh?.getPreferences()))?.launchAtLogin).toBe(true);
 
   await clickNativeMenu(app, "context", "quitStop");
   await expect.poll(async () => (await dialogs(app)).length).toBe(1);
@@ -245,11 +245,18 @@ test("turning on Run in Background opens Hermesh at login and skips the dialog o
   await closed;
 });
 
-test("an older app's choice carries over: keeping the service on quit becomes Stay Online, its login item with it", async () => {
-  const app = await installer(true, "success", { prefs: { language: "zh-CN", keepDaemonOnQuit: true } });
-  const main = await app.firstWindow();
+test("an older app's choice carries over: Run in Background off keeps it from opening at login, and keeping the service on quit opens it", async () => {
+  let app = await installer(true, "success", { prefs: { language: "zh-CN", stayOnline: false } });
+  let main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("写 hello");
-  await expect.poll(async () => (await main.evaluate(() => window.hermesh?.getPreferences()))?.stayOnline).toBe(true);
+  await expect.poll(async () => (await main.evaluate(() => window.hermesh?.getPreferences()))?.launchAtLogin).toBe(false);
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).installTest.loginItems)).toContainEqual({ type: "mainAppService", openAtLogin: false });
+  await Promise.all([app.waitForEvent("close"), app.evaluate(({ app }) => { setImmediate(() => app.quit()); })]);
+
+  app = await installer(true, "success", { prefs: { language: "zh-CN", keepDaemonOnQuit: true } });
+  main = await app.firstWindow();
+  await expect(await sessionList(main)).toContainText("写 hello");
+  await expect.poll(async () => (await main.evaluate(() => window.hermesh?.getPreferences()))?.launchAtLogin).toBe(true);
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).installTest.loginItems)).toContainEqual({ type: "mainAppService", openAtLogin: true });
   await Promise.all([app.waitForEvent("close"), app.evaluate(({ app }) => { setImmediate(() => app.quit()); })]);
 });
@@ -268,7 +275,7 @@ test("relaunch for language change never prompts or stops the background service
   await closed;
 });
 
-test("with Stay Online off, quitting when idle stops the service without asking", async () => {
+test("quitting when idle leaves the service running, without asking", async () => {
   // Interrupt the fixture's two active sessions so this Mac is completely idle.
   await cli("session", "interrupt", fixture.sessions["跑很久"]);
   await cli("session", "interrupt", fixture.sessions["选颜色"]);
@@ -278,29 +285,29 @@ test("with Stay Online off, quitting when idle stops the service without asking"
   await expect(await sessionList(main)).toContainText("写 hello");
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as MainHook).hermeshTest.tray().view.running)).toBe(0);
 
-  // The owner chose "only while Hermesh is open": nothing to ask while nothing runs.
-  const killSeen = app.evaluate(
-    () =>
-      new Promise<boolean>((resolve) => {
-        const check = () => ((globalThis as unknown as MainHook).installTest.launchctl.some(([v]) => v === "kill") ? resolve(true) : setTimeout(check, 20));
-        check();
-      }),
-  );
-  const closed = app.waitForEvent("close");
-  await app.evaluate(({ app }) => { setImmediate(() => app.quit()); });
-  expect(await killSeen).toBe(true);
-  await closed;
+  // Held at its last step, so what the quit did can still be read: no dialog, no kill.
+  await app.evaluate(({ app }) => {
+    app.once("will-quit", (e) => {
+      e.preventDefault();
+      (globalThis as unknown as { quitReached?: boolean }).quitReached = true;
+    });
+    setImmediate(() => app.quit());
+  });
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { quitReached?: boolean }).quitReached === true)).toBe(true);
+  expect(await dialogs(app)).toHaveLength(0);
+  expect((await launchctlCalls(app)).filter(([v]) => v === "kill")).toEqual([]);
+  await app.close();
 });
 
 test("MacBook Keep Running with Lid Closed registers the power daemon, guides System Settings approval, and syncs between Settings and Tray", async () => {
-  const app = await installer(true, "success", { stayOnline: true, hasLid: true, powerOnApproval: "requires-approval" });
+  const app = await installer(true, "success", { launchAtLogin: true, hasLid: true, powerOnApproval: "requires-approval" });
   const main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("写 hello");
 
   const [settings] = await Promise.all([app.waitForEvent("window"), main.evaluate(() => window.hermesh?.openSettings("env"))]);
   await settings.waitForLoadState();
   const macPage = settings.getByRole("main", { name: "通用" });
-  await expect(macPage.getByRole("switch", { name: "后台运行" })).toHaveAttribute("aria-checked", "true");
+  await expect(macPage.getByRole("switch", { name: "开机自动启动" })).toHaveAttribute("aria-checked", "true");
 
   const lidSwitch = macPage.getByRole("switch", { name: "合盖保持运行" });
   await expect(lidSwitch).toHaveAttribute("aria-checked", "false");
@@ -346,14 +353,14 @@ test("MacBook Keep Running with Lid Closed registers the power daemon, guides Sy
 });
 
 test("desktop Mac without a lid hides Keep Running with Lid Closed from Settings and menus", async () => {
-  const app = await installer(true, "success", { stayOnline: true, hasLid: false });
+  const app = await installer(true, "success", { launchAtLogin: true, hasLid: false });
   const main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("写 hello");
 
   const [settings] = await Promise.all([app.waitForEvent("window"), main.evaluate(() => window.hermesh?.openSettings("env"))]);
   await settings.waitForLoadState();
   const macPage = settings.getByRole("main", { name: "通用" });
-  await expect(macPage.getByRole("switch", { name: "后台运行" })).toBeVisible();
+  await expect(macPage.getByRole("switch", { name: "开机自动启动" })).toBeVisible();
   await expect(macPage.getByRole("switch", { name: "合盖保持运行" })).toHaveCount(0);
 
   const tray = await menuSnapshot(app, "context");

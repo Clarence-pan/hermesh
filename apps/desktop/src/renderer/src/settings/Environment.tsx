@@ -14,6 +14,7 @@ import { EnvironmentBadge, Icon } from "../icons";
 import { machineAnswers } from "../skew";
 import { useNow, useStore, type Store } from "../store";
 import { EnvHer } from "./EnvHer";
+import { MaxModeRow } from "./MaxMode";
 import { Network } from "./Network";
 import { Projects } from "./Projects";
 import { ProviderHistory } from "./ProviderMaintenance";
@@ -254,8 +255,6 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
   const storageValue = useStorageValue(m);
   useCheckAgents(m.local);
 
-  const setPaused = (on: boolean) =>
-    st.run(() => local.setMachinePaused({ machineId: m.machineId, paused: on }), t(on ? "machines.pausedToast" : "machines.resumedToast", { name: m.machineName }));
   // A trusted device's own machine goes with the device (docs/settings-environments.md, D13).
   const remove = () =>
     st.set({
@@ -308,36 +307,27 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
         <StatePill m={m} updating={Boolean(updPhase)} />
       </div>
       <Problems m={m} />
-      {paused && live && (
-        <div className="set-banner" role="status">
-          <Icon name="pause" />
-          <div className="ft">
-            <div>{t("env.pausedBanner")}</div>
-            <div className="fdesc">{t("env.pausedDesc")}</div>
-          </div>
-          <button className="btn" onClick={() => void setPaused(false)}>{t("env.resume")}</button>
-        </div>
-      )}
+      {paused && live && <PausedBanner m={m} />}
       <IdentityGroup m={m} />
       <div className="fgroup" role="list" aria-label={m.machineName}>
-        <EntryRow icon="code" tone="slate" title={t("env.providers")} off={!live} onClick={() => go("providers")}
+        <EntryRow icon="code" title={t("env.providers")} off={!live} onClick={() => go("providers")}
           value={!live ? "—" : <>{t("env.available", { count: ready })}{unsigned > 0 && <span className="warn"> · {t("env.notSignedIn", { count: unsigned })}</span>}{disabledCount > 0 && <> · {t("env.disabledCount", { count: disabledCount })}</>}</>} />
         <EntryRow
           icon="folder"
-          tone="sage"
           title={t("env.projects")}
           off={!live}
           value={!live ? "—" : projects > 0 ? String(projects) : <span className="set-link-val">{t("projects.entryAdd")}</span>}
           onClick={() => go("projects")}
         />
-        {!st.status?.machineOnly && <EntryRow icon="her" tone="plum" title={t("env.her")} value={m.her?.enabled ? t("env.herOn") : t("env.herOff")} onClick={() => go("her")} />}
-        {showScreenRow && <EntryRow icon="display" tone="blue" title={t("env.screen")} off={!live} value={screenValue} onClick={() => go("screen")} />}
-        <EntryRow icon="disk" tone="sand" title={t("env.storage")} off={!live} value={storageValue} onClick={() => go("storage")} />
+        {!st.status?.machineOnly && <EntryRow icon="her" title={t("env.her")} value={m.her?.enabled ? t("env.herOn") : t("env.herOff")} onClick={() => go("her")} />}
+        {showScreenRow && <EntryRow icon="display" title={t("env.screen")} off={!live} value={screenValue} onClick={() => go("screen")} />}
+        <EntryRow icon="disk" title={t("env.storage")} off={!live} value={storageValue} onClick={() => go("storage")} />
+      </div>
+      <div className="fgroup">
+        <MaxModeRow m={m} />
       </div>
       <div className="set-acts set-env-acts">
         <button className="btn" onClick={remove}>{t("env.remove")}</button>
-        <span className="push" />
-        <button className="btn" disabled={!live} onClick={() => void setPaused(!paused)}>{t(paused ? "env.resumeTasks" : "env.pause")}</button>
       </div>
     </div>
   );
@@ -356,8 +346,7 @@ function useStorageValue(m: Machine): string {
 
 /**
  * General's "This Mac" section: what was this Mac's environment page, less what has a page of its
- * own (agent providers, projects, Her, Remote Control): its state, name, storage, diagnostics and
- * pausing new tasks.
+ * own (agent providers, projects, Her, Remote Control): its state, name and storage.
  */
 export function ThisMachine({ go }: { go: (sub: string) => void }) {
   const { t } = useTranslation("settings");
@@ -385,18 +374,11 @@ function ThisMachineSection({ m, go, stopped }: { m: Machine; go: (sub: string) 
   const paused = m.status?.paused ?? false;
   const version = m.status?.version || m.version;
   const n = runningOn(st, m.machineId);
-  const setPaused = (on: boolean) =>
-    st.run(() => local.setMachinePaused({ machineId: m.machineId, paused: on }), t(on ? "machines.pausedToast" : "machines.resumedToast", { name: m.machineName }));
-  const copyDiagnostics = () =>
-    st.run(async () => {
-      const { text } = await local.getDiagnostics({});
-      await navigator.clipboard.writeText(text);
-    }, t("machines.diagnosticsCopied"));
   return (
     <section className="set-this" aria-label={t("thisMac")}>
       <h2 className="fhead set-this-head">
         <span>{t("thisMac")}</span>
-        <small>{[platformTitle(m.status?.platform ?? ""), version ? `Hermesh ${version}` : ""].filter(Boolean).join(" · ")}</small>
+        <small>{[platformTitle((m.status?.platform ?? "").split("/")[0]), version ? `Hermesh ${version}` : ""].filter(Boolean).join(" · ")}</small>
         {stopped ? (
           <span className="set-pill">
             <i />
@@ -413,37 +395,39 @@ function ThisMachineSection({ m, go, stopped }: { m: Machine; go: (sub: string) 
         ) : null}
       </h2>
       <Problems m={m} />
-      {paused && (
-        <div className="set-banner" role="status">
-          <Icon name="pause" />
-          <div className="ft">
-            <div>{t("env.pausedBanner")}</div>
-            <div className="fdesc">{t("env.pausedDesc")}</div>
-          </div>
-          <button className="btn" onClick={() => void setPaused(false)}>{t("env.resume")}</button>
-        </div>
-      )}
+      {paused && <PausedBanner m={m} />}
       <IdentityGroup m={m} />
       <div className="fgroup" role="list" aria-label={t("thisMac")}>
-        <EntryRow icon="disk" tone="sand" title={t("env.storage")} value={storageValue} onClick={() => go("storage")} />
-      </div>
-      <div className="set-acts set-env-acts">
-        <span className="push" />
-        <button className="btn" onClick={() => void copyDiagnostics()}>{t("env.copyDiagnostics")}</button>
-        <button className="btn" onClick={() => void setPaused(!paused)}>{t(paused ? "env.resumeTasks" : "env.pause")}</button>
+        <EntryRow icon="disk" title={t("env.storage")} value={storageValue} onClick={() => go("storage")} />
       </div>
     </section>
+  );
+}
+
+/** An environment paused before settings stopped offering it, or by an older Hermesh: what that means, and resuming. */
+function PausedBanner({ m }: { m: Machine }) {
+  const { t } = useTranslation("settings");
+  const st = useStore();
+  return (
+    <div className="set-banner" role="status">
+      <Icon name="pause" />
+      <div className="ft">
+        <div>{t("env.pausedBanner")}</div>
+        <div className="fdesc">{t("env.pausedDesc")}</div>
+      </div>
+      <button className="btn" onClick={() => void st.run(() => local.setMachinePaused({ machineId: m.machineId, paused: false }), t("machines.resumedToast", { name: m.machineName }))}>{t("env.resume")}</button>
+    </div>
   );
 }
 
 /** A size as this computer's file manager counts it: it is read here. */
 export const formatSize = (bytes: number | bigint) => formatBytes(bytes, window.hermesh?.platform ?? "darwin");
 
-/** One way into what an environment has: its tile, name, a value and ›. */
-function EntryRow({ icon, tone, title, value, off, onClick }: { icon: string; tone: string; title: string; value: React.ReactNode; off?: boolean; onClick: () => void }) {
+/** One way into what an environment has: its icon, name, a value and ›. */
+function EntryRow({ icon, title, value, off, onClick }: { icon: string; title: string; value: React.ReactNode; off?: boolean; onClick: () => void }) {
   return (
     <button className="frow go" role="listitem" aria-label={title} disabled={off} onClick={onClick}>
-      <span className={`set-tile ${tone}`}><Icon name={icon} /></span>
+      <span className="set-tile"><Icon name={icon} /></span>
       <div className="ft">
         <div className="fn">{title}</div>
       </div>

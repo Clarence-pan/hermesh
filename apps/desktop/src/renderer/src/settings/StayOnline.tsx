@@ -1,18 +1,16 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { LidSleep, LoginItem, Preferences } from "../../../shared/bridge";
-import { useStore } from "../store";
 import { SRow, Switch } from "./common";
 
 /**
- * Run in the background (docs/settings-environments.md §5.4): Hermesh's service starts at login
- * and goes on running, with its tasks and Her, once the window is closed or the app quit; on a
- * MacBook, also whether closing the lid keeps it running. In General, as a login item is: this
- * computer's own tasks need it as much as Remote Control does. Turning it off asks first.
+ * Opening at login (docs/settings-environments.md §5.4): Hermesh and its background service start
+ * when the person logs in. The service always goes on running, with its tasks and Her, once the
+ * window is closed or the app quit; the menus stop it. On a MacBook, also whether closing the lid
+ * keeps it running. In General, as a login item is.
  */
 export function StayOnline({ children }: { children?: React.ReactNode }) {
   const { t } = useTranslation("settings");
-  const st = useStore();
   const [prefs, setPrefs] = useState<Preferences>();
   const [login, setLogin] = useState<LoginItem>();
   const [lid, setLid] = useState<LidSleep>();
@@ -33,7 +31,7 @@ export function StayOnline({ children }: { children?: React.ReactNode }) {
       offFocus?.();
     };
   }, []);
-  const on = prefs?.stayOnline ?? false;
+  const on = prefs?.launchAtLogin ?? false;
   const lidOn = prefs?.keepAwakeLidClosed ?? false;
   const waitingApproval = (on && Boolean(login?.needsApproval)) || (lidOn && Boolean(lid?.needsApproval));
   useEffect(() => {
@@ -44,17 +42,11 @@ export function StayOnline({ children }: { children?: React.ReactNode }) {
     }, 1_000);
     return () => clearInterval(timer);
   }, [waitingApproval]);
-  const apply = async (v: boolean) => {
-    const p = await window.hermesh?.setPreferences({ stayOnline: v });
+  const set = async (v: boolean) => {
+    const p = await window.hermesh?.setPreferences({ launchAtLogin: v });
     if (p) setPrefs(p);
     setLogin(await window.hermesh?.loginItem());
   };
-  const set = (v: boolean) =>
-    v
-      ? void apply(true)
-      : st.set({
-          sheet: { kind: "confirm", title: t("stayOnline.offTitle"), message: t("stayOnline.offMessage"), button: t("stayOnline.offButton"), safe: true, run: () => apply(false) },
-        });
   const setLidSwitch = async (v: boolean) => {
     const p = await window.hermesh?.setPreferences({ keepAwakeLidClosed: v });
     if (p) setPrefs(p);
@@ -70,7 +62,7 @@ export function StayOnline({ children }: { children?: React.ReactNode }) {
   return (
     <div className="fgroup">
       <SRow title={t("stayOnline.title")} desc={<>{t("stayOnline.desc")}{on && login?.needsApproval && approval}</>}>
-        <Switch on={on} label={t("stayOnline.title")} disabled={!prefs} set={set} />
+        <Switch on={on} label={t("stayOnline.title")} disabled={!prefs} set={(v) => void set(v)} />
       </SRow>
       {lid?.supported && (
         <SRow title={t("stayOnline.lidTitle")} desc={<>{t("stayOnline.lidDesc")}{lidOn && lid.needsApproval && approval}</>}>

@@ -62,6 +62,7 @@
       "title": "Hilfe",
       "help": "Hermesh-Hilfe",
       "shortcuts": "Tastaturkurzbefehle",
+      "copyDiagnostics": "Diagnose kopieren",
       "report": "Problem melden…",
       "whatsNew": "Neuigkeiten"
     }

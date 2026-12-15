@@ -93,8 +93,7 @@
     "herSection": "Her"
   },
   "accountMenu": {
-    "settings": "설정…",
-    "newGrant": "에이전트 연결…"
+    "settings": "설정…"
   },
   "sessionMenu": {
     "open": "열기",

@@ -129,16 +129,12 @@ export function NotificationsPage() {
         <div className="fgroup">
           {pref("notifyHerRequest", t("general.herRequest"))}
           {pref("notifyQuestion", t("general.sessionRequests"), t("general.requestsDesc"))}
-          <SRow title={t("general.connectionRequests")} desc={t("general.connectionRequestsDesc")}>
-            <Switch on label={t("general.connectionRequests")} disabled />
+          <SRow title={t("general.connectionRequests")}>
+            <span className="fv-side">{t("general.always")}</span>
           </SRow>
+          {pref("menuBadge", t("general.menuBadgeTitle"))}
         </div>
       </section>
-      <div>
-        <h2 className="fhead">{t("general.menuBar")}</h2>
-        <div className="fgroup">{pref("menuBadge", t("general.menuBadgeTitle"))}</div>
-        <p className="set-foot">{t("general.menuBadge")}</p>
-      </div>
     </div>
   );
 }

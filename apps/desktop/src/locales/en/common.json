@@ -99,8 +99,7 @@
     "herSection": "Her"
   },
   "accountMenu": {
-    "settings": "Settings…",
-    "newGrant": "Connect Agent…"
+    "settings": "Settings…"
   },
   "sessionMenu": {
     "open": "Open",

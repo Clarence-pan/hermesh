@@ -18,10 +18,10 @@ export type Command =
   | "overview" | "search" | "find" | "nextAttention" | "nextActive"
   | "toggleInspector" | "toggleSidebar"
   | "newGrant" | "addMachine" | "addProject" | "enterCode"
-  | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId"
+  | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId" | "copyDiagnostics"
   | `open:${string}` | `pairing:${string}`
   | `searchGrant:${string}` | `searchMachine:${string}` | "undo" | "upgrade"
-  /** The Her entry at an environment: `her:<machine id>` (a notification's), or with a panel of hers open: `her:<machine id>/browser`, `her:<machine id>/computer` (Remote Control's, in settings). */
+  /** The Her entry at an environment: `her:<machine id>` (a notification's). */
   | `her:${string}`
   /** Opens Remote Desktop for an environment in the main window: `screen:<machine id>`. */
   | `screen:${string}`
@@ -294,11 +294,10 @@ export type Preferences = {
   /** The app's language; a change takes effect when the app next starts. */
   language: LanguageChoice;
   /**
-   * Stay online (docs/settings-environments.md §5.4): Hermesh opens in the menu bar at login and
-   * quitting it leaves the background service running, so the owner's other devices and agents
-   * reach this computer at any time. Off, the service runs while the app does.
+   * Hermesh opens in the menu bar at login, and its background service with it (docs/settings-environments.md
+   * §5.4). Quitting the app always leaves the service running; the menus stop it.
    */
-  stayOnline: boolean;
+  launchAtLogin: boolean;
   /** Keep this MacBook awake when the lid is closed while the background service runs. */
   keepAwakeLidClosed: boolean;
 };

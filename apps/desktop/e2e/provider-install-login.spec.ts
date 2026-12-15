@@ -47,6 +47,9 @@ test("fresh CLI install, Terminal login, and returning focus immediately surface
 
     // Depending on whether /Applications/Qoder.app exists on the host Mac, Qoder starts
     // either in "未安装" ("安装…") or as APP_WITHOUT_CLI ("安装命令行工具…").
+    const fold = providers.getByRole("button", { name: /^未安装（\d+）$/ });
+    await expect(fold).toBeVisible({ timeout: 30_000 });
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click();
     await expect(missingQoder.or(troubledQoder)).toBeVisible({ timeout: 30_000 });
     if (await missingQoder.isVisible()) {
       await missingQoder.getByRole("button", { name: "安装…" }).click();

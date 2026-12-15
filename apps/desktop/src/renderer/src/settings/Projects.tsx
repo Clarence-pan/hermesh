@@ -226,7 +226,7 @@ export function Projects({ m, openGrants }: { m: Machine; openGrants?: () => voi
                 const name = folderName(r.path) || r.path;
                 return (
                   <div key={r.path} className="frow" role="listitem">
-                    <span className="set-tile sage">
+                    <span className="set-tile">
                       <Icon name="folder" />
                     </span>
                     <div className="ft">
@@ -266,7 +266,7 @@ export function Projects({ m, openGrants }: { m: Machine; openGrants?: () => voi
               onClick={() => setSelected(p.projectId === selected ? "" : p.projectId)}
               onKeyDown={(e) => (e.key === "Backspace" || e.key === "Delete") && live && remove(p)}
             >
-              <span className="set-tile sage">
+              <span className="set-tile">
                 <Icon name={isProjectGroup(p) ? "layers" : "folder"} />
               </span>
               <div className="ft">

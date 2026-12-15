@@ -62,6 +62,7 @@
       "title": "帮助",
       "help": "Hermesh 帮助",
       "shortcuts": "快捷键",
+      "copyDiagnostics": "复制诊断信息",
       "report": "报告问题…",
       "whatsNew": "更新内容"
     }

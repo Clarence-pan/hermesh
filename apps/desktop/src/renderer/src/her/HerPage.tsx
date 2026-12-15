@@ -92,16 +92,6 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   const mine = conversation ?? "";
   const waiting = useMemo(() => ({ ...allWaiting, list: allWaiting.list.filter((w) => w.conversation === mine) }), [allWaiting, mine]);
   const [panel, setPanel] = useState<Panel>(takeCarried);
-  useEffect(() => {
-    const on = (e: Event) => {
-      const d = (e as CustomEvent<{ machineId: string; panel: Panel }>).detail;
-      if (d.machineId !== machine.machineId) return;
-      takeCarried();
-      setPanel(d.panel);
-    };
-    window.addEventListener("hermesh-her-panel", on);
-    return () => window.removeEventListener("hermesh-her-panel", on);
-  }, [machine.machineId]);
   // To another environment: her page, open on its first view, stays open there, showing that one's.
   const choose = useCallback(
     (machineId: string) => {

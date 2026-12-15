@@ -9,7 +9,7 @@ import UserNotifications
 /// to (its web console a tap away), usage, machines and agents, notifications,
 /// appearance and about; account actions stay at the bottom.
 /// Settings, from the account picture (docs/settings-environments.md §4.2), laid out as iOS Settings:
-/// the account at the top, opening its page and devices; usage; the app's own settings; every
+/// the account at the top, opening its page; usage; the app's own settings; every
 /// environment, each opening its page; about.
 struct AccountSheet: View {
     @Environment(AppModel.self) private var model
@@ -51,22 +51,20 @@ struct AccountSheet: View {
                         }
                     }
                     .accessibilityIdentifier("account-appearance")
-                    NavigationLink {
-                        NetworkDiagnosticsView()
-                    } label: {
-                        LabeledContent {
-                            Text(networkSummary).foregroundStyle(.secondary).monospacedDigit()
-                        } label: {
-                            Label { Text("Network Diagnostics") } icon: { SettingsIcon(symbol: "network") }
-                        }
-                    }
-                    .accessibilityIdentifier("account-network-diagnostics")
                 } header: {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone").accessibilityIdentifier("account-settings")
                 }
                 // What holds for the whole account, in the Mac's sidebar order.
                 Section {
                     herRow
+                    NavigationLink(value: Route.devices) {
+                        LabeledContent {
+                            Text("\(model.devices.count)")
+                        } label: {
+                            Label { Text("Devices") } icon: { SettingsIcon(symbol: "laptopcomputer.and.iphone", small: true) }
+                        }
+                    }
+                    .accessibilityIdentifier("account-devices")
                     NavigationLink(value: Route.grants) {
                         LabeledContent {
                             Text("\(model.clients.filter { !$0.revoked }.count)")
@@ -95,6 +93,12 @@ struct AccountSheet: View {
                 }
                 Section {
                     LabeledContent("Version", value: model.status.version)
+                    NavigationLink {
+                        NetworkDiagnosticsView()
+                    } label: {
+                        LabeledContent("Network Diagnostics") { Text(networkSummary).monospacedDigit() }
+                    }
+                    .accessibilityIdentifier("account-network-diagnostics")
                     PrivacyPolicyLink()
                         .accessibilityIdentifier("account-privacy-policy")
                 } header: {
@@ -199,14 +203,12 @@ struct AppearanceView: View {
     }
 }
 
-/// The account and its devices: who and where; every trusted device, this iPhone first, the others
-/// removed with a swipe; the web console and addresses; signing out, erasing everything, deleting
-/// the account.
+/// The account: who and where; the web console and addresses; signing out, erasing everything,
+/// deleting the account. Its trusted devices are a page of their own (DevicesView).
 struct AccountView: View {
     @Environment(AppModel.self) private var model
     @State private var signingOut = false
     @State private var erasing = false
-    @State private var removing: Device?
     /// The web console, while the alert before opening it the first time shows.
     @State private var console: URL?
     @AppStorage("consoleOpened") private var consoleOpened = false
@@ -222,27 +224,6 @@ struct AccountView: View {
     var body: some View {
         List {
             Section { service }
-            Section {
-                ForEach(model.devices.sorted { $0.thisDevice && !$1.thisDevice }, id: \.keyID) { d in
-                    HStack(spacing: 12) {
-                        Image(systemName: d.platform == "ios" ? "iphone" : "laptopcomputer").frame(width: 28, height: 28).foregroundStyle(.secondary)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(d.thisDevice ? String(localized: "This iPhone") : d.label)
-                            Text(d.machineID.isEmpty ? String(localized: "Approves; doesn’t run tasks") : String(localized: "Also runs tasks · \(model.machines.first { $0.machineID == d.machineID }?.online == true ? String(localized: "Online") : String(localized: "Offline"))"))
-                                .font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("device-\(d.thisDevice ? "this" : d.label)")
-                    .swipeActions {
-                        if !d.thisDevice { Button("Remove", role: .destructive) { removing = d } }
-                    }
-                }
-            } header: {
-                Text("Trusted Devices")
-            } footer: {
-                Text("Every trusted device can approve requests to connect. If one gets lost, remove it from another (swipe left on it).")
-            }
             Section {
                 if let url = URL(string: model.status.consoleURL), !model.status.consoleURL.isEmpty {
                     Button("Web Console") { if consoleOpened { openURL(url) } else { console = url } }
@@ -282,7 +263,7 @@ struct AccountView: View {
                 }
             }
         }
-        .navigationTitle("Account and Devices")
+        .navigationTitle("Account")
         .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(isPresented: $erasing) { EraseView() }
         .alert("Open the web console?", isPresented: Binding(get: { console != nil }, set: { if !$0 { console = nil } }), presenting: console) { url in
@@ -293,16 +274,6 @@ struct AccountView: View {
             }
         } message: { url in
             Text("Safari opens \(url.host ?? url.absoluteString), the web console: your machines and grants in any browser, and revoking access in an emergency.")
-        }
-        .alert(
-            removing.map { String(localized: "Remove the trusted device “\($0.label)”?") } ?? "",
-            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-            presenting: removing
-        ) { d in
-            Button("Cancel", role: .cancel) {}
-            Button("Remove", role: .destructive) { Task { await model.removeDevice(d) } }
-        } message: { _ in
-            Text("This device will immediately lose approval rights and its own machine will be removed. Machines and agents it previously approved will be re-signed by this iPhone so they keep working (requires Face ID).")
         }
         .alert("Sign this iPhone out?", isPresented: $signingOut) {
             Button("Cancel", role: .cancel) {}
@@ -346,6 +317,7 @@ struct AccountView: View {
         }
         .frame(maxWidth: .infinity).listRowBackground(Color.clear)
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("account-service")
     }
 
     /// One of the buttons at the end: its title in the middle of the row, the separator across it.
@@ -356,6 +328,50 @@ struct AccountView: View {
 
     private var host: String {
         URL(string: model.status.relayURL)?.host ?? model.status.relayURL
+    }
+}
+
+/// The trusted devices: this iPhone first, the others removed with a swipe.
+struct DevicesView: View {
+    @Environment(AppModel.self) private var model
+    @State private var removing: Device?
+
+    var body: some View {
+        List {
+            Section {
+                ForEach(model.devices.sorted { $0.thisDevice && !$1.thisDevice }, id: \.keyID) { d in
+                    HStack(spacing: 12) {
+                        Image(systemName: d.platform == "ios" ? "iphone" : "laptopcomputer").frame(width: 28, height: 28).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(d.thisDevice ? String(localized: "This iPhone") : d.label)
+                            Text(d.machineID.isEmpty ? String(localized: "Approves; doesn’t run tasks") : String(localized: "Also runs tasks · \(model.machines.first { $0.machineID == d.machineID }?.online == true ? String(localized: "Online") : String(localized: "Offline"))"))
+                                .font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("device-\(d.thisDevice ? "this" : d.label)")
+                    .swipeActions {
+                        if !d.thisDevice { Button("Remove", role: .destructive) { removing = d } }
+                    }
+                }
+            } header: {
+                Text("Trusted Devices")
+            } footer: {
+                Text("Every trusted device can approve requests to connect. If one gets lost, remove it from another (swipe left on it).")
+            }
+        }
+        .navigationTitle("Devices")
+        .navigationBarTitleDisplayMode(.inline)
+        .alert(
+            removing.map { String(localized: "Remove the trusted device “\($0.label)”?") } ?? "",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            presenting: removing
+        ) { d in
+            Button("Cancel", role: .cancel) {}
+            Button("Remove", role: .destructive) { Task { await model.removeDevice(d) } }
+        } message: { _ in
+            Text("This device will immediately lose approval rights and its own machine will be removed. Machines and agents it previously approved will be re-signed by this iPhone so they keep working (requires Face ID).")
+        }
     }
 }
 
@@ -416,10 +432,14 @@ struct NotificationsView: View {
 /// one colour.
 struct SettingsIcon: View {
     let symbol: String
+    /// For a wide symbol (two devices side by side), so it keeps to the others' width.
+    var small = false
 
     var body: some View {
         // A plain outline symbol in the text's colour, at the text's size and weight: no coloured tile.
         Image(systemName: symbol)
+            .symbolRenderingMode(.monochrome)
+            .imageScale(small ? .small : .medium)
             .foregroundStyle(.primary)
             .accessibilityHidden(true)
     }
