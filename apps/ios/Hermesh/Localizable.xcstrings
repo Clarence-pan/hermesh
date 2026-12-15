@@ -30688,34 +30688,6 @@
         }
       }
     },
-    "Make sure it’s on and online, then run this there:": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请确认它已开机并联网，然后在上面运行："
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "電源が入っていてオンラインであることを確認し、そこで次を実行してください:"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "전원이 켜져 있고 온라인 상태인지 확인한 후 해당 환경에서 다음을 실행하세요:"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Stelle sicher, dass die Umgebung eingeschaltet und online ist, und führe dort Folgendes aus:"
-          }
-        }
-      }
-    },
     "Manage": {
       "localizations": {
         "zh-Hans": {
@@ -78867,6 +78839,90 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hermesh auf „%@“ ist zu alt, um beobachtet zu werden. Aktualisiere es, um diese Sitzung zu teilen."
+          }
+        }
+      }
+    },
+    "This iPad": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 iPad"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このiPad"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 iPad"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses iPad"
+          }
+        }
+      }
+    },
+    "Network Proxy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网络代理"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ネットワークプロキシ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "네트워크 프록시"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Netzwerk-Proxy"
+          }
+        }
+      }
+    },
+    "If Remote Control is off on that computer, turn it on there in Settings › Remote Control. Otherwise, make sure it’s on and online, then run this there:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果那台电脑关了「远程控制」，在它的「设置 › 远程控制」里打开。否则请确认它已开机并联网，然后在上面运行："
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのコンピュータで「リモートコントロール」がオフなら、そこで「設定 › リモートコントロール」からオンにしてください。それ以外の場合は、電源が入っていてオンラインか確認し、そこで次を実行します："
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "그 컴퓨터에서 ‘원격 제어’가 꺼져 있다면 거기서 ‘설정 › 원격 제어’에서 켜세요. 그렇지 않다면 켜져 있고 온라인인지 확인한 뒤 거기서 다음을 실행하세요:"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ist die Fernsteuerung auf diesem Computer aus, schalte sie dort unter „Einstellungen › Fernsteuerung“ ein. Sonst prüfe, ob er eingeschaltet und online ist, und führe dort Folgendes aus:"
           }
         }
       }

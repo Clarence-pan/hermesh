@@ -465,3 +465,7 @@ html[data-platform=linux] .m-dark{--m-side:#2a2a31;--m-filter:none;--m-side-hi:n
 .net-sheet-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
 .sheet .net-url-box,.sheet .net-plain-inp,.sheet .net-auth-pair,.sheet .net-tag-box{width:280px}
 .sheet .net-auth-pair .net-plain-inp{width:50%;height:28px}
+/* This computer's heading in General and Remote Control: its name, what it is, and its state at the end. */
+.set-this-head{display:flex;align-items:center;gap:0}
+.set-this-head .set-pill{margin:0 0 0 auto;height:20px;font-weight:400}
+.set-this .health-list{margin-bottom:12px}

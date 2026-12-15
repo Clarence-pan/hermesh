@@ -5,6 +5,7 @@ import type { Command, MenuState } from "../../shared/bridge";
 import { i18n } from "../../shared/i18n";
 import { layoutOf, setCard, setSidebar } from "./layout";
 import { copySessionId, focusAnswer, interrupt } from "./session/actions";
+import { openHerPanel } from "./her/carried";
 import { frontRequest } from "./RequestCards";
 import { panelOf } from "./session/files/panel";
 import { archive, canArchive, grantLabel, listSections, unarchive } from "./Sidebar";
@@ -93,9 +94,12 @@ function run(st: Store, c: Command) {
       return open(st, arg);
     case "pairing":
       return frontRequest(st, arg);
-    case "her":
-      // A notification's: the Her entry, in its environment.
-      return st.set({ selection: { kind: "her", machine: arg } });
+    case "her": {
+      // A notification's: the Her entry, in its environment; Remote Control's: with her browser or computer panel open.
+      const [machine, panel] = arg.split("/");
+      if (panel === "browser" || panel === "computer") openHerPanel(machine, { kind: panel });
+      return st.set({ selection: { kind: "her", machine } });
+    }
     case "share":
       // A notification's: a request to observe the session, in its share panel.
       return openSharePanel(st, arg);

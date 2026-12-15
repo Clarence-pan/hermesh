@@ -81,6 +81,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.ContentPaste
+import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
@@ -247,6 +248,7 @@ object Symbols {
         "circle.inset.filled" to Icons.Outlined.RadioButtonChecked,
         "circle.fill" to Icons.Filled.Circle,
         "circle" to Icons.Outlined.Circle,
+        "circle.lefthalf.filled" to Icons.Outlined.Contrast,
         "clock" to Icons.Outlined.Schedule,
         "clock.arrow.circlepath" to Icons.Outlined.History,
         "clock.badge.xmark" to Icons.Outlined.TimerOff,

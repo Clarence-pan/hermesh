@@ -97,7 +97,7 @@ const terminalCommands: Record<TerminalCommand, string> = {
 export function registerIPC() {
   ipcMain.on("open-settings", (e, tab?: string) => trusted(e) && showSettings(typeof tab === "string" ? tab : undefined));
   // From the settings window: open a session or narrow search in the main window.
-  ipcMain.on("show-in-main", (e, f: { grant?: unknown; machine?: unknown; session?: unknown }) => {
+  ipcMain.on("show-in-main", (e, f: { grant?: unknown; machine?: unknown; session?: unknown; her?: unknown }) => {
     if (!trusted(e) || typeof f !== "object" || f === null) return;
     const c: Command | undefined =
       typeof f.session === "string"
@@ -106,7 +106,9 @@ export function registerIPC() {
           ? `searchGrant:${f.grant}`
           : typeof f.machine === "string"
             ? `searchMachine:${f.machine}`
-            : undefined;
+            : typeof f.her === "string" && /^[\w-]+(\/(browser|computer))?$/.test(f.her)
+              ? `her:${f.her}`
+              : undefined;
     if (!c) return;
     command(c);
   });

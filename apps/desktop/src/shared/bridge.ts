@@ -21,7 +21,7 @@ export type Command =
   | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId"
   | `open:${string}` | `pairing:${string}`
   | `searchGrant:${string}` | `searchMachine:${string}` | "undo" | "upgrade"
-  /** The Her entry at an environment: `her:<machine id>` (a notification's). */
+  /** The Her entry at an environment: `her:<machine id>` (a notification's), or with a panel of hers open: `her:<machine id>/browser`, `her:<machine id>/computer` (Remote Control's, in settings). */
   | `her:${string}`
   /** Opens Remote Desktop for an environment in the main window: `screen:<machine id>`. */
   | `screen:${string}`
@@ -131,7 +131,7 @@ export type Bridge = {
   /** Whether this window is visible on screen (not hidden or minimized): now, and whenever it changes. */
   onWindowVisible?(cb: (visible: boolean) => void): () => void;
   /** Shows the main window with its session list narrowed to a grant (its client id) or a machine. */
-  showInMain(filter: { grant: string } | { machine: string } | { session: string }): void;
+  showInMain(filter: { grant: string } | { machine: string } | { session: string } | { her: string }): void;
   /** Shows the main window joining the owner as a trusted device (a machine only becoming one). */
   showUpgrade(): void;
   /** Windows: shows the app menu at x, y (the window's menu bar stays hidden). */

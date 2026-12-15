@@ -11,7 +11,9 @@ import { agentOf, dismissImport, importAgent, resumeImport, stopImport, summaryO
 import { Cat } from "../her/Cat";
 import { ProviderMaintenance, providerActive, providerPhaseKey, useHerProviderInstall, useProviderOperationRunner } from "./ProviderMaintenance";
 import { ProviderNetworkSection } from "./Network";
-import { providerOverrideBadge } from "./networkModel";
+import { networkEntrySummary, providerOverrideBadge } from "./networkModel";
+import { MaxModeRow } from "./MaxMode";
+import { machineAnswers } from "../skew";
 import { SRow, Switch } from "./common";
 import { Icon } from "../icons";
 import { errorText, useStore } from "../store";
@@ -19,7 +21,7 @@ import { errorText, useStore } from "../store";
 // An environment's agent providers (docs/settings-environments.md §5.5): each installed one
 // opening its page, the ones not installed after them (managed one-click installs first, external guides after).
 
-export function Providers({ m, open }: { m: Machine; open: (agent: string) => void }) {
+export function Providers({ m, open, openNetwork }: { m: Machine; open: (agent: string) => void; openNetwork: () => void }) {
   const { t } = useTranslation("settings");
   const { t: f } = useTranslation("firstrun");
   const st = useStore();
@@ -164,6 +166,17 @@ export function Providers({ m, open }: { m: Machine; open: (agent: string) => vo
           {checking.map((a) => row(a.name, <span className="set-checking"><Mark size={11} variant="seq" />{f("prepare.checking")}</span>, undefined, false))}
         </div>
         <p className="set-foot">{t("providers.note")}</p>
+      </div>
+      {/* What every provider here goes by: the most its sessions may do, and how it reaches the network. */}
+      <div className="fgroup">
+        <MaxModeRow m={m} />
+        <button className="frow go" aria-label={t("env.network")} disabled={!live} onClick={openNetwork}>
+          <div className="ft">
+            <div className="fn">{t("env.network")}</div>
+          </div>
+          <span className="fv-side">{!live ? "—" : machineAnswers(m, "TestNetworkProxy") === false ? t("env.needsUpdate") : networkEntrySummary(t, m)}</span>
+          <Icon name="chevR" className="sm chev" />
+        </button>
       </div>
       {known && missing.length > 0 && (
         <div>

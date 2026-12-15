@@ -29,6 +29,7 @@ struct AccountSheet: View {
                     NavigationLink(value: Route.account) { AccountCard() }
                         .accessibilityIdentifier("account-card")
                 }
+                // What is this device's own: as Settings › General on the Mac (docs/settings-iphone-demo.html).
                 Section {
                     if !model.isDemo {
                         NavigationLink {
@@ -37,7 +38,7 @@ struct AccountSheet: View {
                             LabeledContent {
                                 Text(notifications.map { [.authorized, .provisional, .ephemeral].contains($0) } == true ? "On" : "Off")
                             } label: {
-                                Label { Text("Notifications") } icon: { SettingsIcon(symbol: "bell.badge.fill", color: .red) }
+                                Label { Text("Notifications") } icon: { SettingsIcon(symbol: "bell") }
                             }
                         }
                         .accessibilityIdentifier("notifications")
@@ -46,15 +47,31 @@ struct AccountSheet: View {
                         LabeledContent {
                             Text(appearanceSelection.wrappedValue == "light" ? "Light" : appearanceSelection.wrappedValue == "dark" ? "Dark" : "System")
                         } label: {
-                            Label { Text("Appearance") } icon: { SettingsIcon(symbol: "sun.max.fill", color: .gray) }
+                            Label { Text("Appearance") } icon: { SettingsIcon(symbol: "circle.lefthalf.filled") }
                         }
                     }
                     .accessibilityIdentifier("account-appearance")
+                    NavigationLink {
+                        NetworkDiagnosticsView()
+                    } label: {
+                        LabeledContent {
+                            Text(networkSummary).foregroundStyle(.secondary).monospacedDigit()
+                        } label: {
+                            Label { Text("Network Diagnostics") } icon: { SettingsIcon(symbol: "network") }
+                        }
+                    }
+                    .accessibilityIdentifier("account-network-diagnostics")
+                } header: {
+                    Text(UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone").accessibilityIdentifier("account-settings")
+                }
+                // What holds for the whole account, in the Mac's sidebar order.
+                Section {
+                    herRow
                     NavigationLink(value: Route.grants) {
                         LabeledContent {
                             Text("\(model.clients.filter { !$0.revoked }.count)")
                         } label: {
-                            Label { Text("Access") } icon: { SettingsIcon(symbol: "key.fill", color: .brown) }
+                            Label { Text("Access") } icon: { SettingsIcon(symbol: "key") }
                         }
                     }
                     .accessibilityIdentifier("account-grants")
@@ -63,23 +80,11 @@ struct AccountSheet: View {
                             LabeledContent {
                                 Text("\(model.sharing.shares.count + model.sharing.sharedWithMe.count)")
                             } label: {
-                                Label { Text("Sharing") } icon: { SettingsIcon(symbol: "person.2.fill", color: .blue) }
+                                Label { Text("Sharing") } icon: { SettingsIcon(symbol: "square.and.arrow.up") }
                             }
                         }
                         .accessibilityIdentifier("account-sharing")
                     }
-                    NavigationLink {
-                        NetworkDiagnosticsView()
-                    } label: {
-                        LabeledContent {
-                            Text(networkSummary).foregroundStyle(.secondary).monospacedDigit()
-                        } label: {
-                            Label { Text("Network Diagnostics") } icon: { SettingsIcon(symbol: "antenna.radiowaves.left.and.right", color: .green) }
-                        }
-                    }
-                    .accessibilityIdentifier("account-network-diagnostics")
-                } header: {
-                    Text("Settings").accessibilityIdentifier("account-settings")
                 }
                 Section {
                     EnvironmentRows(trusted: Set(model.devices.map(\.machineID).filter { !$0.isEmpty }))
@@ -105,6 +110,26 @@ struct AccountSheet: View {
             // Again when back from the notifications page or from Settings.
             .onAppear { Task { await readNotifications() } }
             .onChange(of: scenePhase) { if scenePhase == .active { Task { await readNotifications() } } }
+        }
+    }
+
+    /// Her's settings where she runs; while she runs nowhere, her page, which turns her on.
+    @ViewBuilder private var herRow: some View {
+        let label = Label { Text(verbatim: "Her") } icon: { Image(uiImage: herCatUIImage).foregroundStyle(.primary).accessibilityHidden(true) }
+        if let m = herPick(herEnvironments(model.machines), remembered: model.her.machine) {
+            NavigationLink(value: Route.herSettings) {
+                LabeledContent { Text(verbatim: m.machineName) } label: { label }
+            }
+            .accessibilityIdentifier("account-her")
+        } else {
+            Button {
+                model.accountPresented = false
+                model.open(.her)
+            } label: {
+                LabeledContent { Text("Not on") } label: { label }
+            }
+            .tint(.primary)
+            .accessibilityIdentifier("account-her")
         }
     }
 
@@ -391,14 +416,11 @@ struct NotificationsView: View {
 /// one colour.
 struct SettingsIcon: View {
     let symbol: String
-    let color: Color
 
     var body: some View {
+        // A plain outline symbol in the text's colour, at the text's size and weight: no coloured tile.
         Image(systemName: symbol)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 29, height: 29)
-            .background(color.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .foregroundStyle(.primary)
             .accessibilityHidden(true)
     }
 }

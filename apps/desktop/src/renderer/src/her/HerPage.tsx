@@ -11,6 +11,7 @@ import { errorText, useNow, useStore, type ProgressTaskRef } from "../store";
 import type { SendOp } from "./Approval";
 import { AssistantPanel } from "./AssistantPanel";
 import { useConversation, useEnvironment, useKept, useWaiting } from "./connection";
+import { carry, takeCarried } from "./carried";
 import { HerContext, useHer, type Her, type HerSheet, type Panel } from "./context";
 import { Conversation, putInComposer, showRun } from "./Conversation";
 import { DeliveriesPanel } from "./Deliveries";
@@ -78,8 +79,6 @@ export function HerConversationPage({ session }: { session: Session }) {
   return <Environment key={`${machine.machineId}/${session.sessionId}`} machine={machine} envs={envs} choose={choose} task={session} />;
 }
 
-/** Her's page, open while she went to another environment: open there too (docs/her-team.md §17). */
-let carried: Panel = null;
 
 function Environment({ machine, envs, choose: go, task }: { machine: Machine; envs: Machine[]; choose: (machineId: string) => void; task?: Session }) {
   const { t } = useTranslation("her");
@@ -92,15 +91,21 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   const conversation = task ? task.providerSessionRef || "" : undefined;
   const mine = conversation ?? "";
   const waiting = useMemo(() => ({ ...allWaiting, list: allWaiting.list.filter((w) => w.conversation === mine) }), [allWaiting, mine]);
-  const [panel, setPanel] = useState<Panel>(() => {
-    const was = carried;
-    carried = null;
-    return was;
-  });
+  const [panel, setPanel] = useState<Panel>(takeCarried);
+  useEffect(() => {
+    const on = (e: Event) => {
+      const d = (e as CustomEvent<{ machineId: string; panel: Panel }>).detail;
+      if (d.machineId !== machine.machineId) return;
+      takeCarried();
+      setPanel(d.panel);
+    };
+    window.addEventListener("hermesh-her-panel", on);
+    return () => window.removeEventListener("hermesh-her-panel", on);
+  }, [machine.machineId]);
   // To another environment: her page, open on its first view, stays open there, showing that one's.
   const choose = useCallback(
     (machineId: string) => {
-      carried = machineId !== machine.machineId && panel?.kind === "settings" && !panel.page ? panel : null;
+      carry(machineId !== machine.machineId && panel?.kind === "settings" && !panel.page ? panel : null);
       go(machineId);
     },
     [go, machine.machineId, panel],

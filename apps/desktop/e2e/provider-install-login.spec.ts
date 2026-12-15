@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
-import { launch, thisComputer } from "./app";
+import { launch } from "./app";
 
 test("fresh CLI install, Terminal login, and returning focus immediately surface auth state and models", async () => {
   const authFile = process.env.HERMESH_E2E_QODER_AUTH;
@@ -36,11 +36,9 @@ test("fresh CLI install, Terminal login, and returning focus immediately surface
     // 2. Open Settings -> Agent 提供方 and install Qoder via Hermesh's managed installer.
     const [settings] = await Promise.all([
       app.waitForEvent("window"),
-      page.evaluate(() => window.hermesh?.openSettings("env")),
+      page.evaluate(() => window.hermesh?.openSettings("providers")),
     ]);
     await settings.waitForLoadState();
-    const envPanel = settings.getByRole("main", { name: thisComputer });
-    await envPanel.getByRole("list", { name: "owner-mac" }).getByRole("listitem", { name: "Agent 提供方" }).click();
 
     const providers = settings.getByRole("main", { name: "Agent 提供方" });
     const installedOrTroubled = providers.getByRole("list", { name: "Agent 提供方" });

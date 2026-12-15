@@ -50,6 +50,7 @@ import io.hermesh.android.AppPrefs
 import io.hermesh.android.BuildConfig
 import io.hermesh.android.LocalModel
 import io.hermesh.android.Notifications
+import io.hermesh.android.Root
 import io.hermesh.android.Route
 import io.hermesh.android.SheetKind
 import io.hermesh.android.links.EnvironmentRows
@@ -88,6 +89,8 @@ import io.hermesh.android.ui.section
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.separatorInset
 import io.hermesh.android.ui.tap
+import io.hermesh.her.herEnvironments
+import io.hermesh.her.herPick
 import io.hermesh.kit.HostedAccountDeletion
 import io.hermesh.kit.L
 import io.hermesh.sessions.listText
@@ -158,9 +161,10 @@ private fun SettingsPage() {
         section("account") {
             NavRow("", id = "account-card", titleContent = { AccountCard() }) { model.push(Route.Account) }
         }
-        section("settings", header = L("Settings")) {
+        // What is this phone's own: as Settings › General on the Mac.
+        section("settings", header = L("This iPhone")) {
             if (!model.isDemo) {
-                NavRow(L("Notifications"), Modifier.separatorInset(61.dp), value = if (notificationsOn) L("On") else L("Off"), id = "notifications", leading = { SettingsIcon("bell.badge.fill", colors.red) }) {
+                NavRow(L("Notifications"), Modifier.separatorInset(61.dp), value = if (notificationsOn) L("On") else L("Off"), id = "notifications", leading = { SettingsIcon("bell") }) {
                     model.push(Route.Notifications)
                 }
             }
@@ -171,16 +175,29 @@ private fun SettingsPage() {
                     "dark" -> L("Dark")
                     else -> L("System")
                 },
-                leading = { SettingsIcon("sun.max.fill", Color(0xFF8E8E93)) },
+                leading = { SettingsIcon("circle.lefthalf.filled") },
             ) { model.push(Route.Appearance) }
             NavRow(
-                L("Access"), Modifier.separatorInset(61.dp), value = "${model.clients.count { !it.revoked }}", id = "account-grants",
-                leading = { SettingsIcon("key.fill", Color(0xFFAC7F5E)) },
-            ) { model.push(Route.Grants) }
-            NavRow(
                 L("Network Diagnostics"), Modifier.separatorInset(61.dp), value = networkSummary(), id = "account-network-diagnostics",
-                leading = { SettingsIcon("antenna.radiowaves.left.and.right", colors.green) },
+                leading = { SettingsIcon("network") },
             ) { model.push(Route.NetworkDiagnostics) }
+        }
+        // What holds for the whole account, in the Mac's sidebar order.
+        section("account-wide") {
+            // Her's settings where she runs; while she runs nowhere, her page, which turns her on.
+            val her = herPick(herEnvironments(model.machines), model.her.machine)
+            NavRow(L("Her"), Modifier.separatorInset(61.dp), value = her?.machineName ?: L("Not on"), id = "account-her", leading = { SettingsIcon("hermesh.cat") }) {
+                if (her != null) {
+                    model.push(Route.HerSettings)
+                } else {
+                    model.accountPresented = false
+                    model.open(Root.Her)
+                }
+            }
+            NavRow(
+                L("Access"), Modifier.separatorInset(61.dp), value = "${model.clients.count { !it.revoked }}", id = "account-grants",
+                leading = { SettingsIcon("key") },
+            ) { model.push(Route.Grants) }
         }
         section("environments", header = L("Environments")) {
             EnvironmentRows(trusted = model.devices.map { it.machineId }.filter { it.isNotEmpty() }.toSet())
