@@ -15,7 +15,7 @@ export type MenuItem = { id: string; label: string; enabled?: boolean; checked?:
 
 /** Commands from the app menu and the menu bar, handled by the page. */
 export type Command =
-  | "overview" | "search" | "find" | "nextAttention" | "nextActive"
+  | "overview" | "newSession" | "search" | "find" | "nextAttention" | "nextActive"
   | "toggleInspector" | "toggleSidebar"
   | "newGrant" | "addMachine" | "addProject" | "enterCode"
   | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId" | "copyDiagnostics"
