@@ -188,6 +188,25 @@ describe("unified session transcript", () => {
     expect(agent.map((r) => live.has(r.seq))).toEqual([false, true]);
   });
 
+  it("names the person who wrote a message, and whether its owner sent it", () => {
+    const zhou = create(ActorSchema, { kind: ActorKind.PERSON, id: "o_zhou", label: "Zhou" });
+    const owner = create(ActorSchema, { kind: ActorKind.OWNER, id: "owner" });
+    const rows = sessionTranscript(
+      create(SessionProjectionSchema, {
+        runs: [
+          create(RunSchema, { runId: "r1", ordinal: 1, status: RunStatus.COMPLETED, author: zhou, approvedBy: owner }),
+        ],
+        items: [
+          item(1, "r1", TurnItemKind.USER_MESSAGE, { text: "check the tests" }),
+          item(2, "r1", TurnItemKind.USER_MESSAGE, { text: "and the docs", actor: owner }),
+          item(3, "r1", TurnItemKind.ASSISTANT_MESSAGE, { text: "On it" }),
+        ],
+      }),
+    );
+    const users = rows.filter((r) => r.kind === "user");
+    expect(users.map((u) => [u.person, u.approved])).toEqual([["Zhou", true], [undefined, undefined]]);
+  });
+
   it("reports session failure, questions, proposed plans, and running tools", () => {
     expect(sessionFailure(create(SessionSchema, { status: SessionStatus.CRASHED, error: "boom" }))?.message).toBe("boom");
     expect(sessionFailure(create(SessionSchema, { status: SessionStatus.RUNNING }))).toBeUndefined();

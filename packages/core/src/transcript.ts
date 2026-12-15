@@ -59,8 +59,12 @@ import { activeBackgroundItemIdsOf, activeBackgroundTasksOf } from "./threads";
 export type TranscriptItem =
   /** asker: who asked for the turn (a client id, "owner", or ""). wakeReason: when woken by a background task. */
   | { kind: "turn"; seq: bigint; turn: number; at: Date | undefined; asker: string; wakeReason?: string }
-  /** asker: who asked for its turn (a client id, or "owner"; "" when the machine didn't say). */
-  | { kind: "user"; seq: bigint; text: string; at: Date | undefined; asker: string; attachments?: AttachmentRef[]; runId?: string; turn?: number; quotes?: MessageQuote[]; itemId?: string }
+  /**
+   * asker: who asked for its turn (a client id, or "owner"; "" when the machine didn't say). person: the name of the
+   * person a session is shared with who wrote it, and approved when its owner sent it for them
+   * (docs/collaboration-collaborator.md §3.4).
+   */
+  | { kind: "user"; seq: bigint; text: string; at: Date | undefined; asker: string; attachments?: AttachmentRef[]; runId?: string; turn?: number; quotes?: MessageQuote[]; itemId?: string; person?: string; approved?: boolean }
   /** runId: the turn it belongs to, whose files its links open as that turn left them (docs/session-files.md §6.2). */
   | { kind: "agent"; seq: bigint; text: string; at: Date | undefined; runId?: string; itemId?: string }
   | { kind: "tool"; seq: bigint; call: ToolCall; result: ToolResult | undefined; resultSeq?: bigint; running: boolean }
@@ -418,6 +422,8 @@ export function sessionTranscript(proj: SessionProjection | null | undefined): T
           asker: it.actor ? actorClientId(it.actor) : run ? actorClientId(run.author) : "",
           attachments: it.attachments,
           itemId: it.itemId,
+          ...((it.actor ?? run?.author)?.kind === ActorKind.PERSON && { person: (it.actor ?? run?.author)!.label }),
+          ...((it.actor ? it.approvedBy : run?.approvedBy) && { approved: true }),
           ...(it.quotes.length > 0 && { quotes: it.quotes }),
           ...(isRootTurnPrompt && run ? { runId: run.runId, turn: run.ordinal } : {}),
         });

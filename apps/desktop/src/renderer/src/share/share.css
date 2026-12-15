@@ -86,3 +86,21 @@
 .mailinv .note{margin:0;font-size:11.5px;color:var(--l3);line-height:1.5}
 .mailav{background:var(--fill);color:var(--l2);display:inline-flex;align-items:center;justify-content:center}
 .mailav svg{width:15px;height:15px}
+
+/* Collaborators (docs/collaboration-collaborator.md §3.1), as docs/session-collaborator-demo.html draws them. */
+.rolebtn{height:24px;padding:0 7px 0 9px;border-radius:7px;font-size:12px;color:var(--l2);display:inline-flex;align-items:center;gap:3px;flex:none;border:0;background:none}
+.rolebtn:hover:not(:disabled){background:var(--fill2);color:var(--l1)}
+.rolebtn .ic{width:11px;height:11px}
+.invite-role{border-radius:10px;background:var(--fill);padding:10px;display:flex;flex-direction:column;gap:9px}
+.invite-role .ln{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--l2)}
+.invite-role .ln>span:first-child{width:56px;flex:none}
+.sg{display:inline-flex;background:var(--fill2);border-radius:8px;padding:2px;gap:2px}
+.sg button{height:22px;padding:0 10px;border-radius:6px;font-size:12px;color:var(--l2);border:0;background:none}
+.sg button.on{background:var(--btn);box-shadow:var(--btn-sh);color:var(--l1)}
+.invite-role .warn{font-size:11.5px;line-height:1.5;color:var(--l2);border-radius:8px;background:color-mix(in srgb,var(--orange) 12%,transparent);padding:7px 9px}
+.invite-role .warn b{color:var(--orange);font-weight:600}
+.invite-role .once{font-size:11.5px;line-height:1.5;color:var(--l2);border-radius:8px;background:var(--win);border:.5px solid var(--sep);padding:7px 9px;display:flex;gap:8px;align-items:flex-start}
+.invite-role .once .link{flex:none}
+
+/* In the sidebar: how many messages wait for this owner (docs/collaboration-collaborator.md §3.5). */
+.cnt{min-width:16px;height:16px;padding:0 5px;border-radius:8px;background:color-mix(in srgb,var(--orange) 14%,transparent);color:var(--orange);font-size:10.5px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:4px}

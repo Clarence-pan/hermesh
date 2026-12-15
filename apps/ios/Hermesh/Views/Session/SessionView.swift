@@ -92,13 +92,15 @@ struct StepView: View, Equatable {
     var copyText: String?
     var replyEnd = false
     var checkpoint: Hermesh_Session_V1_Checkpoint?
+    /// A message a person the session is shared with wrote, or its owner's in a session shared with this one (§3.4).
+    var byline: MessageByline?
 
     /// The same row while its step is, and what it reads of the session: the session itself is another value at
     /// every event (its last event's number), and every row was drawn again at each word that streamed in.
     nonisolated static func == (a: StepView, b: StepView) -> Bool {
         let (s, t) = (a.session, b.session)
         return a.step == b.step && a.previousTurn == b.previousTurn && a.live == b.live && a.copyText == b.copyText
-            && a.replyEnd == b.replyEnd && a.checkpoint == b.checkpoint
+            && a.replyEnd == b.replyEnd && a.checkpoint == b.checkpoint && a.byline == b.byline
             && s.sessionID == t.sessionID && s.machineID == t.machineID && s.status == t.status && s.createdBy == t.createdBy
             && s.offlineQueued == t.offlineQueued && s.isHerConversation == t.isHerConversation
             && s.progress.hasLastFailure == t.progress.hasLastFailure && s.progress.lastFailure == t.progress.lastFailure
@@ -161,10 +163,22 @@ struct StepView: View, Equatable {
             let turnActions: PromptTurnActions? = (!steered && turn > 0 && !session.offlineQueued && session.status != .archived && !session.isHerConversation)
                 ? promptTurnActions
                 : nil
-            PromptBubble(text: text, sent: at, from: sender(asker.isEmpty ? session.createdBy : asker),
-                         attachments: attachments, sessionID: session.sessionID, machineID: session.machineID,
-                         faded: session.offlineQueued,
-                         note: note, turn: turn, turnActions: turnActions, seq: item.seq, quotes: quotes) { EmptyView() }
+            VStack(alignment: .trailing, spacing: 4) {
+                if let byline, !byline.text.isEmpty {
+                    HStack(spacing: 5) {
+                        if let person = byline.person { PersonAvatar(person: person, size: 16) }
+                        Text(verbatim: byline.text).lineLimit(1)
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+                    .accessibilityIdentifier("message-byline")
+                }
+                // A person's words are theirs, not an agent's: no agent's face on them.
+                PromptBubble(text: text, sent: at, from: byline != nil ? nil : sender(asker.isEmpty ? session.createdBy : asker),
+                             attachments: attachments, sessionID: session.sessionID, machineID: session.machineID,
+                             faded: session.offlineQueued,
+                             note: note, turn: turn, turnActions: turnActions, seq: item.seq, quotes: quotes) { EmptyView() }
+            }
         case .workspace(let row):
             WorkspaceLine(row: row)
         case .modelSwitch(let row):

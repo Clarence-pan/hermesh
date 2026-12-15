@@ -1376,6 +1376,10 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
           ) : (
             <RowTitle s={s} title={shownTitle} running={running} />
           )}
+          {!renaming && s.pendingProposals > 0 && (
+            // Messages people it is shared with wrote, waiting for this owner (docs/collaboration-collaborator.md §3.5).
+            <span className="cnt" data-testid="row-proposals" title={i18n.t("share:attention.proposalsShort", { count: s.pendingProposals })}>{s.pendingProposals}</span>
+          )}
           {!renaming && <span className="smeta">{treeMark ? <TreeMark mark={treeMark} /> : <RowMark s={s} unread={unread} runLabel={runLabel} />}</span>}
           {!renaming && (
             <span className="rowacts">

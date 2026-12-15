@@ -5,7 +5,10 @@
   },
   "role": {
     "owner": "オーナー",
-    "observer": "閲覧者"
+    "observer": "閲覧者",
+    "collab": "共同作業者",
+    "collabReview": "共同作業者 · 自分が確認",
+    "collabDirect": "共同作業者 · 直接送信"
   },
   "you": "{{name}}（自分）",
   "online": "オンライン",
@@ -17,7 +20,7 @@
   },
   "panel": {
     "title": "「{{title}}」の共同作業に招待",
-    "sub": "相手は閲覧のみで、メッセージの送信や操作はできません。",
+    "sub": "閲覧者は閲覧のみです。共同作業者はメッセージも送れます。1 件ずつあなたが確認してから送るか、直接送るかを選べます。",
     "remove": "削除",
     "requests": "確認待ち",
     "asks": "{{name}} が招待を承諾し、確認を待っています",
@@ -110,13 +113,17 @@
     "invited": "{{name}} からセッションの閲覧に招待されました",
     "invitedBody": "承諾し、相手が確認すると閲覧できます。",
     "ready": "{{name}} が共有を確認しました",
-    "readyBody": "このセッションを閲覧できるようになりました。"
+    "readyBody": "このセッションを閲覧できるようになりました。",
+    "proposal": "{{name}} のメッセージがあなたの確認待ち"
   },
   "attention": {
     "asks": "{{name}} が「{{title}}」への招待を承諾し、確認を待っています",
     "open": "確認",
     "invited": "{{name}} さんがセッションの閲覧に招待しています",
-    "invitedDetail": "あなたのメールアドレスに届いた招待です。承諾後、相手が確認します。"
+    "invitedDetail": "あなたのメールアドレスに届いた招待です。承諾後、相手が確認します。",
+    "proposals_other": "{{name}} のメッセージがあなたの確認待ち · {{count}} 件",
+    "and": "、",
+    "proposalsShort_other": "{{count}} 件のメッセージがあなたの確認待ち"
   },
   "email": {
     "placeholder": "相手のメールアドレス",
@@ -133,5 +140,61 @@
     "bad": "メールアドレスを 1 つ入力してください。",
     "paused": "メールでの招待は現在利用できません。リンクで招待してください。",
     "stopped": "あなたのアカウントではメールでの招待が停止されています。リンクで招待してください。"
+  },
+  "roleNote": {
+    "observer": "閲覧のみ",
+    "collabReview": "相手のメッセージはあなたの確認後に送信",
+    "collabDirect": "相手のメッセージはすぐに実行"
+  },
+  "invite": {
+    "role": "役割",
+    "send": "メッセージ",
+    "review": "自分が確認",
+    "direct": "直接送信",
+    "collabNote": "共同作業者のメッセージは、あなたのエージェントがこの環境で、あなたのモデルアカウントと環境の認証情報を使って実行します。",
+    "noteOk": "OK",
+    "directWarn": "相手のメッセージはすぐに実行されます。",
+    "directMode": "このセッションの現在の権限モード：{{mode}}。それを超える操作は引き続きあなたしか承認できません。",
+    "as": "{{role}}として招待"
+  },
+  "change": {
+    "done": "{{name}} を{{role}}に変更しました",
+    "later": "{{name}} を{{role}}に変更しました。環境がオンラインになると反映されます"
+  },
+  "collab": {
+    "chip": "共同作業者",
+    "modeNote": "権限モードは {{name}} が決めます。あなたのメッセージはこのセッションの現在のモードで実行されます。",
+    "offline": "{{name}} の {{machine}} はオフラインです。復帰するとメッセージを送れます",
+    "changed": {
+      "observer": "{{name}} があなたを閲覧者に変更しました",
+      "collabReview": "{{name}} があなたのメッセージを確認後の送信に変更しました",
+      "collabDirect": "{{name}} があなたのメッセージを直接送信に変更しました"
+    }
+  },
+  "proposal": {
+    "forYou": "あなたの確認待ち",
+    "forOwner": "{{name}} の確認待ち",
+    "answerPrefix": "質問への回答：",
+    "collapse": "閉じる",
+    "answers": "質問への回答",
+    "edited": "編集済み",
+    "model": "モデル {{model}}",
+    "runsAs": "送信後は「{{mode}}」で実行",
+    "decline": "拒否",
+    "send": "送信",
+    "edit": "編集",
+    "withdraw": "取り下げ",
+    "declined": "{{name}} はこのメッセージを送信しませんでした",
+    "ok": "OK",
+    "approvesPlan": "プランを承認",
+    "answerWaits": "あなたの回答は {{name}} の確認待ちです。",
+    "save": "保存",
+    "submit": "提出",
+    "editing": "確認待ちのメッセージを編集中",
+    "waitsFor": "{{name}} の確認後に送信"
+  },
+  "chat": {
+    "approvedBy": "{{name}} が確認",
+    "approvedByYou": "あなたが確認"
   }
 }

@@ -126,6 +126,10 @@ struct SharePanel: View {
     @State private var busy = false
     @State private var error = ""
     @State private var revoking: SessionShare?
+    /// The role an invite gives (docs/collaboration-collaborator.md §3.1).
+    @State private var inviteRole: Hermesh_Identity_V1_ShareRole = .observer
+    /// Said once, the first time the owner picks a collaborator: whose account and machine their messages use.
+    @AppStorage("share.collabNoteSeen") private var collabNoteSeen = false
     @FocusState private var emailFocused: Bool
 
     private var session: Session? { model.session(sessionID) }
@@ -141,10 +145,13 @@ struct SharePanel: View {
             ScrollViewReader { scroller in
             List {
                 Section {
-                    Text("They can only view. They can’t send messages or do anything.")
+                    Text("Observers can only view. Collaborators can also send messages: each confirmed by you before it’s sent, or sent directly.")
                         .font(.subheadline).foregroundStyle(.secondary)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets(top: 0, leading: 4, bottom: 0, trailing: 4))
+                }
+                if !old && nick == nil {
+                    inviteRoleSection
                 }
                 if old, let s = session {
                     Section {
@@ -177,11 +184,8 @@ struct SharePanel: View {
                     PersonRow(person: model.me, me: true, role: String(localized: "Owner"))
                     ForEach(shares, id: \.shareID) { s in
                         let x = status(s.person, presence)
-                        PersonRow(person: s.person, role: String(localized: "Observer"), status: x.text, live: x.live, id: "share-person") {
-                            Button("Remove") { revoking = s }
-                                .buttonStyle(.borderless).foregroundStyle(.red)
-                                .disabled(busy)
-                                .accessibilityIdentifier("share-revoke")
+                        PersonRow(person: s.person, role: "", status: x.text, live: x.live, id: "share-person") {
+                            roleMenu(s)
                         }
                     }
                 }
@@ -198,7 +202,7 @@ struct SharePanel: View {
                                     .background(Color(.tertiarySystemFill), in: Circle())
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text(verbatim: e.email).lineLimit(1)
-                                    Text("\(ShareLinks.daysLeft(e.hasExpiresAt ? e.expiresAt.date : nil)) days left")
+                                    Text("\(roleName(e.role)) · \(ShareLinks.daysLeft(e.hasExpiresAt ? e.expiresAt.date : nil)) days left")
                                         .font(.footnote).foregroundStyle(.secondary)
                                 }
                                 .accessibilityElement(children: .combine)
@@ -290,6 +294,7 @@ struct SharePanel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(name) accepted your invite and waits for you to confirm").lineLimit(2)
                     if !hint.isEmpty { Text(verbatim: hint).font(.footnote).foregroundStyle(.secondary) }
+                    Text("Invited as \(roleName(r.role))").font(.footnote).foregroundStyle(.secondary)
                     if !r.email.isEmpty {
                         Text("Invited by email · \(r.email)").font(.footnote).foregroundStyle(.secondary)
                             .accessibilityIdentifier("share-request-email")
@@ -351,7 +356,7 @@ struct SharePanel: View {
     /// Made to be sent on: copied at once, and the link stays on screen to copy or send again.
     private func makeInviteNow() async throws {
         guard let s = session else { return }
-        let r = try await model.createShareInvite(machineID: s.machineID, sessionID: sessionID)
+        let r = try await model.createShareInvite(machineID: s.machineID, sessionID: sessionID, role: inviteRole)
         invite = (r.link, ShareLinks.daysLeft(r.hasExpiresAt ? r.expiresAt.date : nil))
         qr = false
         UIPasteboard.general.string = r.link
@@ -364,7 +369,7 @@ struct SharePanel: View {
         guard let s = session else { return }
         let to = email.trimmingCharacters(in: .whitespaces).lowercased()
         do {
-            let already = try await model.inviteByEmail(machineID: s.machineID, sessionID: sessionID, email: to)
+            let already = try await model.inviteByEmail(machineID: s.machineID, sessionID: sessionID, email: to, role: inviteRole)
             model.show(already ? String(localized: "\(to) was already invited and hasn't accepted yet") : String(localized: "Invite sent to \(to)"))
             email = ""
         } catch {
@@ -393,6 +398,78 @@ struct SharePanel: View {
         run {
             try await model.declineShare(offerID: e.offerID)
             model.show(String(localized: "Withdrew the invite to \(e.email)"))
+        }
+    }
+
+    /// Who an invite makes the person: an observer, or a collaborator whose messages wait for the owner or run at once.
+    private var inviteRoleSection: some View {
+        Section {
+            Picker("Invite as", selection: Binding(
+                get: { collaborates(inviteRole) ? Hermesh_Identity_V1_ShareRole.collaborator : .observer },
+                set: { inviteRole = $0; invite = nil }
+            )) {
+                Text("Observer").tag(Hermesh_Identity_V1_ShareRole.observer)
+                Text("Collaborator").tag(Hermesh_Identity_V1_ShareRole.collaborator)
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("share-invite-role")
+            if collaborates(inviteRole) {
+                Picker("Messages", selection: Binding(get: { inviteRole }, set: { inviteRole = $0; invite = nil })) {
+                    Text("I Confirm").tag(Hermesh_Identity_V1_ShareRole.collaborator)
+                    Text("Send Directly").tag(Hermesh_Identity_V1_ShareRole.collaboratorDirect)
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("share-invite-send")
+                if !collabNoteSeen {
+                    HStack(alignment: .top) {
+                        Text("A collaborator’s messages are run by your agent in this environment, with your model account and the environment’s credentials.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Button("Got it") { collabNoteSeen = true }.buttonStyle(.borderless).font(.footnote)
+                    }
+                    .accessibilityIdentifier("share-collab-note")
+                }
+                if inviteRole == .collaboratorDirect {
+                    let mode = runtimeModeName(session?.effectiveRuntimeMode ?? .unspecified)
+                    (Text("Their messages run at once. ").bold() + Text("This session’s permission mode now: \(mode). Anything beyond it still needs your approval."))
+                        .font(.footnote).foregroundStyle(.orange)
+                        .accessibilityIdentifier("share-direct-warn")
+                }
+            }
+        } header: {
+            Text("Invite as")
+        }
+    }
+
+    /// A person's one control: their role, or Remove, as on the Mac (docs/collaboration-collaborator.md §3.1).
+    private func roleMenu(_ s: SessionShare) -> some View {
+        Menu {
+            ForEach(shareRoles, id: \.self) { r in
+                Button { change(s, to: r) } label: {
+                    if r == (collaborates(s.role) ? s.role : .observer) { Label(roleName(r), systemImage: "checkmark") } else { Text(roleName(r)) }
+                    Text(roleNote(r))
+                }
+            }
+            Divider()
+            Button("Remove", role: .destructive) { revoking = s }
+                .accessibilityIdentifier("share-revoke")
+        } label: {
+            HStack(spacing: 3) {
+                Text(roleName(s.role))
+                Image(systemName: "chevron.up.chevron.down").font(.caption2)
+            }
+            .font(.subheadline).foregroundStyle(.secondary)
+        }
+        .disabled(busy)
+        .accessibilityIdentifier("share-role-menu")
+    }
+
+    private func change(_ s: SessionShare, to role: Hermesh_Identity_V1_ShareRole) {
+        guard role != (collaborates(s.role) ? s.role : .observer) else { return }
+        let name = personName(s.person)
+        let roleText = roleName(role)
+        run {
+            let applied = try await model.changeShare(s.shareID, role: role)
+            model.show(applied ? String(localized: "\(name) is now \(roleText)") : String(localized: "\(name) will be \(roleText) once the environment is online"))
         }
     }
 
@@ -626,13 +703,15 @@ struct ObserverBar: View {
 /// answered (§3.2).
 struct ObserverRequest<Content: View>: View {
     let name: String
+    /// In place of "Only … can answer": a collaborator's answer that waits for the owner.
+    var note: String?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Waiting for \(name)").font(.footnote.weight(.semibold)).foregroundStyle(.secondary).padding(.horizontal, 16)
             content().disabled(true).opacity(0.7)
-            Text("Only \(name) can answer.").font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
+            Text(note ?? String(localized: "Only \(name) can answer.")).font(.footnote).foregroundStyle(.secondary).padding(.horizontal, 16)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("observer-request")

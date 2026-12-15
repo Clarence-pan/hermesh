@@ -1,6 +1,8 @@
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Client, Machine } from "@hermesh/proto/local";
+import type { Client, Machine, SharePerson } from "@hermesh/proto/local";
+import { PersonAvatar } from "../share/Share";
+import { sharedSession } from "../share/model";
 import { FailureKind, FileRefKind, QuestionResolution, type AttachmentRef, type Checkpoint, type Failure, type MessageQuote, type ProviderInstance, type Session, type ToolCall, type ToolResult } from "@hermesh/proto/session";
 import {
   agoText, codingAgentTitle, dateOf, failureAdvice, failureHeadline, failureTitle, isArchivable,
@@ -33,6 +35,30 @@ import type { Quote } from "../quoting";
 
 /** What a click on a sent quote does: the quoted message brought into view (docs/message-select-reply.md §4). */
 export const QuoteShow = createContext<((q: Quote) => void) | null>(null);
+
+/**
+ * Who reads a session several people write in (docs/collaboration-collaborator.md §3.4): this owner's id, and, on a
+ * session shared with them, its owner's name. The owner's own messages carry no name for the owner.
+ */
+export const People = createContext<{ me: string; owner?: string; person?: (id: string, label: string) => SharePerson }>({ me: "" });
+
+/** The line above a message someone else wrote: their picture and name, and who sent it for them. */
+function Byline({ it }: { it: Extract<Step, { kind: "user" }> }) {
+  const { t } = useTranslation("share");
+  const people = useContext(People);
+  const approved = it.approved ? (people.owner ? t("chat.approvedBy", { name: people.owner }) : t("chat.approvedByYou")) : "";
+  const mine = it.person !== undefined && it.asker === people.me;
+  const name = it.person ?? (people.owner && it.asker === "owner" ? people.owner : undefined);
+  if (!name || mine) return approved ? <span className="u-name" data-testid="message-by"><span className="by">{approved}</span></span> : null;
+  const person = people.person?.(it.person !== undefined ? it.asker : "", name);
+  return (
+    <span className="u-name" data-testid="message-by">
+      {person && <PersonAvatar person={person} size="xs" />}
+      {name}
+      {approved && <span className="by">· {approved}</span>}
+    </span>
+  );
+}
 
 /**
  * A conversation's frame, as a session's page and a sub-agent's record (her/Progress.tsx) have it: its rows, newest
@@ -457,7 +483,7 @@ function sameStep(a: Step, b: Step): boolean {
       const u = b as typeof a;
       const aa = a.attachments ?? [];
       const ba = u.attachments ?? [];
-      return a.text === u.text && a.asker === u.asker && a.turn === u.turn && aa.length === ba.length && aa.every((x, i) => x.blobSha256 === ba[i]?.blobSha256) && (a.quotes?.length ?? 0) === (u.quotes?.length ?? 0);
+      return a.text === u.text && a.asker === u.asker && a.turn === u.turn && a.person === u.person && a.approved === u.approved && aa.length === ba.length && aa.every((x, i) => x.blobSha256 === ba[i]?.blobSha256) && (a.quotes?.length ?? 0) === (u.quotes?.length ?? 0);
     }
     case "agent":
       return a.text === (b as typeof a).text;
@@ -501,6 +527,7 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
       const turn = it.turn && it.turn > 0 ? it.turn : undefined;
       return (
         <UserBubble
+          byline={<Byline it={it} />}
           text={it.text}
           itemId={it.itemId}
           stateId={rowKey}
@@ -720,7 +747,9 @@ function UserAttachments({ attachments, sessionId, machineId }: { attachments: A
  * owner's agents sent (`from`) is a quiet one with that agent's face on its corner. On hover, who sent it (not the
  * owner), when, and Copy.
  */
-export function UserBubble({ text, itemId, stateId, quotes, at, from, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
+export function UserBubble({ byline, text, itemId, stateId, quotes, at, from, attachments, sessionId, machineId, waiting = false, note, onRewind, onFork }: {
+  /** Above it: who of the people in the session wrote it. */
+  byline?: ReactNode;
   text: string;
   /** Its turn item: what words selected in it are quoted by (docs/message-select-reply.md). */
   itemId?: string;
@@ -749,6 +778,7 @@ export function UserBubble({ text, itemId, stateId, quotes, at, from, attachment
   );
   return (
     <div className={`um ${from ? "from" : ""} ${waiting ? "waiting" : ""}`} data-reply-key={itemId && text ? itemId : undefined} data-reply-own="">
+      {byline}
       {!hasText && badge}
       {hasAtt && <UserAttachments attachments={attachments} sessionId={sessionId} machineId={machineId} />}
       {hasText && (
@@ -957,10 +987,15 @@ function DeliverableRow({
 /** A turn stopped on purpose: by you, by one of your agents, or by Hermesh. That it can go on, the box under it shows. */
 function InterruptNote({ failure, clients }: { failure: Failure | undefined; clients: Client[] }) {
   const { t } = useTranslation("session");
+  const people = useContext(People);
   const by = interrupter(failure);
-  if (by === "owner") return <div className="tnote">{t("chat.interruptedByYou")}</div>;
+  // In a shared session "owner" is the person who shared it, and a person's id names them (docs/collaboration-collaborator.md §3.4).
+  if (by === "owner") return <div className="tnote">{people.owner ? t("chat.interruptedBy", { name: people.owner }) : t("chat.interruptedByYou")}</div>;
+  if (by && by === people.me) return <div className="tnote">{t("chat.interruptedByYou")}</div>;
   const label = clients.find((c) => c.clientId === by)?.label;
-  return <div className="tnote">{label ? t("chat.interruptedBy", { name: agentName(label) }) : t("chat.interrupted")}</div>;
+  if (label) return <div className="tnote">{t("chat.interruptedBy", { name: agentName(label) })}</div>;
+  const person = by && people.person ? people.person(by, "").name : "";
+  return <div className="tnote">{person ? t("chat.interruptedBy", { name: person }) : t("chat.interrupted")}</div>;
 }
 
 /** A minimalist hairline divider between records where the session switched models or providers. */
@@ -1411,7 +1446,7 @@ export function Failed({ s, failure, grant, onRetry, retrying = false, recovery,
             </button>
           )}
           {recovery}
-          {isArchivable(s) && <button className="link" onClick={() => archive(st, s)}>{t("chat.archive")}</button>}
+          {isArchivable(s) && !sharedSession(st.sharing, s.sessionId) && <button className="link" onClick={() => archive(st, s)}>{t("chat.archive")}</button>}
         </>
       }
     />

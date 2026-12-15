@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { useTranslation } from "react-i18next";
 import { clone, create, equals, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { RuntimeMode, Workspace } from "@hermesh/proto/identity";
+import { RuntimeMode, ShareRole, Workspace } from "@hermesh/proto/identity";
 import type { Project } from "@hermesh/proto/local";
 import {
   AttachmentRefSchema,
@@ -11,6 +11,8 @@ import {
   FailureKind,
   InteractionMode,
   ModelSelectionSchema,
+  ProposalStatus,
+  ProviderInstanceSchema,
   QueueOperation,
   RewindMode,
   RunStatus,
@@ -21,6 +23,7 @@ import {
   TurnItemKind,
   WorkspaceStrategySchema,
   type AttachmentRef,
+  type MessageProposal,
   type ModelSelection,
   type ProviderInstance,
   type SessionProjection,
@@ -97,7 +100,7 @@ import { abandonableMigrationId, continueOnMenuEntry, isMigrationActivePhase } f
 import { errorText, useStore, type RewindTurnChoice } from "./store";
 import { importAgent, importsFrom, useImportables, waiting } from "./importJobs";
 import { Background, BackgroundLine, openBackground } from "./session/Background";
-import { ChatFrame, Failed, PromptNote, QuoteShow, Row, Stale, Unread, UserBubble, rowHeights, rowsOf, type ChatRow } from "./session/Chat";
+import { ChatFrame, Failed, People, PromptNote, QuoteShow, Row, Stale, Unread, UserBubble, rowHeights, rowsOf, type ChatRow } from "./session/Chat";
 import { SessionTurnRail } from "./session/TurnRail";
 import { MigrationBanner, PendingMigrationBanner } from "./session/MigrationBanner";
 import { addQuote, flashWords, MarkedWords, QuotesTray, SelectionPill, sendsAlone, type Quote } from "./quoting";
@@ -158,7 +161,9 @@ import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
 import { canShare, personName, sharedSession } from "./share/model";
-import { Faces, ObserverBar, SharedGone, useFaces } from "./share/Share";
+import { collaborates, personById, roleKey } from "./share/roles";
+import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
+import { ProposalCards } from "./session/Proposals";
 import type { PermissionMode } from "@hermesh/her-protocol";
 import { environments } from "./her/environments";
 import { noteHerMode, peekHerMode } from "./her/connection";
@@ -321,7 +326,18 @@ export function SessionPage() {
   useNoticeTarget(activeSessionId && !st.sheet && !st.searching && !st.peek ? `session:${activeSessionId}` : undefined);
   // A session another owner shares with this one (docs/collaboration.md §3.2): watched only, and as the sharing state last read it.
   const shared = sharedSession(st.sharing, activeSessionId);
+  // Shared with this owner: everything that is its owner's stays theirs; a collaborator also writes (docs/collaboration-collaborator.md §3.3).
   const observing = Boolean(shared);
+  const collab = collaborates(shared?.role);
+  const review = shared?.role === ShareRole.COLLABORATOR;
+  const me = st.status?.ownerId ?? "";
+  // The owner changed this person's role while the session is open: said once, and the composer changes at once (§3.3).
+  const seenRole = useRef<{ id: string; role: ShareRole } | null>(null);
+  useEffect(() => {
+    const was = seenRole.current;
+    seenRole.current = shared && activeSessionId ? { id: activeSessionId, role: shared.role } : null;
+    if (shared && was && was.id === activeSessionId && was.role !== shared.role) st.show(tsh(`collab.changed.${roleKey(shared.role)}`, { name: personName(shared.sharer) }));
+  }, [shared, activeSessionId, st, tsh]);
   const sharerName = personName(shared?.sharer);
   const listedSession = activeSessionId ? st.sessions.find((x) => x.sessionId === activeSessionId) ?? shared?.session : undefined;
   const faces = useFaces(activeSessionId);
@@ -410,6 +426,9 @@ export function SessionPage() {
 
   // Queue edit & in-flight action state
   const [editingRunId, setEditingRunId] = useState<string>("");
+  // A collaborator's waiting message, back in the composer to be changed (§3.3), and the one being sent, declined or changed now.
+  const [editingProposal, setEditingProposal] = useState<MessageProposal | null>(null);
+  const [proposalBusy, setProposalBusy] = useState("");
   const [editingText, setEditingText] = useState<string>("");
   const [managingRunId, setManagingRunId] = useState<string>("");
   const [retryingTurn, setRetryingTurn] = useState<boolean>(false);
@@ -727,7 +746,8 @@ export function SessionPage() {
   const providerKey = `${effectiveMachineId}\0${providerProjectId}\0${agentsStamp}`;
   const providerFetchRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
   useEffect(() => {
-    if (!effectiveMachineId) return;
+    // Another owner's machine lists its agents only to a collaborator, by session (below).
+    if (!effectiveMachineId || observing) return;
     if (!isNewSession && providers.length > 0 && !providersStale && providerFetchRef.current.key === providerKey && Date.now() - providerFetchRef.current.at < 30_000) {
       return;
     }
@@ -789,7 +809,26 @@ export function SessionPage() {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [effectiveMachineId, effectiveProjectId, activeSessionId, isNewSession, remoteExistingSession, following, reachable, agentsStamp]);
+  }, [effectiveMachineId, effectiveProjectId, activeSessionId, isNewSession, remoteExistingSession, following, reachable, agentsStamp, observing]);
+  // A collaborator picks from the agents and models the session's machine allows it, without its accounts or settings (§3.3).
+  const sharedOnline = shared?.online === true;
+  useEffect(() => {
+    if (!collab || !activeSessionId || !sharedOnline) return;
+    let live = true;
+    local.listSessionModels({ sessionId: activeSessionId }).then(
+      (r) =>
+        live &&
+        setProviders(
+          r.agents.map((a) =>
+            create(ProviderInstanceSchema, { instanceId: a.instanceId, driver: a.driver, acpFlavor: a.acpFlavor, displayName: a.displayName, models: a.models, enabled: true, installed: true }),
+          ),
+        ),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [collab, activeSessionId, sharedOnline]);
 
   useEffect(() => {
     if (activeSessionId || who !== "her" || !effectiveMachineId) return;
@@ -939,6 +978,7 @@ export function SessionPage() {
                 nextProj = create(SessionProjectionSchema, {
                   ...latestCur,
                   session: incoming.session ?? latestCur.session,
+                  proposals: incoming.proposals,
                 });
               } else {
                 seeded = false;
@@ -1047,6 +1087,11 @@ export function SessionPage() {
   const activeProjection = activeSessionId
     ? (projection?.session?.sessionId === activeSessionId ? projection : keptProjections.get(activeSessionId) ?? null)
     : null;
+  // A message being edited that no longer waits (sent, declined or withdrawn elsewhere), or another session: no longer edited.
+  const editedWaits = Boolean(editingProposal && activeProjection?.proposals.some((p) => p.proposalId === editingProposal.proposalId && p.status === ProposalStatus.PENDING));
+  useEffect(() => {
+    if (editingProposal && (!editedWaits || editingProposal.sessionId !== activeSessionId)) setEditingProposal(null);
+  }, [editingProposal, editedWaits, activeSessionId]);
   const activeInst = findProviderInstance(providers, modelSel.instanceId);
   // Agents keeping conversations of their own on the machine, whichever is chosen: importing them (docs/session-import.md §2.4).
   const importers = providers.filter((p) => importsFrom(p) && providerUnusable(p, []) === "");
@@ -1188,7 +1233,8 @@ export function SessionPage() {
       quotes: sentQuotes.map((q) => ({ itemId: q.ref, own: q.own, text: q.text, partial: q.partial, note: q.note ?? "", mark: q.mark === true })),
       intent: explicitIntent ?? defaultIntent,
       modelSelection: modelSel.instanceId ? modelSel : undefined,
-      runtimeMode: clampedMode,
+      // The permission mode is the owner's: a collaborator's message runs with the session's.
+      runtimeMode: collab ? RuntimeMode.UNSPECIFIED : clampedMode,
       interactionMode,
       locale: language(),
     };
@@ -1226,6 +1272,27 @@ export function SessionPage() {
     const text = prompt.trim();
     const sentQuotes = activeSessionId ? (quotesBy[activeSessionId] ?? []) : [];
     if (!text && attachments.length === 0 && !sendsAlone(sentQuotes)) return;
+    if (activeSessionId && editingProposal) {
+      // Saved as the next version of the same waiting message, where it was (§3.3).
+      const p = editingProposal;
+      const key = sessionDraftKey(activeSessionId);
+      setProposalBusy(p.proposalId);
+      try {
+        await sessionApi.updateProposal({
+          sessionId: activeSessionId,
+          proposalId: p.proposalId,
+          revision: p.revision,
+          change: { case: "edit", value: { text, attachments, quotes: p.quotes } },
+        });
+        clearDraft(key);
+        setEditingProposal(null);
+      } catch (e) {
+        st.show(errorText(e));
+      } finally {
+        setProposalBusy("");
+      }
+      return;
+    }
     if (activeSessionId) {
       const liveMig = st.migrations[activeSessionId];
       if (isMigrationActivePhase(liveMig?.phase) && text) {
@@ -1790,6 +1857,53 @@ export function SessionPage() {
       onStop={running && !isPlanReview ? handleStop : undefined}
     />
   );
+  // Who wrote what, for the conversation's names (§3.4).
+  const people = useMemo(
+    () => ({ me, owner: shared ? sharerName : undefined, person: (id: string, label: string) => personById(st.sharing, id, label) }),
+    [me, shared, sharerName, st.sharing],
+  );
+  // Messages that wait for the owner (§3.2): everyone in the session sees them.
+  const proposals = activeProjection?.proposals ?? [];
+  const onProposal = (p: MessageProposal, call: () => Promise<unknown>) => {
+    setProposalBusy(p.proposalId);
+    call()
+      .catch((e) => st.show(errorText(e)))
+      .finally(() => setProposalBusy(""));
+  };
+  const proposalCard = activeSessionId && proposals.length > 0 && (
+    <ProposalCards
+      proposals={proposals}
+      me={me}
+      isOwner={!shared}
+      ownerName={sharerName}
+      mode={modeName(currentSession?.effectiveRuntimeMode)}
+      model={currentSession?.modelSelection}
+      person={(id, label) => personById(st.sharing, id, label)}
+      busy={proposalBusy}
+      act={{
+        send: (p) => onProposal(p, () => sessionApi.resolveProposal({ sessionId: activeSessionId, proposalId: p.proposalId, revision: p.revision, send: true })),
+        decline: (p) => onProposal(p, () => sessionApi.resolveProposal({ sessionId: activeSessionId, proposalId: p.proposalId, revision: p.revision, send: false })),
+        edit: (p) => {
+          restoreDraft(sessionDraftKey(activeSessionId), { text: p.text, attachments: p.attachments });
+          setEditingProposal(p);
+        },
+        withdraw: (p) =>
+          onProposal(p, () => sessionApi.updateProposal({ sessionId: activeSessionId, proposalId: p.proposalId, revision: p.revision, change: { case: "withdraw", value: true } })),
+        acknowledge: (p) =>
+          onProposal(p, () => sessionApi.updateProposal({ sessionId: activeSessionId, proposalId: p.proposalId, revision: p.revision, change: { case: "acknowledge", value: true } })),
+      }}
+    />
+  );
+  // A collaborator answers the agent's questions and plans; every other request is the owner's, shown, not answered (§3.3).
+  const myAnswerWaits = Boolean(pendingReq && proposals.some((p) => p.status === ProposalStatus.PENDING && p.requestId === pendingReq.requestId && p.author?.id === me));
+  const collabAnswers = pendingReq?.kind === RuntimeRequestKind.USER_INPUT || isPlanReview;
+  const collabRequest = collab && requestCard && (!collabAnswers || myAnswerWaits) ? (
+    <div className="share-req" data-testid="collab-request">
+      <div className="share-req-lab">{tsh("observer.waitsFor", { name: sharerName })}</div>
+      <fieldset disabled className="share-ro">{requestCard}</fieldset>
+      <div className="share-req-note">{myAnswerWaits ? tsh("proposal.answerWaits", { name: sharerName }) : tsh("observer.onlyOwner", { name: sharerName })}</div>
+    </div>
+  ) : requestCard;
   const queueCard = activeSessionId && queuedRuns.length > 0 && (
     <div className="knote" data-testid="queued-runs-strip">
       <div className="knote-h">
@@ -1812,7 +1926,9 @@ export function SessionPage() {
       </div>
       {queuedRuns.map((qr, idx) => {
         const rowBusy = managingRunId === qr.runId;
-        const sender = queuedRunSender(activeProjection, qr);
+        // A collaborator changes or removes only their own; the order is the owner's (§3.3).
+        const ownRun = Boolean(shared) && qr.author?.id === me;
+        const sender = ownRun ? undefined : queuedRunSender(activeProjection, qr);
         const promptText = queuedRunText(activeProjection, qr);
         const summary = promptText || qr.attachments.map((a) => a.name).join(", ");
         return (
@@ -1838,7 +1954,7 @@ export function SessionPage() {
                 <span className="th-qtext sel-text" title={summary}>
                   {sender ? `${ts("chat.messageFrom", { name: sender })} · ${summary}` : summary}
                 </span>
-                <button
+                {!shared && <button
                   className="btn th-qbtn"
                   data-testid={`queue-promote-${idx}`}
                   disabled={rowBusy}
@@ -1849,8 +1965,8 @@ export function SessionPage() {
                   }}
                 >
                   {t("queue.steerNow")}
-                </button>
-                {idx > 0 && (
+                </button>}
+                {idx > 0 && !shared && (
                   <button
                     className="btn th-qbtn"
                     disabled={rowBusy}
@@ -1859,7 +1975,7 @@ export function SessionPage() {
                     {t("queue.moveUp")}
                   </button>
                 )}
-                {!sender && (
+                {!sender && (!shared || ownRun) && (
                   <button
                     className="btn th-qbtn"
                     data-testid={`queue-edit-${idx}`}
@@ -1872,14 +1988,16 @@ export function SessionPage() {
                     {t("queue.edit")}
                   </button>
                 )}
-                <button
-                  className="btn th-qbtn"
-                  data-testid={`queue-cancel-${idx}`}
-                  disabled={rowBusy}
-                  onClick={() => void runQueueOp({ sessionId: activeSessionId, operation: QueueOperation.CANCEL, runId: qr.runId })}
-                >
-                  {t("queue.cancel")}
-                </button>
+                {(!shared || ownRun) && (
+                  <button
+                    className="btn th-qbtn"
+                    data-testid={`queue-cancel-${idx}`}
+                    disabled={rowBusy}
+                    onClick={() => void runQueueOp({ sessionId: activeSessionId, operation: QueueOperation.CANCEL, runId: qr.runId })}
+                  >
+                    {t("queue.cancel")}
+                  </button>
+                )}
               </>
             )}
           </div>
@@ -1909,7 +2027,9 @@ export function SessionPage() {
     ? failedSel
     : create(ModelSelectionSchema, { instanceId: failedProvider, model: failedModel, options: {} });
   const sessionSettled = currentSession?.status === SessionStatus.IDLE || currentSession?.status === SessionStatus.CRASHED;
+  // Recovering a failed turn is its owner's to do; a collaborator can still write (docs/collaboration-collaborator.md §3.3).
   const canRecoverHere = Boolean(
+    !observing &&
     failure &&
     activeSessionId &&
     sessionSettled &&
@@ -2365,8 +2485,9 @@ export function SessionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [activeSessionId, archived, modelSel, clampedMode, interactionMode],
   );
-  const unread = steps.length === 0 && (currentSession?.progress?.lastEventSeq ?? 0n) > 0n && !currentSession?.offlineQueued;
   const behind = (activeProjection?.session?.progress?.lastEventSeq ?? 0n) < (listedSession?.progress?.lastEventSeq ?? 0n);
+  // Read and caught up with nothing to show (only a message waiting for the owner, §3.2): empty, not still loading.
+  const unread = steps.length === 0 && (currentSession?.progress?.lastEventSeq ?? 0n) > 0n && !currentSession?.offlineQueued && (!activeProjection || behind);
   const shownSessionTitle =
     currentSession
       ? (pendingTitle?.id === currentSession.sessionId ? pendingTitle.title : displayTitle(currentSession))
@@ -2434,7 +2555,7 @@ export function SessionPage() {
           }
         />
       )}
-      {observing && <span className="share-chip" data-testid="observer-chip">{tsh("observer.chip")}</span>}
+      {observing && <span className="share-chip" data-testid="observer-chip">{tsh(collab ? "collab.chip" : "observer.chip")}</span>}
       {activeSessionId && allBgTasks.length > 0 && !background && (
         <button
           type="button"
@@ -2800,6 +2921,7 @@ export function SessionPage() {
                 <FilesHomeContext.Provider value={filesHome}>
                 <GitMarkdownContext.Provider value={gitMarkdownCtx}>
                 <QuoteShow.Provider value={showQuote}>
+                <People.Provider value={people}>
                 <ChatFrame
                   key={activeSessionId}
                   overlay={(root, rowInView, under, wheel) => {
@@ -2900,8 +3022,9 @@ export function SessionPage() {
                       </>
                     )
                   }
-                  control={observing ? (onHeight) => (
+                  control={observing && !collab ? (onHeight) => (
                     <ComposerZone onHeight={onHeight}>
+                      {proposalCard}
                       {pendingReq && session && (
                         <div className="share-req" data-testid="observer-request">
                           <div className="share-req-lab">{tsh("observer.waitsFor", { name: sharerName })}</div>
@@ -2912,16 +3035,20 @@ export function SessionPage() {
                       <ObserverBar name={sharerName} />
                     </ComposerZone>
                   ) : archived ? undefined : (onHeight) => {
-                    const showComposer = !requestCard || isPlanReview;
+                    // A collaborator's composer stays while a request waits for the owner (§3.3).
+                    const showComposer = collab || !requestCard || isPlanReview;
                     const floatingAbove = showComposer ? (
                       <>
+                        {proposalCard}
                         {queueCard}
-                        {requestCard}
+                        {collabRequest}
                         {slashRow}
                       </>
                     ) : undefined;
+                    const collabOffline = collab && !machineOnline;
                     return (
                       <ComposerZone onHeight={onHeight} above={floatingAbove}>
+                        {!showComposer && proposalCard}
                         {!showComposer && queueCard}
                         {!showComposer && requestCard}
                         {showComposer && (
@@ -2939,9 +3066,11 @@ export function SessionPage() {
                             running={running}
                             liveSteer={canLiveSteer}
                             waitingInput={waitingInput}
-                            sending={busySend}
+                            sending={busySend || proposalBusy !== ""}
                             placeholder={
-                              isMigratingNow && activeMigration
+                              collabOffline
+                                ? tsh("collab.offline", { name: sharerName, machine: shared?.machineName || shared?.machineId })
+                                : isMigratingNow && activeMigration
                                 ? ts("migration.composerPlaceholder", { name: activeMigration.targetMachineName })
                                 : running
                                   ? (canLiveSteer ? t("composer.placeholderSteer") : t("composer.placeholderRunning"))
@@ -2950,7 +3079,11 @@ export function SessionPage() {
                             attachments={attachments}
                             onAttach={handleAttachFiles}
                             onRemove={(sha) => removeDraftAttachment(draftKey, sha)}
-                            offline={!machineOnline}
+                            offline={!collab && !machineOnline}
+                            blocked={collabOffline}
+                            modeNote={collab ? tsh("collab.modeNote", { name: sharerName }) : undefined}
+                            submitText={editingProposal ? tsh("proposal.save") : review ? tsh("proposal.submit") : undefined}
+                            note={editingProposal ? tsh("proposal.editing") : review ? tsh("proposal.waitsFor", { name: sharerName }) : undefined}
                             quoted={
                               <QuotesTray
                                 quotes={quotes}
@@ -2967,6 +3100,7 @@ export function SessionPage() {
                     );
                   }}
                 />
+                </People.Provider>
                 </QuoteShow.Provider>
                 </GitMarkdownContext.Provider>
                 </FilesHomeContext.Provider>

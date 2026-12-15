@@ -3,6 +3,7 @@ import { Code, ConnectError } from "@connectrpc/connect";
 import { useTranslation } from "react-i18next";
 import { agoText, dateOf, language } from "@hermesh/core";
 import { grantColor } from "@hermesh/ui";
+import { RuntimeMode, ShareRole } from "@hermesh/proto/identity";
 import type { Share, SharePerson } from "@hermesh/proto/local";
 import { local } from "../api";
 import { Icon } from "../icons";
@@ -12,6 +13,7 @@ import { errorText, useStore } from "../store";
 import { i18n } from "../../../shared/i18n";
 import { inviteErrorKey } from "../skew";
 import { avatarSrc, emailInvitesOf, facesFor, looksLikeEmail, mailLocale, personName, presenceOf, requestsOf, sharedSession, sharesOf, tooOldToShare, viewerOf, type Face } from "./model";
+import { collaborates, roleKey, shareRoles } from "./roles";
 import "./share.css";
 
 // Sharing a session with another person to observe (docs/collaboration.md §3):
@@ -63,13 +65,53 @@ function Row({ person, me, role, status, live, children }: { person: SharePerson
         <div className="pn">{me ? t("you", { name: personName(person) }) : personName(person)}</div>
         {status && <div className={`pd ${live ? "live" : ""}`}>{status}</div>}
       </div>
-      <span className="role">{role}</span>
+      {role && <span className="role">{role}</span>}
       {children}
     </div>
   );
 }
 
 const nickShownKey = "share.nickShown";
+/** Set once the owner has read, at their first collaborator invite, where a collaborator's messages run (§3.1). */
+const collabNoteKey = "share.collabNoteSeen";
+
+/** The words of a session's permission mode, as its composer says it. */
+const modeKeys = {
+  [RuntimeMode.SUPERVISED]: "thread:mode.supervised",
+  [RuntimeMode.AUTO_EDITS]: "thread:mode.autoEdits",
+  [RuntimeMode.AUTO]: "thread:mode.auto",
+  [RuntimeMode.FULL_ACCESS]: "thread:mode.fullAccess",
+} as const satisfies Partial<Record<RuntimeMode, string>>;
+export function modeName(m: RuntimeMode | undefined): string {
+  const k = m === undefined ? undefined : modeKeys[m as keyof typeof modeKeys];
+  return k ? i18n.t(k) : "";
+}
+
+/** Two or three choices side by side, one on. */
+function Segmented<T extends string>({ value, options, onChange, testid }: { value: T; options: [T, string][]; onChange: (v: T) => void; testid: string }) {
+  return (
+    <div className="sg" role="group" data-testid={testid}>
+      {options.map(([v, label]) => (
+        <button key={v} type="button" className={v === value ? "on" : ""} aria-pressed={v === value} onClick={() => onChange(v)}>{label}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A share's role, as a menu of the three roles and Remove; it gives the role picked, or "remove". */
+export async function pickRole(now: ShareRole, at: HTMLElement): Promise<ShareRole | "remove" | null> {
+  const r = at.getBoundingClientRect();
+  const id = await window.hermesh?.popupMenu(
+    [
+      ...shareRoles.map((x) => ({ id: String(x), label: i18n.t(`share:role.${roleKey(x)}`), detail: i18n.t(`share:roleNote.${roleKey(x)}`), checked: x === now })),
+      { separator: true as const },
+      { id: "remove", label: i18n.t("share:panel.remove") },
+    ],
+    { x: Math.round(r.left), y: Math.round(r.bottom + 4) },
+  );
+  if (id == null) return null;
+  return id === "remove" ? "remove" : (Number(id) as ShareRole);
+}
 
 /** The owner's share panel for one of their sessions (§3.1): who it is shared with, requests to answer, and invite links. */
 export function ShareSheet({ machineId, sessionId, title }: { machineId: string; sessionId: string; title: string }) {
@@ -93,11 +135,27 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
   const [email, setEmail] = useState("");
   const [signing, setSigning] = useState("");
   const [revoking, setRevoking] = useState<Share | null>(null);
+  const [role, setRole] = useState<ShareRole>(ShareRole.OBSERVER);
+  const [noteSeen, setNoteSeen] = useState(() => localStorage.getItem(collabNoteKey) === "1");
+  const mode = modeName(st.sessions.find((x) => x.sessionId === sessionId)?.effectiveRuntimeMode);
   const close = () => st.set({ sheet: null });
+  const changeRole = async (s: Share, el: HTMLElement) => {
+    const picked = await pickRole(s.role, el);
+    if (picked === null || picked === s.role) return;
+    if (picked === "remove") return setRevoking(s);
+    const name = personName(s.person);
+    setSigning(name);
+    let applied = false;
+    const ok = await act.go(async () => {
+      applied = (await local.changeShare({ shareId: s.shareId, role: picked })).applied;
+    });
+    setSigning("");
+    if (ok) st.show(t(applied ? "change.done" : "change.later", { name, role: t(`role.${roleKey(picked)}`) }));
+  };
 
   const makeInvite = () =>
     act.go(async () => {
-      const r = await local.createShareInvite({ machineId, sessionId });
+      const r = await local.createShareInvite({ machineId, sessionId, role });
       const until = dateOf(r.expiresAt);
       setInvite({ link: r.link, days: until ? Math.max(1, Math.round((until.getTime() - Date.now()) / 86_400_000)) : 7 });
       setQr(false);
@@ -108,7 +166,7 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
     act.go(async () => {
       const to = email.trim().toLowerCase();
       try {
-        const r = await local.inviteShareByEmail({ machineId, sessionId, email: to, locale: mailLocale(language()) });
+        const r = await local.inviteShareByEmail({ machineId, sessionId, email: to, locale: mailLocale(language()), role });
         st.show(t(r.already ? "email.already" : "email.sent", { email: to }));
         setEmail("");
       } catch (e) {
@@ -176,6 +234,42 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
         <p className="sub">{t("panel.sub")}</p>
       </div>
       {old && <p className="note" data-testid="share-outdated">{t("panel.outdated", { machine: st.machines.find((m) => m.machineId === machineId)?.machineName ?? "" })}</p>}
+      {!old && nick === null && !invite && (
+        <div className="invite-role" data-testid="share-invite-role">
+          <div className="ln">
+            <span>{t("invite.role")}</span>
+            <Segmented
+              value={collaborates(role) ? "collab" : "observer"}
+              options={[["observer", t("role.observer")], ["collab", t("role.collab")]]}
+              onChange={(v) => setRole(v === "collab" ? ShareRole.COLLABORATOR : ShareRole.OBSERVER)}
+              testid="share-role"
+            />
+          </div>
+          {collaborates(role) && (
+            <div className="ln">
+              <span>{t("invite.send")}</span>
+              <Segmented
+                value={role === ShareRole.COLLABORATOR_DIRECT ? "direct" : "review"}
+                options={[["review", t("invite.review")], ["direct", t("invite.direct")]]}
+                onChange={(v) => setRole(v === "direct" ? ShareRole.COLLABORATOR_DIRECT : ShareRole.COLLABORATOR)}
+                testid="share-send"
+              />
+            </div>
+          )}
+          {collaborates(role) && !noteSeen && (
+            <div className="once" data-testid="share-collab-note">
+              <span>{t("invite.collabNote")}</span>
+              <button className="link" onClick={() => { localStorage.setItem(collabNoteKey, "1"); setNoteSeen(true); }}>{t("invite.noteOk")}</button>
+            </div>
+          )}
+          {role === ShareRole.COLLABORATOR_DIRECT && (
+            <div className="warn" data-testid="share-direct-warn">
+              <b>{t("invite.directWarn")}</b>
+              {mode ? t("invite.directMode", { mode }) : ""}
+            </div>
+          )}
+        </div>
+      )}
       {sh?.byEmail && nick === null && !old && (
         <div className="mailinv">
           <div className="rowx">
@@ -201,8 +295,11 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
         {shares.map((s) => {
           const x = status(s.person);
           return (
-            <Row key={s.shareId} person={s.person} role={t("role.observer")} status={x.text} live={x.live}>
-              <button className="btn sm" disabled={busy} data-testid="share-revoke" onClick={() => setRevoking(s)}>{t("panel.remove")}</button>
+            <Row key={s.shareId} person={s.person} role="" status={x.text} live={x.live}>
+              <button className="rolebtn" disabled={busy} data-testid="share-role-menu" onClick={(e) => void changeRole(s, e.currentTarget)}>
+                {t(`role.${roleKey(s.role)}`)}
+                <Icon name="chevD" className="sm" />
+              </button>
             </Row>
           );
         })}
@@ -221,6 +318,7 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
                     <div className="pn">{t("panel.asks", { name })}</div>
                     {hint && <div className="pd">{hint}</div>}
                     {r.email && <div className="pd" data-testid="share-request-email">{t("email.took", { email: r.email })}</div>}
+                    <div className="pd" data-testid="share-request-role">{t("invite.as", { role: t(`role.${roleKey(r.role)}`) })}</div>
                   </div>
                   <div className="racts">
                     <button
@@ -266,7 +364,7 @@ export function ShareSheet({ machineId, sessionId, title }: { machineId: string;
                   <span className="av pav pav-md mailav" aria-hidden="true"><Icon name="mail" /></span>
                   <div className="pt">
                     <div className="pn">{e.email}</div>
-                    <div className="pd">{t("email.waiting", { count: days })}</div>
+                    <div className="pd">{t("email.waiting", { count: days })} · {t(`role.${roleKey(e.role)}`)}</div>
                   </div>
                   <button
                     className="btn sm"
@@ -481,10 +579,11 @@ export function ShareWhoSheet({ sessionId }: { sessionId: string }) {
       </div>
       <div className="plist">
         <Row person={shared?.sharer} role={t("role.owner")} status={line(presence?.ownerOnline === true)} live />
-        <Row person={me} me role={t("role.observer")} />
+        <Row person={me} me role={t(`role.${roleKey(shared?.role)}`)} />
+        {/* Others' roles are their shares', which only the owner holds. */}
         {presence?.viewers
           .filter((v) => v.person && v.person.ownerId !== myId)
-          .map((v) => <Row key={v.person!.ownerId} person={v.person} role={t("role.observer")} status={line(v.online)} live />)}
+          .map((v) => <Row key={v.person!.ownerId} person={v.person} role="" status={line(v.online)} live />)}
       </div>
       <div className="sheet-foot">
         <span className="hint">{t("who.foot")}</span>

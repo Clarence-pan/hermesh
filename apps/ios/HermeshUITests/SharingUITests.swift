@@ -30,6 +30,8 @@ final class SharingUITests: XCTestCase {
         XCTAssertTrue(element("share-request").waitForNonExistence(timeout: 10))
         XCTAssertEqual(all("share-person").count, 2, "the one asking is now shared with")
 
+        // Under the role to invite as: scrolled clear of the demo's bar at the bottom.
+        app.swipeUp()
         tap("share-invite")
         XCTAssertTrue(element("share-nick").waitForExistence(timeout: 10), "the first invite says the nickname they see")
         shot("owner-nickname")
@@ -40,7 +42,8 @@ final class SharingUITests: XCTestCase {
 
         tap("share-withdraw")
         XCTAssertTrue(element("share-emailed").waitForNonExistence(timeout: 10), "the invite by email withdrawn")
-        all("share-revoke").firstMatch.tap()
+        all("share-role-menu").firstMatch.tap()
+        tap("share-revoke")
         tapAlert("停止共享")
         XCTAssertTrue(waitCount("share-person", 1), "one stopped")
         tap("share-done")
@@ -143,7 +146,75 @@ final class SharingUITests: XCTestCase {
         XCTAssertTrue(element("sharing-with-me").exists, "what is shared with it")
     }
 
+    /// Collaborators (-DemoCollab, docs/collaboration-collaborator.md §3): the owner finds a waiting message by its
+    /// count, sends it and changes the person's role; a collaborator submits a message, which waits, then edits and
+    /// withdraws it.
+    func testCollaborators() {
+        app.launchArguments.append("-DemoCollab")
+        app.launch()
+        tap("try-demo")
+        openMenu()
+        XCTAssertTrue(element("row-proposals").waitForExistence(timeout: 15), "the session counts its waiting message")
+        shot("collab-menu")
+        labelled("添加欢迎页面").tap()
+        XCTAssertTrue(element("proposals").waitForExistence(timeout: 15), "Lin's message waits for the owner")
+        XCTAssertTrue(all("message-byline").allElementsBoundByIndex.contains { $0.label.contains("Lin Chen · 由你确认") }, "who wrote it, and who confirmed it")
+        tap("proposal")
+        XCTAssertTrue(element("proposal-send").waitForExistence(timeout: 10))
+        shot("collab-owner-waiting")
+        tap("proposal-send")
+        XCTAssertTrue(element("proposals").waitForNonExistence(timeout: 10), "sent")
+        XCTAssertTrue(waitCount("message-byline", 2), "the sent message says who wrote it")
+
+        tap("session-more")
+        tap("session-share")
+        XCTAssertTrue(element("share-role-menu").waitForExistence(timeout: 10))
+        XCTAssertTrue(element("share-role-menu").label.contains("需要我确认"), element("share-role-menu").label)
+        tap("share-role-menu")
+        labelled("观察者").tap()
+        XCTAssertTrue(waitLabel("share-role-menu", "观察者"), "Lin is now an observer")
+        app.segmentedControls["share-invite-role"].buttons["协作者"].tap()
+        XCTAssertTrue(element("share-invite-send").waitForExistence(timeout: 5), "how their messages are sent")
+        XCTAssertTrue(element("share-collab-note").exists, "whose account their messages use, said once")
+        shot("collab-owner-panel")
+        tap("share-done")
+
+        openMenu()
+        tap("shared-demo-shared-session")
+        XCTAssertTrue(element("collab-note").waitForExistence(timeout: 15), "a collaborator's messages wait for Alex")
+        XCTAssertFalse(element("observer-bar").exists, "not only watching")
+        XCTAssertTrue(all("message-byline").allElementsBoundByIndex.contains { $0.label.contains("由 Alex Kim 确认") }, "my earlier message, confirmed by Alex")
+        tap("thread-composer")
+        app.typeText("Check the sign-out page too.")
+        tap("thread-send")
+        XCTAssertTrue(element("proposals").waitForExistence(timeout: 10), "the message waits")
+        shot("collab-waiting")
+        tap("proposal")
+        tap("proposal-edit")
+        app.typeText(" Thanks.")
+        tap("thread-send")
+        XCTAssertTrue(element("proposal-text").waitForExistence(timeout: 10))
+        XCTAssertTrue(waitLabel("proposal-text", "Thanks."), "saved as its next version")
+        tap("proposal-withdraw")
+        XCTAssertTrue(element("proposals").waitForNonExistence(timeout: 10), "withdrawn")
+    }
+
     // MARK: Helpers
+
+    private func labelled(_ prefix: String) -> XCUIElement {
+        let e = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
+        XCTAssertTrue(e.waitForExistence(timeout: 10), prefix)
+        return e
+    }
+
+    private func waitLabel(_ id: String, _ text: String) -> Bool {
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if element(id).label.contains(text) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.25))
+        }
+        return false
+    }
 
     private func enter() {
         tap("try-demo")

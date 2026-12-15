@@ -733,6 +733,11 @@ func (o *Owner) wakeSessionOutbox() {
 }
 
 func (o *Owner) enqueueOutbox(commandID, machineID, sessionID, method, summary string, req proto.Message) error {
+	// Another owner's machine: what a collaborator sends is sent now or
+	// not at all (docs/collaboration-collaborator.md §5.4).
+	if o.shr.isShared(machineID) {
+		return connect.NewError(connect.CodeUnavailable, errors.New("the machine of this shared session is offline; send it again when it is back"))
+	}
 	if commandID == "" {
 		commandID = "cmd_" + strings.ToLower(ulid.Make().String())
 	}

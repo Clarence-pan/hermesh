@@ -91,3 +91,7 @@
 .spage .cscroll{scroll-padding-top:calc(44px + var(--sp-2))}
 /* Her's: under her avatar and capsule, where her conversation starts. */
 .her .cscroll{scroll-padding-top:56px}
+
+/* Who wrote a message in a session several people write in (docs/collaboration-collaborator.md §3.4). */
+.um .u-name{display:inline-flex;align-items:center;gap:5px;font-size:11px;color:var(--l2);margin-bottom:4px}
+.um .u-name .by{color:var(--l3)}
