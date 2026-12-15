@@ -578,6 +578,24 @@ impl NativeProtocol {
                     .and_then(|p| server.0.connections.chatgpt.cancel(&p.login_id).map_err(crate::connections::rpc_error));
                 conn.send(reply(id, result));
             }
+            method::OPENCODE_STATUS => conn.send(reply(id, server.0.connections.opencode.status().map_err(crate::connections::rpc_error))),
+            method::OPENCODE_LOGIN => {
+                let reply_id = id.clone();
+                self.spawn(id.clone(), conn, async move {
+                    Some(reply(&reply_id, server.0.connections.opencode.start().await.map_err(crate::connections::rpc_error)))
+                });
+            }
+            method::OPENCODE_LOGOUT => {
+                let reply_id = id.clone();
+                self.spawn(id.clone(), conn, async move {
+                    Some(reply(&reply_id, server.0.connections.opencode.logout().await.map_err(crate::connections::rpc_error)))
+                });
+            }
+            method::OPENCODE_CANCEL => {
+                let result = her_rpc::params::<her_protocol::api::OpenCodeCancelParams>(params)
+                    .and_then(|p| server.0.connections.opencode.cancel(&p.login_id).map_err(crate::connections::rpc_error));
+                conn.send(reply(id, result));
+            }
             method::CONNECTIONS_LIST => conn.send(reply(id, server.0.connections.snapshot().map_err(crate::connections::rpc_error))),
             method::CONNECTIONS_DISCOVER => {
                 let reply_id = id.clone();

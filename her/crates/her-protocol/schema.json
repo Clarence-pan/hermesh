@@ -620,6 +620,12 @@
       "$ref": "#/definitions/Op"
     },
     {
+      "$ref": "#/definitions/OpenCodeCancelParams"
+    },
+    {
+      "$ref": "#/definitions/OpenCodeStatus"
+    },
+    {
       "$ref": "#/definitions/PdfReadParams"
     },
     {
@@ -17152,6 +17158,82 @@
         }
       ]
     },
+    "OpenCodeCancelParams": {
+      "additionalProperties": false,
+      "properties": {
+        "login_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "login_id"
+      ],
+      "type": "object"
+    },
+    "OpenCodeLoginState": {
+      "description": "Only public login progress crosses RPC. OAuth tokens stay in the kernel credential store.",
+      "enum": [
+        "idle",
+        "pending",
+        "connected",
+        "failed",
+        "cancelled"
+      ],
+      "type": "string"
+    },
+    "OpenCodeStatus": {
+      "properties": {
+        "authorize_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "connection": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ConnectionView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expires_in": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "login_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "message": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "$ref": "#/definitions/OpenCodeLoginState"
+        },
+        "user_code": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "state"
+      ],
+      "type": "object"
+    },
     "OutlineItem": {
       "properties": {
         "children": {
@@ -24475,6 +24557,19 @@
       "params": "OfficeUndoParams",
       "result": "OfficeStatus"
     },
+    "opencode/cancel": {
+      "params": "OpenCodeCancelParams",
+      "result": "OpenCodeStatus"
+    },
+    "opencode/login": {
+      "result": "OpenCodeStatus"
+    },
+    "opencode/logout": {
+      "result": "OpenCodeStatus"
+    },
+    "opencode/status": {
+      "result": "OpenCodeStatus"
+    },
     "pdf/read": {
       "params": "PdfReadParams",
       "result": "PdfReadResult"
@@ -24842,6 +24937,10 @@
       "office/save": "stable",
       "office/sync": "stable",
       "office/undo": "stable",
+      "opencode/cancel": "stable",
+      "opencode/login": "stable",
+      "opencode/logout": "stable",
+      "opencode/status": "stable",
       "pdf/read": "stable",
       "pdf/translate": "stable",
       "pptx/metafile": "experimental",

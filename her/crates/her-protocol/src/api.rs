@@ -49,6 +49,10 @@ pub mod method {
     pub const CHATGPT_STATUS: &str = "chatgpt/status";
     pub const CHATGPT_CANCEL: &str = "chatgpt/cancel";
     pub const CHATGPT_LOGOUT: &str = "chatgpt/logout";
+    pub const OPENCODE_LOGIN: &str = "opencode/login";
+    pub const OPENCODE_STATUS: &str = "opencode/status";
+    pub const OPENCODE_CANCEL: &str = "opencode/cancel";
+    pub const OPENCODE_LOGOUT: &str = "opencode/logout";
     pub const CONNECTIONS_LIST: &str = "connections/list";
     pub const CONNECTIONS_DISCOVER: &str = "connections/discover";
     pub const CONNECTIONS_CONNECT: &str = "connections/connect";
@@ -2413,6 +2417,26 @@ pub struct ChatGptCompleteParams {
     /// The redirect's `client_id`, when it has one: ChatGPT names there the client it registered.
     #[serde(default, skip_serializing_if = "Option::is_none")] pub client_id: Option<String>,
 }
+
+/// Only public login progress crosses RPC. OAuth tokens stay in the kernel credential store.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OpenCodeLoginState { Idle, Pending, Connected, Failed, Cancelled }
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+pub struct OpenCodeStatus {
+    pub state: OpenCodeLoginState,
+    pub login_id: Option<String>,
+    pub authorize_url: Option<String>,
+    pub user_code: Option<String>,
+    pub expires_in: Option<u64>,
+    pub message: Option<String>,
+    pub connection: Option<ConnectionView>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenCodeCancelParams { pub login_id: String }
 
 /// An inline base64 image passed to `models/title`.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

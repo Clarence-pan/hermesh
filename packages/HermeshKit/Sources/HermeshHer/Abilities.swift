@@ -439,6 +439,31 @@ public struct HerChatGPT: Equatable, Sendable {
     public var pending: Bool { state == "pending" }
 }
 
+/// The OpenCode Go subscription's sign-in (opencode/status).
+public struct HerOpenCode: Equatable, Sendable {
+    public var state: String
+    public var loginId: String?
+    public var authorizeUrl: URL?
+    public var userCode: String?
+    public var message: String?
+    public var connection: String?
+    public var provider: String?
+
+    public init(_ j: JSON) {
+        state = j["state"].string ?? "idle"
+        loginId = j["login_id"].text
+        authorizeUrl = j["authorize_url"].string.flatMap(URL.init(string:))
+        userCode = j["user_code"].text
+        message = j["message"].text
+        connection = j["connection"]["state"].string
+        provider = j["connection"]["provider_id"].string
+    }
+
+    public var ready: Bool { connection == "ready" }
+    public var expired: Bool { connection == "needs_login" }
+    public var pending: Bool { state == "pending" }
+}
+
 /// A provider as the Models page lists it (her's ProviderSummary).
 public struct HerProviderRow: Equatable, Sendable, Identifiable {
     public var id: String
@@ -498,7 +523,7 @@ public struct HerProviderRow: Equatable, Sendable, Identifiable {
 }
 
 /// The order the Token Plans are offered in; one not named here comes after them, by name.
-private let herPlanOrder = ["bailian-token-plan", "tencent-token-plan", "volcengine-agent-plan", "volcengine-coding-plan", "zai-coding-plan", "zhipu-coding-plan"]
+private let herPlanOrder = ["bailian-token-plan", "tencent-token-plan", "volcengine-agent-plan", "volcengine-coding-plan", "zai-coding-plan", "zhipu-coding-plan", "opencode-go"]
 
 /// models/list's providers as the Models page groups them.
 public struct HerProviders: Equatable, Sendable {
@@ -582,6 +607,10 @@ public struct HerAbilityCalls: Sendable {
         _ = try await call("connections/remove", ["connection_id": "chatgpt-api"])
         return try await chatGPT()
     }
+    public func openCode() async throws -> HerOpenCode { HerOpenCode(try await call("opencode/status", [:])) }
+    public func openCodeLogin() async throws -> HerOpenCode { HerOpenCode(try await call("opencode/login", [:])) }
+    public func openCodeCancel(_ loginId: String) async throws -> HerOpenCode { HerOpenCode(try await call("opencode/cancel", ["login_id": .string(loginId)])) }
+    public func openCodeLogout() async throws -> HerOpenCode { HerOpenCode(try await call("opencode/logout", [:])) }
     public func providers() async throws -> (HerProviders, HerModels) {
         let j = try await call("models/list", [:])
         return (HerProviders(j), HerModels(j))

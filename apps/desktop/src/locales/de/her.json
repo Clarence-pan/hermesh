@@ -170,6 +170,10 @@
     "zhipu-coding-plan": {
       "name": "Zhipu GLM Coding Plan",
       "note": "China-Konto"
+    },
+    "opencode-go": {
+      "name": "OpenCode Go",
+      "note": "OpenCode-Abo · mehrere Modelle"
     }
   },
   "card": {
@@ -878,6 +882,11 @@
     "chatgptReady": "Verbunden · {{shown}} von {{count}} Modellen sichtbar",
     "chatgptExpired": "Anmeldung abgelaufen; bitte erneut anmelden",
     "chatgptNote": "Mit einem ChatGPT-Konto anmelden",
+    "opencodeNote": "Mit einem OpenCode-Konto anmelden (Go)",
+    "opencodeWaitingCode": "Code {{code}} im Browser bestätigen…",
+    "opencodeForgetTitle": "OpenCode Go trennen?",
+    "opencodeForgetMessage": "Her nutzt das OpenCode-Go-Abo auf {{machine}} nicht mehr, und die Anmeldung dort wird entfernt.",
+    "opencodeDisconnect": "Trennen",
     "signIn": "Anmelden",
     "subscriptionNote": "Nutzt das Abonnement des Kontos; API-Schlüssel werden separat abgerechnet.",
     "planConnect": "Token-Tarif verbinden…",

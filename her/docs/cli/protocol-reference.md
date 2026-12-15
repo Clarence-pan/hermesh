@@ -69,6 +69,10 @@ Protocol version 2. Generated from `her protocol schema` by `tools/gen-protocol-
 | `office/save` | `OfficeTarget` | `OfficeStatus` |  |
 | `office/sync` | `OfficeSyncParams` | `OfficeSynced` |  |
 | `office/undo` | `OfficeUndoParams` | `OfficeStatus` |  |
+| `opencode/cancel` | `OpenCodeCancelParams` | `OpenCodeStatus` |  |
+| `opencode/login` | — | `OpenCodeStatus` |  |
+| `opencode/logout` | — | `OpenCodeStatus` |  |
+| `opencode/status` | — | `OpenCodeStatus` |  |
 | `pdf/read` | `PdfReadParams` | `PdfReadResult` | Read-only PDF access for a device attached to a bot. Never returns tokens or passwords. |
 | `pdf/translate` | `PdfTranslateParams` | `ModelsTitleResult` |  |
 | `resource/read` | `ResourceReadParams` | `ResourceReadResult` |  |

@@ -169,6 +169,10 @@
     "zhipu-coding-plan": {
       "name": "Zhipu GLM Coding Plan",
       "note": "중국 계정"
+    },
+    "opencode-go": {
+      "name": "OpenCode Go",
+      "note": "OpenCode 구독 · 멀티 모델"
     }
   },
   "card": {
@@ -848,6 +852,11 @@
     "chatgptReady": "연결됨 · 모델 {{count}}개 중 {{shown}}개 표시됨",
     "chatgptExpired": "로그인이 만료되었습니다. 다시 로그인하세요",
     "chatgptNote": "ChatGPT 계정으로 로그인",
+    "opencodeNote": "OpenCode 계정으로 로그인 (Go)",
+    "opencodeWaitingCode": "브라우저에서 코드 {{code}}를 확인하세요…",
+    "opencodeForgetTitle": "OpenCode Go 연결을 해제할까요?",
+    "opencodeForgetMessage": "Her가 {{machine}}에서 OpenCode Go 구독 사용을 중지하고 로그인 정보를 제거합니다.",
+    "opencodeDisconnect": "연결 해제",
     "signIn": "로그인",
     "subscriptionNote": "해당 계정의 구독 한도를 사용하며 API 키는 별도로 과금됩니다.",
     "planConnect": "Token Plan 연결…",

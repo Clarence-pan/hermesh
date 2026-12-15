@@ -3939,6 +3939,23 @@ export type Op = {
   type: "shutdown";
 };
 
+export type OpenCodeCancelParams = {
+  login_id: string;
+};
+
+/** Only public login progress crosses RPC. OAuth tokens stay in the kernel credential store. */
+export type OpenCodeLoginState = "idle" | "pending" | "connected" | "failed" | "cancelled";
+
+export type OpenCodeStatus = {
+  authorize_url?: string | null;
+  connection?: ConnectionView | null;
+  expires_in?: number | null;
+  login_id?: string | null;
+  message?: string | null;
+  state: OpenCodeLoginState;
+  user_code?: string | null;
+};
+
 export type OutlineItem = {
   children?: OutlineItem[];
   page?: number | null;
@@ -5731,6 +5748,10 @@ export interface Methods {
   "office/save": [OfficeTarget, OfficeStatus];
   "office/sync": [OfficeSyncParams, OfficeSynced];
   "office/undo": [OfficeUndoParams, OfficeStatus];
+  "opencode/cancel": [OpenCodeCancelParams, OpenCodeStatus];
+  "opencode/login": [Record<string, never>, OpenCodeStatus];
+  "opencode/logout": [Record<string, never>, OpenCodeStatus];
+  "opencode/status": [Record<string, never>, OpenCodeStatus];
   "pdf/read": [PdfReadParams, PdfReadResult];
   "pdf/translate": [PdfTranslateParams, ModelsTitleResult];
   "pptx/metafile": [PptxMetafileParams, PptxMetafileResult];

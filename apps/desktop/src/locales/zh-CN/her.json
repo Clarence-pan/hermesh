@@ -169,6 +169,10 @@
     "zhipu-coding-plan": {
       "name": "智谱 GLM Coding Plan",
       "note": "中国站账户"
+    },
+    "opencode-go": {
+      "name": "OpenCode Go",
+      "note": "OpenCode 订阅 · 多模型套餐"
     }
   },
   "card": {
@@ -848,6 +852,11 @@
     "chatgptReady": "已连接 · 显示 {{shown}} / 共 {{count}} 个模型",
     "chatgptExpired": "登录已失效，请重新登录",
     "chatgptNote": "使用 ChatGPT 账户登录",
+    "opencodeNote": "使用 OpenCode 账户登录（Go 订阅）",
+    "opencodeWaitingCode": "请在浏览器确认验证码 {{code}}…",
+    "opencodeForgetTitle": "断开 OpenCode Go？",
+    "opencodeForgetMessage": "Her 将停止在 {{machine}} 上使用 OpenCode Go 订阅，并移除那里的登录状态。",
+    "opencodeDisconnect": "断开连接",
     "signIn": "登录",
     "subscriptionNote": "使用对应账户的订阅额度，API Key 单独计费。",
     "planConnect": "接入 Token Plan…",
