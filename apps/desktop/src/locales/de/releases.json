@@ -3,6 +3,22 @@
     "improvements": [],
     "fixes": []
   },
+  "0.8.1": {
+    "improvements": [
+      "PDFs auf dem Desktop in Her und Coding-Sitzungen Seite an Seite lesen, zitieren und übersetzen: Öffne PDFs im Seitenpanel (in Her mit mehreren Tabs bei erhaltener Leseposition), kommentiere markierten Text oder Bildausschnitte für seitenübergreifende Zitate und Screenshots, springe über Zitatkarten oder herdoc:-Links markiert zur Quelle zurück und wechsle mit Her zwischen Original, zweisprachiger Ansicht und reiner Übersetzung.",
+      "Her direkt aus Markierungen im Desktop-Office-Editor aufrufen und Änderungen pro Anfrage prüfen: Word unterstützt Auswahlmenü, ⌘J / Ctrl+J sowie @AI in Kommentaren mit anfragebezogenem Annehmen oder Ablehnen; Excel zitiert Zellbereiche und hebt geänderte Zellen hervor; PowerPoint sendet Folie, Formen und Textbereiche; Office-Anhänge öffnen sich als bearbeitbare lokale Entwürfe mit BetterOffice-Dateimenüs und nativem „Speichern unter“.",
+      "Eingebauter OpenCode-Go-Anbieter für Her auf Desktop, iOS, Android, CLI und in der Konsole – mit OAuth-2.0-Geräteanmeldung im Browser (Workspace-Auswahl und automatische Token-Erneuerung) sowie persönlichem API-Schlüssel / OPENCODE_API_KEY.",
+      "Ruhigeres Freigabefenster und Teilnehmer-Popover auf Desktop und iOS: vereintes Einladungsfeld mit Rollenmenü und offenen Anfragen ganz oben, kompakte schreibgeschützte Teilnehmerliste über die Kopfzeile (auch für Mitarbeitende) sowie einheitliche Absenderzeilen über den Nachrichtenblasen und korrekte Starter-Anzeige für geteilte Sitzungen auf Desktop, iOS und Android.",
+      "Projektnamen unterstützen jetzt Buchstaben und Ziffern beliebiger Schriftsysteme (z. B. Chinesisch, Japanisch, Koreanisch) statt nur a–z auf Desktop, iOS, Android, CLI und beim Sitzungsimport – mit automatischem Rückfall für ältere Rechner.",
+      "Desktop-Office nutzt eingebettete und lokal installierte CJK-Schriften statt des gebündelten CJK-Pakets (spart rund 55 MiB); das macOS-Dock-Menü wurde auf zentrale Aktionen gestrafft und überflüssige Puls- und Schimmer-Animationen auf Desktop, iOS und Android wurden entfernt."
+    ],
+    "fixes": [
+      "Der Desktop startet jetzt auch dann zuverlässig, wenn die Login-Shell hängt oder Hintergrundprozesse die Ausgabe offenhalten: Die Shell-Umgebung wird asynchron in einer isolierten Sitzung geladen, macOS versucht den Start des Hintergrunddienstes nach Freigabe in den Anmeldeobjekten erneut, und das Startfenster zeigt den Verbindungsstatus samt Neustart-Option.",
+      "Sicherheit, Kontingent-Isolation und plattformübergreifende Review-Konsistenz bei geteilten Sitzungen in Daemon, Relay, Hardware-Signern und allen Apps gehärtet: strikte Anhang-Isolation und Upload-Kontingente, Trennung des privaten Her-Kontexts, sofortiger Stream-Abbruch bei Widerruf sowie Bereinigung abgelaufener Freigaben, direkte LAN-Zustellung von Freigaben/Widerrufen, Zero-Trust-Prüfung von Relay-Antworten und bereinigte Signaturvorschauen.",
+      "Beim Löschen einer geteilten Sitzung werden offene Einladungen und wartende Anfragen automatisch zurückgezogen und die Anzahl betroffener Personen angezeigt; beim Archivieren werden geteilte Teilnehmende auf Desktop, iOS und Android informiert und die nicht nutzbare Aktion „Dearchivieren“ ausgeblendet.",
+      "Pfeilrichtung, Breite und Abschneiden des Branch-Popovers auf iOS für schmale Bildschirme und Duo-Außendisplays behoben, damit Branch-Pille und Eingabefeld nicht mehr überdeckt werden."
+    ]
+  },
   "0.8.0": {
     "improvements": [
       "Sitzungen auf Desktop, iPhone, iPad und Android zum Beobachten oder gemeinsamen Bearbeiten teilen: per Link oder E-Mail über Direktverbindungen einladen, Gäste bestätigen, zwischen Beobachter- und Mitarbeiterrolle wechseln, wartende Nachrichten senden oder ablehnen und Push-Benachrichtigungen zu Freigaben erhalten.",
