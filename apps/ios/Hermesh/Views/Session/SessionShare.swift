@@ -565,7 +565,7 @@ struct AcceptShareSheet: View {
             Section {
                 VStack(spacing: 10) {
                     PersonAvatar(person: sharer, size: 64)
-                    Text("\(who) invites you to observe a session").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
+                    Text("\(who) invites you to collaborate on a session").font(.title3.weight(.semibold)).multilineTextAlignment(.center)
                     Text("The name and picture come from their Hermesh account.").font(.footnote).foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                     Text("Once you accept, \(who) confirms on their device. You see nothing until then. While you watch, the people who can see this session see your nickname, picture and whether you’re online.")

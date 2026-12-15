@@ -51,7 +51,7 @@
     "done": "Stopped sharing with {{name}}"
   },
   "accept": {
-    "title": "{{name}} invites you to observe a session",
+    "title": "{{name}} invites you to collaborate on a session",
     "fromCenter": "The name and picture come from their Hermesh account.",
     "body": "Once you accept, {{name}} confirms on their device. You see nothing until then. While you watch, the people who can see this session see your nickname, picture and whether you’re online.",
     "seen": "They’ll see",
@@ -112,16 +112,16 @@
   "notice": {
     "title": "{{name}} accepted your invite",
     "body": "They see the session only after you confirm.",
-    "invited": "{{name}} invited you to observe a session",
-    "invitedBody": "You can observe it once you accept and they confirm.",
+    "invited": "{{name}} invited you to collaborate on a session",
+    "invitedBody": "You’ll see it once you accept and they confirm.",
     "ready": "{{name}} confirmed the share",
-    "readyBody": "You can now observe the session.",
+    "readyBody": "You can now open the session.",
     "proposal": "{{name}}’s message waits for you"
   },
   "attention": {
     "asks": "{{name}} accepted your invite to “{{title}}” and waits for you to confirm",
     "open": "Review",
-    "invited": "{{name}} invited you to observe a session",
+    "invited": "{{name}} invited you to collaborate on a session",
     "invitedDetail": "Sent to your email address. They confirm after you accept.",
     "proposals_one": "{{name}}’s message waits for you · {{count}}",
     "proposals_other": "{{name}}’s messages wait for you · {{count}}",

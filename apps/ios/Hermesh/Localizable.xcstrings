@@ -76623,30 +76623,30 @@
         }
       }
     },
-    "%@ invited you to observe a session": {
+    "%@ invited you to collaborate on a session": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 邀请你观察一个会话"
+            "value": "%@ 邀请你协作一个会话"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ さんがセッションの閲覧に招待しています"
+            "value": "%@ さんがセッションの共同作業に招待しています"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@님이 세션 관찰에 초대했습니다"
+            "value": "%@님이 세션 공동 작업에 초대했습니다"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ hat dich eingeladen, eine Sitzung zu beobachten"
+            "value": "%@ hat dich zur Zusammenarbeit an einer Sitzung eingeladen"
           }
         }
       }
@@ -77829,30 +77829,30 @@
         }
       }
     },
-    "%@ invites you to observe a session": {
+    "%@ invites you to collaborate on a session": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 邀请你观察一个会话"
+            "value": "%@ 邀请你协作一个会话"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ からセッションの閲覧に招待されています"
+            "value": "%@ からセッションの共同作業に招待されています"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 님이 세션 관찰에 초대했습니다"
+            "value": "%@ 님이 세션 공동 작업에 초대했습니다"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ lädt dich ein, eine Sitzung zu beobachten"
+            "value": "%@ lädt dich zur Zusammenarbeit an einer Sitzung ein"
           }
         }
       }

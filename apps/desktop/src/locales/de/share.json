@@ -51,7 +51,7 @@
     "done": "Freigabe für {{name}} beendet"
   },
   "accept": {
-    "title": "{{name}} lädt dich ein, eine Sitzung zu beobachten",
+    "title": "{{name}} lädt dich zur Zusammenarbeit an einer Sitzung ein",
     "fromCenter": "Name und Bild stammen aus dem Hermesh-Konto der Person.",
     "body": "Wenn du annimmst, bestätigt {{name}} auf dem eigenen Gerät. Bis dahin siehst du nichts. Beim Zusehen sehen alle, die diese Sitzung sehen können, deinen Spitznamen, dein Bild und ob du online bist.",
     "seen": "Andere sehen",
@@ -112,16 +112,16 @@
   "notice": {
     "title": "{{name}} hat deine Einladung angenommen",
     "body": "Erst nach deiner Bestätigung sieht die Person die Sitzung.",
-    "invited": "{{name}} hat dich eingeladen, eine Sitzung zu beobachten",
-    "invitedBody": "Sobald du annimmst und die Person bestätigt, kannst du zusehen.",
+    "invited": "{{name}} hat dich zur Zusammenarbeit an einer Sitzung eingeladen",
+    "invitedBody": "Sobald du annimmst und die Person bestätigt, siehst du sie.",
     "ready": "{{name}} hat die Freigabe bestätigt",
-    "readyBody": "Du kannst die Sitzung jetzt beobachten.",
+    "readyBody": "Du kannst die Sitzung jetzt öffnen.",
     "proposal": "Nachricht von {{name}} wartet auf dich"
   },
   "attention": {
     "asks": "{{name}} hat deine Einladung zu „{{title}}“ angenommen und wartet auf deine Bestätigung",
     "open": "Ansehen",
-    "invited": "{{name}} hat dich eingeladen, eine Sitzung zu beobachten",
+    "invited": "{{name}} hat dich zur Zusammenarbeit an einer Sitzung eingeladen",
     "invitedDetail": "An deine E-Mail-Adresse gesendet. Nach deiner Annahme bestätigt die Person.",
     "proposals_one": "Nachricht von {{name}} wartet auf dich · {{count}}",
     "proposals_other": "Nachrichten von {{name}} warten auf dich · {{count}}",
