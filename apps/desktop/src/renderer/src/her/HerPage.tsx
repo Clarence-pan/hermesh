@@ -1,3 +1,5 @@
+import { PdfContext, usePdfWorkspace } from "../PdfChat";
+import { PdfPanel } from "./preview/PdfPanel";
 import { OfficeChatProvider } from "../OfficeChat";
 import { useNoticeTarget } from "../useNoticeTarget";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -189,6 +191,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   const progress = !!bot && (task ? !!convProgress : sel.kind === "progress");
   const progressTask = task ? convProgress?.task : sel.kind === "progress" ? sel.task : undefined;
   const shown = bot && !progress ? panel : null;
+  const pdf = usePdfWorkspace(key, id, { session: conv.session ?? "", rpc: conv.rpc, visible: shown?.kind === "pdf", show: () => setPanel({ kind: "pdf" }) });
   const chatVisible = !progress && !sheet && !st.sheet && !st.searching && !st.peek && !!conv.view;
   useNoticeTarget(chatVisible && bot ? (task ? `session:${task.sessionId}` : `her:${id}:${bot.id}`) : undefined);
   useEnvSwitching(envs, id, choose, !task && !progress && envs.length > 1);
@@ -196,6 +199,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   const home = () => setPanel({ kind: "settings" });
   return (
     <HerContext.Provider value={her}>
+      <PdfContext.Provider value={pdf}>
       <OfficeChatProvider conv={conv} op={op} quote={text => putInComposer(key, text)}>
       <div className={`her ${shown ? "bgopen" : ""} ${entering ? `enter-${entering}` : ""}`}>
         <div className="scol">
@@ -225,6 +229,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
             onClose={() => setPanel(null)}
           />
         )}
+        {bot && shown?.kind === "pdf" && <PdfPanel bot={bot.id} close={() => setPanel(null)} />}
         {bot && shown?.kind === "files" && <DeliveriesPanel bot={bot} kept={kept?.deliveries ?? null} onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "skills" && <SkillsPage onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "skill" && <SkillPage key={shown.dir} dir={shown.dir} onBack={() => setPanel({ kind: "skills" })} onClose={() => setPanel(null)} />}
@@ -245,6 +250,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
         {sheet?.kind === "add" && <AddEnvironmentSheet />}
       </div>
       </OfficeChatProvider>
+      </PdfContext.Provider>
     </HerContext.Provider>
   );
 }
