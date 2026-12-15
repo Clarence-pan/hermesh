@@ -113,7 +113,7 @@ struct QueuedStreamView: View {
                         .accessibilityIdentifier("thread-queue-bubble-\(i)")
                     } else {
                         Button {
-                            startEditing(run)
+                            if own { startEditing(run) }
                         } label: {
                             Text(verbatim: displayPrompt)
                                 .lineSpacing(3)
@@ -129,7 +129,7 @@ struct QueuedStreamView: View {
                         .buttonStyle(.plain)
                         .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 18, style: .continuous))
                         .contextMenu {
-                            Button("Edit", systemImage: "pencil") { startEditing(run) }
+                            if own { Button("Edit", systemImage: "pencil") { startEditing(run) } }
                             CopyMenu(text: displayPrompt, sent: run.hasCreatedAt ? run.createdAt.date : nil)
                         }
                         .disabled(rowBusy)

@@ -44,6 +44,7 @@ import io.hermesh.android.Notifications
 import io.hermesh.android.Root
 import io.hermesh.android.Route
 import io.hermesh.android.StatsModel
+import io.hermesh.android.shareRequestsHere
 import io.hermesh.android.ui.Capsule
 import io.hermesh.android.ui.Page
 import io.hermesh.android.ui.PageLoader
@@ -119,6 +120,7 @@ fun OverviewView() {
     val list = needs(
         team, model.pairings.map { it.code }, model.expiringClients.map { it.grantId }, guide = step != null,
         herOff = herEnvironments(model.machines).isEmpty(), notificationsOff = notificationsOff, secondDevice = onlyDevice,
+        shareRequests = model.shareRequestsHere.map { it.offerId }, shareInvites = model.sharing.invitesForMeList.map { it.offerId },
     )
     val map = linkMap(
         model.clients.filter { !it.revoked }.map { MapSender(it.clientId, model.senderName(it.clientId)) },

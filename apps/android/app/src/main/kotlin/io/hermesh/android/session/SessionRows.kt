@@ -245,15 +245,16 @@ fun StepView(
     copyText: String? = null,
     replyEnd: Boolean = false,
     checkpoint: Checkpoint? = null,
+    byline: MessageByline? = null,
 ) {
     when (step) {
         is Step.Tools -> if (step.calls.size == 1) ToolRow(step.calls[0], session.sessionId) else ToolGroup(step.calls, session.sessionId)
-        is Step.Item -> StepItem(step.item, session, previousTurn, live, copyText, replyEnd, checkpoint)
+        is Step.Item -> StepItem(step.item, session, previousTurn, live, copyText, replyEnd, checkpoint, byline)
     }
 }
 
 @Composable
-private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Instant?, live: Boolean, copyText: String?, replyEnd: Boolean, checkpoint: Checkpoint?) {
+private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Instant?, live: Boolean, copyText: String?, replyEnd: Boolean, checkpoint: Checkpoint?, byline: MessageByline?) {
     val model = LocalModel.current
     val p = colors
     val scope = rememberCoroutineScope()
@@ -289,11 +290,25 @@ private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Insta
             val turnActions = if (!item.steered && item.turn > 0 && !session.offlineQueued && session.status != SessionStatus.SESSION_STATUS_ARCHIVED &&
                 !session.isHerConversation
             ) actions else null
-            PromptBubble(
-                item.text, item.at, sender(item.asker.ifEmpty { session.createdBy }),
-                attachments = item.attachments, sessionID = session.sessionId, machineID = session.machineId, faded = session.offlineQueued,
-                note = note, turn = item.turn, turnActions = turnActions, seq = item.seq, quotes = item.quotes,
-            )
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Who wrote it and who confirmed it (docs/collaboration-collaborator.md §3.4).
+                if (byline != null && byline.text.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().testTag("message-byline"),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.End),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (byline.person != null) PersonAvatar(byline.person, 16.dp)
+                        T(byline.text, style = Type.caption, color = p.secondaryLabel, maxLines = 1)
+                    }
+                }
+                // A person's words are theirs, not an agent's: no agent's face on them.
+                PromptBubble(
+                    item.text, item.at, if (byline != null) null else sender(item.asker.ifEmpty { session.createdBy }),
+                    attachments = item.attachments, sessionID = session.sessionId, machineID = session.machineId, faded = session.offlineQueued,
+                    note = note, turn = item.turn, turnActions = turnActions, seq = item.seq, quotes = item.quotes,
+                )
+            }
         }
         is TranscriptItem.Workspace -> WorkspaceLine(item.row)
         is TranscriptItem.ModelSwitch -> ModelSwitchLine(item.row, session.machineId)

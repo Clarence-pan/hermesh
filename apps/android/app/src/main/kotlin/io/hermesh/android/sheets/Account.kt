@@ -53,6 +53,7 @@ import io.hermesh.android.Notifications
 import io.hermesh.android.Root
 import io.hermesh.android.Route
 import io.hermesh.android.SheetKind
+import io.hermesh.android.canShare
 import io.hermesh.android.links.EnvironmentRows
 import io.hermesh.android.main.RoutePage
 import io.hermesh.android.main.herPathLabel
@@ -197,6 +198,12 @@ private fun SettingsPage() {
                 L("Access"), Modifier.separatorInset(61.dp), value = "${model.clients.count { !it.revoked }}", id = "account-grants",
                 leading = { SettingsIcon("key") },
             ) { model.push(Route.Grants) }
+            if (model.canShare) {
+                NavRow(
+                    L("Sharing"), Modifier.separatorInset(61.dp), value = "${model.sharing.sharesCount + model.sharing.sharedWithMeCount}", id = "account-sharing",
+                    leading = { SettingsIcon("square.and.arrow.up") },
+                ) { model.push(Route.Sharing) }
+            }
         }
         section("environments", header = L("Environments")) {
             EnvironmentRows(trusted = model.devices.map { it.machineId }.filter { it.isNotEmpty() }.toSet())

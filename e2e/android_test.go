@@ -751,7 +751,7 @@ func (d androidEmulator) typeInto(t *testing.T, field func(uiNode) bool, s strin
 		typed := ""
 		for typed != s {
 			next := s[len(typed):min(len(typed)+piece, len(s))]
-			d.adb("shell", "input", "text", next)
+			d.adb("shell", "input", "text", strings.ReplaceAll(next, " ", "%s")) // a space would end the argument in the device's shell
 			typed += next
 			ok := false
 			for until := time.Now().Add(5 * time.Second); !ok && time.Now().Before(until); time.Sleep(150 * time.Millisecond) {

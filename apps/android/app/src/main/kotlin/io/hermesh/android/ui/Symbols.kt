@@ -87,6 +87,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Difference
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.DragHandle
@@ -135,6 +136,7 @@ import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.Pause
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoLibrary
@@ -381,6 +383,8 @@ object Symbols {
         "lightbulb" to Icons.Outlined.Lightbulb,
         "rectangle.on.rectangle" to Icons.Outlined.ScreenShare,
         "person.badge.plus" to Icons.Outlined.PersonAdd,
+        "person.crop.circle.badge.minus" to Icons.Outlined.PersonRemove,
+        "plusminus" to Icons.Outlined.Difference,
         "browser" to Icons.Outlined.Web,
         "hermesh.menu" to MenuGlyph,
         "hermesh.cat" to HerCatGlyph,

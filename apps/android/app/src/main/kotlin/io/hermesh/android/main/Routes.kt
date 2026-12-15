@@ -21,6 +21,7 @@ fun RoutePage(route: Route) {
         Route.Machines -> EnvironmentsView(isRoot = false)
         Route.Grants -> io.hermesh.android.links.GrantsView(isRoot = false)
         Route.Account -> io.hermesh.android.sheets.AccountView()
+        Route.Sharing -> io.hermesh.android.session.SharingSettingsView()
         Route.Devices -> io.hermesh.android.sheets.DevicesView()
         Route.Appearance -> io.hermesh.android.sheets.AppearanceView()
         Route.Notifications -> io.hermesh.android.sheets.NotificationsView()
