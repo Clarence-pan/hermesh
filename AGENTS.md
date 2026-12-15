@@ -1,6 +1,7 @@
 - **Think before coding:** State assumptions and trade-offs explicitly. When a requirement is ambiguous, ask rather than guessing; push back if a simpler approach exists.
 - **Simplicity & surgical scope:** Solve only what was asked with the least code—no speculative abstractions, flags, or impossible-case handling. Touch only lines required by the task; mention unrelated dead code instead of deleting it.
 - **Verify end-to-end:** Define verifiable checks before editing and test real user-facing entrypoints alongside unit tests. Run `make lint` before calling work done.
+- **Live session stream:** `sessionTranscript` keeps `REASONING` as a collapsible `thinking` row and tags each tool call `pending` / `running` / `done` / `failed`. Do not drop those items again. Compact projections keep reasoning text. iOS (`HermeshKit`) and Android transcripts are still separate copies.
 
 ## Updates
 

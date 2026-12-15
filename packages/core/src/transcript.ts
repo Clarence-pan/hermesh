@@ -78,6 +78,9 @@ function transcriptActorKind(k: ActorKind | undefined): TranscriptActorKind | un
   }
 }
 
+/** A tool call's place on the timeline. */
+export type ToolStatus = "pending" | "running" | "done" | "failed";
+
 /** One row of the conversation. */
 export type TranscriptItem =
   /** asker: who asked for the turn (a client id, "owner", or ""). wakeReason: when woken by a background task. */
@@ -91,7 +94,13 @@ export type TranscriptItem =
   | { kind: "user"; seq: bigint; text: string; at: Date | undefined; asker: string; attachments?: AttachmentRef[]; runId?: string; turn?: number; quotes?: MessageQuote[]; itemId?: string; person?: string; approved?: boolean; actorKind?: TranscriptActorKind; actorLabel?: string }
   /** runId: the turn it belongs to, whose files its links open as that turn left them (docs/session-files.md §6.2). */
   | { kind: "agent"; seq: bigint; text: string; at: Date | undefined; runId?: string; itemId?: string }
-  | { kind: "tool"; seq: bigint; call: ToolCall; result: ToolResult | undefined; resultSeq?: bigint; running: boolean }
+  /**
+   * Chain-of-thought while it is written and after it settles. streaming: chunks are still arriving.
+   * text may be empty on the first frame; the row still shows so the section appears immediately.
+   */
+  | { kind: "thinking"; seq: bigint; text: string; streaming: boolean; at: Date | undefined; runId?: string; itemId?: string }
+  /** status is the timeline word: pending, running, done, or failed. running also drives the shimmer. */
+  | { kind: "tool"; seq: bigint; call: ToolCall; result: ToolResult | undefined; resultSeq?: bigint; running: boolean; status: ToolStatus }
   | { kind: "question"; seq: bigint; question: Question; resolution: QuestionResolved | undefined }
   | { kind: "turnEnd"; seq: bigint; end: TurnCompleted; actorKind?: TranscriptActorKind; actorId?: string; actorLabel?: string }
   | { kind: "error"; seq: bigint; error: ErrorEvent }
@@ -284,10 +293,18 @@ function isRunActive(run: Run | undefined): boolean {
   );
 }
 
+function toolStatusOf(it: TurnItem, running: boolean): ToolStatus {
+  if (it.status === "failed" || (!running && it.exitCode !== 0)) return "failed";
+  if (it.status === "pending") return "pending";
+  if (running || it.status === "running" || it.status === "in_progress") return "running";
+  return "done";
+}
+
 function toolItem(it: TurnItem, run: Run | undefined, activeBgItems: ReadonlySet<string>): TranscriptItem {
   const seq = itemSeq(it);
   const callId = it.itemId;
   if (it.kind === TurnItemKind.FILE_CHANGE) {
+    const running = it.status === "running";
     return {
       kind: "tool",
       seq,
@@ -308,12 +325,13 @@ function toolItem(it: TurnItem, run: Run | undefined, activeBgItems: ReadonlySet
         size: it.outputSize,
         blobSha256: it.outputBlobSha256,
       }),
-      running: false,
+      running,
+      status: toolStatusOf(it, running),
     };
   }
   const shell = it.kind === TurnItemKind.COMMAND_EXECUTION;
   const name = it.toolName || (shell ? "Bash" : "");
-  const running = it.status === "running" && (isRunActive(run) || activeBgItems.has(it.itemId));
+  const running = (it.status === "running" || it.status === "pending" || it.status === "in_progress") && (isRunActive(run) || activeBgItems.has(it.itemId));
   return {
     kind: "tool",
     seq,
@@ -339,6 +357,7 @@ function toolItem(it: TurnItem, run: Run | undefined, activeBgItems: ReadonlySet
           blobSha256: it.outputBlobSha256,
         }),
     running,
+    status: toolStatusOf(it, running),
   };
 }
 
@@ -462,6 +481,11 @@ export function sessionTranscript(proj: SessionProjection | null | undefined): T
       }
       case TurnItemKind.ASSISTANT_MESSAGE:
         out.push({ kind: "agent", seq, text: it.text, at, runId: it.runId, itemId: it.itemId });
+        break;
+      case TurnItemKind.REASONING:
+        // Blank settled thoughts (compacted away, or withheld) stay out of the conversation.
+        if (it.text.trim() === "" && !it.streaming) break;
+        out.push({ kind: "thinking", seq, text: it.text, streaming: it.streaming, at, runId: it.runId, itemId: it.itemId });
         break;
       case TurnItemKind.PROPOSED_PLAN:
         out.push({ kind: "agent", seq, text: formatProposedPlan(it.planTitle, it.text), at, runId: it.runId });

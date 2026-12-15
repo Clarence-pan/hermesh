@@ -91,11 +91,54 @@ describe("unified session transcript", () => {
 
   it("makes conversation rows in order with turn asker and leaves out non-rendered metadata items", () => {
     const rows = sessionTranscript(proj);
-    expect(rows.map((r) => r.kind)).toEqual(["turn", "user", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"]);
+    expect(rows.map((r) => r.kind)).toEqual(["turn", "user", "thinking", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"]);
     expect(new Set(rows.map((r) => r.seq)).size).toBe(rows.length);
     const first = rows[0];
     expect(first.kind === "turn" && first.at?.getTime()).toBe(at.getTime());
     expect(first.kind === "turn" && first.asker).toBe("c_bot");
+    const thought = rows.find((r) => r.kind === "thinking");
+    expect(thought).toMatchObject({ kind: "thinking", text: "thinking", streaming: false });
+    const calls = rows.filter((r) => r.kind === "tool");
+    expect(calls.map((r) => (r.kind === "tool" ? r.status : ""))).toEqual(["done", "failed", "running", "done"]);
+  });
+
+  it("keeps a live reasoning row as chunks arrive, including a still-empty first frame", () => {
+    const live = create(SessionProjectionSchema, {
+      session: create(SessionSchema, { sessionId: "s_live", status: SessionStatus.RUNNING, activeRunId: "r1" }),
+      runs: [create(RunSchema, { runId: "r1", ordinal: 1, status: RunStatus.RUNNING })],
+      items: [
+        item(1, "r1", TurnItemKind.REASONING, { text: "", streaming: true, status: "running" }),
+      ],
+    });
+    const first = sessionTranscript(live);
+    expect(first).toMatchObject([{ kind: "turn" }, { kind: "thinking", text: "", streaming: true }]);
+    live.items[0]!.text = "weigh it";
+    const grown = sessionTranscript(live);
+    expect(grown[1]).toMatchObject({ kind: "thinking", text: "weigh it", streaming: true });
+    live.items[0]!.text = "weigh it\nthen read";
+    live.items[0]!.streaming = false;
+    live.items[0]!.status = "completed";
+    expect(sessionTranscript(live)[1]).toMatchObject({ kind: "thinking", text: "weigh it\nthen read", streaming: false });
+  });
+
+  it("names tool-call timeline status pending, running, done, and failed", () => {
+    const live = create(SessionProjectionSchema, {
+      session: create(SessionSchema, { sessionId: "s_tools", status: SessionStatus.RUNNING, activeRunId: "r1" }),
+      runs: [create(RunSchema, { runId: "r1", ordinal: 1, status: RunStatus.RUNNING })],
+      items: [
+        item(1, "r1", TurnItemKind.TOOL_CALL, { toolName: "Read", filePath: "a.go", status: "pending" }),
+        item(2, "r1", TurnItemKind.COMMAND_EXECUTION, { toolName: "Bash", command: "go test", status: "running", output: "ok" }),
+        item(3, "r1", TurnItemKind.TOOL_CALL, { toolName: "Grep", filePath: "main.go", status: "completed", output: "hit" }),
+        item(4, "r1", TurnItemKind.COMMAND_EXECUTION, { toolName: "Bash", command: "false", status: "failed", exitCode: 1, output: "no" }),
+      ],
+    });
+    const tools = sessionTranscript(live).filter((r) => r.kind === "tool");
+    expect(tools.map((r) => (r.kind === "tool" ? [r.call.name, r.status, r.running] : []))).toEqual([
+      ["Read", "pending", true],
+      ["Bash", "running", true],
+      ["Grep", "done", false],
+      ["Bash", "failed", false],
+    ]);
   });
 
   it("renders inter-agent messages, deduplicates ask_question tool calls, and strips Recommended prefix", () => {
