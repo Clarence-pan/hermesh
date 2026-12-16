@@ -27,6 +27,7 @@ import { Tile, useFileDrop } from "../her/Composer";
 import { ComposerInput } from "../her/ComposerInput";
 import { PASTE_TEXT_MAX, PASTED_NAME, pastedFiles, pastedText, withPasted } from "../her/attachments";
 import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlob, subscribeAttachments } from "./attachments";
+import { pinnedCombos, togglePinnedCombo } from "./choiceMemory";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
 import "../her/her.css";
 
@@ -1082,10 +1083,63 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
 }) {
   const { t } = useTranslation("thread");
   const [query, setQuery] = useState("");
+  const [pinRev, setPinRev] = useState(0);
   const find = useRef<HTMLInputElement>(null);
   useEffect(() => find.current?.focus(), []);
   const usable = providers.filter((p) => ["", "signedOut"].includes(providerUnusable(p, projectAgents)));
   const groups = query.trim() ? findModels(usable, query).map((g) => ({ inst: g.inst, models: g.models })) : usable.map((inst) => ({ inst, models: inst.models }));
+  const q = query.trim().toLowerCase();
+  const pinKey = (instanceId: string, slug: string) => `${instanceId}\0${slug}`;
+  const pinRows = pinnedCombos().flatMap((pin) => {
+    const inst = usable.find((p) => p.instanceId === pin.instanceId);
+    const model = inst?.models.find((m) => m.slug === pin.model);
+    if (!inst || !model) return [];
+    if (q && !`${model.name} ${model.slug} ${inst.displayName} ${inst.instanceId}`.toLowerCase().includes(q)) return [];
+    return [{ inst, model }];
+  });
+  void pinRev;
+  const pinnedKeys = new Set(pinRows.map((r) => pinKey(r.inst.instanceId, r.model.slug)));
+  const rest = groups
+    .map((g) => ({ ...g, models: g.models.filter((m) => !pinnedKeys.has(pinKey(g.inst.instanceId, m.slug))) }))
+    .filter((g) => g.models.length > 0);
+  const modelRow = (inst: ProviderInstance, m: ProviderInstance["models"][number]) => {
+    const pinned = pinnedKeys.has(pinKey(inst.instanceId, m.slug));
+    const badge = inst.instanceId === "her" && m.isDefault
+      ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
+      : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined;
+    return (
+      <Item
+        key={`${inst.instanceId}/${m.slug}`}
+        checked={sel.instanceId === inst.instanceId && sel.model === m.slug}
+        label={m.name}
+        value={(
+          <>
+            {badge}
+            <span
+              role="button"
+              aria-pressed={pinned}
+              aria-label={pinned ? t("picker.unpin") : t("picker.pin")}
+              className={pinned ? "model-pin on" : "model-pin"}
+              data-testid={pinned ? "model-unpin" : "model-pin"}
+              onClick={(e) => {
+                e.stopPropagation();
+                e.preventDefault();
+                togglePinnedCombo(inst.instanceId, m.slug);
+                setPinRev((n) => n + 1);
+              }}
+            >
+              <Icon name="pin" className="sm" />
+            </span>
+          </>
+        )}
+        testId={`picker-model-${m.slug}`}
+        onClick={() => {
+          const r = selectModel(providers, sel, inst.instanceId, m.slug, preferredEffort);
+          onSel(r.sel, r.changed);
+        }}
+      />
+    );
+  };
   const reasoning = providers.some((p) => p.instanceId === sel.instanceId) ? reasoningOf(providers, sel) : undefined;
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape" && query) {
@@ -1111,33 +1165,26 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
         {usable.length === 0 ? (
           <div className="mempty">{t("picker.none", { machine: machineName })}</div>
         ) : (
-          groups.map((g) => (
+          <>
+            {pinRows.length > 0 && (
+              <div role="group" aria-label={t("picker.pinned")} data-testid="picker-pinned">
+                <div className="mgh th-mgh">{t("picker.pinned")}</div>
+                {pinRows.map(({ inst, model }) => modelRow(inst, model))}
+              </div>
+            )}
+            {rest.map((g) => (
             <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
               <div className="mgh th-mgh">
                 <AgentLogo agent={g.inst.instanceId} size={14} />
                 {g.inst.displayName}
                 {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
               </div>
-              {g.models.map((m) => (
-                <Item
-                  key={m.slug}
-                  checked={sel.instanceId === g.inst.instanceId && sel.model === m.slug}
-                  label={m.name}
-                  value={
-                    g.inst.instanceId === "her" && m.isDefault ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
-                    : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined
-                  }
-                  testId={`picker-model-${m.slug}`}
-                  onClick={() => {
-                    const r = selectModel(providers, sel, g.inst.instanceId, m.slug, preferredEffort);
-                    onSel(r.sel, r.changed);
-                  }}
-                />
-              ))}
+              {g.models.map((m) => modelRow(g.inst, m))}
             </div>
-          ))
+            ))}
+          </>
         )}
-        {usable.length > 0 && groups.length === 0 && <div className="mempty">{t("picker.noMatch")}</div>}
+        {usable.length > 0 && rest.length === 0 && pinRows.length === 0 && <div className="mempty">{t("picker.noMatch")}</div>}
       </div>
     </div>
   );

@@ -123,6 +123,9 @@
   "picker": {
     "providers": "Provider Instances",
     "models": "Models",
+    "pinned": "Pinned",
+    "pin": "Pin",
+    "unpin": "Unpin",
     "options": "Model Options",
     "noOptions": "No configurable options for this model.",
     "model": "Model",

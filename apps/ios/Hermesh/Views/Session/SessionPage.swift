@@ -30,6 +30,8 @@ enum SessionChoices {
         store.rememberSelection(machine: machine, project: project, selection: selection, effort: effort)
     }
     static func rememberEffort(_ effort: String) { store.rememberEffort(effort) }
+    static func pinnedCombos() -> [SessionChoiceStore.PinnedCombo] { store.pinnedCombos() }
+    static func togglePin(instanceID: String, model: String) -> Bool { store.togglePin(instanceID: instanceID, model: model) }
 
     static func lastHerSelection(_ machine: String) -> Hermesh_Session_V1_ModelSelection? {
         store.lastHerSelection(machine)
@@ -4319,6 +4321,13 @@ private struct PendingProviderSwitch {
     let changed: (from: String, to: String)?
 }
 
+/// 固定区一行的稳定 id：同一个 slug 可能出现在不同代理下。
+private struct PinnedModelHit: Identifiable {
+    let provider: Hermesh_Session_V1_ProviderInstance
+    let model: Hermesh_Session_V1_ModelCatalogEntry
+    var id: String { provider.instanceID + "\u{0}" + model.slug }
+}
+
 private struct ModelSheet: View {
     @Environment(\.dismiss) private var dismiss
     let providers: [Hermesh_Session_V1_ProviderInstance]
@@ -4335,12 +4344,28 @@ private struct ModelSheet: View {
     let changed: ((from: String, to: String)) -> Void
     @State private var query = ""
     @State private var pendingSwitch: PendingProviderSwitch?
+    @State private var pins = SessionChoices.pinnedCombos()
 
     var body: some View {
         let usable = providers
             .filter { p in providerUnusable(p, projectAgents: p.instanceID == herAgent ? [] : projectAgents).map { $0 == .signedOut } ?? true }
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let groups: [(provider: Hermesh_Session_V1_ProviderInstance, models: [Hermesh_Session_V1_ModelCatalogEntry])] =
-            query.trimmingCharacters(in: .whitespaces).isEmpty ? usable.map { ($0, $0.models) } : findModels(usable, query: query).map { ($0.provider, $0.models) }
+            q.isEmpty ? usable.map { ($0, $0.models) } : findModels(usable, query: query).map { ($0.provider, $0.models) }
+        let pinRows: [(provider: Hermesh_Session_V1_ProviderInstance, model: Hermesh_Session_V1_ModelCatalogEntry)] = pins.compactMap { pin in
+            guard let p = usable.first(where: { $0.instanceID == pin.instanceID }),
+                  let m = p.models.first(where: { $0.slug == pin.model }) else { return nil }
+            if !q.isEmpty {
+                let blob = "\(m.name) \(m.slug) \(p.displayName) \(p.instanceID)".lowercased()
+                if !blob.contains(q) { return nil }
+            }
+            return (p, m)
+        }
+        let pinnedKeys = Set(pinRows.map { "\($0.provider.instanceID)\u{0}\($0.model.slug)" })
+        let shownGroups = groups.compactMap { g -> (provider: Hermesh_Session_V1_ProviderInstance, models: [Hermesh_Session_V1_ModelCatalogEntry])? in
+            let models = g.models.filter { !pinnedKeys.contains("\(g.provider.instanceID)\u{0}\($0.slug)") }
+            return models.isEmpty ? nil : (g.provider, models)
+        }
         NavigationStack {
             Group {
                 if continuing, let sw = pendingSwitch {
@@ -4369,7 +4394,16 @@ private struct ModelSheet: View {
                                                }))
                             }
                         }
-                        ForEach(groups, id: \.provider.instanceID) { g in
+                        if !pinRows.isEmpty {
+                            Section {
+                                ForEach(pinRows.map { PinnedModelHit(provider: $0.provider, model: $0.model) }) { hit in
+                                    row(hit.provider, hit.model)
+                                }
+                            } header: {
+                                Text("Pinned")
+                            }
+                        }
+                        ForEach(shownGroups, id: \.provider.instanceID) { g in
                             Section {
                                 ForEach(g.models, id: \.slug) { m in row(g.provider, m) }
                             } header: {
@@ -4381,7 +4415,7 @@ private struct ModelSheet: View {
                                 .accessibilityIdentifier("provider-\(g.provider.instanceID)")
                             }
                         }
-                        if !usable.isEmpty && groups.isEmpty { Text("No matching models").foregroundStyle(.secondary) }
+                        if !usable.isEmpty && shownGroups.isEmpty && pinRows.isEmpty { Text("No matching models").foregroundStyle(.secondary) }
                     }
                     .searchable(text: $query, prompt: Text("Search models or Agents"))
                 }
@@ -4423,6 +4457,8 @@ private struct ModelSheet: View {
     }
 
     private func row(_ p: Hermesh_Session_V1_ProviderInstance, _ m: Hermesh_Session_V1_ModelCatalogEntry) -> some View {
+        let pinned = pins.contains { $0.instanceID == p.instanceID && $0.model == m.slug }
+        return HStack {
         Button {
             let r = selectModel(providers, from: selection, instanceID: p.instanceID, slug: m.slug, preferredEffort: preferredEffort)
             let crossFrom: String? = continuing
@@ -4452,6 +4488,16 @@ private struct ModelSheet: View {
         }
         .tint(.primary)
         .accessibilityIdentifier("model-\(m.slug)")
+        Button {
+            _ = SessionChoices.togglePin(instanceID: p.instanceID, model: m.slug)
+            pins = SessionChoices.pinnedCombos()
+        } label: {
+            Image(systemName: pinned ? "pin.fill" : "pin")
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(pinned ? "Unpin" : "Pin")
+        }
     }
 }
 

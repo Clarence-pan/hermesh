@@ -122,6 +122,9 @@
   "picker": {
     "providers": "프로바이더",
     "models": "모델",
+    "pinned": "고정",
+    "pin": "고정",
+    "unpin": "고정 해제",
     "options": "모델 옵션",
     "noOptions": "이 모델에는 설정 가능한 옵션이 없습니다.",
     "model": "모델",

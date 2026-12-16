@@ -123,6 +123,9 @@
   "picker": {
     "providers": "Anbieter-Instanzen",
     "models": "Modelle",
+    "pinned": "Angeheftet",
+    "pin": "Anheften",
+    "unpin": "Lösen",
     "options": "Modelloptionen",
     "noOptions": "Keine einstellbaren Optionen für dieses Modell.",
     "model": "Modell",
