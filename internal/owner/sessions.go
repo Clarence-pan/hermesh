@@ -1095,14 +1095,18 @@ func (o *Owner) syncBlobsToRemote(ctx context.Context, pm *peer.Machine, refs []
 // periodic timer; the retry ticker runs only while undelivered rows remain.
 func (o *Owner) flushSessionOutboxLoop(ctx context.Context) {
 	type doneMsg struct {
-		machineID string
-		remaining bool
+		machineID        string
+		remaining, retry bool
 	}
 	inFlight := map[string]bool{}
 	doneCh := make(chan doneMsg, 16)
 	var wg sync.WaitGroup
 	defer wg.Wait()
 
+	// Whether to try again soon: what the owner saw (keepSeen) waits for the
+	// machine's feed instead, which wakes this when it is back. They look at
+	// old sessions of a machine that is off, and calling it again and again
+	// would keep a phone's radio on.
 	dispatch := func() bool {
 		mOutboxPolls.Inc()
 		rows, err := o.st.db.Query(`SELECT seq, command_id, machine_id, session_id, method, req_payload FROM sessions_outbox ORDER BY seq ASC`)
@@ -1111,11 +1115,13 @@ func (o *Owner) flushSessionOutboxLoop(ctx context.Context) {
 		}
 		byMachine := map[string][]outboxRow{}
 		var total int64
+		retry := false
 		for rows.Next() {
 			var r outboxRow
 			if rows.Scan(&r.seq, &r.commandID, &r.machineID, &r.sessionID, &r.method, &r.payload) == nil {
 				byMachine[r.machineID] = append(byMachine[r.machineID], r)
 				total++
+				retry = retry || r.method != methodMarkSessionsSeen
 			}
 		}
 		rows.Close()
@@ -1128,15 +1134,16 @@ func (o *Owner) flushSessionOutboxLoop(ctx context.Context) {
 				continue
 			}
 			inFlight[mid] = true
+			retry := slices.ContainsFunc(items, func(r outboxRow) bool { return r.method != methodMarkSessionsSeen })
 			wg.Go(func() {
 				rem := o.flushMachineOutbox(ctx, mid, items)
 				select {
-				case doneCh <- doneMsg{machineID: mid, remaining: rem}:
+				case doneCh <- doneMsg{machineID: mid, remaining: rem, retry: retry}:
 				case <-ctx.Done():
 				}
 			})
 		}
-		return true
+		return retry
 	}
 
 	pending := dispatch()
@@ -1165,7 +1172,7 @@ func (o *Owner) flushSessionOutboxLoop(ctx context.Context) {
 		case msg := <-doneCh:
 			delete(inFlight, msg.machineID)
 			if msg.remaining {
-				pending = true
+				pending = pending || msg.retry
 			} else {
 				pending = dispatch()
 			}
@@ -1339,6 +1346,14 @@ func (o *Owner) replayOutboxItem(ctx context.Context, pm *peer.Machine, item out
 		}
 		o.cacheSession(res.GetSession(), nil)
 		return nil
+
+	case methodMarkSessionsSeen:
+		req := &sessionv1.MarkSessionsSeenRequest{}
+		if err := proto.Unmarshal(item.payload, req); err != nil {
+			return err
+		}
+		_, err := pm.Session.MarkSessionsSeen(ctx, req)
+		return err
 
 	case "FinalizeSessionMigration":
 		req := &sessionv1.FinalizeSessionMigrationRequest{}
@@ -2826,6 +2841,69 @@ func (s *ownerSessionService) UpdateSession(ctx context.Context, req *sessionv1.
 	return &sessionv1.UpdateSessionResponse{Session: sess, TransitionApplied: "queued_offline"}, nil
 }
 
+const methodMarkSessionsSeen = "MarkSessionsSeen"
+
+// MarkSessionsSeen tells each session's machine what the owner saw on this
+// device. A machine that cannot be reached hears of it once it can, of each
+// session the latest only. A session of another owner's is passed over:
+// what they have seen of it is theirs (docs/notifications.md §4.2).
+func (s *ownerSessionService) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
+	o := s.o()
+	byMachine := map[string]*sessionv1.MarkSessionsSeenRequest{}
+	local := &sessionv1.MarkSessionsSeenRequest{}
+	var localEng *kernel.Engine
+	for _, seen := range req.Sessions {
+		eng, machineID, err := o.resolveMachineForSession(ctx, seen.SessionId)
+		switch {
+		case err != nil || o.shr.isShared(machineID):
+		case eng != nil:
+			localEng = eng
+			local.Sessions = append(local.Sessions, seen)
+		default:
+			if byMachine[machineID] == nil {
+				byMachine[machineID] = &sessionv1.MarkSessionsSeenRequest{}
+			}
+			byMachine[machineID].Sessions = append(byMachine[machineID].Sessions, seen)
+		}
+	}
+	if localEng != nil {
+		if _, err := localEng.MarkSessionsSeen(ctx, o.ownerPrincipal(), local); err != nil {
+			return nil, err
+		}
+	}
+	for machineID, r := range byMachine {
+		pm, err := o.dialRemoteSessionMachine(ctx, machineID)
+		if err == nil {
+			_, err = pm.Session.MarkSessionsSeen(ctx, r)
+		}
+		// A machine of an older version keeps none: nothing to send later.
+		if err != nil && isOfflineErr(err) {
+			if err := o.keepSeen(machineID, r); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return &sessionv1.MarkSessionsSeenResponse{}, nil
+}
+
+// keepSeen keeps r for when the machine can be reached, one row a session
+// (a later one takes its place). The row names no session: it is no change
+// of the owner's waiting to be sent, as ListOutbox and the session show.
+func (o *Owner) keepSeen(machineID string, r *sessionv1.MarkSessionsSeenRequest) error {
+	for _, seen := range r.Sessions {
+		b, err := proto.Marshal(&sessionv1.MarkSessionsSeenRequest{Sessions: []*sessionv1.SeenSession{seen}})
+		if err != nil {
+			return err
+		}
+		if _, err := o.st.db.Exec(`INSERT OR REPLACE INTO sessions_outbox(command_id, machine_id, session_id, method, req_payload, created_at) VALUES(?, ?, '', ?, ?, ?)`,
+			"seen@"+seen.SessionId, machineID, methodMarkSessionsSeen, b, time.Now().UnixMilli()); err != nil {
+			return err
+		}
+	}
+	o.wakeSessionOutbox()
+	return nil
+}
+
 func (s *ownerSessionService) RespondRuntimeRequest(ctx context.Context, req *sessionv1.RespondRuntimeRequestRequest) (*sessionv1.RespondRuntimeRequestResponse, error) {
 	if req.Decline && len(req.Answers) > 0 {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("declining a question takes no answer content"))
@@ -3273,10 +3351,10 @@ func (s *ownerSessionService) DownloadBlob(ctx context.Context, req *sessionv1.D
 
 func (s *ownerSessionService) ListOutbox(_ context.Context, req *sessionv1.ListOutboxRequest) (*sessionv1.ListOutboxResponse, error) {
 	o := s.o()
-	q := `SELECT command_id, machine_id, session_id, method, summary, last_error, created_at FROM sessions_outbox`
-	var args []any
+	q := `SELECT command_id, machine_id, session_id, method, summary, last_error, created_at FROM sessions_outbox WHERE method != ?`
+	args := []any{methodMarkSessionsSeen}
 	if req.MachineId != "" {
-		q += ` WHERE machine_id = ?`
+		q += ` AND machine_id = ?`
 		args = append(args, req.MachineId)
 	}
 	q += ` ORDER BY seq ASC`

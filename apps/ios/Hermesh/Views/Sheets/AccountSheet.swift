@@ -513,7 +513,7 @@ struct AppearanceOption: View {
 
 /// Which notifications the owner wants (connection requests always come).
 struct NotificationPrefs: Codable, Equatable {
-    var sessionsStarted = true
+    var sessionsStarted = false
     var questions = true
     var results = true
     var herReplies = true

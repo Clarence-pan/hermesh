@@ -109,6 +109,10 @@ func (s *Service) UpdateSession(ctx context.Context, req *sessionv1.UpdateSessio
 	return s.engine.UpdateSession(ctx, s.principal(ctx), req)
 }
 
+func (s *Service) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
+	return s.engine.MarkSessionsSeen(ctx, s.principal(ctx), req)
+}
+
 func (s *Service) RespondRuntimeRequest(ctx context.Context, req *sessionv1.RespondRuntimeRequestRequest) (*sessionv1.RespondRuntimeRequestResponse, error) {
 	return s.engine.RespondRuntimeRequest(ctx, s.principal(ctx), req)
 }

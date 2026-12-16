@@ -245,10 +245,12 @@ func (n *Machine) openSessions() error {
 		OnSessionChanged: func(sess *sessionv1.Session) {
 			n.onWorkspaceSessionChanged(sess)
 			n.changes().session(sess.SessionId)
+			n.sessionChanged(sess.SessionId)
 		},
 		OnSessionDeleted: func(sessionID string) {
 			n.forgetWorkspace(sessionID)
 			n.changes().session(sessionID)
+			n.settleNotice(sessionID, func(sentNotice) bool { return true })
 		},
 		OnLimits: func(sess *sessionv1.Session, l rt.Limits) {
 			n.noteLimits(cmp.Or(sess.Agent, sess.GetModelSelection().GetInstanceId()), l)

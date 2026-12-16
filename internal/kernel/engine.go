@@ -11592,6 +11592,7 @@ func (e *Engine) RollbackCheckpoint(ctx context.Context, p *Principal, req *sess
 		}
 
 		sNow.Progress.TurnCount = maxOrdinal
+		sNow.SeenTurns = min(sNow.SeenTurns, maxOrdinal) // the turns to come count from here
 		sNow.Progress.LastFailure = nil
 		sNow.Progress.PendingQuestion = nil
 		if restoredCumStat != nil {

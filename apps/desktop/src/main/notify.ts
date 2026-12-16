@@ -6,6 +6,7 @@ import {
   displayTitle,
   emptyWorld,
   filterNotices,
+  finishedTurns,
   herNotices,
   herSnapshots,
   noticeDiff,
@@ -63,7 +64,7 @@ const changed = () => {
 
 // --- Preferences (the settings window sets them) ---
 
-const defaults: Preferences = { appearance: "system", preferredLight: "light", preferredDark: "dark", notifyHerReply: true, notifyHerRequest: true, notifyStarted: true, notifyQuestion: true, notifyResult: true, menuBadge: true, language: "system", launchAtLogin: true, keepAwakeLidClosed: false };
+const defaults: Preferences = { appearance: "system", preferredLight: "light", preferredDark: "dark", notifyHerReply: true, notifyHerRequest: true, notifyStarted: false, notifyQuestion: true, notifyResult: true, menuBadge: true, language: "system", launchAtLogin: true, keepAwakeLidClosed: false };
 let prefs: Preferences | undefined;
 let legacy: { keepDaemonOnQuit?: boolean; stayOnline?: boolean; launchAtLogin?: boolean } = {};
 const prefsFile = () => path.join(app.getPath("userData"), "preferences.json");
@@ -212,7 +213,7 @@ function noticeSessions(sessionApi: RpcClient<typeof SessionService>) {
     }, () => undefined).then((preview) => {
       const current = world.sessions.find((s) => s.sessionId === n.sessionId);
       if (current?.status === SessionStatus.IDLE && current.progress?.turnCount === turn &&
-          preferences().notifyResult && !viewingNoticeTarget(target)) show(n.title, n.subtitle, preview || n.body);
+          current.seenTurns < (turn ?? 0) && preferences().notifyResult && !viewingNoticeTarget(target)) show(n.title, n.subtitle, preview || n.body);
     });
   }
 
@@ -224,6 +225,13 @@ function noticeSessions(sessionApi: RpcClient<typeof SessionService>) {
   );
   for (const p of posted.filter((x) => x.id.startsWith("session-question-"))) {
     if (!waitingIds.has(p.id)) withdraw(p.id);
+  }
+  // And how a turn ended, once the owner has seen it on any device.
+  for (const s of world.sessions) {
+    if (s.status !== SessionStatus.ARCHIVED && (s.seenTurns === 0 || s.seenTurns < finishedTurns(s))) continue;
+    for (const id of [`session-turnDone-${s.sessionId}`, `session-failed-${s.sessionId}`]) {
+      if (posted.some((p) => p.id === id)) withdraw(id);
+    }
   }
 }
 

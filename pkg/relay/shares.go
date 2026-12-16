@@ -639,6 +639,7 @@ func (o *ownerControl) RequestShare(ctx context.Context, req *relayv1.RequestSha
 	}
 	s.wakeOwnerID(r.SharerOwnerId)
 	s.wakeOwnerID(p.t.ownerID) // it waits now
+	s.settleOwn(p.t.ownerID, shareThread(r.OfferId, ""))
 	go s.notifyShare(r.SharerOwnerId, &sessionv1.Notice{Kind: "share_request", Person: s.person(p.t.ownerID, false).Name, OfferId: r.OfferId})
 	return &relayv1.RequestShareResponse{}, nil
 }
@@ -748,6 +749,7 @@ func (o *ownerControl) PublishShare(ctx context.Context, req *relayv1.PublishSha
 	if err := ss.DeleteShareOffer(t.ownerID, req.OfferId); err != nil {
 		return nil, err
 	}
+	s.settleOwn(t.ownerID, shareThread(req.OfferId, ""))
 	if emailed {
 		if err := ss.AddShareInviteCredit(t.ownerID); err != nil {
 			s.log.Warn("counting an approved email invite", "owner", t.ownerID, "err", err)
@@ -819,6 +821,7 @@ func (o *ownerControl) DeclineShareRequest(ctx context.Context, req *relayv1.Dec
 		return nil, err
 	}
 	s.wakeOwnerID(t.ownerID)
+	s.settleOwn(t.ownerID, shareThread(req.OfferId, ""))
 	return &relayv1.DeclineShareRequestResponse{}, nil
 }
 

@@ -469,7 +469,7 @@ func (a *acct) follow(p *place, conv string) {
 					return
 				}
 				a.mu.Lock()
-				effects := p.r.take(ev, a.now())
+				effects := p.r.take(ev)
 				a.mu.Unlock()
 				a.apply(p, effects)
 			case <-ctx.Done():
@@ -1269,7 +1269,7 @@ func (a *acct) Status(s channel.Status) {
 	a.h.changed()
 }
 
-// newToken is a button's token: random, short.
+// newToken is a button's token or a message's key: random, short.
 func newToken() string {
 	var b [9]byte
 	_, _ = rand.Read(b[:])

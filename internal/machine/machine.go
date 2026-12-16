@@ -253,7 +253,7 @@ func Open(cfg Config) (*Machine, error) {
 	n.idVal.Store(n.machineID)
 	n.bindDiscovererProxy()
 	n.her = herhost.New(herhost.Config{Bin: cfg.HerBin, ConsoleDir: cfg.HerConsole, Socket: paths.Her(cfg.DataDir), Env: n.workloadEnviron,
-		Version: Version, Logger: n.log, ExtensionHost: cfg.HerExtensionHost, Notice: n.herNotice, OnDefaultBotChanged: n.herDeltaChanged, Mesh: n.herMeshNow,
+		Version: Version, Logger: n.log, ExtensionHost: cfg.HerExtensionHost, Notice: n.herNotice, Changed: n.herChanged, OnDefaultBotChanged: n.herDeltaChanged, Mesh: n.herMeshNow,
 		Prompting: n.herPrompting})
 	n.openHerMesh()
 	n.screen = screenhost.NewHost(screenhost.HostConfig{Bin: cfg.ScreenBin, Args: cfg.ScreenArgs, Off: ScreenOffPath(cfg.DataDir), Log: n.log, Servers: n.screenServers, NoRelay: n.iceServers.Doubt})

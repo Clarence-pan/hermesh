@@ -24,6 +24,7 @@ import (
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
+	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/relay"
@@ -429,6 +430,11 @@ func deliverToSimulator(t *testing.T, spool, device string) {
 				continue
 			}
 			s.Payload["Simulator Target Bundle"] = "io.hermesh.ios"
+			// simctl takes no push without something to show: a background one
+			// gets a line of its own, and wakes the app all the same.
+			if aps, _ := s.Payload["aps"].(map[string]any); aps["content-available"] != nil {
+				aps["alert"], aps["interruption-level"] = "(background push)", "passive"
+			}
 			p, _ := json.Marshal(s.Payload)
 			f := n + ".apns"
 			os.WriteFile(f, p, 0o600)
@@ -884,6 +890,40 @@ func newIPhoneControl(t *testing.T, w *ownerMac, sessions map[string]string) str
 		}
 		s := w.get(id)
 		reply(rw, map[string]string{"status": s.Status, "title": s.Title}) // a deleted one: no status
+	})
+	// How many of a session's turns the owner has seen finished, as its machine knows.
+	mux.HandleFunc("GET /seen", func(rw http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		id := sessions[r.URL.Query().Get("title")]
+		mu.Unlock()
+		res, err := w.app.sessions.GetSession(r.Context(), &sessionv1.GetSessionRequest{SessionId: id})
+		if err != nil {
+			http.Error(rw, err.Error(), 500)
+			return
+		}
+		reply(rw, map[string]uint32{"seen": res.Projection.Session.SeenTurns})
+	})
+	// The question a session waits with, answered on the Mac.
+	mux.HandleFunc("POST /answer", func(rw http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		id := sessions[r.URL.Query().Get("title")]
+		mu.Unlock()
+		res, err := w.app.sessions.GetSession(r.Context(), &sessionv1.GetSessionRequest{SessionId: id})
+		if err == nil {
+			q := res.Projection.Session.GetProgress().GetPendingQuestion()
+			if q == nil {
+				http.Error(rw, "no question", 404)
+				return
+			}
+			_, err = w.app.sessions.RespondRuntimeRequest(r.Context(), &sessionv1.RespondRuntimeRequestRequest{SessionId: id, RequestId: q.QuestionId,
+				Decision: sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_ONCE,
+				Answers:  map[string]*sessionv1.QuestionAnswer{q.Items[0].Id: {SelectedOptions: []string{r.URL.Query().Get("option")}}}})
+		}
+		if err != nil {
+			http.Error(rw, err.Error(), 500)
+			return
+		}
+		reply(rw, map[string]string{})
 	})
 	// A new session that says one thing (好, or say) and is done (to rename or delete).
 	mux.HandleFunc("POST /start", func(rw http.ResponseWriter, r *http.Request) {

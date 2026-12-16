@@ -1,15 +1,19 @@
 package machine
 
 import (
+	"crypto/ecdh"
+	"crypto/rand"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
+
+	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 )
 
 // Notices the relay did not take wait per thread: the newest of a thread
-// replaces the one waiting, a late older one does not; an answered
-// question's notice is dropped; and no more than noticesKept threads wait,
-// the oldest giving way.
+// replaces the one waiting, a late older one does not; and no more than
+// noticesKept threads wait, the oldest giving way.
 func TestWaitingNotices(t *testing.T) {
 	n := &Machine{}
 	waiting := func(thread string) string {
@@ -25,13 +29,6 @@ func TestWaitingNotices(t *testing.T) {
 		t.Fatalf("waiting for s_1: %q, want the newest (turn_done)", got)
 	}
 
-	n.keepNotice("s_2", waitingNotice{at: base, kind: "question"})
-	n.dropWaitingNotice("s_1", "question") // not a question: stays
-	n.dropWaitingNotice("s_2", "question")
-	if waiting("s_1") != "turn_done" || waiting("s_2") != "" {
-		t.Fatalf("after the answer: s_1 %q, s_2 %q", waiting("s_1"), waiting("s_2"))
-	}
-
 	for i := range noticesKept + 5 {
 		n.keepNotice(fmt.Sprintf("t_%d", i), waitingNotice{at: base.Add(time.Duration(i+2) * time.Second), kind: "failure"})
 	}
@@ -43,6 +40,56 @@ func TestWaitingNotices(t *testing.T) {
 	}
 	if waiting("s_1") != "" || waiting("t_0") != "" || waiting(fmt.Sprintf("t_%d", noticesKept+4)) != "failure" {
 		t.Fatal("the oldest threads did not give way to the newest")
+	}
+}
+
+// A notice dealt with before the relay took it is dropped, and the relay
+// told nothing; one the relay may have, it is told of, under a name that is
+// not the session's id; and what came before a newer notice settles nothing.
+func TestSettleNotice(t *testing.T) {
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := &Machine{}
+	n.notices.targets = []pushTarget{{keyID: "d1", key: key.PublicKey().Bytes(), kinds: map[string]bool{"question": true, "turn_done": true}}}
+	notice := func(kind string, turn uint32) sentNotice {
+		t.Helper()
+		n.notify(&sessionv1.Notice{Kind: kind, Turn: turn}, "s_1", func() {})
+		return n.notices.sent["s_1"]
+	}
+	always := func(sentNotice) bool { return true }
+
+	q := notice("question", 1)
+	if w := n.notices.waiting["s_1"]; len(w.sealed) != 1 || w.sealed[0].Seq != q.seq || w.sealed[0].Thread != noticeThread("s_1") || strings.Contains(w.sealed[0].Thread, "s_1") {
+		t.Fatalf("waiting: %+v", w)
+	}
+	n.settleNotice("s_1", func(sentNotice) bool { return false })
+	if len(n.notices.sent) != 1 || len(n.notices.waiting) != 1 {
+		t.Fatal("a notice still open was settled")
+	}
+	n.settleNotice("s_1", always)
+	if len(n.notices.sent) != 0 || len(n.notices.waiting) != 0 {
+		t.Fatalf("a notice nobody took is still there: %+v %+v", n.notices.sent, n.notices.waiting)
+	}
+
+	done := notice("turn_done", 1)
+	if done.seq <= q.seq {
+		t.Fatalf("seq %d after %d", done.seq, q.seq)
+	}
+	done.handed = true // the relay took it
+	n.notices.sent["s_1"] = done
+	n.settleNotice("s_1", func(sentNotice) bool {
+		notice("question", 2) // meanwhile
+		return true
+	})
+	if n.notices.sent["s_1"].kind != "question" || n.notices.waiting["s_1"].kind != "question" {
+		t.Fatal("the older notice's end took the newer one with it")
+	}
+	newest := n.notices.sent["s_1"]
+	n.settleNotice("s_1", always)
+	if w := n.notices.waiting["s_1"]; len(w.sealed) != 0 || w.settled.GetSeq() != newest.seq || w.settled.GetThread() != noticeThread("s_1") {
+		t.Fatalf("the relay is to hear of %d: %+v", newest.seq, w)
 	}
 }
 

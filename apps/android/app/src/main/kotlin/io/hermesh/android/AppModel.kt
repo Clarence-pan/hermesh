@@ -61,6 +61,7 @@ import io.hermesh.sessions.dateOf
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.effectiveBranch
 import io.hermesh.sessions.evaluateMigrationTarget
+import io.hermesh.sessions.finishedTurns
 import io.hermesh.sessions.herProviderInstallPhase
 import io.hermesh.sessions.herProviderInstallPrompt
 import io.hermesh.sessions.holdingState
@@ -210,6 +211,9 @@ class AppModel(demo: DemoService? = null) {
 
     /** Local read watermark for freshly completed sessions, persisted per device. */
     private var readState: SessionReadState? = null
+
+    /** The turns this run told each session's machine the owner saw. */
+    private val seenTold = HashMap<String, Int>()
 
     /** Sessions that cleanly completed a turn since the owner last viewed them. */
     var unreadSessionIDs by observed(emptySet<String>())
@@ -414,8 +418,12 @@ class AppModel(demo: DemoService? = null) {
     var accountPresented by observed(false) { old, new ->
         if (new && !old) hideKeyboard()
         if (!new) accountPath = emptyList()
+        if (!new && old) reconcileReadState()
     }
-    var sheet by observed<SheetKind?>(null) { old, new -> if (new != null && new != old) hideKeyboard() }
+    var sheet by observed<SheetKind?>(null) { old, new ->
+        if (new != null && new != old) hideKeyboard()
+        if (new == null && old != null) reconcileReadState()
+    }
 
     /** How the session list is laid out, whether it shows archived sessions, and its collapsed sections ("grouping:key"); kept on this phone. */
     var listView by observed(if (demo == null) saved<SessionListLayout>("listView") ?: SessionListLayout() else SessionListLayout()) { _, v -> save(v, "listView") }
@@ -529,6 +537,26 @@ class AppModel(demo: DemoService? = null) {
         }
         val nextUnread = unreadCompletedSessionIds(sessions, readState)
         if (nextUnread != unreadSessionIDs) unreadSessionIDs = nextUnread
+        reportSeen(viewed)
+    }
+
+    /**
+     * Tells the session's machine that the owner has seen how its turn ended, for their other devices
+     * (docs/notifications.md §4.1): only what really was on screen, unlike the local read watermark.
+     */
+    private fun reportSeen(viewed: String?) {
+        if (isDemo || !active || sheet != null || accountPresented) return
+        val api = api ?: return
+        val s = viewed?.let(::session) ?: return
+        if (sharedSession(s.sessionId) != null) return
+        val turns = s.finishedTurns
+        val told = seenTold[s.sessionId]?.takeIf { it <= turns } ?: 0 // past the turns there are: rewound
+        if (turns <= maxOf(s.seenTurns, told)) return
+        seenTold[s.sessionId] = turns
+        scope.launch {
+            coreReady()
+            runCatching { api.markSeen(s.sessionId, turns) }
+        }
     }
 
     private inline fun <reified T> save(v: T, key: String) {
@@ -826,6 +854,7 @@ class AppModel(demo: DemoService? = null) {
             AppPrefs.remove("sessions.readState")
         }
         readState = null
+        seenTold.clear()
         unreadSessionIDs = emptySet()
         conversations.forgetAll()
         drafts.forgetAll()

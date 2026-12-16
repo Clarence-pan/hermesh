@@ -240,6 +240,9 @@ final class AppModel {
     }
     /// Local read watermark for freshly completed sessions, persisted per device.
     @ObservationIgnored private var readState: SessionReadState?
+    /// The turns this run told each session's machine the owner saw.
+    @ObservationIgnored private var seenTold: [String: UInt32] = [:]
+    @ObservationIgnored private var tidyTask: Task<Void, Never>?
     /// Sessions that cleanly completed a turn since the owner last viewed them.
     private(set) var unreadSessionIDs: Set<String> = []
     @ObservationIgnored private var archiveOps: [String: UInt64] = [:]
@@ -430,11 +433,15 @@ final class AppModel {
         didSet {
             if accountPresented && !oldValue { hideKeyboard() }
             if !accountPresented { accountPath = [] }
+            if !accountPresented && oldValue { reconcileReadState() }
         }
     }
     var accountPath: [Route] = []
     var sheet: SheetKind? {
-        didSet { if sheet != nil && sheet != oldValue { hideKeyboard() } }
+        didSet {
+            if sheet != nil && sheet != oldValue { hideKeyboard() }
+            if sheet == nil && oldValue != nil { reconcileReadState() }
+        }
     }
     /// How the session list is laid out, whether it shows archived sessions,
     /// and its collapsed sections ("grouping:key"); kept on this iPhone.
@@ -518,6 +525,20 @@ final class AppModel {
         if nextUnread != unreadSessionIDs {
             unreadSessionIDs = nextUnread
         }
+        reportSeen(viewed)
+    }
+
+    /// Tells the session's machine that the owner has seen how its turn ended, for their other devices
+    /// (docs/notifications.md §4.1): only what really was on screen, unlike the local read watermark.
+    private func reportSeen(_ viewed: String?) {
+        guard !isDemo, active, sheet == nil, !accountPresented, let api,
+              let s = viewed.flatMap(session), sharedSession(s.sessionID) == nil else { return }
+        let turns = s.finishedTurns
+        if let told = seenTold[s.sessionID], told > turns { seenTold[s.sessionID] = nil } // rewound
+        guard turns > max(s.seenTurns, seenTold[s.sessionID] ?? 0) else { return }
+        seenTold[s.sessionID] = turns
+        Core.whenReady { Task { try? await api.markSeen(s.sessionID, turns: turns) } }
+        tidyNotices()
     }
 
     private func save(_ v: some Encodable, _ key: String) {
@@ -888,6 +909,7 @@ final class AppModel {
             UserDefaults.standard.removeObject(forKey: "sessions.readState")
         }
         readState = nil
+        seenTold = [:]
         unreadSessionIDs = []
         conversations.forgetAll()
         drafts.forgetAll()
@@ -935,6 +957,37 @@ final class AppModel {
         syncedBadgeItems = items
         NoticeKey.badgeItems = items
         UNUserNotificationCenter.current().setBadgeCount(items.count) { _ in }
+    }
+
+    /// Clears the notifications `done` says the owner has dealt with, and what they added to the badge.
+    func takeBackNotices(_ done: ([AnyHashable: Any]) -> Bool) async {
+        let center = UNUserNotificationCenter.current()
+        let shown = await center.deliveredNotifications().map { (id: $0.request.identifier, info: Push.info($0)) }
+        let gone = shown.filter { done($0.info) }
+        guard !gone.isEmpty else { return }
+        center.removeDeliveredNotifications(withIdentifiers: gone.map(\.id))
+        let left = Set(shown.filter { !done($0.info) }.compactMap { NoticeSettled.badgeItem($0.info) })
+        let items = NoticeKey.badgeItems.subtracting(Set(gone.compactMap { NoticeSettled.badgeItem($0.info) }).subtracting(left))
+        guard items != NoticeKey.badgeItems else { return }
+        syncedBadgeItems = items
+        NoticeKey.badgeItems = items
+        try? await center.setBadgeCount(items.count)
+    }
+
+    /// Clears the notifications dealt with, here or on another device, while the app is open. The wait is for
+    /// the world to show what a notification just told of, and for several changes to make one look.
+    private func tidyNotices() {
+        guard !isDemo, active, tidyTask == nil else { return }
+        tidyTask = Task {
+            try? await Task.sleep(for: .seconds(2))
+            tidyTask = nil
+            guard active, phase == .ready, sync == nil else { return }
+            let byID = Dictionary(sessions.map { ($0.sessionID, $0) }, uniquingKeysWith: { a, _ in a })
+            let codes = Set(pairings.map(\.code))
+            await takeBackNotices {
+                NoticeSettled.settled($0, sessions: byID, pairingCodes: codes, machines: machines, seen: seenTold)
+            }
+        }
     }
 
     func noteHerRead(_ machineID: String) {
@@ -1293,6 +1346,7 @@ final class AppModel {
         deletedSessionIDs.forEach(sessionFiles.forget)
         if watched { saveSoon() }
         syncBadge()
+        tidyNotices()
         // Status-only snapshots before joining know no machines yet. Choose from the initialized owner's first
         // snapshot: with none, Work has the way to a first machine. Enabled Her wins over an old Not Now choice.
         if r.reset && status.initialized && !status.signedOut && !startSettled {

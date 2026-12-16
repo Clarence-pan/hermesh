@@ -246,6 +246,16 @@ message LeaveRequest {}
 
 message NotifyRequest {
   repeated SealedNotice notices = 1;
+  // Threads whose notices the owner has dealt with: the relay takes back
+  // what it sent of them.
+  repeated SettledThread settled = 2;
+}
+
+// The notices of thread up to seq are dealt with: seen, answered, or no
+// longer waiting.
+message SettledThread {
+  string thread = 1;
+  uint64 seq = 2;
 }
 
 message NotifyResponse {}
@@ -261,6 +271,9 @@ message SealedNotice {
   string kind = 3;
   // Groups one session's notices (a hash, not the session id).
   string thread = 4;
+  // Grows with each notice and SettledThread of a thread, so that the two
+  // may arrive in either order. 0 from a machine that settles none.
+  uint64 seq = 5;
 }
 
 // Where to send notices, and to whom: the owner's push registrations, each

@@ -120,6 +120,7 @@ type Server struct {
 	// noticeLimit bounds the notices each machine sends.
 	noticeLimit *limiter
 	pushMem     memoryPush
+	notices     noticeLog
 	deltaMem    memoryDeltas
 	// The post office (messages.go): its store when the Backend has none,
 	// its limits, and what hears of each message it takes in.
@@ -207,6 +208,7 @@ func New(cfg Config) (*Server, error) {
 	}
 	s := &Server{cfg: cfg, log: cfg.Logger, store: cfg.Backend, cluster: cfg.Cluster, tenants: map[string]*tenant{}, stop: make(chan struct{})}
 	s.limiter = s.newLimiter("pairing", cfg.PairingsPerMinute, time.Minute)
+	s.notices.every = retractEvery
 	s.noticeLimit = s.newLimiter("notices", noticesPerMinute, time.Minute)
 	s.messageLimit = s.newLimiter("messages", messagesPerMinute, time.Minute)
 	s.pairLimit = s.newLimiter("message-pairs", pairPerHour, time.Hour)

@@ -121,3 +121,68 @@ private func makeSession(
     #expect(place.displayTitle == "前端组")
     #expect(unreadCompletedSessionIDs([place, done], state: boot) == ["done"])
 }
+
+@Test func whatTheOwnerSawOnAnotherDeviceIsReadHere() {
+    let base = SessionReadState(baselineMs: now.addingTimeInterval(-600).timeIntervalSince1970 * 1000, seenTurns: ["s1": 1])
+    func unread(_ seen: UInt32) -> Set<String> {
+        var s = makeSession("s1", .idle, updated: 5, turns: 3)
+        s.seenTurns = seen
+        let r = reconcileSessionReadState(base, sessions: [s], now: now)
+        return unreadCompletedSessionIDs([s], state: r.state)
+    }
+    #expect(unread(0) == ["s1"] && unread(2) == ["s1"] && unread(3).isEmpty)
+}
+
+@Test func aTurnStoppedOnAQuestionItGoesOnFromIsNotFinished() {
+    var s = makeSession("s1", .waitingInput, turns: 2)
+    #expect(s.finishedTurns == 2)
+    s.activeRunID = "r2"
+    #expect(s.finishedTurns == 1)
+}
+
+@Test func aBackgroundPushTakesBackOnlyWhatItNames() {
+    let push: [AnyHashable: Any] = ["aps": ["content-available": 1], "hermesh": ["r": ["aa": 1_765_000_000_000_001, "bb": 5]]]
+    let threads = NoticeSettled.threads(push)
+    func shown(_ t: String, _ s: UInt64) -> [AnyHashable: Any] { ["hermesh": ["n": "", "k": "turn_done", "t": t, "s": s] as [String: Any]] }
+    #expect(NoticeSettled.covers(threads, shown("aa", 1_765_000_000_000_001)))
+    #expect(!NoticeSettled.covers(threads, shown("aa", 1_765_000_000_000_002)), "a newer one stays")
+    #expect(!NoticeSettled.covers(threads, shown("cc", 1)))
+    #expect(!NoticeSettled.covers(threads, ["hermesh": ["t": "aa"]]), "one from an older relay stays")
+    #expect(NoticeSettled.threads(shown("aa", 1)).isEmpty)
+    #expect(NoticeSettled.badgeItem(["hermesh": ["k": "her"], "session": "", "her": "m1", "bot": "b"]) == "her:m1")
+    #expect(NoticeSettled.badgeItem(["hermesh": ["k": "question"], "session": "s1"]) == "session:s1")
+    #expect(NoticeSettled.badgeItem(["hermesh": ["k": "turn_done"], "session": "s1"]) == nil, "a finished turn adds none")
+}
+
+@Test func theAppTakesBackWhatIsDealtWith() {
+    func done(_ kind: String, _ info: [String: Any], _ s: Session? = nil, machines: [Hermesh_Local_V1_Machine] = [], seen: [String: UInt32] = [:]) -> Bool {
+        var all: [AnyHashable: Any] = ["hermesh": ["k": kind]]
+        for (k, v) in info { all[k] = v }
+        return NoticeSettled.settled(all, sessions: s.map { [$0.sessionID: $0] } ?? [:], pairingCodes: ["P1"], machines: machines, seen: seen)
+    }
+    var asks = makeSession("s1", .waitingInput, turns: 1)
+    asks.pendingRequestID = "q1"
+    #expect(!done("question", ["session": "s1"], asks))
+    asks.pendingRequestID = ""
+    #expect(done("question", ["session": "s1"], asks))
+    asks.pendingProposals = 1
+    #expect(!done("session_request", ["session": "s1"], asks))
+    #expect(!done("question", ["session": "s1"]), "a session not known here")
+
+    var ended = makeSession("s1", .idle, turns: 2)
+    #expect(!done("turn_done", ["session": "s1"], ended))
+    #expect(done("turn_done", ["session": "s1"], ended, seen: ["s1": 2]))
+    ended.seenTurns = 2
+    #expect(done("failure", ["session": "s1"], ended))
+    #expect(done("turn_done", ["session": "s1"], makeSession("s1", .archived, turns: 2)))
+
+    var m = Hermesh_Local_V1_Machine()
+    m.machineID = "m1"
+    m.online = true
+    m.her.enabled = true
+    #expect(done("her", ["her": "m1"], machines: [m]))
+    m.her.unread = 1
+    #expect(!done("her", ["her": "m1"], machines: [m]))
+    #expect(!done("pairing", ["pairing": "P1"]) && done("pairing", ["pairing": "P2"]))
+    #expect(!done("session_started", ["session": "s1"], ended))
+}

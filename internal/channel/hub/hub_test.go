@@ -999,6 +999,31 @@ func TestClaimAndRefusePreserveThread(t *testing.T) {
 	}
 }
 
+// A clock may stand still between two messages (Windows' moves in steps): both are sent, in one
+// place and in two.
+func TestMessagesOfOneInstantAreAllSent(t *testing.T) {
+	e := &env{t: t, store: &memStore{m: map[string][]byte{}}, her: channeltest.NewHer(t.TempDir()), ch: channeltest.NewChannel()}
+	now := time.Now()
+	e.h = hub.New(hub.Config{Store: e.store, Her: e.her, Files: t.TempDir(), Now: func() time.Time { return now }})
+	if err := e.h.Add(hub.Account{ID: "fs-1", Kind: "feishu", Name: "Her", Owner: owner, Created: now.Add(-time.Hour)}, e.ch); err != nil {
+		t.Fatal(err)
+	}
+	e.ch.Ready()
+	t.Cleanup(e.h.Close)
+
+	e.say(ownerD, owner, "你好", false)
+	e.say(team, zhou, "总结一下", true)
+	e.wait("a reply in each place", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+	conv := ""
+	for _, p := range e.prompts() {
+		if p.Conv != "" {
+			conv = p.Conv
+		}
+	}
+	e.her.Emit(conv, channeltest.Turn("从 App 里问", channeltest.Reply("第一条"), channeltest.Reply("第二条"))...)
+	e.wait("both replies of one turn", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+}
+
 func TestForumTopicsIsolationLeftAndMemberDedup(t *testing.T) {
 	e := newEnv(t, owner)
 	topicA := channel.Place{ID: "-100900", Kind: channel.Group, Name: "研发群", Thread: "10", ThreadName: "后端"}

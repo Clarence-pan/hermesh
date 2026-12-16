@@ -61,11 +61,11 @@ final class HermeshUITests: XCTestCase {
         func expectResultSubscription(_ enabled: Bool) throws {
             try waitFor("the iPhone registers both session outcomes together") {
                 let kinds = try self.control("registered")["kinds"] as? [String] ?? []
-                return kinds.contains("session_started") && kinds.contains("failure") == enabled &&
+                return !kinds.contains("session_started") && kinds.contains("question") && kinds.contains("failure") == enabled &&
                     kinds.contains("turn_done") == enabled ? true : nil
             }
         }
-        openMenu(); tap("account"); tap("notifications")
+        openMenu(); tap("account"); app.openAccountSettings(); tap("notifications")
         let replies = app.switches["notify-her-replies"]
         let requests = app.switches["notify-her-requests"]
         XCTAssertTrue(replies.waitForExistence(timeout: 10))
@@ -163,6 +163,57 @@ final class HermeshUITests: XCTestCase {
         try waitFor("answered") { try self.sessionStatus("要发布吗") != "waiting_input" ? true : nil }
         goHome()
         try expectBadge(0)
+    }
+
+    /// A notification goes once the owner has dealt with it, on the Mac (a background push) or here
+    /// (docs/notifications.md §6.3), and the Mac learns what was seen here.
+    func testNoticesTakenBack() throws {
+        try join()
+        XCTAssertTrue(app.descendants(matching: .any)["session-选颜色"].firstMatch.waitForExistence(timeout: 30))
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let notice = springboard.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@ OR label CONTAINS %@", "要发布吗", "有事需要你处理", "Something needs you")).firstMatch
+        func notificationCenter(_ open: Bool) {
+            XCUIDevice.shared.press(.home)
+            guard open else { return }
+            sleep(1)
+            springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.005))
+                .press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.8)))
+            sleep(1)
+        }
+        let title = "要发布吗".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+        let option = "发布".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
+
+        XCUIDevice.shared.press(.home)
+        _ = try control("ask?title=\(title)", method: "POST")
+        XCTAssertTrue(notice.waitForExistence(timeout: 60), "the question arrives")
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 20), "its banner goes up")
+        notificationCenter(true)
+        XCTAssertTrue(notice.waitForExistence(timeout: 10), "the question waits in Notification Center")
+
+        // Answered on the Mac: gone from here, with the app in the background. Then the finished turn comes.
+        let before = try control("pushed")["pushed"] as? Int ?? 0
+        _ = try waitFor("answered on the Mac") { try? self.control("answer?title=\(title)&option=\(option)", method: "POST") }
+        try waitFor("taken back, and the finished turn sent") { (try self.control("pushed")["pushed"] as? Int ?? 0) >= before + 2 ? true : nil }
+        sleep(3)
+        notificationCenter(false)
+        notificationCenter(true)
+        XCTAssertTrue(notice.waitForExistence(timeout: 10), "the finished turn")
+        let shown = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shown.name = "Notification Center after the answer"
+        shown.lifetime = .keepAlways
+        add(shown)
+        XCTAssertEqual(try control("seen?title=\(title)")["seen"] as? Int, 0)
+
+        // Seen here: its machine knows, and the notification is gone.
+        notificationCenter(false)
+        app.activate()
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        openSession("要发布吗")
+        try waitFor("its machine knows it was seen") { try self.control("seen?title=\(title)")["seen"] as? Int == 1 ? true : nil }
+        sleep(5)
+        notificationCenter(true)
+        XCTAssertFalse(notice.waitForExistence(timeout: 5), "nothing left in Notification Center")
     }
 
     func testAccountSettingsLayout() throws {
@@ -1127,8 +1178,8 @@ final class HermeshUITests: XCTestCase {
         tap("notifications")
         XCTAssertTrue(app.switches["notify-questions"].waitForExistence(timeout: 10), "the notification settings")
         XCTAssertTrue(app.switches["notify-results"].exists && text("连接请求").exists)
-        XCTAssertTrue(app.switches["notify-started"].exists && text("新任务").exists, "new tasks, on by default")
-        XCTAssertEqual(app.switches["notify-started"].value as? String, "1")
+        XCTAssertTrue(app.switches["notify-started"].exists && text("新任务").exists, "new tasks, off by default")
+        XCTAssertEqual(app.switches["notify-started"].value as? String, "0")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         // This server's MCP address, with its key, beside its connection address: on Account.
         let address = try control("mcp")["address"] as! String
