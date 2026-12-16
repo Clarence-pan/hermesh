@@ -167,6 +167,19 @@
     "metadataNested": "Metadaten, verschachtelt",
     "nestedOnly": "Verschachtelt"
   },
+  "timeFilter": {
+    "title": "Zeitraum",
+    "all": "Alle",
+    "today": "Heute",
+    "last3": "Letzte 3 Tage",
+    "last7": "Letzte 7 Tage",
+    "last30": "Letzte 30 Tage",
+    "chip3": "3 Tage",
+    "chip7": "7 Tage",
+    "chip30": "30 Tage",
+    "emptyTitle": "Keine Unterhaltungen in diesem Zeitraum",
+    "showAll": "Alle anzeigen"
+  },
   "search": {
     "openSettings": "Einstellungen öffnen",
     "title": "Aufgaben durchsuchen",

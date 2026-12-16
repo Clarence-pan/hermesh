@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
 import {
   bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isChannelPlace, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
-  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
+  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
 import { i18n } from "../../shared/i18n";
@@ -86,7 +86,8 @@ function insertAt(otherIds: readonly string[], movedId: string, slot: number): s
 
 export function togglePin(st: Store, s: Session, slot?: number) {
   const next = !s.pinned;
-  const curPinned = listSections(st, new Date()).find((x) => x.grouping === "pinned")?.sessions.map((x) => x.sessionId) ?? [];
+  // 置顶顺序按完整列表算，时间筛选藏起来的置顶项不能从顺序里丢掉。
+  const curPinned = listSections({ ...st, timeFilter: "all" }, new Date()).find((x) => x.grouping === "pinned")?.sessions.map((x) => x.sessionId) ?? [];
   const pinnedOrder = next ? insertAt(curPinned, s.sessionId, slot ?? 0) : st.pinnedOrder.filter((id) => id !== s.sessionId);
   st.set({ pinnedOrder });
   void st.run(() => setSessionPinned(s.sessionId, next));
@@ -250,11 +251,13 @@ export function confirmDelete(st: Store, s: Session) {
  * running group stays while nothing runs, empty, so it is always there to look at (docs/her-team.md §16).
  */
 export function listSections(
-  st: Pick<Store, "sessions" | "view" | "archived" | "machines" | "clients"> & Partial<Pick<Store, "pinnedOrder" | "activeOrder" | "sectionOrder">>,
+  st: Pick<Store, "sessions" | "view" | "archived" | "machines" | "clients"> & Partial<Pick<Store, "pinnedOrder" | "activeOrder" | "sectionOrder" | "timeFilter">>,
   now: Date,
 ): SessionSection[] {
   const machines = [...st.machines].sort((a, b) => Number(b.local) - Number(a.local) || a.machineName.localeCompare(b.machineName)).map((m) => m.machineId);
-  return sessionSections(st.sessions, st.view, {
+  // 置顶、当前打开的会话和其它会话同一条时间边界，筛选后再分组。
+  const sessions = filterSessionsByTime(st.sessions, st.timeFilter ?? "all", now);
+  return sessionSections(sessions, st.view, {
     archived: st.archived,
     now,
     machines,
@@ -299,7 +302,10 @@ export function Sidebar() {
       </nav>
       <div className="side-h">
         <span>{t("sidebar.sessions")}</span>
-        <ListViewMenu />
+        <span className="side-h-tools">
+          <SessionTimeFilterMenu />
+          <ListViewMenu />
+        </span>
       </div>
       <Sessions now={now} />
       <UpdateReminder other={<ImportReminder />} />
@@ -406,18 +412,20 @@ function NewInSection({ sec }: { sec: SessionSection }) {
 function Sessions({ now }: { now: Date }) {
   const st = useStore();
   const { t } = useTranslation("common");
-  const { sessions, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder } = st;
+  const { sessions, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder, timeFilter } = st;
+  const listed = useMemo(() => filterSessionsByTime(sessions, timeFilter, now), [sessions, timeFilter, now]);
   const sections = useMemo(
-    () => listSections({ sessions, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder }, now),
-    [sessions, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder, now],
+    () => listSections({ sessions: listed, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder }, now),
+    [listed, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder, now],
   );
   const total = sections.reduce((n, x) => n + x.sessions.length, 0);
+  const periodHidesAll = timeFilterHidesAll(sessions, timeFilter, now, archived);
   const [expanded, setExpanded] = useState<{ group: SessionView["group"]; limits: Record<string, number> }>({ group: view.group, limits: {} });
   const limits = expanded.group === view.group ? expanded.limits : {};
   const sel = st.selection;
   const selectedId = sel.kind === "session" ? sel.id : null;
   // All non-archived work sent from each conversation with Her, and the subset nested in the list.
-  const allTrees = useMemo(() => herChildren(archived ? sessions : sessions.filter((x) => x.status !== SessionStatus.ARCHIVED)), [sessions, archived]);
+  const allTrees = useMemo(() => herChildren(archived ? listed : listed.filter((x) => x.status !== SessionStatus.ARCHIVED)), [listed, archived]);
   const trees = useMemo(() => (view.nest ? allTrees : new Map<string, Session[]>()), [allTrees, view.nest]);
   const rendered = useMemo(
     () =>
@@ -1052,7 +1060,12 @@ function Sessions({ now }: { now: Date }) {
           );
         })}
         <SharedWithMe />
-        {!st.sessionsLoaded ? null : moreSessions ? (
+        {!st.sessionsLoaded ? null : periodHidesAll ? (
+          <div className="side-empty" data-testid="time-filter-empty">
+            <b>{t("timeFilter.emptyTitle")}</b>
+            <button type="button" className="link" data-testid="time-filter-show-all" onClick={() => st.set({ timeFilter: "all" })}>{t("timeFilter.showAll")}</button>
+          </div>
+        ) : moreSessions ? (
           anyTruncated ? (
             <div className="endrow">
               <button className="link" onClick={() => loadOlderSessions()}>{t("sidebar.loadOlder")}</button>
@@ -1782,6 +1795,91 @@ function RowTime({ s }: { s: Session }) {
   const now = useNow(running ? 1000 : 30_000);
   const text = running ? clockText(elapsedSeconds(dateOf(s.progress?.turnStartedAt) ?? createdDate(s), now)) : listTime(updatedDate(s), now);
   return <span className="stime">{text}</span>;
+}
+
+/** 会话列表标题上的时间筛选：今天、最近 3/7/30 天、全部。选择写进 main-view。 */
+export function SessionTimeFilterMenu() {
+  const st = useStore();
+  const { t } = useTranslation("common");
+  const filter = st.timeFilter;
+  const options: { id: SessionTimeFilter; label: string }[] = [
+    { id: "today", label: t("timeFilter.today") },
+    { id: "3d", label: t("timeFilter.last3") },
+    { id: "7d", label: t("timeFilter.last7") },
+    { id: "30d", label: t("timeFilter.last30") },
+    { id: "all", label: t("timeFilter.all") },
+  ];
+  const chip =
+    filter === "today" ? t("timeFilter.today")
+    : filter === "3d" ? t("timeFilter.chip3")
+    : filter === "7d" ? t("timeFilter.chip7")
+    : filter === "30d" ? t("timeFilter.chip30")
+    : t("timeFilter.all");
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState({ x: 0, y: 0 });
+  const btn = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const close = (back: boolean) => {
+    setOpen(false);
+    if (back) btn.current?.focus();
+  };
+  useEffect(() => {
+    if (!open) return;
+    menu.current?.querySelector<HTMLElement>("[role=menuitemradio]")?.focus();
+    const outside = (e: MouseEvent) => ![btn, menu].some((r) => r.current?.contains(e.target as Node)) && close(false);
+    const blur = () => close(false);
+    document.addEventListener("mousedown", outside);
+    window.addEventListener("blur", blur);
+    return () => {
+      document.removeEventListener("mousedown", outside);
+      window.removeEventListener("blur", blur);
+    };
+  }, [open]);
+  const toggle = () => {
+    if (open) return close(false);
+    const r = btn.current!.getBoundingClientRect();
+    setAt({ x: innerWidth - r.right, y: r.bottom + 4 });
+    setOpen(true);
+  };
+  return (
+    <>
+      <button
+        ref={btn}
+        className={`tb time-f ${filter !== "all" ? "on" : ""}`}
+        title={t("timeFilter.title")}
+        aria-label={t("timeFilter.title")}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        data-testid="session-time-filter"
+        onClick={toggle}
+      >
+        <span>{chip}</span>
+        <Icon name="chevD" className="sm" />
+      </button>
+      {open && (
+        <div className="vmenu" role="menu" aria-label={t("timeFilter.title")} tabIndex={-1} ref={menu} style={{ right: at.x, top: at.y }} data-testid="session-time-filter-menu">
+          {options.map((o) => (
+            <button
+              key={o.id}
+              className="mi"
+              role="menuitemradio"
+              aria-checked={filter === o.id}
+              tabIndex={-1}
+              data-testid={`session-time-filter-${o.id}`}
+              onMouseMove={(e) => e.currentTarget.focus()}
+              onClick={() => {
+                st.set({ timeFilter: o.id });
+                close(true);
+              }}
+            >
+              <span className="ck">{filter === o.id && <Icon name="check" className="sm" />}</span>
+              <span>{o.label}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
 }
 
 type ViewPane = "group" | "sort" | "show";

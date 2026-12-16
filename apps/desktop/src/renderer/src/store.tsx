@@ -12,6 +12,7 @@ import {
   createGitRefreshScheduler,
   parseSessionReadState,
   reconcileSessionReadState,
+  parseSessionTimeFilter,
   sessionView,
   unreadCompletedSessionIds,
   unreachableMachines,
@@ -20,6 +21,7 @@ import {
   type SectionNewTarget,
   type SessionFilter,
   type SessionReadState,
+  type SessionTimeFilter,
   type SessionView,
 } from "@hermesh/core";
 import { clampSidebarWidth, sidebarWidth as defaultSidebarWidth, type Peek } from "./layout";
@@ -159,6 +161,8 @@ type UI = {
   peek: Peek;
   view: SessionView;
   viewChosen: boolean;
+  /** 会话列表的时间筛选，和 view 一起写进 main-view。 */
+  timeFilter: SessionTimeFilter;
   archived: boolean;
   collapsed: string[];
   pinnedOrder: string[];
@@ -252,7 +256,7 @@ export function save(key: string, v: boolean) {
   }
 }
 
-type SavedView = Pick<UI, "selection" | "sidebar" | "sidebarWidth" | "view" | "viewChosen" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder">;
+type SavedView = Pick<UI, "selection" | "sidebar" | "sidebarWidth" | "view" | "viewChosen" | "timeFilter" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder">;
 function parseSectionOrder(raw: unknown): Record<string, string[]> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const out: Record<string, string[]> = {};
@@ -284,6 +288,7 @@ function savedView(): Partial<SavedView> {
       sidebarWidth: typeof v.sidebarWidth === "number" && Number.isFinite(v.sidebarWidth) ? clampSidebarWidth(v.sidebarWidth) : undefined,
       view: chosen ? sessionView(v.view) : undefined,
       viewChosen: chosen,
+      timeFilter: parseSessionTimeFilter(v.timeFilter),
       archived: v.archived,
       collapsed: Array.isArray(v.collapsed) ? v.collapsed : undefined,
       pinnedOrder: Array.isArray(v.pinnedOrder) ? v.pinnedOrder.filter((x): x is string => typeof x === "string") : undefined,
@@ -341,6 +346,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     peek: null,
     view: defaultView(),
     viewChosen: false,
+    timeFilter: "all",
     archived: false,
     collapsed: [],
     pinnedOrder: [],
@@ -386,6 +392,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
           sidebarWidth: ui.sidebarWidth,
           view: ui.view,
           viewChosen: ui.viewChosen,
+          timeFilter: ui.timeFilter,
           archived: ui.archived,
           collapsed: ui.collapsed,
           pinnedOrder: ui.pinnedOrder,
@@ -394,7 +401,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
         }),
       );
     } catch { /* Main-window context is optional when storage is unavailable. */ }
-  }, [ui.selection, ui.sidebar, ui.sidebarWidth, ui.view, ui.viewChosen, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder]);
+  }, [ui.selection, ui.sidebar, ui.sidebarWidth, ui.view, ui.viewChosen, ui.timeFilter, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder]);
   const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
     const resize = () => setWidth(window.innerWidth);

@@ -52,6 +52,7 @@ struct DrawerView: View {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button("Search", systemImage: "magnifyingglass") { model.sheet = .search }
                     .accessibilityIdentifier("search")
+                SessionTimeFilterMenu(inBar: true)
                 ViewMenu(inBar: true)
             }
             .axisBehavior(.verticalPreferred)
@@ -65,6 +66,7 @@ struct DrawerView: View {
                 Button("Search", systemImage: "magnifyingglass") { model.sheet = .search }
                     .accessibilityIdentifier("search")
             }
+            ToolbarItem(placement: .topBarTrailing) { SessionTimeFilterMenu(inBar: true) }
             ToolbarItem(placement: .topBarTrailing) { ViewMenu(inBar: true) }
             ToolbarItem(placement: .bottomBar) { AccountMenuButton(inBar: true) }
             ToolbarSpacer(.fixed, placement: .bottomBar)
@@ -250,6 +252,7 @@ struct DrawerView: View {
         HStack {
             Text("Sessions").font(.footnote.weight(.medium)).foregroundStyle(.secondary)
             Spacer()
+            SessionTimeFilterMenu(plain: true)
             ViewMenu(plain: true).frame(width: button, height: button)
         }
         .frame(minHeight: button)
@@ -352,6 +355,7 @@ struct MenuSessions: View {
         let machineFilter: String?
         let view: SessionListLayout
         let showArchived: Bool
+        let timeFilter: SessionTimeFilter
         let dayStart: Date
         let machines: [String]
         let pinnedOrder: [String]
@@ -389,11 +393,14 @@ struct MenuSessions: View {
         let dayStart = Calendar.current.startOfDay(for: model.now)
         let dayMidpoint = dayStart.addingTimeInterval(43_200)
         let includeEmptyMachines = model.listView.group == .machine && machineFilter == nil
+        let baseSessions = machineFilter.map { id in model.sessions.filter { $0.machineID == id } } ?? model.sessions
+        let periodHidesAll = timeFilterHidesAll(baseSessions, model.timeFilter, now: model.now, showArchived: model.showArchived)
         let memoKey = MenuSectionsKey(
             rev: rev,
             machineFilter: machineFilter,
             view: model.listView,
             showArchived: model.showArchived,
+            timeFilter: model.timeFilter,
             dayStart: dayStart,
             machines: filteredMachines,
             pinnedOrder: model.pinnedOrder,
@@ -404,9 +411,10 @@ struct MenuSessions: View {
             if sectionMemo.key == memoKey {
                 return (sectionMemo.sections, sectionMemo.allTrees)
             }
-            let baseSessions = machineFilter.map { id in model.sessions.filter { $0.machineID == id } } ?? model.sessions
+            // 置顶和当前会话不豁免；子任务各自按最后活动时间进窗口。
+            let listed = filterSessionsByTime(baseSessions, model.timeFilter, now: model.now)
             let builtSections = sessionSections(
-                baseSessions,
+                listed,
                 view: model.listView,
                 archived: model.showArchived,
                 now: dayMidpoint,
@@ -417,7 +425,7 @@ struct MenuSessions: View {
                 activeOrder: model.activeOrder,
                 sectionOrder: model.sectionOrder
             )
-            let builtTrees = herChildren(model.showArchived ? baseSessions : baseSessions.filter { $0.status != .archived })
+            let builtTrees = herChildren(model.showArchived ? listed : listed.filter { $0.status != .archived })
             sectionMemo.key = memoKey
             sectionMemo.sections = builtSections
             sectionMemo.allTrees = builtTrees
@@ -512,6 +520,16 @@ struct MenuSessions: View {
         Group {
             if !model.hasWorld {
                 InlineLoader(text: "Reading your sessions…")
+            } else if periodHidesAll {
+                VStack(spacing: 6) {
+                    Text("No conversations in this period").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    Button("Show All") { model.timeFilter = .all }
+                        .font(.subheadline)
+                        .accessibilityIdentifier("time-filter-show-all")
+                }
+                .multilineTextAlignment(.center).padding(.horizontal, 34).padding(.top, 40)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("time-filter-empty")
             } else if !model.noOlder {
                 if anyTruncated {
                     if model.loadingOlder {

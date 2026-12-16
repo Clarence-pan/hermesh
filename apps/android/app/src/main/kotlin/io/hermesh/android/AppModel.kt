@@ -50,6 +50,7 @@ import io.hermesh.sessions.SessionCursor
 import io.hermesh.sessions.SessionListLayout
 import io.hermesh.sessions.SessionReadState
 import io.hermesh.sessions.SessionSection
+import io.hermesh.sessions.SessionTimeFilter
 import io.hermesh.sessions.WideLayout
 import io.hermesh.sessions.WorkPeriod
 import io.hermesh.sessions.agentShortTitle
@@ -427,6 +428,8 @@ class AppModel(demo: DemoService? = null) {
 
     /** How the session list is laid out, whether it shows archived sessions, and its collapsed sections ("grouping:key"); kept on this phone. */
     var listView by observed(if (demo == null) saved<SessionListLayout>("listView") ?: SessionListLayout() else SessionListLayout()) { _, v -> save(v, "listView") }
+    /** 会话列表的时间筛选，和 listView 一样写进偏好。默认全部。 */
+    var timeFilter by observed(if (demo == null) saved<SessionTimeFilter>("timeFilter") ?: SessionTimeFilter.All else SessionTimeFilter.All) { _, v -> save(v, "timeFilter") }
     var showArchived by observed(if (demo == null) saved<Boolean>("showArchived") ?: false else false) { _, v -> save(v, "showArchived") }
     var collapsed by observed(if (demo == null) saved<Set<String>>("collapsed") ?: emptySet() else emptySet()) { _, v -> save(v, "collapsed") }
     var collapsedTrees by observed(if (demo == null) saved<Set<String>>("collapsedTrees") ?: emptySet() else emptySet()) { _, v -> save(v, "collapsedTrees") }

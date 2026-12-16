@@ -34504,6 +34504,70 @@
         }
       }
     },
+    "No conversations in this period": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这段时间没有会话" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "この期間の会話はありません" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "이 기간의 대화가 없습니다" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Keine Unterhaltungen in diesem Zeitraum" } }
+      }
+    },
+    "Last 3 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近3天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "過去3日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "최근 3일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Letzte 3 Tage" } }
+      }
+    },
+    "Last 7 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近7天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "過去7日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "최근 7일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Letzte 7 Tage" } }
+      }
+    },
+    "Last 30 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近30天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "過去30日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "최근 30일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Letzte 30 Tage" } }
+      }
+    },
+    "3 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "3天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "3日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "3일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "3 Tage" } }
+      }
+    },
+    "7 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "7天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "7日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "7일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "7 Tage" } }
+      }
+    },
+    "30 days": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "30天" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "30日間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "30일" } },
+        "de": { "stringUnit": { "state": "translated", "value": "30 Tage" } }
+      }
+    },
+    "Time": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "期間" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "기간" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Zeitraum" } }
+      }
+    },
     "No sign-in needed": {
       "localizations": {
         "zh-Hans": {

@@ -107,6 +107,7 @@ fun SessionsHubView(isRoot: Boolean) {
                 principal = if (isRoot) RootPrincipal() else null,
                 trailing = {
                     BarButton("magnifyingglass", L("Search"), "search") { model.sheet = SheetKind.Search }
+                    SessionTimeMenu(inBar = true)
                     ViewMenu(metadata, setMetadata, inBar = true)
                 },
                 onRefresh = {

@@ -1294,3 +1294,65 @@ struct ViewMenu: View {
         }
     }
 }
+
+/// 会话列表的时间筛选。选中项和 listView 一起留在这台手机上。
+struct SessionTimeFilterMenu: View {
+    @Environment(AppModel.self) private var model
+    /// 系统栏里的按钮：文字本身，玻璃由栏来画。
+    var inBar = false
+    /// 侧栏标题里的扁平底：没有玻璃，颜色和旁边的图标一致。
+    var plain = false
+
+    var body: some View {
+        @Bindable var model = model
+        return Menu {
+            Picker(selection: $model.timeFilter) {
+                Text("Today").tag(SessionTimeFilter.today)
+                Text("Last 3 days").tag(SessionTimeFilter.days3)
+                Text("Last 7 days").tag(SessionTimeFilter.days7)
+                Text("Last 30 days").tag(SessionTimeFilter.days30)
+                Text("All").tag(SessionTimeFilter.all)
+            } label: {
+                Text("Time")
+            }
+        } label: {
+            chip
+        }
+        .accessibilityLabel("Time")
+        .accessibilityIdentifier("session-time-filter")
+    }
+
+    @ViewBuilder private var chip: some View {
+        let title = chipTitle
+        let active = model.timeFilter != .all
+        if inBar {
+            Text(title).font(.subheadline.weight(.medium)).foregroundStyle(active ? Color.accentColor : Color.primary)
+        } else if plain {
+            Text(title)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(active ? Color.accentColor : Color.secondary)
+                .lineLimit(1)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(.rect)
+        } else {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(active ? Color.accentColor : Color.primary)
+                .lineLimit(1)
+                .padding(.horizontal, 10)
+                .frame(height: 36)
+                .glassEffect(.regular.interactive(), in: .capsule)
+                .contentShape(.capsule)
+        }
+    }
+
+    private var chipTitle: LocalizedStringKey {
+        switch model.timeFilter {
+        case .all: "All"
+        case .today: "Today"
+        case .days3: "3 days"
+        case .days7: "7 days"
+        case .days30: "30 days"
+        }
+    }
+}
