@@ -11831,7 +11831,13 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 			}
 			if srcPS != nil && srcPS.ResumeCursor != "" && srcPS.InstanceId == sel.GetInstanceId() {
 				instCfg, drv, _ := e.resolveInstanceConfig(nil, srcProj.Session.ProjectId, sel.GetInstanceId())
-				if drv != nil && drv.Capabilities(instCfg.GetAcpFlavor()).GetNativeFork() {
+				// Claude/Codex 用 NativeFork。ACP 用 session/fork（代理声明了才成功，否则下一轮 handoff 带上已复制的对话）。
+				caps := (*sessionv1.ProviderCapabilities)(nil)
+				if drv != nil {
+					caps = drv.Capabilities(instCfg.GetAcpFlavor())
+				}
+				acpFork := drv != nil && drv.Kind() == "acp" && caps.GetNativeResume()
+				if drv != nil && (caps.GetNativeFork() || acpFork) {
 					// Truncated forks require a turn anchor so later turns on the source session are excluded.
 					hasLaterSourceRuns := false
 					for _, r := range srcProj.Runs {

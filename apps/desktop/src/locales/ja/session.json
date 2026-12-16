@@ -112,7 +112,10 @@
   "actions": {
     "interrupted": "「{{title}}」を中断しました",
     "copiedId": "タスク ID をコピーしました",
-    "forked": "新しいセッションにフォークしました"
+    "forked": "新しいセッションにフォークしました",
+    "readOnlyFork": "読み取り専用でレビュー",
+    "readOnlyForked": "読み取り専用のレビューを開きました",
+    "readOnlyForkTitle": "レビュー: {{title}}"
   },
   "question": {
     "label": "質問",

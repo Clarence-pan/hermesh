@@ -112,7 +112,10 @@
   "actions": {
     "interrupted": "“{{title}}” 작업을 중단했습니다",
     "copiedId": "작업 ID를 복사했습니다",
-    "forked": "새 세션으로 포크했습니다"
+    "forked": "새 세션으로 포크했습니다",
+    "readOnlyFork": "읽기 전용 리뷰",
+    "readOnlyForked": "읽기 전용 리뷰를 열었습니다",
+    "readOnlyForkTitle": "리뷰: {{title}}"
   },
   "question": {
     "label": "질문",

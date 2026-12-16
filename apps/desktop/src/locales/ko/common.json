@@ -102,6 +102,7 @@
     "pin": "고정",
     "unpin": "고정 해제",
     "fork": "세션 포크",
+    "readOnlyFork": "읽기 전용 리뷰",
     "rename": "이름 변경",
     "archive": "보관",
     "archiveWithChildren": "보관…",

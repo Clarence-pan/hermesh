@@ -114,7 +114,10 @@
   "actions": {
     "interrupted": "Interrupted “{{title}}”",
     "copiedId": "Copied task ID",
-    "forked": "Forked into a new task"
+    "forked": "Forked into a new task",
+    "readOnlyFork": "Read-only review",
+    "readOnlyForked": "Opened a read-only review",
+    "readOnlyForkTitle": "Review: {{title}}"
   },
   "question": {
     "label": "Question",

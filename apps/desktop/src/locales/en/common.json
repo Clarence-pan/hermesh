@@ -108,6 +108,7 @@
     "pin": "Pin",
     "unpin": "Unpin",
     "fork": "Fork Task",
+    "readOnlyFork": "Read-only review",
     "rename": "Rename",
     "archive": "Archive",
     "archiveWithChildren": "Archive…",

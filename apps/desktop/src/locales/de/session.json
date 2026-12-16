@@ -114,7 +114,10 @@
   "actions": {
     "interrupted": "„{{title}}“ abgebrochen",
     "copiedId": "Aufgaben-ID kopiert",
-    "forked": "In neue Aufgabe abgezweigt"
+    "forked": "In neue Aufgabe abgezweigt",
+    "readOnlyFork": "Nur lesen",
+    "readOnlyForked": "Schreibgeschützte Prüfung geöffnet",
+    "readOnlyForkTitle": "Prüfung: {{title}}"
   },
   "question": {
     "label": "Frage",

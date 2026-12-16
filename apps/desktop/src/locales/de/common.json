@@ -108,6 +108,7 @@
     "pin": "Anpinnen",
     "unpin": "Lösen",
     "fork": "Aufgabe abzweigen",
+    "readOnlyFork": "Nur lesen",
     "rename": "Umbenennen",
     "archive": "Archivieren",
     "archiveWithChildren": "Archivieren…",
