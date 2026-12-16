@@ -102,6 +102,7 @@
     "pin": "ピン留め",
     "unpin": "ピン留めを外す",
     "fork": "セッションをフォーク",
+    "readOnlyFork": "読み取り専用でレビュー",
     "rename": "名前を変更",
     "archive": "アーカイブ",
     "archiveWithChildren": "アーカイブ…",

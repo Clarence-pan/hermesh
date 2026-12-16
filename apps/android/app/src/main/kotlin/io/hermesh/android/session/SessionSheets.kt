@@ -187,6 +187,7 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
     else st.projects(st.effectiveMachineID).first.firstOrNull { it.projectId == st.effectiveProjectID }?.agentsList ?: emptyList()
     var query by remember { mutableStateOf("") }
     var pendingSwitch by remember { mutableStateOf<PendingProviderSwitch?>(null) }
+    var pinRev by remember { mutableIntStateOf(0) }
 
     fun changed(c: EffortChange) {
         model.show(L("%@ has no “%@” level; thinking is now “%@”", st.modelTitle, levelTitle(c.from), levelTitle(c.to)))
@@ -233,6 +234,40 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
         providerUnusable(inst, if (inst.instanceId == HER_AGENT) emptyList() else projectAgents).let { it == null || it == ProviderUnusable.SignedOut }
     }
     val groups = if (query.isBlank()) usable.map { it to it.modelsList } else findModels(usable, query).map { it.provider to it.models }
+    val pins = remember(pinRev) { SessionChoices.pinnedCombos() }
+    fun pinKey(id: String, slug: String) = "$id\u0000$slug"
+    val pinRows = pins.mapNotNull { pin ->
+        val inst = usable.firstOrNull { it.instanceId == pin.instanceId } ?: return@mapNotNull null
+        val model = inst.modelsList.firstOrNull { it.slug == pin.model } ?: return@mapNotNull null
+        if (query.isNotBlank() && !"${model.name} ${model.slug} ${inst.displayName} ${inst.instanceId}".contains(query.trim(), ignoreCase = true)) return@mapNotNull null
+        inst to model
+    }
+    val pinnedKeys = pinRows.map { pinKey(it.first.instanceId, it.second.slug) }.toSet()
+    val rest = groups.mapNotNull { (inst, models) ->
+        val left = models.filter { pinKey(inst.instanceId, it.slug) !in pinnedKeys }
+        if (left.isEmpty()) null else inst to left
+    }
+    @Composable
+    fun modelLine(inst: ProviderInstance, m: ModelCatalogEntry) {
+        val pinned = pinKey(inst.instanceId, m.slug) in pinnedKeys
+        ListRow(onClick = { pick(inst, m) }, id = "model-${m.slug}") {
+            T(m.name, style = Type.body)
+            if (inst.instanceId == HER_AGENT && m.isDefault) T(L("Default"), style = Type.caption2, color = p.secondaryLabel)
+            else if (m.badge.isNotEmpty()) T(L("New"), style = Type.caption2, color = p.accent)
+            Spacer(Modifier.weight(1f))
+            if (selection.instanceId == inst.instanceId && selection.model == m.slug) Sym("checkmark", 17.dp, color = p.accent)
+            Sym(
+                "pin",
+                15.dp,
+                Modifier.tap(id = if (pinned) "model-unpin" else "model-pin") {
+                    SessionChoices.togglePin(inst.instanceId, m.slug)
+                    pinRev += 1
+                },
+                color = if (pinned) p.accent else p.secondaryLabel,
+                label = if (pinned) L("Unpin") else L("Pin"),
+            )
+        }
+    }
     SheetBar(L("Model"), close = null) { DoneButton(id = "model-done", onClick = dismiss) }
     SearchField(query, { query = it }, L("Search models or Agents"), id = "model-search")
     LazyColumn(Modifier.weight(1f)) {
@@ -251,7 +286,12 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
                 }
             }
         }
-        for ((inst, models) in groups) item("provider-${inst.instanceId}") {
+        if (pinRows.isNotEmpty()) item("pinned") {
+            HeaderSection(header = { T(L("Pinned"), Modifier.testTag("picker-pinned")) }) {
+                for ((inst, m) in pinRows) modelLine(inst, m)
+            }
+        }
+        for ((inst, models) in rest) item("provider-${inst.instanceId}") {
             HeaderSection(header = {
                 Row(Modifier.testTag("provider-${inst.instanceId}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     AgentLogo(inst.instanceId, 16.dp)
@@ -259,18 +299,10 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
                     if (providerUnusable(inst, projectAgents) == ProviderUnusable.SignedOut) T("· " + L("Signed out"))
                 }
             }) {
-                for (m in models) {
-                    ListRow(onClick = { pick(inst, m) }, id = "model-${m.slug}") {
-                        T(m.name, style = Type.body)
-                        if (inst.instanceId == HER_AGENT && m.isDefault) T(L("Default"), style = Type.caption2, color = p.secondaryLabel)
-                        else if (m.badge.isNotEmpty()) T(L("New"), style = Type.caption2, color = p.accent)
-                        Spacer(Modifier.weight(1f))
-                        if (selection.instanceId == inst.instanceId && selection.model == m.slug) Sym("checkmark", 17.dp, color = p.accent)
-                    }
-                }
+                for (m in models) modelLine(inst, m)
             }
         }
-        if (usable.isNotEmpty() && groups.isEmpty()) item("no-match") {
+        if (usable.isNotEmpty() && rest.isEmpty() && pinRows.isEmpty()) item("no-match") {
             Section { ListRow { T(L("No matching models"), style = Type.body, color = p.secondaryLabel) } }
         }
         listEnd()

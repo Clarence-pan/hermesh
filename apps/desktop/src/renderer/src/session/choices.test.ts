@@ -25,6 +25,8 @@ import {
   rememberedSelection,
   rememberedWorktree,
   setPendingCheckoutBranch,
+  pinnedCombos,
+  togglePinnedCombo,
   type ChoiceStore,
 } from "./choiceMemory.ts";
 
@@ -158,4 +160,18 @@ test("clicking machine, project, branch, model, effort and permission mode persi
   assert.equal(rememberedMode("devbox", "hermesh", s), 2 as RuntimeMode);
   assert.deepEqual(rememberedBranch("devbox", "hermesh", s), { base: undefined, fromRemote: undefined });
   assert.equal(rememberedMode("devbox", "scratch", s), 4 as RuntimeMode);
+});
+
+test("pinned agent and model stay in the same store, newest first", () => {
+  const s = memStore();
+  assert.equal(togglePinnedCombo("codex", "gpt-5.4", s), true);
+  assert.equal(togglePinnedCombo("claude", "sonnet", s), true);
+  assert.deepEqual(pinnedCombos(s), [
+    { instanceId: "claude", model: "sonnet" },
+    { instanceId: "codex", model: "gpt-5.4" },
+  ]);
+  assert.equal(togglePinnedCombo("claude", "sonnet", s), false);
+  assert.deepEqual(pinnedCombos(s), [{ instanceId: "codex", model: "gpt-5.4" }]);
+  rememberSelection("devbox", "hermesh", { instanceId: "codex", model: "gpt-5.4", options: {} }, undefined, s);
+  assert.deepEqual(pinnedCombos(s), [{ instanceId: "codex", model: "gpt-5.4" }]);
 });

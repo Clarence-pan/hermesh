@@ -12,7 +12,9 @@ import hermesh.session.v1.SessionOuterClass.ProviderInstance
 import io.hermesh.kit.MemoryPrefs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 // Ports of ComposerDraftsTests and ChoiceMemoryTests: a restart is a new store over the same prefs.
 
@@ -152,8 +154,15 @@ class ChoiceMemoryTest {
         assertEquals(RuntimeMode.RUNTIME_MODE_SUPERVISED, store.mode("devbox", "hermesh"))
         assertEquals(RuntimeMode.RUNTIME_MODE_AUTO_EDITS, store.mode("devbox", "unconfigured"))
 
+        assertTrue(store.togglePin("codex", "gpt-5.4"))
+        assertTrue(store.togglePin("claude", "sonnet"))
+        assertEquals(listOf("claude" to "sonnet", "codex" to "gpt-5.4"), store.pinnedCombos().map { it.instanceId to it.model })
+
         val restarted = SessionChoiceStore(prefs)
         assertEquals("gpt-5.4", restarted.selection("devbox", "hermesh")?.model)
+        assertEquals(listOf("claude" to "sonnet", "codex" to "gpt-5.4"), restarted.pinnedCombos().map { it.instanceId to it.model })
+        assertFalse(restarted.togglePin("claude", "sonnet"))
+        assertEquals(listOf("codex" to "gpt-5.4"), SessionChoiceStore(prefs).pinnedCombos().map { it.instanceId to it.model })
         assertEquals(RuntimeMode.RUNTIME_MODE_SUPERVISED, restarted.mode("devbox", "hermesh"))
         assertEquals("", restarted.pendingCheckoutBranch("devbox", "hermesh"))
 

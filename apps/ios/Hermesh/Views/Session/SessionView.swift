@@ -193,6 +193,8 @@ struct StepView: View, Equatable {
             ModelSwitchLine(row: row, machineID: session.machineID)
         case .migration(let row):
             EnvironmentMigrationDivider(row: row, sessionID: session.sessionID)
+        case .thinking(_, let text, let streaming):
+            ThinkingRow(text: text, streaming: streaming)
         case .agent(let seq, let text, let runID):
             let settled = replyEnd && !live && !session.isHerConversation
             let changedPaths = settled ? checkpoint.map { $0.files.filter { $0.status != "D" }.map(\.path) } : nil
@@ -1126,6 +1128,11 @@ private struct SessionMore: View {
             }
             .disabled(!(machine.map { $0.online || $0.local } ?? true))
             .accessibilityIdentifier("session-fork")
+            Button("Read-only Review", systemImage: "arrow.triangle.branch") {
+                Task { await forkReadOnlySession(session, model: model) }
+            }
+            .disabled(!(machine.map { $0.online || $0.local } ?? true))
+            .accessibilityIdentifier("session-readonly-fork")
         }
         ContinueOnItems(session: session)
         addRepository(machine)
@@ -1182,6 +1189,41 @@ extension SessionMore {
             .disabled(busy || !(machine.map { $0.online || $0.local } ?? false))
             .accessibilityIdentifier("session-add-repo")
         }
+    }
+}
+
+/// 与 packages/core readonlyFork.ts 同一段给代理的英文指令。
+private let readOnlyForkPrompt = "This is a read-only fork of the current conversation. Do not execute or continue the original task. Do not modify files, and do not run commands that change the workspace, git state, or any external system. You may only do read-only review, analysis, and answer questions."
+
+@MainActor
+private func forkReadOnlySession(_ session: Session, model: AppModel) async {
+    guard let api = model.api else { return }
+    let sourceTitle = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let title = sourceTitle.isEmpty
+        ? String(localized: "Read-only Review")
+        : String(format: String(localized: "Review: %@"), sourceTitle)
+    // QwenPaw 不支持计划模式；其余代理用现有的 plan（ACP session/set_mode / Claude plan / Codex read-only）。
+    let plan = session.modelSelection.instanceID.lowercased() != "qwenpaw"
+    do {
+        var req = Hermesh_Session_V1_ForkSessionRequest()
+        req.commandID = UUID().uuidString
+        req.sourceSessionID = session.sessionID
+        req.title = title
+        req.locale = AppLocale.current
+        let res = try await api.forkSession(req)
+        guard res.hasSession else { return }
+        model.noteStarted(res.session)
+        model.open(.session(res.session.sessionID))
+        var msg = Hermesh_Session_V1_DispatchMessageRequest()
+        msg.commandID = UUID().uuidString
+        msg.sessionID = res.session.sessionID
+        msg.text = readOnlyForkPrompt
+        msg.locale = AppLocale.current
+        msg.intent = .auto
+        if plan { msg.interactionMode = .plan }
+        _ = try await api.dispatchMessage(msg)
+    } catch {
+        model.report(error)
     }
 }
 

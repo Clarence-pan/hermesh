@@ -32,6 +32,12 @@ export interface MachineChoice {
   projects?: Record<string, ProjectChoice>;
 }
 
+/** An agent plus one of its models, pinned to the top of the model picker. */
+export interface PinnedCombo {
+  instanceId: string;
+  model: string;
+}
+
 export interface Remembered {
   machineId?: string;
   /** Preferred machine for each named project, keeping the machine consistent while the project has not changed. */
@@ -39,6 +45,8 @@ export interface Remembered {
   /** Last explicitly chosen reasoning effort level across coding models. */
   effort?: string;
   byMachine: Record<string, MachineChoice>;
+  /** Newest pin first. Same device store as the other composer choices. */
+  pins?: PinnedCombo[];
 }
 
 const key = "session-composer";
@@ -127,6 +135,7 @@ export function remembered(store = defaultStore()): Remembered {
       byProject: v.byProject,
       effort: v.effort,
       byMachine: v.byMachine ?? {},
+      pins: v.pins,
     };
   } catch {
     return { byMachine: {} };
@@ -249,6 +258,34 @@ export function rememberSelection(
     projects: projectId ? updateProjectChoice(prev, projectId, (cur) => ({ ...cur, sel: cleaned })) : prev?.projects,
   };
   writeRemembered(r, store);
+}
+
+const pinLimit = 24;
+
+export function pinnedCombos(store = defaultStore()): PinnedCombo[] {
+  return (remembered(store).pins ?? []).filter((p) => p.instanceId && p.model);
+}
+
+export function isPinnedCombo(instanceId: string, model: string, store = defaultStore()): boolean {
+  return pinnedCombos(store).some((p) => p.instanceId === instanceId && p.model === model);
+}
+
+/** Pin or unpin an agent+model. Returns whether it is pinned afterwards. Newest pin stays first. */
+export function togglePinnedCombo(instanceId: string, model: string, store = defaultStore()): boolean {
+  if (!instanceId || !model) return false;
+  const r = remembered(store);
+  const pins = r.pins ?? [];
+  const i = pins.findIndex((p) => p.instanceId === instanceId && p.model === model);
+  if (i >= 0) {
+    const next = pins.filter((_, n) => n !== i);
+    if (next.length > 0) r.pins = next;
+    else delete r.pins;
+    writeRemembered(r, store);
+    return false;
+  }
+  r.pins = [{ instanceId, model }, ...pins].slice(0, pinLimit);
+  writeRemembered(r, store);
+  return true;
 }
 
 export function rememberedEffort(store = defaultStore()): string | undefined {

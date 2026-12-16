@@ -232,7 +232,7 @@ struct ToolRow: View {
         let failed = denied || item.result?.isError == true
         let deferred = partialIn || (!denied && partial)
         ToolLine(verb: toolVerb(call, running: item.running), object: toolSummary(toolObject(call), sessionID: sessionID), shell: call.kind == "shell",
-                 running: item.running, loadingBody: readingIn || reading, failed: failed, input: inputText, output: output(denied: denied), hasDeferredBody: deferred, inCard: inCard, open: $open)
+                 running: item.running, loadingBody: readingIn || reading, failed: failed, status: item.status, input: inputText, output: output(denied: denied), hasDeferredBody: deferred, inCard: inCard, open: $open)
             .task(id: open) {
                 if open {
                     async let a: Void = readWholeInput()
@@ -307,6 +307,77 @@ struct ToolRow: View {
 /// A step on its line: its verb, what it acted on (a command as code), and what it took and gave when opened (`input`
 /// and `output`; nothing to open without either). The one at work shimmers; a failed one is red. In an opened group's
 /// card (`inCard`): a size down, its output on the card's ground.
+/// 与桌面 chat.toolPending / toolRunning / toolDone / toolFailed 同一组词，用目录里已有的译名。
+private func toolStatusLabel(_ status: ToolStatus) -> String {
+    switch status {
+    case .pending: String(localized: "Pending")
+    case .running: String(localized: "Running")
+    case .done: String(localized: "Done")
+    case .failed: String(localized: "Failed")
+    }
+}
+
+/// 思考过程：流式到达时展开并跟着最新一行；结束后收成一行，点开仍能读全文。
+struct ThinkingRow: View {
+    let text: String
+    let streaming: Bool
+    @State private var open: Bool
+    @State private var wasStreaming: Bool
+
+    init(text: String, streaming: Bool) {
+        self.text = text
+        self.streaming = streaming
+        _open = State(initialValue: streaming)
+        _wasStreaming = State(initialValue: streaming)
+    }
+
+    private var gist: String {
+        let lines = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return String((streaming ? lines.last : lines.first) ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(.snappy(duration: 0.25)) { open.toggle() }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(streaming ? "Thinking…" : "Thought")
+                        .foregroundStyle(.secondary)
+                        .shimmer(streaming)
+                        .layoutPriority(1)
+                    if !gist.isEmpty {
+                        Text(gist).foregroundStyle(.tertiary).lineLimit(1)
+                    }
+                    Caret(open: open)
+                }
+                .font(.subheadline)
+                .padding(.vertical, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("thinking-row")
+            .accessibilityValue(open ? Text("Expanded") : Text("Collapsed"))
+            if open {
+                Text(text)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .textSelection(.enabled)
+                    .padding(.horizontal, 10).padding(.vertical, 8)
+                    .background(Palette.code, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    .padding(.top, 4).padding(.bottom, 6)
+            }
+        }
+        .onChange(of: streaming) { _, now in
+            // 只在「正在流式 → 已结束」这一跳收起，避免刷新时把点开的全文关掉。
+            if wasStreaming && !now { open = false }
+            wasStreaming = now
+        }
+    }
+}
+
 struct ToolLine: View {
     @Environment(\.revealStep) private var reveal
     let verb: String
@@ -315,6 +386,7 @@ struct ToolLine: View {
     let running: Bool
     var loadingBody = false
     let failed: Bool
+    var status: ToolStatus? = nil
     var input = ""
     let output: String
     var hasDeferredBody = false
@@ -339,6 +411,11 @@ struct ToolLine: View {
                         CodeText(text: object, lang: "bash").font(inCard ? .caption.monospaced() : .footnote.monospaced()).opacity(0.9)
                     } else {
                         Text(object).foregroundStyle(.secondary)
+                    }
+                    if let status {
+                        Text(toolStatusLabel(status))
+                            .font(.caption)
+                            .foregroundStyle(status == .failed ? AnyShapeStyle(.red) : AnyShapeStyle(.tertiary))
                     }
                     if expandable { Caret(open: open) }
                 }

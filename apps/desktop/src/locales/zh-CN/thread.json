@@ -122,6 +122,9 @@
   "picker": {
     "providers": "供应商实例",
     "models": "模型",
+    "pinned": "已固定",
+    "pin": "固定",
+    "unpin": "取消固定",
     "options": "模型参数",
     "noOptions": "当前模型无可调节附加参数。",
     "model": "模型",

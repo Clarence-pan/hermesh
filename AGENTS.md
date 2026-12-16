@@ -1,7 +1,9 @@
 - **Think before coding:** State assumptions and trade-offs explicitly. When a requirement is ambiguous, ask rather than guessing; push back if a simpler approach exists.
 - **Simplicity & surgical scope:** Solve only what was asked with the least code—no speculative abstractions, flags, or impossible-case handling. Touch only lines required by the task; mention unrelated dead code instead of deleting it.
 - **Verify end-to-end:** Define verifiable checks before editing and test real user-facing entrypoints alongside unit tests. Run `make lint` before calling work done.
-- **Live session stream:** `sessionTranscript` keeps `REASONING` as a collapsible `thinking` row and tags each tool call `pending` / `running` / `done` / `failed`. Do not drop those items again. Compact projections keep reasoning text. iOS (`HermeshKit`) and Android transcripts are still separate copies.
+- **Live session stream:** `sessionTranscript` keeps `REASONING` as a collapsible `thinking` row and tags each tool call `pending` / `running` / `done` / `failed`. Do not drop those items again. Compact projections keep reasoning text. Desktop (`packages/core`), iOS (`HermeshKit`), and Android (`sessions`) are separate copies — a change to one has to land in the others.
+- **Read-only side conversation:** the session ⋯ menu (desktop, iOS, Android), next to Fork Session. It forks the current chat, then dispatches one English prompt that forbids continuing the task or mutating anything, in plan mode except QwenPaw. ACP copies the provider session with `ForkOnResume` and uses `session/fork` only when the agent advertises it; otherwise the next turn uses the existing handoff.
+- **Pinned agent+model:** stored with the other composer choices (desktop `session-composer`, iOS `threadComposer`, Android `SessionChoiceStore`). Newest pin first, at most 24. The model picker shows that section above the providers.
 
 ## Updates
 

@@ -323,6 +323,7 @@ private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Insta
         is TranscriptItem.Workspace -> WorkspaceLine(item.row)
         is TranscriptItem.ModelSwitch -> ModelSwitchLine(item.row, session.machineId)
         is TranscriptItem.Migration -> EnvironmentMigrationDivider(item.row, session.sessionId)
+        is TranscriptItem.Thinking -> ThinkingRow(item.text, item.streaming)
         is TranscriptItem.Agent -> {
             val settled = replyEnd && !live && !session.isHerConversation
             val changedPaths = if (settled) checkpoint?.filesList?.filter { it.status != "D" }?.map { it.path } else null

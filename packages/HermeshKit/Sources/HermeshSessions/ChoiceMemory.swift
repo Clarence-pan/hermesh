@@ -78,6 +78,17 @@ public final class SessionChoiceStore {
         }
     }
 
+    /// 一个代理加它的一个模型，固定在模型列表最上面。与桌面 choiceMemory 的 pins 同一件事，各端各自的存储。
+    public struct PinnedCombo: Codable, Equatable, Sendable {
+        public var instanceID: String
+        public var model: String
+
+        public init(instanceID: String, model: String) {
+            self.instanceID = instanceID
+            self.model = model
+        }
+    }
+
     private struct Kept: Codable {
         var machineID: String?
         var byProject: [String: String]?
@@ -85,6 +96,7 @@ public final class SessionChoiceStore {
         var byMachine: [String: Mine] = [:]
         var projects: [String: [Data]] = [:]
         var providers: [String: Data] = [:]
+        var pins: [PinnedCombo]?
     }
 
     private let persistent: Bool
@@ -217,6 +229,33 @@ public final class SessionChoiceStore {
         }
         k.byMachine[machine] = m
         kept = k
+    }
+
+    public func pinnedCombos() -> [PinnedCombo] {
+        (kept.pins ?? []).filter { !$0.instanceID.isEmpty && !$0.model.isEmpty }
+    }
+
+    public func isPinned(instanceID: String, model: String) -> Bool {
+        pinnedCombos().contains { $0.instanceID == instanceID && $0.model == model }
+    }
+
+    /// 固定或取消。返回之后是否仍固定。新固定的排在最前，最多 24 个。
+    @discardableResult
+    public func togglePin(instanceID: String, model: String) -> Bool {
+        guard !instanceID.isEmpty, !model.isEmpty else { return false }
+        var k = kept
+        var pins = k.pins ?? []
+        if let i = pins.firstIndex(where: { $0.instanceID == instanceID && $0.model == model }) {
+            pins.remove(at: i)
+            k.pins = pins.isEmpty ? nil : pins
+            kept = k
+            return false
+        }
+        pins.insert(PinnedCombo(instanceID: instanceID, model: model), at: 0)
+        if pins.count > 24 { pins = Array(pins.prefix(24)) }
+        k.pins = pins
+        kept = k
+        return true
     }
 
     public func rememberEffort(_ next: String) {

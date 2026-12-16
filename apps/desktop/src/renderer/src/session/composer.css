@@ -225,6 +225,8 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-mlist .mgh.th-mgh{position:static;gap:6px}
 .th-why{color:var(--l3)}
 .th-mpanel .mi .val .th-badge-new{display:inline-block;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;background:var(--accent-bg);color:var(--accent-t)}
+.model-pin{display:inline-flex;margin-left:6px;opacity:.4}
+.model-pin.on{opacity:1;color:var(--accent)}
 /* How hard it thinks, at the panel's top: its levels side by side on a sunken track, the chosen one on a plate that
    slides to it (Composer.tsx Effort). */
 .th-effort{padding:10px 10px 11px;border-bottom:.5px solid var(--sep)}

@@ -11,6 +11,11 @@ public typealias QuestionResolved = Hermesh_Session_V1_QuestionResolved
 public typealias TurnCompleted = Hermesh_Session_V1_TurnCompleted
 public typealias ErrorEvent = Hermesh_Session_V1_ErrorEvent
 
+/// Timeline word for a tool call. pending and running also shimmer while the run is still active.
+public enum ToolStatus: String, Equatable, Sendable {
+    case pending, running, done, failed
+}
+
 /// One tool call with its result, once there is one (resultSeq: its
 /// event); running: the agent is still in it.
 public struct ToolItem: Equatable {
@@ -19,13 +24,15 @@ public struct ToolItem: Equatable {
     public let result: ToolResult?
     public var resultSeq: UInt64? = nil
     public let running: Bool
+    public let status: ToolStatus
 
-    public init(seq: UInt64, call: ToolCall, result: ToolResult?, resultSeq: UInt64? = nil, running: Bool) {
+    public init(seq: UInt64, call: ToolCall, result: ToolResult?, resultSeq: UInt64? = nil, running: Bool, status: ToolStatus = .done) {
         self.seq = seq
         self.call = call
         self.result = result
         self.resultSeq = resultSeq
         self.running = running
+        self.status = status
     }
 }
 
@@ -49,6 +56,8 @@ public enum TranscriptItem: Equatable {
               quotes: [Hermesh_Session_V1_MessageQuote] = [])
     /// runID: the turn it belongs to, whose files its links open as that turn left them (docs/session-files.md §6.2).
     case agent(seq: UInt64, text: String, runID: String = "")
+    /// Chain of thought. Blank settled thoughts stay out; a live empty chunk stays so the row can open as text arrives.
+    case thinking(seq: UInt64, text: String, streaming: Bool)
     case tool(ToolItem)
     case question(seq: UInt64, question: Question, resolution: QuestionResolved?)
     /// A resolved plan review request rendered as a quiet inline receipt in the conversation stream.
@@ -69,8 +78,9 @@ public enum TranscriptItem: Equatable {
 
     public var seq: UInt64 {
         switch self {
-        case .turn(let s, _, _, _), .user(let s, _, _, _, _, _, _, _, _), .agent(let s, _, _), .question(let s, _, _),
-             .planReview(let s, _, _, _), .turnEnd(let s, _, _, _), .error(let s, _), .message(let s, _, _, _, _): s
+        case .turn(let s, _, _, _), .user(let s, _, _, _, _, _, _, _, _), .agent(let s, _, _), .thinking(let s, _, _),
+             .question(let s, _, _), .planReview(let s, _, _, _), .turnEnd(let s, _, _, _), .error(let s, _),
+             .message(let s, _, _, _, _): s
         case .tool(let t): t.seq
         case .modelSwitch(let m): m.seq
         case .workspace(let w): w.seq
@@ -297,6 +307,14 @@ private func actorID(_ actor: Hermesh_Session_V1_Actor?) -> String {
     return actor.kind == .owner ? "owner" : actor.id
 }
 
+/// 与 packages/core transcript.ts 的 toolStatusOf 一致：pending 优先于 running，失败看 status 或非零退出码。
+private func toolStatusOf(_ it: Hermesh_Session_V1_TurnItem, running: Bool) -> ToolStatus {
+    if it.status == "failed" || (!running && it.exitCode != 0) { return .failed }
+    if it.status == "pending" { return .pending }
+    if running || it.status == "running" || it.status == "in_progress" { return .running }
+    return .done
+}
+
 private func toolItem(_ it: Hermesh_Session_V1_TurnItem, run: Hermesh_Session_V1_Run?, activeBgItems: Set<String>) -> ToolItem {
     var call = ToolCall()
     call.callID = it.itemID
@@ -315,19 +333,30 @@ private func toolItem(_ it: Hermesh_Session_V1_TurnItem, run: Hermesh_Session_V1
         result.truncated = it.outputTruncated
         result.size = it.outputSize
         result.blobSha256 = it.outputBlobSha256
-        return ToolItem(seq: itemSeq(it), call: call, result: result, running: false)
+        let running = it.status == "running"
+        return ToolItem(seq: itemSeq(it), call: call, result: result, running: running, status: toolStatusOf(it, running: running))
     }
     let shell = it.kind == .commandExecution
     call.name = it.toolName.isEmpty && shell ? "Bash" : it.toolName
     call.kind = shell ? "shell" : sessionToolKind(call.name)
-    call.summary = shell ? it.command : it.filePath
-    let running = it.status == "running" && (isRunActive(run) || activeBgItems.contains(it.itemID)) && call.decision != "deny"
+    // 命令看 command；其余优先路径。ACP 的标题写在 text 里，路径为空时用它，避免行上只有一个空动词。
+    if shell {
+        call.summary = it.command
+    } else if !it.filePath.isEmpty {
+        call.summary = it.filePath
+    } else {
+        call.summary = it.text
+    }
+    let live = it.status == "running" || it.status == "pending" || it.status == "in_progress"
+    let running = live && (isRunActive(run) || activeBgItems.contains(it.itemID)) && call.decision != "deny"
     result.summary = it.output
-    result.isError = it.status == "failed" || it.exitCode != 0
+    result.isError = !running && (it.status == "failed" || it.exitCode != 0)
+    result.preview = running
     result.truncated = it.outputTruncated
     result.size = it.outputSize
     result.blobSha256 = it.outputBlobSha256
-    return ToolItem(seq: itemSeq(it), call: call, result: running ? nil : result, running: running)
+    let shown: ToolResult? = running && it.output.isEmpty ? nil : result
+    return ToolItem(seq: itemSeq(it), call: call, result: shown, running: running, status: toolStatusOf(it, running: running))
 }
 
 private func formatProposedPlan(title: String, text: String) -> String {
@@ -444,6 +473,11 @@ public func sessionTranscript(_ proj: Hermesh_Session_V1_SessionProjection?) -> 
             out.append(.user(seq: seq, text: it.text, at: dateOf(it.createdAt, set: it.hasCreatedAt), asker: asker, attachments: it.attachments, steered: steered, runID: rootRunID, turn: rootTurn, quotes: it.quotes))
         case .assistantMessage:
             out.append(.agent(seq: seq, text: it.text, runID: it.runID))
+        case .reasoning:
+            // 空白且已结束的思考（压过或被扣住）不进对话；流式中的空块留下，后面的 delta 才能接上。
+            let thought = it.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if thought.isEmpty && !it.streaming { break }
+            out.append(.thinking(seq: seq, text: it.text, streaming: it.streaming))
         case .proposedPlan:
             out.append(.agent(seq: seq, text: formatProposedPlan(title: it.planTitle, text: it.text), runID: it.runID))
         case .toolCall:

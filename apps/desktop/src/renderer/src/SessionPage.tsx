@@ -67,6 +67,8 @@ import {
   projectWorktree,
   providersForRole,
   providerUnusable,
+  readOnlyForkInteractionMode,
+  readOnlyForkPrompt,
   queuedRunSender,
   queuedRunsOf,
   queuedRunText,
@@ -2498,6 +2500,36 @@ export function SessionPage() {
     }, ts("actions.forked"));
   }, [activeSessionId, st, ts]);
 
+  // 从当前对话分出只读旁路：ForkSession 复制上下文，ACP 在声明了 session/fork 时复制代理会话，否则用已有 handoff；计划模式走现有 interactionMode。
+  const handleReadOnlyFork = useCallback(() => {
+    if (!activeSessionId || !currentSession) return;
+    const sid = activeSessionId;
+    const sourceTitle = currentSession.title?.trim() ?? "";
+    const sel = currentSession.modelSelection;
+    const inst = providers.find((p) => p.instanceId === sel?.instanceId);
+    const im = readOnlyForkInteractionMode(inst?.driver ?? "", inst?.acpFlavor ?? "", inst?.instanceId ?? sel?.instanceId ?? "");
+    const title = sourceTitle ? ts("actions.readOnlyForkTitle", { title: sourceTitle }) : ts("actions.readOnlyFork");
+    void st.run(async () => {
+      const res = await sessionApi.forkSession({
+        commandId: crypto.randomUUID(),
+        sourceSessionId: sid,
+        locale: language(),
+        title,
+      });
+      if (!res.session) return;
+      st.select(res.session.sessionId);
+      await sessionApi.dispatchMessage({
+        commandId: crypto.randomUUID(),
+        sessionId: res.session.sessionId,
+        text: readOnlyForkPrompt,
+        intent: DispatchIntent.AUTO,
+        // QwenPaw 拒绝 plan；不传则沿用当前模式，只靠只读提示约束。
+        ...(im !== undefined ? { interactionMode: im } : {}),
+        locale: language(),
+      });
+    }, ts("actions.readOnlyForked"));
+  }, [activeSessionId, currentSession, providers, st, ts]);
+
   const slashSuggestions = useMemo(() => {
     if (!slashOpen) return [];
     const q = prompt.startsWith("/") ? prompt.slice(1).toLowerCase() : "";
@@ -2790,6 +2822,13 @@ export function SessionPage() {
                 icon: "branch",
                 disabled: !machineOnline,
                 run: handleForkSession,
+              },
+              !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
+                id: "readOnlyFork",
+                label: t("sessionMenu.readOnlyFork", { ns: "common" }),
+                icon: "branch",
+                disabled: !machineOnline,
+                run: handleReadOnlyFork,
               },
               continueOn,
               addRepo,

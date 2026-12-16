@@ -122,6 +122,9 @@
   "picker": {
     "providers": "プロバイダ",
     "models": "モデル",
+    "pinned": "ピン留め",
+    "pin": "ピン留め",
+    "unpin": "ピンを外す",
     "options": "モデル設定",
     "noOptions": "このモデルに設定可能な項目はありません。",
     "model": "モデル",

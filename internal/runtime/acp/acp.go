@@ -547,6 +547,26 @@ func (d *Driver) RegisterProvider(p *Provider) {
 	d.providers[p.Name()+"\x00"+p.Binary] = p
 }
 
+// sessionForkAdvertised reports whether an ACP initialize result offers session/fork.
+// An empty, null, or false capability means the agent cannot copy a session.
+func sessionForkAdvertised(initRes json.RawMessage) bool {
+	var caps struct {
+		AgentCapabilities struct {
+			SessionCapabilities struct {
+				Fork json.RawMessage `json:"fork"`
+			} `json:"sessionCapabilities"`
+		} `json:"agentCapabilities"`
+	}
+	if json.Unmarshal(initRes, &caps) != nil {
+		return false
+	}
+	raw := bytes.TrimSpace(caps.AgentCapabilities.SessionCapabilities.Fork)
+	if len(raw) == 0 || string(raw) == "null" || string(raw) == "false" {
+		return false
+	}
+	return true
+}
+
 func (d *Driver) Capabilities(flavor string) *sessionv1.ProviderCapabilities {
 	modes := []identityv1.RuntimeMode{
 		identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED,
@@ -893,7 +913,41 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 		}
 	}
 	var sessRes json.RawMessage
-	if spec.ResumeCursor != "" {
+	// 只读旁路和普通分叉都走这里：代理声明了 session/fork 就复制它的会话，否则让内核用已复制的对话做 handoff。
+	forked := false
+	if spec.ResumeCursor != "" && spec.ForkOnResume && sessionForkAdvertised(initRes) {
+		forkParams := map[string]any{
+			"sessionId":  spec.ResumeCursor,
+			"cwd":        spec.Workdir,
+			"mcpServers": params["mcpServers"],
+		}
+		if id := strings.TrimSpace(spec.ResumeAtItemID); id != "" {
+			forkParams["cursorId"] = id
+		}
+		if sp, ok := params["systemPrompt"]; ok {
+			forkParams["systemPrompt"] = sp
+		}
+		if meta, ok := params["_meta"]; ok {
+			forkParams["_meta"] = meta
+		}
+		res, ferr := s.call(attemptCtx, "session/fork", forkParams)
+		if ferr != nil {
+			return abort("session/fork", ferr)
+		}
+		var nr struct {
+			SessionID string `json:"sessionId"`
+		}
+		_ = json.Unmarshal(res, &nr)
+		if nr.SessionID == "" {
+			return abort("session/fork", errors.New("acp session/fork returned empty sessionId"))
+		}
+		sessRes = res
+		s.sessionID = nr.SessionID
+		forked = true
+		spec.Timeline.Mark("session_fork")
+	} else if spec.ResumeCursor != "" && spec.ForkOnResume {
+		return abort("session/fork", errors.New("acp agent does not advertise session/fork"))
+	} else if spec.ResumeCursor != "" {
 		params["sessionId"] = spec.ResumeCursor
 		tryResume := func() (json.RawMessage, error) {
 			var res json.RawMessage
@@ -967,10 +1021,10 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 			spec.Timeline.Mark("workspace_wait")
 		}
 	}
-	s.initAntigravitySession(spec.ResumeCursor != "")
-	s.initTranscriptSession(spec.ResumeCursor != "")
+	s.initAntigravitySession(spec.ResumeCursor != "" && !forked)
+	s.initTranscriptSession(spec.ResumeCursor != "" && !forked)
 	opts := s.parseSessionConfigOptions(sessRes)
-	if p != nil && spec.ResumeCursor == "" {
+	if p != nil && (spec.ResumeCursor == "" || forked) {
 		p.learn(modelContext(cmd.bin, env), opts, true)
 	}
 	if spec.Selection != nil {

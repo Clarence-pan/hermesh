@@ -74,13 +74,16 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import hermesh.local.v1.Local
 import hermesh.session.v1.SessionOuterClass.DispatchIntent
+import hermesh.session.v1.SessionOuterClass.DispatchMessageRequest
 import hermesh.session.v1.SessionOuterClass.FailureKind
 import hermesh.session.v1.SessionOuterClass.ForkSessionRequest
+import hermesh.session.v1.SessionOuterClass.InteractionMode
 import hermesh.session.v1.SessionOuterClass.MessageProposal
 import hermesh.session.v1.SessionOuterClass.ResolveProposalRequest
 import hermesh.session.v1.SessionOuterClass.SessionStatus
 import hermesh.session.v1.SessionOuterClass.UpdateProposalRequest
 import hermesh.session.v1.SessionOuterClass.UpdateSessionRequest
+import io.hermesh.android.AppAPI
 import io.hermesh.android.AppModel
 import io.hermesh.android.GroupAbility
 import io.hermesh.android.Haptic
@@ -90,6 +93,7 @@ import io.hermesh.android.SheetKind
 import io.hermesh.android.can
 import io.hermesh.android.canShare
 import io.hermesh.android.defaultMembers
+import io.hermesh.android.dispatchMessage
 import io.hermesh.android.dropShare
 import io.hermesh.android.faces
 import io.hermesh.android.forkSession
@@ -465,6 +469,37 @@ private fun ObserverButtons(session: Session, shared: Local.SharedSession) {
 @Suppress("UNUSED_PARAMETER", "FunctionName")
 private fun st_sync(model: io.hermesh.android.AppModel) = false
 
+/** 与 packages/core readonlyFork.ts 同一段给代理的英文指令。 */
+private const val readOnlyForkPrompt =
+    "This is a read-only fork of the current conversation. Do not execute or continue the original task. Do not modify files, and do not run commands that change the workspace, git state, or any external system. You may only do read-only review, analysis, and answer questions."
+
+private suspend fun forkReadOnly(api: AppAPI, model: AppModel, st: SessionPageState, session: Session) {
+    val sourceTitle = session.title.trim()
+    val title = if (sourceTitle.isEmpty()) L("Read-only Review") else L("Review: %@", sourceTitle)
+    val inst = st.providers.firstOrNull { it.instanceId == session.modelSelection.instanceId }
+    val flavor = (inst?.acpFlavor?.takeIf { it.isNotEmpty() } ?: session.modelSelection.instanceId).lowercase()
+    val plan = inst?.driver != "acp" || flavor != "qwenpaw"
+    val res = api.forkSession(
+        ForkSessionRequest.newBuilder()
+            .setCommandId(java.util.UUID.randomUUID().toString())
+            .setSourceSessionId(session.sessionId)
+            .setTitle(title)
+            .setLocale(io.hermesh.android.AppLocale.current)
+            .build(),
+    )
+    if (!res.hasSession()) return
+    model.noteStarted(res.session)
+    model.open(io.hermesh.android.Root.Session(res.session.sessionId))
+    val msg = DispatchMessageRequest.newBuilder()
+        .setCommandId(java.util.UUID.randomUUID().toString())
+        .setSessionId(res.session.sessionId)
+        .setText(readOnlyForkPrompt)
+        .setLocale(io.hermesh.android.AppLocale.current)
+        .setIntent(DispatchIntent.DISPATCH_INTENT_AUTO)
+    if (plan) msg.setInteractionMode(InteractionMode.INTERACTION_MODE_PLAN)
+    api.dispatchMessage(msg.build())
+}
+
 /** What a session's ⋯ opens: what to look at; what moves the session on; pin, rename, archive; delete. */
 private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Unit, archive: () -> Unit, delete: () -> Unit): List<MenuItem> {
     val model = st.model
@@ -490,7 +525,8 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
         moves += MenuItem.Action(L("Invite to Collaborate…"), "person.badge.plus", id = "session-share") { model.sheet = SheetKind.Share(session.sessionId) }
     }
     if (!session.isHerConversation && session.progress.turnCount > 0) {
-        moves += MenuItem.Action(L("Fork Session"), "arrow.triangle.branch", enabled = machine?.let { it.online || it.local } ?: true, id = "session-fork") {
+        val online = machine?.let { it.online || it.local } ?: true
+        moves += MenuItem.Action(L("Fork Session"), "arrow.triangle.branch", enabled = online, id = "session-fork") {
             model.scope.launch {
                 val api = model.api ?: return@launch
                 try {
@@ -499,6 +535,18 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
                         model.noteStarted(res.session)
                         model.open(io.hermesh.android.Root.Session(res.session.sessionId))
                     }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    model.report(e)
+                }
+            }
+        }
+        moves += MenuItem.Action(L("Read-only Review"), "arrow.triangle.branch", enabled = online, id = "session-readonly-fork") {
+            model.scope.launch {
+                val api = model.api ?: return@launch
+                try {
+                    forkReadOnly(api, model, st, session)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {

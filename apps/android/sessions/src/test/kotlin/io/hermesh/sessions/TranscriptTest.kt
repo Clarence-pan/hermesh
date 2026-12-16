@@ -66,6 +66,7 @@ private fun kind(it: TranscriptItem) = when (it) {
     is TranscriptItem.Turn -> "turn"
     is TranscriptItem.User -> "user"
     is TranscriptItem.Agent -> "agent"
+    is TranscriptItem.Thinking -> "thinking"
     is TranscriptItem.Tool -> "tool"
     is TranscriptItem.QuestionRow -> "question"
     is TranscriptItem.PlanReview -> "planReview"
@@ -82,7 +83,7 @@ private fun sel(instance: String, model: String) = ModelSelection.newBuilder().s
 class TranscriptTest {
     @Test fun sessionRowsAndStepsFromProjection() {
         val rows = sessionTranscript(projection)
-        assertEquals(listOf("turn", "user", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"), rows.map(::kind))
+        assertEquals(listOf("turn", "user", "thinking", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"), rows.map(::kind))
         assertEquals(rows.size, rows.map { it.seq }.toSet().size)
         assertEquals(rows.map { it.seq }.sorted(), rows.map { it.seq })
         val first = assertIs<TranscriptItem.Turn>(rows[0])
@@ -100,6 +101,42 @@ class TranscriptTest {
         assertFalse(calls[2].running)
         assertEquals("a.txt", calls[3].call.summary)
         assertEquals("+x", calls[3].result?.summary)
+    }
+
+    @Test fun reasoningStaysInTheConversationAndToolStatusIsLabeled() {
+        val p = proj {
+            session = Session.newBuilder().setSessionId("s").setStatus(RUNNING).setActiveRunId("r1").build()
+            addRuns(runB("r1", 1, RunStatus.RUN_STATUS_RUNNING))
+            addAllItems(
+                listOf(
+                    ti(1, "r1", K.TURN_ITEM_KIND_REASONING) { text = "  "; streaming = false },
+                    ti(2, "r1", K.TURN_ITEM_KIND_REASONING) { text = "weigh the diff"; streaming = true },
+                    ti(3, "r1", K.TURN_ITEM_KIND_TOOL_CALL) { toolName = "Read"; filePath = "a.go"; status = "pending" },
+                    ti(4, "r1", K.TURN_ITEM_KIND_TOOL_CALL) { toolName = "Grep"; text = "find caller"; status = "in_progress" },
+                    ti(5, "r1", K.TURN_ITEM_KIND_TOOL_CALL) { toolName = "Bash"; status = "failed"; exitCode = 1 },
+                    ti(6, "r1", K.TURN_ITEM_KIND_TOOL_CALL) { toolName = "Edit"; filePath = "a.go"; status = "completed" },
+                ),
+            )
+        }
+        val rows = sessionTranscript(p)
+        assertEquals(listOf("turn", "thinking", "tool", "tool", "tool", "tool"), rows.map(::kind))
+        val thought = assertIs<TranscriptItem.Thinking>(rows[1])
+        assertEquals("weigh the diff", thought.text)
+        assertTrue(thought.streaming)
+        val pending = assertIs<TranscriptItem.Tool>(rows[2]).item
+        assertTrue(pending.running)
+        assertEquals(ToolStatus.Pending, pending.status)
+        assertEquals("a.go", pending.call.summary)
+        val live = assertIs<TranscriptItem.Tool>(rows[3]).item
+        assertTrue(live.running)
+        assertEquals(ToolStatus.Running, live.status)
+        assertEquals("find caller", live.call.summary)
+        val failed = assertIs<TranscriptItem.Tool>(rows[4]).item
+        assertFalse(failed.running)
+        assertEquals(ToolStatus.Failed, failed.status)
+        val done = assertIs<TranscriptItem.Tool>(rows[5]).item
+        assertFalse(done.running)
+        assertEquals(ToolStatus.Done, done.status)
     }
 
     @Test fun sessionFailureAndQuestion() {

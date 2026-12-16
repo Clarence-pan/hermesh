@@ -49,6 +49,7 @@ private func kind(_ it: TranscriptItem) -> String {
     case .turn: "turn"
     case .user: "user"
     case .agent: "agent"
+    case .thinking: "thinking"
     case .tool: "tool"
     case .question: "question"
     case .planReview: "planReview"
@@ -63,7 +64,7 @@ private func kind(_ it: TranscriptItem) -> String {
 
 @Test func sessionRowsAndStepsFromProjection() {
     let rows = sessionTranscript(projection)
-    #expect(rows.map(kind) == ["turn", "user", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"])
+    #expect(rows.map(kind) == ["turn", "user", "thinking", "tool", "tool", "tool", "tool", "agent", "turn", "user", "agent", "turnEnd"])
     #expect(Set(rows.map(\.seq)).count == rows.count)
     #expect(rows.map(\.seq) == rows.map(\.seq).sorted())
     if case .turn(_, let n, let at, let wake) = rows[0] {
@@ -84,6 +85,45 @@ private func kind(_ it: TranscriptItem) -> String {
     #expect(calls[2].running == false)
     #expect(calls[3].call.summary == "a.txt")
     #expect(calls[3].result?.summary == "+x")
+}
+
+@Test func reasoningStaysInTheConversationAndToolStatusIsLabeled() {
+    let p: Hermesh_Session_V1_SessionProjection = .with {
+        $0.session = .with { $0.sessionID = "s"; $0.status = .running; $0.activeRunID = "r1" }
+        $0.runs = [.with { $0.runID = "r1"; $0.ordinal = 1; $0.status = .running }]
+        $0.items = [
+            item(1, "r1", .reasoning) { $0.text = "  "; $0.streaming = false },
+            item(2, "r1", .reasoning) { $0.text = "weigh the diff"; $0.streaming = true },
+            item(3, "r1", .toolCall) { $0.toolName = "Read"; $0.filePath = "a.go"; $0.status = "pending" },
+            item(4, "r1", .toolCall) { $0.toolName = "Grep"; $0.text = "find caller"; $0.status = "in_progress" },
+            item(5, "r1", .toolCall) { $0.toolName = "Bash"; $0.status = "failed"; $0.exitCode = 1 },
+            item(6, "r1", .toolCall) { $0.toolName = "Edit"; $0.filePath = "a.go"; $0.status = "completed" },
+        ]
+    }
+    let rows = sessionTranscript(p)
+    #expect(rows.map(kind) == ["turn", "thinking", "tool", "tool", "tool", "tool"])
+    if case .thinking(_, let text, let streaming) = rows[1] {
+        #expect(text == "weigh the diff")
+        #expect(streaming)
+    } else { Issue.record("missing thought") }
+    if case .tool(let t) = rows[2] {
+        #expect(t.running)
+        #expect(t.status == .pending)
+        #expect(t.call.summary == "a.go")
+    } else { Issue.record("missing pending tool") }
+    if case .tool(let t) = rows[3] {
+        #expect(t.running)
+        #expect(t.status == .running)
+        #expect(t.call.summary == "find caller")
+    } else { Issue.record("missing in-progress tool") }
+    if case .tool(let t) = rows[4] {
+        #expect(!t.running)
+        #expect(t.status == .failed)
+    } else { Issue.record("missing failed tool") }
+    if case .tool(let t) = rows[5] {
+        #expect(!t.running)
+        #expect(t.status == .done)
+    } else { Issue.record("missing finished tool") }
 }
 
 @Test func sessionFailureAndQuestion() {

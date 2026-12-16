@@ -68,8 +68,14 @@ private func makeChoiceSuite() -> (UserDefaults, String) {
     #expect(store.mode(machine: "devbox", project: "hermesh") == .supervised)
     #expect(store.mode(machine: "devbox", project: "unconfigured") == .autoEdits)
 
+    #expect(store.togglePin(instanceID: "codex", model: "gpt-5.4"))
+    #expect(store.togglePin(instanceID: "claude", model: "sonnet"))
+    #expect(store.pinnedCombos().map(\.model) == ["sonnet", "gpt-5.4"])
+
     // Survives simulated restart over same UserDefaults
     let restarted = SessionChoiceStore(persistent: true, defaults: defaults)
+    #expect(restarted.pinnedCombos().map(\.instanceID) == ["claude", "codex"])
+    #expect(!restarted.togglePin(instanceID: "claude", model: "sonnet"))
     #expect(restarted.selection(machine: "devbox", project: "hermesh")?.model == "gpt-5.4")
     #expect(restarted.mode(machine: "devbox", project: "hermesh") == .supervised)
     #expect(restarted.pendingCheckoutBranch(machine: "devbox", project: "hermesh") == "")

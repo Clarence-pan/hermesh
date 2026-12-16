@@ -112,7 +112,10 @@
   "actions": {
     "interrupted": "已打断「{{title}}」",
     "copiedId": "已拷贝任务 ID",
-    "forked": "已分叉为新会话"
+    "forked": "已分叉为新会话",
+    "readOnlyFork": "只读旁路",
+    "readOnlyForked": "已打开只读旁路",
+    "readOnlyForkTitle": "只读：{{title}}"
   },
   "question": {
     "label": "问题",

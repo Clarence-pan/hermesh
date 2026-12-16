@@ -51,6 +51,10 @@ class SessionChoiceStore(private val prefs: Prefs = MemoryPrefs(), private val s
         val projects: Map<String, ProjectMine>? = null,
     )
 
+    /** 一个代理加它的一个模型，固定在模型列表最上面。 */
+    @Serializable
+    data class PinnedCombo(val instanceId: String = "", val model: String = "")
+
     @Serializable
     private data class Kept(
         val machineID: String? = null,
@@ -59,6 +63,7 @@ class SessionChoiceStore(private val prefs: Prefs = MemoryPrefs(), private val s
         val byMachine: Map<String, Mine> = emptyMap(),
         val projects: Map<String, List<String>> = emptyMap(),
         val providers: Map<String, String> = emptyMap(),
+        val pins: List<PinnedCombo> = emptyList(),
     )
 
     private val pendingCheckout = mutableMapOf<String, String>()
@@ -132,6 +137,25 @@ class SessionChoiceStore(private val prefs: Prefs = MemoryPrefs(), private val s
     }
 
     fun lastSelection(machine: String) = selection(machine)
+
+    fun pinnedCombos(): List<PinnedCombo> = kept.pins.filter { it.instanceId.isNotEmpty() && it.model.isNotEmpty() }
+
+    fun isPinned(instanceId: String, model: String) = pinnedCombos().any { it.instanceId == instanceId && it.model == model }
+
+    /** 固定或取消。返回之后是否仍固定。新固定的排在最前，最多 24 个。 */
+    fun togglePin(instanceId: String, model: String): Boolean {
+        if (instanceId.isEmpty() || model.isEmpty()) return false
+        val cur = kept.pins.toMutableList()
+        val i = cur.indexOfFirst { it.instanceId == instanceId && it.model == model }
+        if (i >= 0) {
+            cur.removeAt(i)
+            kept = kept.copy(pins = cur)
+            return false
+        }
+        cur.add(0, PinnedCombo(instanceId, model))
+        kept = kept.copy(pins = cur.take(24))
+        return true
+    }
 
     fun rememberSelection(machine: String, project: String, selection: ModelSelection, effort: String? = null) {
         if (machine.isEmpty() || selection.instanceId.isEmpty()) return
