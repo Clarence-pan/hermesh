@@ -164,6 +164,10 @@ struct SessionPage: View {
     @State private var pickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var projection: Hermesh_Session_V1_SessionProjection?
+    /// Newer disjoint tail snapshot held while the owner is scrolled up reading earlier history, applied once back at the end.
+    @State private var deferredTailProjection: Hermesh_Session_V1_SessionProjection?
+    /// Scrolled-up offset captured on leaving foreground so iOS background snapshotting/re-layout cannot drift the reading spot.
+    @State private var backgroundScrollAnchor: (firstStepID: UInt64?, offsetY: CGFloat)?
     @State private var initialized = false
     @State private var following = false
     @State private var pickingModel = false
@@ -306,6 +310,8 @@ struct SessionPage: View {
         } else if was != nil, model.droppingShare != sessionID {
             // Its owner stopped sharing it while it was open; leaving it here is no news (SharedGoneView).
             projection = nil
+            deferredTailProjection = nil
+            backgroundScrollAnchor = nil
             model.conversations.forget(sessionID)
             model.drafts.forget(sessionID: sessionID)
             model.sessionFiles.forget(sessionID)
@@ -319,12 +325,18 @@ struct SessionPage: View {
     }
     private var currentSession: Session? {
         if !isNew, let p = activeProjection {
+            var best = p.session
+            if let deferred = deferredTailProjection, deferred.session.sessionID == sessionID,
+               deferred.session.progress.lastEventSeq > best.progress.lastEventSeq ||
+               (deferred.session.progress.lastEventSeq == best.progress.lastEventSeq && deferred.session.updatedDate > best.updatedDate) {
+                best = deferred.session
+            }
             if let listed = listedSession,
-               listed.progress.lastEventSeq > p.session.progress.lastEventSeq ||
-               (listed.progress.lastEventSeq == p.session.progress.lastEventSeq && listed.updatedDate > p.session.updatedDate) {
+               listed.progress.lastEventSeq > best.progress.lastEventSeq ||
+               (listed.progress.lastEventSeq == best.progress.lastEventSeq && listed.updatedDate > best.updatedDate) {
                 return listed
             }
-            return p.session
+            return best
         }
         return listedSession
     }
@@ -432,6 +444,7 @@ struct SessionPage: View {
     private func historyReady(_ s: Session) -> Bool {
         guard let p = activeProjection else { return false }
         guard initialized || model.conversations.peek(sessionID) != nil else { return false }
+        if deferredTailProjection != nil { return true }
         let targetSeq = listedSession?.progress.lastEventSeq ?? s.progress.lastEventSeq
         if p.session.progress.lastEventSeq >= targetSeq { return true }
         return !p.items.isEmpty && !reachable
@@ -528,12 +541,23 @@ struct SessionPage: View {
         .onDisappear {
             if !isNew {
                 model.sessionFiles.model(sessionID, api: model.api).backgroundPanelOpen = false
-                if canKeepConversation, let projection, projection.session.sessionID == sessionID { model.conversations.keep(sessionID, projection) }
+                if canKeepConversation, let p = deferredTailProjection ?? projection, p.session.sessionID == sessionID { model.conversations.keep(sessionID, p) }
             }
         }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .background, canKeepConversation, let projection, projection.session.sessionID == sessionID {
-                model.conversations.keep(sessionID, projection)
+            switch phase {
+            case .inactive, .background:
+                if !isNew, !atEnd, backgroundScrollAnchor == nil,
+                   let sv = scrollBox.view, sv.contentSize.height > 0 {
+                    backgroundScrollAnchor = (firstStepID: currentFirstVisibleStepID(), offsetY: sv.contentOffset.y)
+                }
+                if phase == .background, canKeepConversation, let p = deferredTailProjection ?? projection, p.session.sessionID == sessionID {
+                    model.conversations.keep(sessionID, p)
+                }
+            case .active:
+                restoreBackgroundScrollAnchorIfNeeded()
+            @unknown default:
+                break
             }
         }
         .sheet(isPresented: $pickingModel, onDismiss: { pickingContinuation = false }) {
@@ -1416,6 +1440,7 @@ struct SessionPage: View {
                   visibleSteps.contains(where: { $0.element.id == prevFirst }),
                   now.height > was.height,
                   let sv = scrollBox.view else { return }
+            backgroundScrollAnchor = nil
             if atEnd {
                 let minY = -sv.adjustedContentInset.top
                 let maxY = max(minY, now.height + sv.adjustedContentInset.bottom - sv.bounds.height)
@@ -1430,6 +1455,8 @@ struct SessionPage: View {
         }
         .onChange(of: sessionID) { oldID, _ in
             if !oldID.isEmpty { model.sessionFiles.model(oldID, api: model.api).backgroundPanelOpen = false }
+            deferredTailProjection = nil
+            backgroundScrollAnchor = nil
             windowStart = nil
             loadingEarlierItems = false
             earlierBlockedOffline = false
@@ -1437,9 +1464,16 @@ struct SessionPage: View {
             retryingTurn = false
         }
         .onChange(of: atEnd) { _, isAtEnd in
-            if !isAtEnd, windowStart == nil, !steps.isEmpty {
+            if isAtEnd {
+                backgroundScrollAnchor = nil
+                flushDeferredTailIfNeeded()
+            } else if windowStart == nil, !steps.isEmpty {
                 windowStart = visibleStart
             }
+        }
+        .onChange(of: spoken) {
+            backgroundScrollAnchor = nil
+            flushDeferredTailIfNeeded()
         }
         .onChange(of: ready, initial: true) { _, isReady in
             if isReady, windowStart == nil, !steps.isEmpty {
@@ -1568,6 +1602,51 @@ struct SessionPage: View {
         let next = max(0, currentStart - Self.earlierStepChunk)
         if windowStart != next {
             windowStart = next
+        }
+    }
+
+    private func currentFirstVisibleStepID() -> UInt64? {
+        guard let p = activeProjection else { return nil }
+        let s = currentSession
+        let turnRunning = s?.status == .preparing || s?.status == .running || (s?.status == .waitingInput && !(s?.activeRunID.isEmpty ?? true))
+        let steps = renderCache.resolve(p, sessionID: sessionID, running: turnRunning).steps
+        let visibleStart: Int = if let locked = windowStart {
+            min(max(0, locked), steps.count)
+        } else {
+            max(0, steps.count - Self.initialStepWindow)
+        }
+        return visibleStart < steps.count ? steps[visibleStart].id : nil
+    }
+
+    private func flushDeferredTailIfNeeded() {
+        guard let deferred = deferredTailProjection else { return }
+        deferredTailProjection = nil
+        windowStart = nil
+        projection = deferred
+        if canKeepConversation, (!deferred.items.isEmpty || deferred.hasSession) {
+            model.conversations.keep(sessionID, deferred)
+        }
+    }
+
+    private func restoreBackgroundScrollAnchorIfNeeded() {
+        guard let anchor = backgroundScrollAnchor else { return }
+        let targetSessionID = sessionID
+        Task { @MainActor in
+            await Task.yield()
+            guard sessionID == targetSessionID, scenePhase == .active,
+                  let saved = backgroundScrollAnchor, saved.firstStepID == anchor.firstStepID, saved.offsetY == anchor.offsetY else { return }
+            backgroundScrollAnchor = nil
+            guard !atEnd, let sv = scrollBox.view, sv.window != nil, sv.bounds.height > 0, sv.contentSize.height > 0,
+                  !sv.isTracking, !sv.isDragging, !sv.isDecelerating,
+                  currentFirstVisibleStepID() == saved.firstStepID else { return }
+            let minY = -sv.adjustedContentInset.top
+            let maxY = max(minY, sv.contentSize.height + sv.adjustedContentInset.bottom - sv.bounds.height)
+            let clamped = min(max(saved.offsetY, minY), maxY)
+            if abs(sv.contentOffset.y - clamped) > 2 {
+                UIView.performWithoutAnimation {
+                    sv.setContentOffset(CGPoint(x: sv.contentOffset.x, y: clamped), animated: false)
+                }
+            }
         }
     }
 
@@ -2700,6 +2779,8 @@ struct SessionPage: View {
         if isNew {
             initialized = false
             projection = nil
+            deferredTailProjection = nil
+            backgroundScrollAnchor = nil
             userPickedWho = false
             pendingAgentID = (!askedTarget.agentID.isEmpty && askedTarget.agentID != herAgent) ? askedTarget.agentID : ""
             herTipShownThisVisit = false
@@ -2822,12 +2903,13 @@ struct SessionPage: View {
         var failures = 0
         while !Task.isCancelled {
             do {
-                let curSeq = projection?.session.progress.lastEventSeq ?? 0
+                let liveBase = deferredTailProjection ?? projection
+                let curSeq = liveBase?.session.progress.lastEventSeq ?? 0
                 let targetSeq = listedSession?.progress.lastEventSeq ?? 0
-                let hasStaleStream = projection?.items.contains(where: \.streaming) == true
+                let hasStaleStream = liveBase?.items.contains(where: \.streaming) == true
                 let worldCurrent = model.isDemo || (model.watched && model.status.relayConnected)
-                let needsSnapshot = projection == nil
-                    || (projection?.items.isEmpty == true)
+                let needsSnapshot = liveBase == nil
+                    || (liveBase?.items.isEmpty == true)
                     || failures > 0
                     || seeded
                     || !worldCurrent
@@ -2841,22 +2923,42 @@ struct SessionPage: View {
                     }
                     if !first.fromCache {
                         seeded = false
-                        let merged = mergeSessionProjectionPage(existing: projection, incoming: first.projection, beforeItemSeq: 0)
-                        let nextProj = merged.projection
-                        let changed = projection == nil
-                            || curSeq != nextProj.session.progress.lastEventSeq
-                            || hasStaleStream
-                            || projection?.items.count != nextProj.items.count
-                            || projection?.hasEarlierItems != nextProj.hasEarlierItems
-                            || projection?.session != nextProj.session
-                        if merged.replacedDisjointTail && atEnd {
-                            windowStart = nil
-                        }
-                        if changed {
-                            projection = nextProj
-                        }
-                        if canKeepConversation, (!nextProj.items.isEmpty || nextProj.hasSession) {
-                            model.conversations.keep(sessionID, nextProj)
+                        if let existingDeferred = deferredTailProjection {
+                            let merged = mergeSessionProjectionPage(existing: existingDeferred, incoming: first.projection, beforeItemSeq: 0)
+                            let nextProj = merged.projection
+                            if atEnd {
+                                deferredTailProjection = nil
+                                windowStart = nil
+                                projection = nextProj
+                            } else {
+                                deferredTailProjection = nextProj
+                            }
+                            if canKeepConversation, (!nextProj.items.isEmpty || nextProj.hasSession) {
+                                model.conversations.keep(sessionID, nextProj)
+                            }
+                        } else {
+                            let merged = mergeSessionProjectionPage(existing: projection, incoming: first.projection, beforeItemSeq: 0)
+                            let nextProj = merged.projection
+                            let changed = projection == nil
+                                || curSeq != nextProj.session.progress.lastEventSeq
+                                || hasStaleStream
+                                || projection?.items.count != nextProj.items.count
+                                || projection?.hasEarlierItems != nextProj.hasEarlierItems
+                                || projection?.session != nextProj.session
+                            if merged.replacedDisjointTail && !atEnd {
+                                // Keep the owner's scrolled-up reading window intact until they return to the end.
+                                deferredTailProjection = nextProj
+                            } else {
+                                if merged.replacedDisjointTail && atEnd {
+                                    windowStart = nil
+                                }
+                                if changed {
+                                    projection = nextProj
+                                }
+                            }
+                            if canKeepConversation, (!nextProj.items.isEmpty || nextProj.hasSession) {
+                                model.conversations.keep(sessionID, nextProj)
+                            }
                         }
                         following = true
                         failures = 0
@@ -2872,13 +2974,25 @@ struct SessionPage: View {
                 if seeded {
                     throw APIError(code: "unavailable", message: "waiting for session from machine")
                 }
-                let afterSeq = (projection?.items.isEmpty == true) ? 0 : (projection?.session.progress.lastEventSeq ?? 0)
+                let subscribeBase = deferredTailProjection ?? projection
+                let afterSeq = (subscribeBase?.items.isEmpty == true) ? 0 : (subscribeBase?.session.progress.lastEventSeq ?? 0)
                 let eventStream = api.subscribeSessionBatched(sessionID, afterSeq: afterSeq)
                 defer { eventStream.cancel() }
                 for try await batch in eventStream {
                     following = true
                     failures = 0
-                    projection = applySessionEventBatch(batch, to: projection)
+                    if let existingDeferred = deferredTailProjection {
+                        let next = applySessionEventBatch(batch, to: existingDeferred)
+                        if atEnd {
+                            deferredTailProjection = nil
+                            windowStart = nil
+                            projection = next
+                        } else {
+                            deferredTailProjection = next
+                        }
+                    } else {
+                        projection = applySessionEventBatch(batch, to: projection)
+                    }
                     if let lastModeEv = batch.last(where: { $0.hasSession && $0.session.interactionMode != .unspecified }) {
                         plan = lastModeEv.session.interactionMode == .plan
                     }
@@ -3579,6 +3693,7 @@ struct SessionPage: View {
         let mid = effectiveMachineID
         Task {
             if let api = model.api, let res = try? await api.getSession(sid, machineID: mid, itemLimit: Self.pageItemLimit) {
+                deferredTailProjection = nil
                 projection = res.projection
                 model.conversations.keep(sid, res.projection)
             }

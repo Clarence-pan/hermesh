@@ -1027,7 +1027,11 @@ final class AppModel {
             sheet = nil
             drawerOpen = false
             if !sessions.contains(where: { $0.sessionID == session }) { await listFirstPage() }
-            open(.session(session))
+            if path.last == .session(session) || (path.isEmpty && root == .session(session)) {
+                openSession(session)
+            } else {
+                open(.session(session))
+            }
         } else if let machine = info["her"] as? String {
             openHer(machineID: machine)
         } else if let machine = info["machine"] as? String, !machine.isEmpty {
