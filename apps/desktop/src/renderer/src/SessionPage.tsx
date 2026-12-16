@@ -2274,9 +2274,11 @@ export function SessionPage() {
             local: sessionMachineLocal,
             online: sessionMachineOnline,
             machineName: sessionMachineLabel,
+            shared: observing,
+            running: observing && running,
           }
         : null,
-    [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineOnline, sessionMachineLabel],
+    [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineOnline, sessionMachineLabel, observing, running],
   );
   seedSessionGitStatus(currentSession?.gitStatus);
   const sessionRepoUrl = currentSession?.gitStatus?.repoUrl ?? "";

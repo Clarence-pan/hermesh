@@ -484,6 +484,14 @@ func (s *sharing) setWith(ctx context.Context, l *relayv1.ListSharedWithMeRespon
 				delete(m.sessions, sid)
 			}
 		}
+		// The machine may have sent a session before its share came, which followOnce leaves out, and
+		// sends it again only when it changes: with a new share, what the machine has is asked anew.
+		if old := s.with[id]; old != nil && m.cancel != nil && slices.ContainsFunc(m.shares, func(x *sharedShare) bool {
+			return !slices.ContainsFunc(old.shares, func(y *sharedShare) bool { return y.share.GetSessionId() == x.share.GetSessionId() })
+		}) {
+			m.cancel()
+			m.cancel = nil
+		}
 		if m.online && m.cancel == nil {
 			fctx, cancel := context.WithCancel(ctx)
 			m.cancel = cancel
@@ -564,6 +572,10 @@ func (s *sharing) followOnce(ctx context.Context, machineID string, m *sharedMac
 		}
 		began = true
 		s.mu.Lock()
+		if ctx.Err() != nil { // followed anew: what that brings is newer
+			s.mu.Unlock()
+			return began
+		}
 		if s.with[machineID] != m {
 			// Replaced meanwhile: what it holds was carried over.
 			m = cmp.Or(s.with[machineID], m)

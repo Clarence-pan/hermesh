@@ -534,15 +534,11 @@ func TestSecurityK10_EngineRejectsPersonOnAllOwnerOnlyMethods(t *testing.T) {
 				return err
 			}},
 			{"ReadFileBytes", func() error {
-				_, err := svc.ReadFileBytes(ctx, &sessionv1.ReadFileBytesRequest{SessionId: sid, Path: "step1.txt", Length: 64})
+				_, err := svc.ReadFileBytes(ctx, &sessionv1.ReadFileBytesRequest{SessionId: sid, Path: ".env.secret", Length: 64})
 				return err
 			}},
 			{"ListFiles", func() error {
 				_, err := svc.ListFiles(ctx, &sessionv1.ListFilesRequest{SessionId: sid})
-				return err
-			}},
-			{"ResolveFiles", func() error {
-				_, err := svc.ResolveFiles(ctx, &sessionv1.ResolveFilesRequest{SessionId: sid, Paths: []string{"step1.txt"}})
 				return err
 			}},
 			{"ForkSession", func() error {

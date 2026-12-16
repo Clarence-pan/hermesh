@@ -145,17 +145,23 @@ service SessionService {
 
   // A session's files (docs/session-files.md §6), read when opened: as a turn
   // left them (its checkpoint), or as they are now. Only the session's folder.
+  // A person the session is shared with reads those its conversation shows,
+  // and lists none (docs/collaboration.md §4.4.6): any other is OUTSIDE or
+  // refused, and the folder's own path is left out.
   rpc ResolveFiles(ResolveFilesRequest) returns (ResolveFilesResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ListFiles(ListFilesRequest) returns (ListFilesResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
   }
   rpc ReadFile(ReadFileRequest) returns (ReadFileResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
   rpc ReadFileBytes(ReadFileBytesRequest) returns (ReadFileBytesResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
+    option (hermesh.options.v1.share_access) = SHARE_ACCESS_OBSERVER;
   }
 
   // Runs an owner-initiated shell command or script in the session's workspace and
