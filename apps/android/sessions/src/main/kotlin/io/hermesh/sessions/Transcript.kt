@@ -35,8 +35,18 @@ typealias TurnItem = SessionOuterClass.TurnItem
 typealias Run = SessionOuterClass.Run
 typealias RuntimeRequest = SessionOuterClass.RuntimeRequest
 
+/** Timeline word for a tool call. pending and running also shimmer while the run is still active. */
+enum class ToolStatus { Pending, Running, Done, Failed }
+
 /** One tool call with its result, once there is one (resultSeq: its event); running: the agent is still in it. */
-data class ToolItem(val seq: Long, val call: ToolCall, val result: ToolResult?, val resultSeq: Long? = null, val running: Boolean)
+data class ToolItem(
+    val seq: Long,
+    val call: ToolCall,
+    val result: ToolResult?,
+    val resultSeq: Long? = null,
+    val running: Boolean,
+    val status: ToolStatus = ToolStatus.Done,
+)
 
 /** Whether a call's event holds only the first 16 KiB of its input arguments. */
 fun partialInput(c: ToolCall) = (c.inputTruncated && c.inputBlobSha256.isNotEmpty()) || c.inputSize > c.input.toByteArray().size
@@ -68,6 +78,9 @@ sealed class TranscriptItem {
 
     /** runId: the turn it belongs to, whose files its links open as that turn left them. */
     data class Agent(override val seq: Long, val text: String, val runId: String = "") : TranscriptItem()
+
+    /** Chain of thought. Blank settled thoughts stay out; a live empty chunk stays so the row can open as text arrives. */
+    data class Thinking(override val seq: Long, val text: String, val streaming: Boolean) : TranscriptItem()
 
     data class Tool(val item: ToolItem) : TranscriptItem() {
         override val seq get() = item.seq
@@ -284,6 +297,14 @@ private fun actorId(actor: SessionOuterClass.Actor?): String {
     return if (actor.kind == ActorKind.ACTOR_KIND_OWNER) "owner" else actor.id
 }
 
+/** 与 packages/core transcript.ts 的 toolStatusOf 一致：pending 优先于 running，失败看 status 或非零退出码。 */
+private fun toolStatusOf(it: TurnItem, running: Boolean): ToolStatus {
+    if (it.status == "failed" || (!running && it.exitCode != 0)) return ToolStatus.Failed
+    if (it.status == "pending") return ToolStatus.Pending
+    if (running || it.status == "running" || it.status == "in_progress") return ToolStatus.Running
+    return ToolStatus.Done
+}
+
 private fun toolItem(it: TurnItem, run: Run?, activeBgItems: Set<String>): ToolItem {
     val call = ToolCall.newBuilder().setCallId(it.itemId).setInput(it.input).setInputTruncated(it.inputTruncated)
         .setInputBlobSha256(it.inputBlobSha256).setInputSize(it.inputSize)
@@ -292,16 +313,24 @@ private fun toolItem(it: TurnItem, run: Run?, activeBgItems: Set<String>): ToolI
     if (it.kind == TurnItemKind.TURN_ITEM_KIND_FILE_CHANGE) {
         call.setKind("edit").setName("Edit").setSummary(it.filePath.ifEmpty { it.text })
         result.setSummary(it.diff).setTruncated(it.outputTruncated).setSize(it.outputSize).setBlobSha256(it.outputBlobSha256)
-        return ToolItem(itemSeq(it), call.build(), result.build(), running = false)
+        val running = it.status == "running"
+        return ToolItem(itemSeq(it), call.build(), result.build(), running = running, status = toolStatusOf(it, running))
     }
     val shell = it.kind == TurnItemKind.TURN_ITEM_KIND_COMMAND_EXECUTION
     call.name = if (it.toolName.isEmpty() && shell) "Bash" else it.toolName
     call.kind = if (shell) "shell" else sessionToolKind(call.name)
-    call.summary = if (shell) it.command else it.filePath
-    val running = it.status == "running" && (isRunActive(run) || it.itemId in activeBgItems) && call.decision != "deny"
-    result.setSummary(it.output).setIsError(it.status == "failed" || it.exitCode != 0).setTruncated(it.outputTruncated)
-        .setSize(it.outputSize).setBlobSha256(it.outputBlobSha256)
-    return ToolItem(itemSeq(it), call.build(), if (running) null else result.build(), running = running)
+    // 命令看 command；其余优先路径。ACP 的标题写在 text 里，路径为空时用它。
+    call.summary = when {
+        shell -> it.command
+        it.filePath.isNotEmpty() -> it.filePath
+        else -> it.text
+    }
+    val live = it.status == "running" || it.status == "pending" || it.status == "in_progress"
+    val running = live && (isRunActive(run) || it.itemId in activeBgItems) && call.decision != "deny"
+    result.setSummary(it.output).setIsError(!running && (it.status == "failed" || it.exitCode != 0)).setPreview(running)
+        .setTruncated(it.outputTruncated).setSize(it.outputSize).setBlobSha256(it.outputBlobSha256)
+    val shown = if (running && it.output.isEmpty()) null else result.build()
+    return ToolItem(itemSeq(it), call.build(), shown, running = running, status = toolStatusOf(it, running))
 }
 
 private fun formatProposedPlan(title: String, text: String): String {
@@ -404,6 +433,11 @@ fun sessionTranscript(proj: SessionProjection?): List<TranscriptItem> {
                 out += TranscriptItem.User(seq, it.text, dateOf(it.createdAt, it.hasCreatedAt()), asker, it.attachmentsList, steered, rootRunId, rootTurn, it.quotesList)
             }
             TurnItemKind.TURN_ITEM_KIND_ASSISTANT_MESSAGE -> out += TranscriptItem.Agent(seq, it.text, it.runId)
+            TurnItemKind.TURN_ITEM_KIND_REASONING -> {
+                // 空白且已结束的思考不进对话；流式中的空块留下，后面的增量才能接上。
+                val thought = it.text.trim()
+                if (thought.isNotEmpty() || it.streaming) out += TranscriptItem.Thinking(seq, it.text, it.streaming)
+            }
             TurnItemKind.TURN_ITEM_KIND_PROPOSED_PLAN -> out += TranscriptItem.Agent(seq, formatProposedPlan(it.planTitle, it.text), it.runId)
             TurnItemKind.TURN_ITEM_KIND_TOOL_CALL -> {
                 if (!(isMetaProgressToolItem(it) || (it.runId in questionRuns && isRedundantQuestionToolCall(it)))) {

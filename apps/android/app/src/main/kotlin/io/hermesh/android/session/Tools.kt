@@ -76,6 +76,7 @@ import io.hermesh.kit.L
 import io.hermesh.sessions.TerminalAnsiColor
 import io.hermesh.sessions.TerminalDiffKind
 import io.hermesh.sessions.ToolItem
+import io.hermesh.sessions.ToolStatus
 import io.hermesh.sessions.WorkspaceRow
 import io.hermesh.sessions.parseTerminalLines
 import io.hermesh.sessions.partialInput
@@ -235,7 +236,7 @@ fun ToolRow(item: ToolItem, sessionID: String, inCard: Boolean = false) {
     }
     ToolLine(
         toolVerb(call, item.running), toolSummary(toolObject(call), sessionID), call.kind == "shell", item.running,
-        loadingBody = readingIn || reading, failed = failed, input = inputText, output = output,
+        loadingBody = readingIn || reading, failed = failed, status = item.status, input = inputText, output = output,
         hasDeferredBody = partialIn || (!denied && partial), inCard = inCard, open = open, setOpen = { open = it },
     )
     LaunchedEffect(open) {
@@ -260,6 +261,53 @@ fun ToolRow(item: ToolItem, sessionID: String, inCard: Boolean = false) {
     }
 }
 
+/** 与桌面 chat.toolPending / toolRunning / toolDone / toolFailed 同一组词。 */
+private fun toolStatusLabel(status: ToolStatus) = when (status) {
+    ToolStatus.Pending -> L("Pending")
+    ToolStatus.Running -> L("Running")
+    ToolStatus.Done -> L("Done")
+    ToolStatus.Failed -> L("Failed")
+}
+
+/** 思考过程：流式到达时展开；结束后收成一行，点开仍能读全文。 */
+@Composable
+fun ThinkingRow(text: String, streaming: Boolean) {
+    val p = colors
+    var open by remember { mutableStateOf(streaming) }
+    var wasStreaming by remember { mutableStateOf(streaming) }
+    val lines = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+    val gist = (if (streaming) lines.lastOrNull() else lines.firstOrNull()) ?: ""
+    LaunchedEffect(streaming) {
+        if (wasStreaming && !streaming) open = false
+        wasStreaming = streaming
+    }
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().tap { open = !open }.testTag("thinking-row").padding(vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            T(if (streaming) L("Thinking…") else L("Thought"), Modifier.shimmer(streaming), style = Type.subheadline, color = p.secondaryLabel, maxLines = 1)
+            if (gist.isNotEmpty()) T(gist, Modifier.weight(1f, fill = false), style = Type.subheadline, color = p.tertiaryLabel, maxLines = 1)
+            Caret(open)
+        }
+        if (open) {
+            SelectionContainer {
+                T(
+                    text,
+                    Modifier
+                        .padding(top = 4.dp, bottom = 6.dp)
+                        .fillMaxWidth()
+                        .background(p.code, Rounded(8.dp))
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    style = Type.footnote,
+                    color = p.secondaryLabel,
+                )
+            }
+        }
+    }
+}
+
 /**
  * A step on its line: its verb, what it acted on (a command as code), and what it took and gave when opened (input and
  * output; nothing to open without either). The one at work shimmers; a failed one is red. In an opened group's card
@@ -273,6 +321,7 @@ fun ToolLine(
     running: Boolean,
     loadingBody: Boolean = false,
     failed: Boolean,
+    status: ToolStatus? = null,
     input: String = "",
     output: String,
     hasDeferredBody: Boolean = false,
@@ -305,6 +354,9 @@ fun ToolLine(
                 CodeText(obj, "bash", (if (inCard) Type.caption else Type.footnote).monospaced, Modifier.weight(1f, fill = false).alpha(0.9f), maxLines = 1)
             } else {
                 T(obj, Modifier.weight(1f, fill = false), style = type, color = p.secondaryLabel, maxLines = 1)
+            }
+            if (status != null) {
+                T(toolStatusLabel(status), style = Type.caption, color = if (status == ToolStatus.Failed) p.red else p.tertiaryLabel, maxLines = 1)
             }
             if (expandable) Caret(open)
         }
