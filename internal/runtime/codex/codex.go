@@ -521,22 +521,23 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	spec.Timeline.Mark("spawn")
 	sessCtx, sessCancel := context.WithCancel(ctx)
 	s := &session{
-		proc:            proc,
-		spec:            spec,
-		events:          make(chan runtime.Event, 256),
-		pending:         map[int64]chan rpcRes{},
-		runningCmds:     map[string]*codexCmdState{},
-		bgCmds:          map[string]*codexCmdState{},
-		bgSubagents:     map[string]*codexSubagentState{},
-		sandboxes:       map[string]json.RawMessage{},
-		fileChanges:     map[string][]fileChange{},
-		serverReqs:      map[string]context.CancelFunc{},
-		selection:       proto.Clone(spec.Selection).(*sessionv1.ModelSelection),
-		effectiveMode:   spec.EffectiveMode,
-		interactionMode: spec.InteractionMode,
-		sessionCtx:      sessCtx,
-		sessionCancel:   sessCancel,
-		turnCtx:         sessCtx,
+		proc:             proc,
+		spec:             spec,
+		pendingInitTitle: spec.Title,
+		events:           make(chan runtime.Event, 256),
+		pending:          map[int64]chan rpcRes{},
+		runningCmds:      map[string]*codexCmdState{},
+		bgCmds:           map[string]*codexCmdState{},
+		bgSubagents:      map[string]*codexSubagentState{},
+		sandboxes:        map[string]json.RawMessage{},
+		fileChanges:      map[string][]fileChange{},
+		serverReqs:       map[string]context.CancelFunc{},
+		selection:        proto.Clone(spec.Selection).(*sessionv1.ModelSelection),
+		effectiveMode:    spec.EffectiveMode,
+		interactionMode:  spec.InteractionMode,
+		sessionCtx:       sessCtx,
+		sessionCancel:    sessCancel,
+		turnCtx:          sessCtx,
 	}
 	s.alive.Store(true)
 	go s.readLoop()
@@ -634,9 +635,6 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 		spec.Timeline.Mark("session_resume")
 	} else {
 		spec.Timeline.Mark("session_new")
-	}
-	if spec.Title != "" {
-		s.pipelineInitialTitle(spec.Title)
 	}
 	s.emit(runtime.Event{
 		Kind:         runtime.EventNativeSession,
@@ -795,8 +793,9 @@ type session struct {
 	emitMu       sync.RWMutex
 	eventsClosed bool
 
-	titleMu       sync.Mutex
-	initTitleDone chan struct{}
+	titleMu          sync.Mutex
+	pendingInitTitle string
+	initTitleDone    chan struct{}
 
 	mu              sync.Mutex
 	pending         map[int64]chan rpcRes
@@ -873,7 +872,18 @@ func (s *session) PendingWakeup() bool {
 	return inTurn
 }
 
-func (s *session) pipelineInitialTitle(title string) {
+func (s *session) flushInitialTitleAsync() {
+	s.titleMu.Lock()
+	defer s.titleMu.Unlock()
+	if s.pendingInitTitle == "" {
+		return
+	}
+	title := s.pendingInitTitle
+	s.pendingInitTitle = ""
+	s.pipelineInitialTitleLocked(title)
+}
+
+func (s *session) pipelineInitialTitleLocked(title string) {
 	id := s.nextID.Add(1)
 	ch := make(chan rpcRes, 1)
 	done := make(chan struct{})
@@ -912,6 +922,13 @@ func (s *session) SetTitle(ctx context.Context, title string) error {
 	}
 	s.titleMu.Lock()
 	defer s.titleMu.Unlock()
+	if s.pendingInitTitle != "" {
+		initTitle := s.pendingInitTitle
+		s.pendingInitTitle = ""
+		if _, err := s.call(ctx, "thread/name/set", map[string]any{"threadId": s.codexThreadID, "name": initTitle}); err != nil {
+			return err
+		}
+	}
 	if s.initTitleDone != nil {
 		select {
 		case <-s.initTitleDone:
@@ -1664,6 +1681,7 @@ func (s *session) handleNotification(method string, params json.RawMessage) {
 
 	case "turn/started":
 		s.spec.Timeline.Event("turn_accepted")
+		go s.flushInitialTitleAsync()
 		var p struct {
 			Turn struct {
 				ID string `json:"id"`
@@ -2457,6 +2475,7 @@ func (s *session) handleNotification(method string, params json.RawMessage) {
 		}
 
 	case "turn/completed":
+		go s.flushInitialTitleAsync()
 		var p struct {
 			Turn struct {
 				Status string `json:"status"`

@@ -3389,6 +3389,7 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 	if p == nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
 	}
+	tl := runtime.NewTimeline(time.Now())
 	preSess, err := e.st.Session(req.SessionId)
 	if errors.Is(err, store.ErrNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))
@@ -3648,6 +3649,7 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 	var dispatchTitleSeq uint64
 	freshCtx := intent == sessionv1.DispatchIntent_DISPATCH_INTENT_FRESH_CONTEXT
 
+	tl.Mark("validate")
 	events, err := e.st.Mutate(func(tx *store.Tx) error {
 		sNow, err := tx.GetSession(sess.SessionId)
 		if err != nil {
@@ -3925,6 +3927,8 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 		e.interruptActiveRunForSteer(ctx, sess.SessionId, interruptRunID, interruptPSID, interruptPendingReqID, "steered by "+who)
 	}
 	if startedRun != nil {
+		tl.Mark("commit")
+		e.runTimelines.Store(startedRun.RunId, tl)
 		e.spawnRun(sess.SessionId, startedRun.RunId, freshCtx)
 	}
 	return res, nil
@@ -4757,14 +4761,15 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 		wsReplaced  bool // git made the folder anew: an agent started in the old one is in none
 		wsDone      = make(chan struct{})
 	)
-	earlyDir, early := e.startsEarly(sess, curRun)
+	initSess := sess
+	earlyDir, early := e.startsEarly(initSess, curRun)
 	if early {
 		workdir = earlyDir
 		before, _ := os.Stat(workdir)
 		go func() {
 			defer close(wsDone)
 			at := time.Now()
-			_, newWorktree, wsErr = e.prepareWorkspace(runCtx, sess, runID)
+			_, newWorktree, wsErr = e.prepareWorkspace(runCtx, initSess, runID)
 			if after, err := os.Stat(workdir); wsErr == nil && (err != nil || !os.SameFile(before, after)) {
 				wsReplaced = true
 			}
@@ -4772,7 +4777,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 		}()
 		defer func() { <-wsDone }()
 	} else {
-		workdir, newWorktree, wsErr = e.workdirForRun(runCtx, sess, curRun, runs)
+		workdir, newWorktree, wsErr = e.workdirForRun(runCtx, initSess, curRun, runs)
 		close(wsDone)
 		tl.Mark("workspace")
 	}
@@ -4808,8 +4813,8 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			}
 			ckptAt := time.Now()
 			capture := func() (*sessionv1.Checkpoint, error) {
-				if IsGroupSession(sess) {
-					return e.captureGroupCheckpoint(runCtx, sess, newID("ckpt"), "", 0, newWorktree), nil
+				if IsGroupSession(initSess) {
+					return e.captureGroupCheckpoint(runCtx, initSess, newID("ckpt"), "", 0, newWorktree), nil
 				}
 				if newWorktree { // nothing has written to it yet: no file needs reading
 					return e.vcs.CaptureNewWorktreeCheckpoint(runCtx, workdir, newID("ckpt"), sessionID)
@@ -4999,6 +5004,14 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 							return errors.New("the session's folder was made anew")
 						}
 						return wsErr
+					default:
+					}
+					select {
+					case <-wsDone:
+						if wsErr == nil && wsReplaced {
+							return errors.New("the session's folder was made anew")
+						}
+						return wsErr
 					case <-ctx.Done():
 						return ctx.Err()
 					}
@@ -5062,6 +5075,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 				}
 				startFail := runtime.FailureOf(startErr, sessionv1.FailureKind_FAILURE_KIND_START_FAILED)
 				if maxAtt := e.turnRetryMaxAttempts(startFail, time.Since(startAt)); maxAtt > 0 && retryCount < maxAtt {
+					<-baseline
 					nextNote, ok := e.waitTurnAutoRetry(runCtx, sessionID, runID, curRun.Ordinal, workdir, prevTreeOID, startFail, startErr.Error(), retryCount, maxAtt)
 					if !ok {
 						return
