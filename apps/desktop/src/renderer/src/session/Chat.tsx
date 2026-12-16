@@ -9,7 +9,7 @@ import { FailureKind, FileRefKind, QuestionResolution, type AttachmentRef, type 
 import {
   agoText, codingAgentTitle, dateOf, failureAdvice, failureHeadline, failureTitle, interruptAttribution, isArchivable,
   isInterruption, settledQuestionRows, stepSummary, switchEndpointLabel, toolObject, toolSummary, toolVerb,
-  turnTimeLine, workspaceDetails, workspaceSwitchFailureCopy, workspaceTitle, type FailedWorkspaceSwitch, type MigrationRow, type ModelSwitchRow, type Step, type TranscriptActorKind, type WorkspaceRow,
+  turnTimeLine, workspaceDetails, workspaceSwitchFailureCopy, workspaceTitle, type FailedWorkspaceSwitch, type MigrationRow, type ModelSwitchRow, type Step, type ToolStatus, type TranscriptActorKind, type WorkspaceRow,
 } from "@hermesh/core";
 import { deliverableLabel, sameImagePath, scanReplyDeliverables, type ReplyDeliverable } from "@hermesh/her-client";
 import { AgentLogo, Mark, agentName } from "@hermesh/ui";
@@ -503,9 +503,11 @@ function sameStep(a: Step, b: Step): boolean {
     }
     case "agent":
       return a.text === (b as typeof a).text;
+    case "thinking":
+      return a.text === (b as typeof a).text && a.streaming === (b as typeof a).streaming;
     case "tools": {
       const c = (b as typeof a).calls;
-      return a.calls.length === c.length && a.calls.every((x, i) => x.call === c[i].call && x.result === c[i].result && x.running === c[i].running);
+      return a.calls.length === c.length && a.calls.every((x, i) => x.call === c[i].call && x.result === c[i].result && x.running === c[i].running && x.status === c[i].status);
     }
     case "question":
       return a.resolution === (b as typeof a).resolution;
@@ -565,9 +567,11 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
     case "agent":
       // A turn's reply is one, however many times it writes: when it is over, its last words say when and Copy.
       return <AgentText text={it.text} copyText={copyText} end={end} at={it.at} live={live} runId={it.runId} itemId={it.itemId} sessionId={sessionId} checkpoint={checkpoint} />;
+    case "thinking":
+      return <ThinkingRow id={rowKey} text={it.text} streaming={it.streaming || live} />;
     case "tools":
       return it.calls.length === 1 ? (
-        <ToolRow id={String(it.calls[0].seq)} call={it.calls[0].call} result={it.calls[0].result} resultSeq={it.calls[0].resultSeq} running={it.calls[0].running} sessionId={sessionId} />
+        <ToolRow id={String(it.calls[0].seq)} call={it.calls[0].call} result={it.calls[0].result} resultSeq={it.calls[0].resultSeq} running={it.calls[0].running} status={it.calls[0].status} sessionId={sessionId} />
       ) : (
         <ToolGroup id={rowKey} calls={it.calls} sessionId={sessionId} />
       );
@@ -1185,7 +1189,7 @@ function ToolGroup({ id, calls, sessionId }: { id: string; calls: Calls; session
       running={calls.some((c) => c.running)}
       items={calls}
       keyOf={callKey}
-      row={(c) => <ToolRow id={String(c.seq)} call={c.call} result={c.result} resultSeq={c.resultSeq} running={c.running} sessionId={sessionId} />}
+      row={(c) => <ToolRow id={String(c.seq)} call={c.call} result={c.result} resultSeq={c.resultSeq} running={c.running} status={c.status} sessionId={sessionId} />}
     />
   );
 }
@@ -1348,7 +1352,7 @@ function StepsCard<T>({ kept, items, keyOf, row, running }: {
  * then when the conversation holds only their start. Folded until opened,
  * failed ones too; the one running shimmers.
  */
-function ToolRow({ id, call, result, resultSeq, running, sessionId }: { id: string; call: ToolCall; result: ToolResult | undefined; resultSeq?: bigint; running: boolean; sessionId: string }) {
+function ToolRow({ id, call, result, resultSeq, running, status = "done", sessionId }: { id: string; call: ToolCall; result: ToolResult | undefined; resultSeq?: bigint; running: boolean; status?: ToolStatus; sessionId: string }) {
   const { t } = useTranslation("session");
   const denied = call.decision === "deny";
   const failed = denied || result?.isError === true;
@@ -1370,6 +1374,7 @@ function ToolRow({ id, call, result, resultSeq, running, sessionId }: { id: stri
       running={running || wholeIn.reading || whole.reading}
       failed={failed}
       denied={denied}
+      status={status}
       input={input}
       output={output}
       hasDeferred={deferred}
@@ -1379,12 +1384,48 @@ function ToolRow({ id, call, result, resultSeq, running, sessionId }: { id: stri
   );
 }
 
+/** 思考过程：流式到达时默认展开并跟着最新一行；结束后收成一行，点开仍能读全文。 */
+function ThinkingRow({ id, text, streaming }: { id: string; text: string; streaming: boolean }) {
+  const { t } = useTranslation("session");
+  const [open, setOpen] = useRowState(`think:${id}`, streaming);
+  const box = useRef<HTMLDivElement>(null);
+  // 只在「正在流式 → 已结束」这一跳收起，避免虚拟列表重挂载时把用户点开的全文关掉。
+  const wasStreaming = useRef(streaming);
+  const lines = text.split("\n").map((l) => l.trim()).filter((l) => l !== "");
+  const gist = (streaming ? lines.at(-1) : lines[0]) ?? "";
+  useEffect(() => {
+    if (wasStreaming.current && !streaming) setOpen(false);
+    wasStreaming.current = streaming;
+  }, [streaming, setOpen]);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (open && streaming && el) el.scrollTop = el.scrollHeight;
+  }, [text, open, streaming]);
+  return (
+    <div className={`tool thought ${open ? "open" : ""}`} data-testid="thinking-row" data-streaming={streaming || undefined}>
+      <button className={`th ${streaming ? "shimmer" : ""}`} onClick={() => setOpen(!open)} aria-expanded={open} aria-busy={streaming || undefined}>
+        <span className="vb">{streaming ? t("chat.thinking") : t("chat.thought")}</span>
+        {gist && <span className="sm2">{gist}</span>}
+        <Icon name="caret" className="chev" />
+      </button>
+      <div className="out sel-text" ref={box}>{text}</div>
+    </div>
+  );
+}
+
 /**
  * A step on its line: its verb, what it acted on (a command as code; `title`, all of it), and what it took and gave
  * when opened (`input` and `output`; nothing to open without either). The one at work shimmers; a failed one is red.
  * prose: its output is words, not a program's (a thought).
  */
-export function ToolLine({ verb, object, title, shell, running, failed, denied = false, input = "", output, hasDeferred = false, open, onToggle, prose = false }: {
+const toolStatusKey = {
+  pending: "chat.toolPending",
+  running: "chat.toolRunning",
+  done: "chat.toolDone",
+  failed: "chat.toolFailed",
+} as const;
+
+export function ToolLine({ verb, object, title, shell, running, failed, denied = false, status, input = "", output, hasDeferred = false, open, onToggle, prose = false }: {
   verb: string;
   object: string;
   title: string;
@@ -1392,6 +1433,8 @@ export function ToolLine({ verb, object, title, shell, running, failed, denied =
   running: boolean;
   failed: boolean;
   denied?: boolean;
+  /** pending / running / done / failed. Omitted on thought rows. */
+  status?: ToolStatus;
   input?: string;
   output: string;
   hasDeferred?: boolean;
@@ -1402,7 +1445,7 @@ export function ToolLine({ verb, object, title, shell, running, failed, denied =
   const { t } = useTranslation("session");
   const expandable = hasDeferred || input !== "" || output !== "";
   return (
-    <div className={`tool ${denied ? "denied" : failed ? "err" : ""} ${prose ? "thought" : ""} ${open && expandable ? "open" : ""}`}>
+    <div className={`tool ${denied ? "denied" : failed ? "err" : ""} ${prose ? "thought" : ""} ${open && expandable ? "open" : ""}`} data-status={status}>
       <button className={`th ${running ? "shimmer" : ""}`} onClick={() => expandable && onToggle()} aria-expanded={expandable ? open : undefined} aria-busy={running || undefined}>
         <span className="vb">{verb}</span>
         {shell ? (
@@ -1412,6 +1455,7 @@ export function ToolLine({ verb, object, title, shell, running, failed, denied =
         ) : (
           <span className="sm2" title={title}>{object}</span>
         )}
+        {status && <span className={`tool-st st-${status}`}>{t(toolStatusKey[status])}</span>}
         {expandable && <Icon name="caret" className="chev" />}
       </button>
       {open && expandable && (prose ? (

@@ -1361,8 +1361,8 @@ func TestCompactProjectionAndTurnItemBlobs(t *testing.T) {
 	for _, it := range compactRes.Projection.Items {
 		byID[it.ItemId] = it
 	}
-	if byID["th_done"].Text != "" {
-		t.Fatalf("expected settled reasoning stripped, got %q", byID["th_done"].Text)
+	if byID["th_done"].Text != "settled chain of thought" {
+		t.Fatalf("expected settled reasoning kept for the collapsible section, got %q", byID["th_done"].Text)
 	}
 	if byID["th_live"].Text != "live streaming thought" {
 		t.Fatalf("expected active streaming reasoning preserved, got %q", byID["th_live"].Text)

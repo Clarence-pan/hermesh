@@ -6,7 +6,7 @@ import type { TranscriptItem } from "./transcript";
 import { now } from "./testing";
 
 const call = (kind: string, summary: string, extra: object = {}) => create(ToolCallSchema, { callId: summary, kind, summary, ...extra });
-const tool = (seq: number, kind: string, summary: string): TranscriptItem => ({ kind: "tool", seq: BigInt(seq), call: call(kind, summary), result: undefined, running: false });
+const tool = (seq: number, kind: string, summary: string): TranscriptItem => ({ kind: "tool", seq: BigInt(seq), call: call(kind, summary), result: undefined, running: false, status: "done" });
 
 describe("steps", () => {
   test("consecutive tool calls are one step; anything between them ends it", () => {

@@ -12180,16 +12180,17 @@ func isCompactExemptMetaTool(it *sessionv1.TurnItem) bool {
 	return false
 }
 
-// CompactProjection returns a slimmed copy of proj that omits settled REASONING
-// text and folded tool input/output/diff inline bodies, synthesizing virtual
+// CompactProjection returns a slimmed copy of proj that omits folded tool
+// input/output/diff inline bodies, synthesizing virtual
 // "turnitem:<session_id>:<item_id>:(in|out|diff)" blob keys so clients can
 // fetch opened tool details on demand via DownloadBlob without mutating cached items.
+// Reasoning text stays inline: the conversation renders it as a collapsible
+// section that grows with each chunk and remains readable after the turn.
 func CompactProjection(proj *sessionv1.SessionProjection) *sessionv1.SessionProjection {
 	if proj == nil || len(proj.Items) == 0 {
 		return proj
 	}
 	sid := proj.GetSession().GetSessionId()
-	activeRunID := proj.GetSession().GetActiveRunId()
 	items := make([]*sessionv1.TurnItem, len(proj.Items))
 	changed := false
 	for i, it := range proj.Items {
@@ -12197,14 +12198,6 @@ func CompactProjection(proj *sessionv1.SessionProjection) *sessionv1.SessionProj
 			continue
 		}
 		switch it.Kind {
-		case sessionv1.TurnItemKind_TURN_ITEM_KIND_REASONING:
-			if it.Text != "" && (!it.Streaming || activeRunID == "" || it.RunId != activeRunID) {
-				cp := proto.Clone(it).(*sessionv1.TurnItem)
-				cp.Text = ""
-				items[i] = cp
-				changed = true
-				continue
-			}
 		case sessionv1.TurnItemKind_TURN_ITEM_KIND_TOOL_CALL,
 			sessionv1.TurnItemKind_TURN_ITEM_KIND_COMMAND_EXECUTION,
 			sessionv1.TurnItemKind_TURN_ITEM_KIND_FILE_CHANGE:

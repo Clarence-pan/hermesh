@@ -2312,7 +2312,7 @@ export function SessionPage() {
     };
   }, [activeSessionId, sessionRepoUrl, sessionPrUrl, sessionPrNumber]);
   const rows = useMemo(
-    () => rowsOf(steps, ends, failure).map((r) => (writing.has(r.it.seq) ? { ...r, live: true } : r)),
+    () => rowsOf(steps, ends, failure).map((r) => (writing.has(r.it.seq) || (r.it.kind === "thinking" && r.it.streaming) ? { ...r, live: true } : r)),
     [steps, ends, failure?.message, writing],
   );
   const liveRefs = useRef({ st, allBgTasks, rows });
