@@ -168,6 +168,7 @@ import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Shar
 import { ProposalCards } from "./session/Proposals";
 import type { PermissionMode } from "@hermesh/her-protocol";
 import { environments } from "./her/environments";
+import { SessionLogo } from "./her/ChannelMark";
 import { noteHerMode, peekHerMode } from "./her/connection";
 import { keptFrom } from "./her/kept";
 import { AgentEmptyAsk, Aurora, BothEmptyAsk, hasRememberedWho, HerAsk, herMachine, nextWhoForKey, Presence, rememberedWho, rememberHerMachine, rememberWho, type Who } from "./session/Presence";
@@ -2576,6 +2577,15 @@ export function SessionPage() {
   const header = (
     <>
       <div className="ctitle">
+        {activeSessionId && currentSession && (currentSession.herSource || currentSession.agent) && (
+          <span
+            className="ctitle-logo no-drag"
+            data-testid="session-agent-logo"
+            title={agentLabel || undefined}
+          >
+            <SessionLogo s={currentSession} size={16} />
+          </span>
+        )}
         {renamingHeaderTitle && currentSession ? (
           <TitleInput
             key={currentSession.sessionId}
