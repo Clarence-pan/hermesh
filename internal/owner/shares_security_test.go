@@ -505,6 +505,7 @@ type customMachineHandlers struct {
 	sessionv1connect.UnimplementedSessionServiceHandler
 	machinev1connect.UnimplementedMachineServiceHandler
 	machineID   string
+	sessions    func() []*sessionv1.Session // what a Watch begins with
 	onGet       func(context.Context, *sessionv1.GetSessionRequest) (*sessionv1.GetSessionResponse, error)
 	onDelete    func(context.Context, *sessionv1.DeleteSessionRequest) (*sessionv1.DeleteSessionResponse, error)
 	onSubscribe func(context.Context, *sessionv1.SubscribeSessionRequest, *connect.ServerStream[sessionv1.SessionEvent]) error
@@ -515,7 +516,11 @@ func (h *customMachineHandlers) GetInfo(_ context.Context, _ *machinev1.GetInfoR
 }
 
 func (h *customMachineHandlers) Watch(ctx context.Context, _ *machinev1.WatchRequest, stream *connect.ServerStream[machinev1.WatchResponse]) error {
-	if err := stream.Send(&machinev1.WatchResponse{Reset_: true, Status: &machinev1.MachineStatus{}}); err != nil {
+	first := &machinev1.WatchResponse{Reset_: true, Status: &machinev1.MachineStatus{}}
+	if h.sessions != nil {
+		first.Sessions = h.sessions()
+	}
+	if err := stream.Send(first); err != nil {
 		return err
 	}
 	<-ctx.Done()
