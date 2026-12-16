@@ -792,6 +792,7 @@ public func codingAgentTitle(_ name: String) -> String {
     case "qwen": return "Qwen Code"
     case "qwenpaw": return "QwenPaw"
     case "goose": return "Goose"
+    case "omp": return "OMP"
     case "auggie": return "Augment"
     case "kimi": return "Kimi"
     case "kiro": return "Kiro"

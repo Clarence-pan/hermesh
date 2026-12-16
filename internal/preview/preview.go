@@ -676,6 +676,8 @@ func agentTitle(id string) string {
 		return "QwenPaw"
 	case "goose":
 		return "Goose"
+	case "omp":
+		return "OMP"
 	case "auggie":
 		return "Augment"
 	case "kimi":
