@@ -767,6 +767,35 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
         spoken += 1
     }
 
+    /** The branch card's delivery actions: the agent gets the text as an ordinary message; the draft stays as it is. */
+    fun askAgent(text: String) {
+        val api = model.api ?: return
+        val cur = currentSession
+        if (isNew || cur?.status == SessionStatus.SESSION_STATUS_ARCHIVED) return
+        val sid = sessionID
+        spoken += 1
+        io.hermesh.android.Haptic.SENT.play()
+        val queueByDefault = !online || (running && cur?.status != SessionStatus.SESSION_STATUS_WAITING_INPUT && !canLiveSteer)
+        val r = DispatchMessageRequest.newBuilder()
+            .setCommandId(UUID.randomUUID().toString()).setSessionId(sid).setText(text).setLocale(io.hermesh.android.AppLocale.current)
+            .setIntent(if (queueByDefault) DispatchIntent.DISPATCH_INTENT_QUEUE else DispatchIntent.DISPATCH_INTENT_AUTO)
+            .setRuntimeMode(if (model.sharedSession(sid) != null) RuntimeMode.RUNTIME_MODE_UNSPECIFIED else clamped)
+            .setInteractionMode(if (plan) InteractionMode.INTERACTION_MODE_PLAN else InteractionMode.INTERACTION_MODE_CODE)
+        if (selection.instanceId.isNotEmpty()) r.setModelSelection(selection)
+        val before = lastSend
+        lastSend = scope.launch {
+            before?.join()
+            try {
+                val res = api.dispatchMessage(r.build())
+                if (sid == sessionID) noteQueued(res.queuedOffline, if (res.hasRun()) res.run else null, if (res.hasSession()) res.session else null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                model.report(e)
+            }
+        }
+    }
+
     /** A turn's command output, sent to the agent as the next message. */
     fun sendOutputToChat(sid: String, command: String, exitCode: Int, output: String, stopped: Boolean) {
         val api = model.api ?: return

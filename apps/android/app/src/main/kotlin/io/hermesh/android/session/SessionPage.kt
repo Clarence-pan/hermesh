@@ -790,7 +790,7 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
                     enter = fadeIn(tween(160)) + slideInVertically(tween(160)) { it / 4 },
                     exit = fadeOut(tween(140)) + slideOutVertically(tween(140)) { it / 4 },
                 ) {
-                    SessionGitCapsule(s, projectPath, files)
+                    SessionGitCapsule(s, projectPath, files, onAsk = if (archived) null else { text -> st.askAgent(text) })
                 }
                 SessionComposer(st)
                 val note = when {
