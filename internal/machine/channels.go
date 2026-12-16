@@ -250,7 +250,11 @@ func (c channelHer) Start(ctx context.Context, p hub.NewPlace) (string, error) {
 	if p.Place.Kind == channel.Group {
 		kind = "group"
 	}
-	src := &sessionv1.HerSource{Channel: p.Channel, PlaceKind: kind, PlaceName: p.Place.Name, AccountId: p.Account, PlaceId: p.Place.ID}
+	placeName := p.Place.Name
+	if p.Place.Thread != "" {
+		placeName = p.Title
+	}
+	src := &sessionv1.HerSource{Channel: p.Channel, PlaceKind: kind, PlaceName: placeName, AccountId: p.Account, PlaceId: p.Place.ID}
 	if _, err := c.n.sessions.StartHerPlace(ctx, "channel-place:"+p.Key, p.Title, conv, src); err != nil {
 		return "", err
 	}

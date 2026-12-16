@@ -325,7 +325,8 @@ func (r *renderer) approval(agent string, ev herEv) []effect {
 	if reason := strings.TrimSpace(ev.Reason); reason != "" {
 		text += "\n\n" + reason
 	}
-	if !r.main {
+	ownerDM := r.place.Kind == channel.DM && r.owner.ID != "" && r.place.ID == r.owner.ID
+	if !r.main && !ownerDM {
 		owner := r.owner.Name
 		if owner == "" {
 			owner = "主人"
