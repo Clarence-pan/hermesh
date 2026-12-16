@@ -52448,6 +52448,34 @@
         }
       }
     },
+    "This file isn’t part of the shared session and can’t be opened here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个文件不在共享的会话内容里，不能在这里打开"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このファイルは共有されたセッションに含まれていないため、ここでは開けません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 파일은 공유된 세션에 포함되어 있지 않아 여기에서 열 수 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Datei gehört nicht zur geteilten Sitzung und kann hier nicht geöffnet werden"
+          }
+        }
+      }
+    },
     "This file isn’t text, so it can’t be shown here.": {
       "localizations": {
         "zh-Hans": {

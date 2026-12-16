@@ -203,6 +203,18 @@ nonisolated private enum SessionImageDecoder {
         enqueue(Job(key: k, api: api, sessionID: sessionID, run: "", path: attachment.name, attachment: attachment, machineID: machineID), retryOffline: retryOffline, urgent: urgent)
     }
 
+    /// Pictures of a session that could not be read while its turn ran, to be asked for again.
+    func forgetMissing(sessionID: String) {
+        let gone = entries.filter { k, v in
+            if case .missing = v { return k.hasPrefix("\(sessionID)\u{0}") }
+            return false
+        }.keys
+        guard !gone.isEmpty else { return }
+        for k in gone { entries.removeValue(forKey: k) }
+        order.removeAll(where: gone.contains)
+        evictionGeneration &+= 1
+    }
+
     private func enqueue(_ job: Job, retryOffline: Bool, urgent: Bool = false) {
         let k = job.key
         if let existing = entries[k] {

@@ -233,6 +233,9 @@ type SessionServiceClient interface {
 	ListOutbox(context.Context, *v1.ListOutboxRequest) (*v1.ListOutboxResponse, error)
 	// A session's files (docs/session-files.md §6), read when opened: as a turn
 	// left them (its checkpoint), or as they are now. Only the session's folder.
+	// A person the session is shared with reads those its conversation shows,
+	// and lists none (docs/collaboration.md §4.4.6): any other is OUTSIDE or
+	// refused, and the folder's own path is left out.
 	ResolveFiles(context.Context, *v1.ResolveFilesRequest) (*v1.ResolveFilesResponse, error)
 	ListFiles(context.Context, *v1.ListFilesRequest) (*v1.ListFilesResponse, error)
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)
@@ -1082,6 +1085,9 @@ type SessionServiceHandler interface {
 	ListOutbox(context.Context, *v1.ListOutboxRequest) (*v1.ListOutboxResponse, error)
 	// A session's files (docs/session-files.md §6), read when opened: as a turn
 	// left them (its checkpoint), or as they are now. Only the session's folder.
+	// A person the session is shared with reads those its conversation shows,
+	// and lists none (docs/collaboration.md §4.4.6): any other is OUTSIDE or
+	// refused, and the folder's own path is left out.
 	ResolveFiles(context.Context, *v1.ResolveFilesRequest) (*v1.ResolveFilesResponse, error)
 	ListFiles(context.Context, *v1.ListFilesRequest) (*v1.ListFilesResponse, error)
 	ReadFile(context.Context, *v1.ReadFileRequest) (*v1.ReadFileResponse, error)

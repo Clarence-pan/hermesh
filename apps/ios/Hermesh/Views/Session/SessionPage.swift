@@ -467,10 +467,8 @@ struct SessionPage: View {
                     .onChange(of: s.status) { was, now in
                         guard [.queued, .preparing, .running, .waitingInput].contains(was), now == .idle || now == .crashed,
                               let cur = currentSession else { return }
-                        if model.sharedSession(s.sessionID) == nil {
-                            model.sessionFiles.model(s.sessionID, api: model.api).refreshLive()
-                            model.inspectSessionsGit([s.sessionID], force: true)
-                        }
+                        model.sessionFiles.model(s.sessionID, api: model.api).refreshLive()
+                        if model.sharedSession(s.sessionID) == nil { model.inspectSessionsGit([s.sessionID], force: true) }
                         if cur.isFailed { Haptic.error.play() } else if !cur.progress.hasLastFailure { Haptic.success.play() }
                     }
             } else {
@@ -1195,7 +1193,7 @@ struct SessionPage: View {
         let checkpointsByRun = memo.checkpointsByRun
         let files = model.sessionFiles.model(s.sessionID, api: model.api)
         let codeActions = codeActions(for: s)
-        // Another owner's session shared with this one: watched only, its files not readable (docs/collaboration.md §3.2).
+        // Another owner's session shared with this one: watched only, of its files those it shows (docs/collaboration.md §4.4.6).
         let shared = model.sharedSession(s.sessionID)
         let observing = shared != nil
         let owner = personName(shared?.sharer)
@@ -1253,7 +1251,7 @@ struct SessionPage: View {
         rowActions.openURL = { url in
             guard scrollBox.allowTap() else { return .handled }
             guard let route = FileRefLink.route(url, session: s.sessionID) else { return .systemAction }
-            if observing { return .handled }
+            if observing, case .sessionFolder = route { return .handled }
             if case .sessionFile(_, let r, let p, let line, _) = route, isSessionImage(p, line: line > 0 ? line : nil) {
                 files.openLightbox(run: r, path: p, machineID: s.machineID)
                 return .handled
@@ -1741,6 +1739,7 @@ struct SessionPage: View {
                         files.openTab(run: r, path: p, line: line > 0 ? line : nil, endLine: end > 0 ? end : nil)
                     }
                 case .sessionFolder(_, let dir):
+                    if model.sharedSession(s.sessionID) != nil { break }
                     files.reveal("\(dir)/x")
                     files.openProject()
                 default:

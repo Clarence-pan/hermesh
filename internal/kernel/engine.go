@@ -556,6 +556,7 @@ type Engine struct {
 	scratchDir string
 	bgCtx      context.Context
 	bgCancel   context.CancelFunc
+	embeds     fileEmbeds
 
 	mu                   sync.Mutex
 	wg                   sync.WaitGroup

@@ -18144,7 +18144,7 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x14MigrationSessionKind\x12&\n" +
 	"\"MIGRATION_SESSION_KIND_UNSPECIFIED\x10\x00\x12!\n" +
 	"\x1dMIGRATION_SESSION_KIND_CODING\x10\x01\x12+\n" +
-	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\xf1+\n" +
+	"'MIGRATION_SESSION_KIND_HER_CONVERSATION\x10\x022\xfd+\n" +
 	"\x0eSessionService\x12j\n" +
 	"\rListProviders\x12(.hermesh.session.v1.ListProvidersRequest\x1a).hermesh.session.v1.ListProvidersResponse\"\x04\x88\xb5\x18\x01\x12\x85\x01\n" +
 	"\x16UpsertProviderInstance\x121.hermesh.session.v1.UpsertProviderInstanceRequest\x1a2.hermesh.session.v1.UpsertProviderInstanceResponse\"\x04\x88\xb5\x18\x02\x12\x85\x01\n" +
@@ -18181,11 +18181,11 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"UploadBlob\x12%.hermesh.session.v1.UploadBlobRequest\x1a&.hermesh.session.v1.UploadBlobResponse\"\b\x88\xb5\x18\x02\x90\xb5\x18\x02\x12k\n" +
 	"\fDownloadBlob\x12'.hermesh.session.v1.DownloadBlobRequest\x1a(.hermesh.session.v1.DownloadBlobResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12a\n" +
 	"\n" +
-	"ListOutbox\x12%.hermesh.session.v1.ListOutboxRequest\x1a&.hermesh.session.v1.ListOutboxResponse\"\x04\x88\xb5\x18\x01\x12g\n" +
-	"\fResolveFiles\x12'.hermesh.session.v1.ResolveFilesRequest\x1a(.hermesh.session.v1.ResolveFilesResponse\"\x04\x88\xb5\x18\x01\x12^\n" +
-	"\tListFiles\x12$.hermesh.session.v1.ListFilesRequest\x1a%.hermesh.session.v1.ListFilesResponse\"\x04\x88\xb5\x18\x01\x12[\n" +
-	"\bReadFile\x12#.hermesh.session.v1.ReadFileRequest\x1a$.hermesh.session.v1.ReadFileResponse\"\x04\x88\xb5\x18\x01\x12j\n" +
-	"\rReadFileBytes\x12(.hermesh.session.v1.ReadFileBytesRequest\x1a).hermesh.session.v1.ReadFileBytesResponse\"\x04\x88\xb5\x18\x01\x12`\n" +
+	"ListOutbox\x12%.hermesh.session.v1.ListOutboxRequest\x1a&.hermesh.session.v1.ListOutboxResponse\"\x04\x88\xb5\x18\x01\x12k\n" +
+	"\fResolveFiles\x12'.hermesh.session.v1.ResolveFilesRequest\x1a(.hermesh.session.v1.ResolveFilesResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12^\n" +
+	"\tListFiles\x12$.hermesh.session.v1.ListFilesRequest\x1a%.hermesh.session.v1.ListFilesResponse\"\x04\x88\xb5\x18\x01\x12_\n" +
+	"\bReadFile\x12#.hermesh.session.v1.ReadFileRequest\x1a$.hermesh.session.v1.ReadFileResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12n\n" +
+	"\rReadFileBytes\x12(.hermesh.session.v1.ReadFileBytesRequest\x1a).hermesh.session.v1.ReadFileBytesResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x01\x12`\n" +
 	"\n" +
 	"RunCommand\x12%.hermesh.session.v1.RunCommandRequest\x1a#.hermesh.session.v1.RunCommandEvent\"\x04\x88\xb5\x18\x020\x01\x12s\n" +
 	"\x10RefreshGitStatus\x12+.hermesh.session.v1.RefreshGitStatusRequest\x1a,.hermesh.session.v1.RefreshGitStatusResponse\"\x04\x88\xb5\x18\x01\x12|\n" +

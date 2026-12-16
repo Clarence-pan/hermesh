@@ -567,7 +567,7 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
     val files = model.sessionFiles.model(s.sessionId, model.api)
     val archived = s.status == SessionStatus.SESSION_STATUS_ARCHIVED
     val pendingReq = if (archived) null else pendingRequest(activeProj)
-    // Another owner's session shared with this one: watched only, its files not readable (docs/collaboration.md §3.2).
+    // Another owner's session shared with this one: watched only, of its files those it shows (docs/collaboration.md §4.4.6).
     val shared = model.sharedSession(s.sessionId)
     val observing = shared != null
     val owner = io.hermesh.android.personName(shared?.sharer)
@@ -619,10 +619,8 @@ private fun SessionConversation(st: SessionPageState, s: Session) {
         val busy = setOf(SessionStatus.SESSION_STATUS_QUEUED, SessionStatus.SESSION_STATUS_PREPARING, SessionStatus.SESSION_STATUS_RUNNING, SessionStatus.SESSION_STATUS_WAITING_INPUT)
         if (was in busy && (s.status == SessionStatus.SESSION_STATUS_IDLE || s.status == SessionStatus.SESSION_STATUS_CRASHED)) {
             val cur = st.currentSession ?: return@LaunchedEffect
-            if (model.sharedSession(s.sessionId) == null) {
-                files.refreshLive()
-                model.inspectSessionsGit(listOf(s.sessionId), force = true)
-            }
+            files.refreshLive()
+            if (model.sharedSession(s.sessionId) == null) model.inspectSessionsGit(listOf(s.sessionId), force = true)
             if (cur.isFailed) Haptic.ERROR.play() else if (!cur.progress.hasLastFailure()) Haptic.SUCCESS.play()
         }
     }
@@ -1316,6 +1314,7 @@ fun SessionPageState.openAttached(a: Attached) {
 private fun sessionLinks(model: AppModel, files: SessionFilesModel, sessionID: String, machineID: String, system: UriHandler) = object : UriHandler {
     override fun openUri(uri: String) {
         val route = FileRefLink.route(uri, sessionID) ?: return system.openUri(uri)
+        if (route is Route.SessionFolder && model.sharedSession(sessionID) != null) return
         if (route is Route.SessionFile && isSessionImage(route.path, route.line.takeIf { it > 0 })) {
             files.openLightbox(route.turn, route.path, machineID)
             return
