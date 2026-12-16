@@ -673,6 +673,26 @@ public nonisolated struct Hermesh_Relay_V1_NotifyRequest: Sendable {
 
   public var notices: [Hermesh_Relay_V1_SealedNotice] = []
 
+  /// Threads whose notices the owner has dealt with: the relay takes back
+  /// what it sent of them.
+  public var settled: [Hermesh_Relay_V1_SettledThread] = []
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// The notices of thread up to seq are dealt with: seen, answered, or no
+/// longer waiting.
+public nonisolated struct Hermesh_Relay_V1_SettledThread: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var thread: String = String()
+
+  public var seq: UInt64 = 0
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -706,6 +726,10 @@ public nonisolated struct Hermesh_Relay_V1_SealedNotice: Sendable {
 
   /// Groups one session's notices (a hash, not the session id).
   public var thread: String = String()
+
+  /// Grows with each notice and SettledThread of a thread, so that the two
+  /// may arrive in either order. 0 from a machine that settles none.
+  public var seq: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -3937,7 +3961,7 @@ nonisolated extension Hermesh_Relay_V1_LeaveRequest: SwiftProtobuf.Message, Swif
 
 nonisolated extension Hermesh_Relay_V1_NotifyRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".NotifyRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}notices\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}notices\0\u{1}settled\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3946,6 +3970,7 @@ nonisolated extension Hermesh_Relay_V1_NotifyRequest: SwiftProtobuf.Message, Swi
       // enabled. https://github.com/apple/swift-protobuf/issues/1034
       switch fieldNumber {
       case 1: try { try decoder.decodeRepeatedMessageField(value: &self.notices) }()
+      case 2: try { try decoder.decodeRepeatedMessageField(value: &self.settled) }()
       default: break
       }
     }
@@ -3955,11 +3980,50 @@ nonisolated extension Hermesh_Relay_V1_NotifyRequest: SwiftProtobuf.Message, Swi
     if !self.notices.isEmpty {
       try visitor.visitRepeatedMessageField(value: self.notices, fieldNumber: 1)
     }
+    if !self.settled.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.settled, fieldNumber: 2)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hermesh_Relay_V1_NotifyRequest, rhs: Hermesh_Relay_V1_NotifyRequest) -> Bool {
     if lhs.notices != rhs.notices {return false}
+    if lhs.settled != rhs.settled {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_SettledThread: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SettledThread"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}thread\0\u{1}seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.thread) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.thread.isEmpty {
+      try visitor.visitSingularStringField(value: self.thread, fieldNumber: 1)
+    }
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_SettledThread, rhs: Hermesh_Relay_V1_SettledThread) -> Bool {
+    if lhs.thread != rhs.thread {return false}
+    if lhs.seq != rhs.seq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -3986,7 +4050,7 @@ nonisolated extension Hermesh_Relay_V1_NotifyResponse: SwiftProtobuf.Message, Sw
 
 nonisolated extension Hermesh_Relay_V1_SealedNotice: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SealedNotice"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_key_id\0\u{1}sealed\0\u{1}kind\0\u{1}thread\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}device_key_id\0\u{1}sealed\0\u{1}kind\0\u{1}thread\0\u{1}seq\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3998,6 +4062,7 @@ nonisolated extension Hermesh_Relay_V1_SealedNotice: SwiftProtobuf.Message, Swif
       case 2: try { try decoder.decodeSingularBytesField(value: &self.sealed) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.kind) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.thread) }()
+      case 5: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
       default: break
       }
     }
@@ -4016,6 +4081,9 @@ nonisolated extension Hermesh_Relay_V1_SealedNotice: SwiftProtobuf.Message, Swif
     if !self.thread.isEmpty {
       try visitor.visitSingularStringField(value: self.thread, fieldNumber: 4)
     }
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -4024,6 +4092,7 @@ nonisolated extension Hermesh_Relay_V1_SealedNotice: SwiftProtobuf.Message, Swif
     if lhs.sealed != rhs.sealed {return false}
     if lhs.kind != rhs.kind {return false}
     if lhs.thread != rhs.thread {return false}
+    if lhs.seq != rhs.seq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

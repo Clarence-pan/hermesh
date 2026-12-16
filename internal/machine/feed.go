@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"connectrpc.com/connect"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -178,6 +179,11 @@ func (n *Machine) Watch(ctx context.Context, p *Principal, req *machinev1.WatchR
 			mMachineWatchKick.Inc()
 		case <-tick.C:
 			mMachineWatchTick.Inc()
+		}
+		if p.Kind == PrincipalVisitor {
+			if err := n.liveShare(p.Share); err != nil {
+				return connect.NewError(connect.CodePermissionDenied, err)
+			}
 		}
 		m, now, err := n.changesSince(ctx, p, req.View, at)
 		if err != nil {

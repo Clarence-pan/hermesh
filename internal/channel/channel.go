@@ -56,6 +56,11 @@ type Place struct {
 	// Name is the group's name, or the person's for a direct chat; empty when the channel did not
 	// say.
 	Name string `json:"name"`
+	// Thread is an optional thread or topic id inside the chat (e.g. a Telegram private-chat
+	// thread or supergroup forum topic); empty for the chat's main stream.
+	Thread string `json:"thread,omitempty"`
+	// ThreadName is the thread or topic's title when the channel gave one; empty otherwise.
+	ThreadName string `json:"thread_name,omitempty"`
 }
 
 // Person is someone on the channel, by the channel's id of them.

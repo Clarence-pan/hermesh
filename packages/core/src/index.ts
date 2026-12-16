@@ -5,6 +5,7 @@ export * from "./gitRefresh";
 export * from "./machines";
 export * from "./notices";
 export * from "./scope";
+export * from "./seen";
 export * from "./sessions";
 export * from "./unread";
 export * from "./signin";

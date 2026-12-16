@@ -65,8 +65,9 @@ type Principal struct {
 	Grant    *identityv1.Grant
 	// A visitor: the share it presented, and the sessions its person may
 	// see now (Machine.visitorSessions).
-	Share    *identityv1.Share
-	sessions func() map[string]identityv1.ShareRole
+	Share        *identityv1.Share
+	sessions     func() map[string]identityv1.ShareRole
+	shareChanged func() <-chan struct{}
 }
 
 func (p *Principal) ID() string {
@@ -244,10 +245,12 @@ func (n *Machine) openSessions() error {
 		OnSessionChanged: func(sess *sessionv1.Session) {
 			n.onWorkspaceSessionChanged(sess)
 			n.changes().session(sess.SessionId)
+			n.sessionChanged(sess.SessionId)
 		},
 		OnSessionDeleted: func(sessionID string) {
 			n.forgetWorkspace(sessionID)
 			n.changes().session(sessionID)
+			n.settleNotice(sessionID, func(sentNotice) bool { return true })
 		},
 		OnLimits: func(sess *sessionv1.Session, l rt.Limits) {
 			n.noteLimits(cmp.Or(sess.Agent, sess.GetModelSelection().GetInstanceId()), l)
@@ -331,7 +334,12 @@ func toKernelPrincipal(p *Principal) *kernel.Principal {
 		return kernel.OwnerPrincipal("owner", "Owner")
 	}
 	if p.Kind == PrincipalVisitor {
-		return kernel.VisitorPrincipal(p.Share.GetPersonOwnerId(), p.Share.GetGranteeLabel(), p.visitorSessions())
+		kp := kernel.VisitorPrincipal(p.Share.GetPersonOwnerId(), p.Share.GetGranteeLabel(), p.visitorSessions())
+		if p.sessions != nil {
+			kp.LiveRoles = p.visitorSessions
+		}
+		kp.ShareChanged = p.shareChanged
+		return kp
 	}
 	if p.Grant != nil {
 		return kernel.GrantPrincipal(p.Grant)
@@ -753,11 +761,16 @@ func (n *Machine) Janitor(ctx context.Context) {
 
 	tick := time.NewTicker(time.Minute)
 	defer tick.Stop()
+	expTick := time.NewTicker(time.Second)
+	defer expTick.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case <-expTick.C:
+			n.sweepExpired()
 		case now := <-tick.C:
+			n.sweepExpired()
 			if n.wsCache.autoDue(now, n.autoReleaseEvery) {
 				go n.autoRelease(ctx, now)
 			}

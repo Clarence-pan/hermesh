@@ -150,6 +150,9 @@ func (e *Engine) filesScope(ctx context.Context, p *Principal, sessionID, runID 
 	if p == nil {
 		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
 	}
+	if err := denyPersonPrincipal(p); err != nil {
+		return nil, err
+	}
 	sess, err := e.st.Session(sessionID)
 	if err != nil {
 		return nil, connect.NewError(connect.CodeNotFound, errors.New("session not found"))

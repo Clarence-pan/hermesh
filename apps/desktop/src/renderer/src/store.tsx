@@ -29,6 +29,7 @@ import { useWorld } from "./useWorld";
 import { i18n } from "../../shared/i18n";
 import { needsUpdate, signingErrorKey, workspaceKeptError } from "./skew";
 import { noteRelay } from "./connection";
+import { useReportSeen } from "./useReportSeen";
 import { syncKnownPrsFromSessions } from "./session/githubRefs";
 
 // What the window knows: the owner's world as hermeshd pushes it
@@ -535,6 +536,8 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("session-read-state", JSON.stringify(reconciledRead.state));
     } catch { /* Read watermarks are optional when storage is unavailable. */ }
   }, [reconciledRead]);
+  const inFront = sessionsLoaded && !isAuxiliaryWindow && windowForeground ? sessions.find((s) => s.sessionId === viewedSessionId) : undefined;
+  useReportSeen(inFront);
   const unreadSessions = useMemo(
     () => (isAuxiliaryWindow ? new Set<string>() : unreadCompletedSessionIds(sessions, effectiveReadState)),
     [isAuxiliaryWindow, sessions, effectiveReadState],

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"time"
 
 	"github.com/hermeshai/hermesh/internal/channel"
 )
@@ -101,8 +100,8 @@ type sendArgs struct {
 	} `json:"options"`
 }
 
-// take is one event, at now.
-func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
+// take is one event.
+func (r *renderer) take(raw json.RawMessage) []effect {
 	var ev herEv
 	if json.Unmarshal(raw, &ev) != nil {
 		return nil
@@ -118,7 +117,7 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 		}
 		if u := r.user; u != nil {
 			r.user = nil
-			return r.userMessage(u.text, now)
+			return r.userMessage(u.text)
 		}
 	case "message_completed":
 		if ev.Message == nil || ev.Message.Role != "user" || len(ev.Mail) > 0 {
@@ -135,10 +134,10 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 			r.user = &userMsg{text: text}
 			return nil
 		}
-		return r.userMessage(text, now)
+		return r.userMessage(text)
 	case "tool_started":
 		if ev.Name == "send_to_user" {
-			return r.send(ev.Args, now)
+			return r.send(ev.Args)
 		}
 	case "approval_requested":
 		return r.approval("", ev)
@@ -163,7 +162,7 @@ func (r *renderer) take(raw json.RawMessage, now time.Time) []effect {
 
 // userMessage is a message that joined the conversation: one handed over from the place, or the
 // owner's from the app.
-func (r *renderer) userMessage(text string, now time.Time) []effect {
+func (r *renderer) userMessage(text string) []effect {
 	t := r.turn
 	w, _, num, ok := parseHeader(text)
 	var rf ref
@@ -201,7 +200,7 @@ func (r *renderer) userMessage(text string, now time.Time) []effect {
 		return nil
 	}
 	// The owner wrote from the app: the people here see it, as theirs (docs/her-channels.md §4.6).
-	key := "o:" + t.id + ":" + fmt.Sprint(now.UnixNano())
+	key := "o:" + r.token()
 	t.asker, t.anchor, t.anchorKey = r.owner.ID, "", key
 	title := "主人"
 	if r.owner.Name != "" {
@@ -247,7 +246,7 @@ func (r *renderer) shown() bool {
 	return !r.main
 }
 
-func (r *renderer) send(raw json.RawMessage, now time.Time) []effect {
+func (r *renderer) send(raw json.RawMessage) []effect {
 	if !r.shown() {
 		return nil
 	}
@@ -256,7 +255,9 @@ func (r *renderer) send(raw json.RawMessage, now time.Time) []effect {
 		return nil
 	}
 	text := strings.TrimSpace(a.Text)
-	key := fmt.Sprintf("s:%d", now.UnixNano())
+	// Random, not the time: two messages can fall on one tick of the clock, and the second would
+	// pass for sent already (enqueue).
+	key := "s:" + r.token()
 	o := &op{Kind: "send", Key: key}
 	var effects []effect
 	switch a.Type {
@@ -325,7 +326,8 @@ func (r *renderer) approval(agent string, ev herEv) []effect {
 	if reason := strings.TrimSpace(ev.Reason); reason != "" {
 		text += "\n\n" + reason
 	}
-	if !r.main {
+	ownerDM := r.place.Kind == channel.DM && r.owner.ID != "" && r.place.ID == r.owner.ID
+	if !r.main && !ownerDM {
 		owner := r.owner.Name
 		if owner == "" {
 			owner = "主人"

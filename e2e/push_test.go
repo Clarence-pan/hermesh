@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -26,6 +27,7 @@ type spooled struct {
 	Token       string `json:"token"`
 	Environment string `json:"environment"`
 	Urgent      bool   `json:"urgent"`
+	Background  bool   `json:"background"`
 	Payload     struct {
 		Aps struct {
 			Alert             map[string]string `json:"alert"`
@@ -36,12 +38,23 @@ type spooled struct {
 		Hermesh struct {
 			N string `json:"n"`
 			K string `json:"k"`
+			T string `json:"t"`
+			S uint64 `json:"s"`
+			// In a background push: the threads to clear, up to which seq.
+			R map[string]uint64 `json:"r"`
 		} `json:"hermesh"`
 	} `json:"payload"`
 }
 
-// readSpool returns the notifications in dir not seen yet, oldest first.
+// readSpool returns the notifications in dir not seen yet, oldest first,
+// without the background pushes that only clear some.
 func readSpool(t *testing.T, dir string, seen map[string]bool) []spooled {
+	t.Helper()
+	return slices.DeleteFunc(readPushes(t, dir, seen), func(s spooled) bool { return s.Background })
+}
+
+// readPushes returns all that went to the push service since, oldest first.
+func readPushes(t *testing.T, dir string, seen map[string]bool) []spooled {
 	t.Helper()
 	names, _ := filepath.Glob(filepath.Join(dir, "*.json"))
 	sort.Strings(names)
@@ -470,5 +483,125 @@ func TestPushNoticeWaitsForRelay(t *testing.T) {
 	read()
 	if len(got) != 1 || got[0].Kind != "question" || got[0].SessionId != kept.SessionID || got[0].Title != "留着问" {
 		t.Fatalf("notices after the relay came back: %+v", got)
+	}
+}
+
+// TestPushTakenBack: a queue of messages is one finished turn for the phone
+// too; and once the owner has seen it, or answered a question, on another
+// device, the phone is told to clear that very notice and no later one.
+func TestPushTakenBack(t *testing.T) {
+	if testing.Short() {
+		t.Skip("e2e")
+	}
+	fake := filepath.Join(binaries(t), "fakeacp")
+	w := newOwnerMac(t, []string{"HERMESH_GEMINI_BIN=" + fake, "FAKE_ACP_STATE=" + filepath.Join(t.TempDir(), "fakeacp")},
+		&localv1.GrantSpec{Agents: []string{"gemini"}})
+	spool := filepath.Join(t.TempDir(), "push")
+	w.relayArgs = append(w.relayArgs, "--push-spool", spool)
+	ctx := context.Background()
+	key, _ := ecdh.X25519().GenerateKey(rand.Reader)
+	// A relay that starts anew has sent no background push yet: the first goes at once.
+	restart := func() {
+		t.Helper()
+		w.restartRelay()
+		eventually(t, 30*time.Second, "the machine is back on the relay", func() bool {
+			r := w.cli(30*time.Second, "project", "list")
+			return r.code == 0 && strings.Contains(r.stdout, "owner-mac/demo")
+		})
+		eventually(t, 15*time.Second, "the device registered", func() bool {
+			_, err := w.app.client.RegisterPush(ctx, &localv1.RegisterPushRequest{Token: "abc123", Environment: "development",
+				NoticePublicKey: key.PublicKey().Bytes(), Kinds: []string{"question", "turn_done"}})
+			return err == nil
+		})
+		time.Sleep(time.Second) // the machine hears of the registration over its update stream
+	}
+	session := func(id string) *sessionv1.Session {
+		res, _ := w.app.sessions.GetSession(ctx, &sessionv1.GetSessionRequest{SessionId: id})
+		return res.GetProjection().GetSession()
+	}
+	start := func(prompt string) string {
+		t.Helper()
+		res, err := w.app.sessions.StartSession(ctx, &sessionv1.StartSessionRequest{ProjectId: "demo",
+			ModelSelection: &sessionv1.ModelSelection{InstanceId: "gemini"}, InitialPrompt: prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Session.SessionId
+	}
+	idle := func(id string, turns uint32) {
+		t.Helper()
+		eventually(t, 40*time.Second, "the session is done", func() bool {
+			s := session(id)
+			return s.GetStatus() == sessionv1.SessionStatus_SESSION_STATUS_IDLE && s.GetProgress().GetTurnCount() == turns
+		})
+	}
+	seen := map[string]bool{}
+	pushes := func() (shown, cleared []spooled) {
+		t.Helper()
+		time.Sleep(3 * time.Second) // what comes has come
+		for _, p := range readPushes(t, spool, seen) {
+			if p.Background {
+				cleared = append(cleared, p)
+			} else {
+				shown = append(shown, p)
+			}
+		}
+		return shown, cleared
+	}
+
+	restart()
+	id := start("sleep 3s\nsay one")
+	for _, p := range []string{"say two", "say three"} {
+		if _, err := w.app.sessions.DispatchMessage(ctx, &sessionv1.DispatchMessageRequest{SessionId: id, Text: p, Intent: sessionv1.DispatchIntent_DISPATCH_INTENT_QUEUE}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	idle(id, 3)
+	shown, cleared := pushes()
+	if len(shown) != 1 || shown[0].Payload.Hermesh.K != "turn_done" || !shown[0].Urgent || len(cleared) != 0 {
+		t.Fatalf("three messages in a row: shown %+v, cleared %+v; want one finished turn", shown, cleared)
+	}
+	done := shown[0].Payload.Hermesh
+	updated := session(id).UpdatedAt.AsTime()
+	see := func(turns uint32) {
+		t.Helper()
+		if _, err := w.app.sessions.MarkSessionsSeen(ctx, &sessionv1.MarkSessionsSeenRequest{Sessions: []*sessionv1.SeenSession{{SessionId: id, Turns: turns}}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	see(2)
+	if _, cleared := pushes(); len(cleared) != 0 {
+		t.Fatalf("cleared before its last turn was seen: %+v", cleared)
+	}
+	see(3)
+	_, cleared = pushes()
+	if len(cleared) != 1 || len(cleared[0].Payload.Hermesh.R) != 1 || cleared[0].Payload.Hermesh.R[done.T] != done.S {
+		t.Fatalf("seen on the Mac: cleared %+v; want %s up to %d", cleared, done.T, done.S)
+	}
+	if s := session(id); s.SeenTurns != 3 || !s.UpdatedAt.AsTime().Equal(updated) {
+		t.Fatalf("seen %d, updated %v then %v", s.SeenTurns, updated, s.UpdatedAt.AsTime())
+	}
+
+	restart()
+	id = start("ask 选哪个|红,蓝")
+	eventually(t, 20*time.Second, "it asks", func() bool { return session(id).GetProgress().GetPendingQuestion() != nil })
+	shown, cleared = pushes()
+	if len(shown) != 1 || shown[0].Payload.Hermesh.K != "question" || len(cleared) != 0 {
+		t.Fatalf("a question: shown %+v, cleared %+v", shown, cleared)
+	}
+	asked := shown[0].Payload.Hermesh
+	q := session(id).GetProgress().GetPendingQuestion()
+	if _, err := w.app.sessions.RespondRuntimeRequest(ctx, &sessionv1.RespondRuntimeRequestRequest{SessionId: id, RequestId: q.QuestionId,
+		Decision: sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_ONCE,
+		Answers:  map[string]*sessionv1.QuestionAnswer{q.Items[0].Id: {SelectedOptions: []string{"红"}}}}); err != nil {
+		t.Fatal(err)
+	}
+	idle(id, 1)
+	shown, cleared = pushes()
+	if len(shown) != 1 || shown[0].Payload.Hermesh.K != "turn_done" || shown[0].Payload.Hermesh.T != asked.T {
+		t.Fatalf("after the answer: shown %+v; want the finished turn in the question's place", shown)
+	}
+	if len(cleared) != 1 || cleared[0].Payload.Hermesh.R[asked.T] != asked.S || shown[0].Payload.Hermesh.S <= asked.S {
+		t.Fatalf("answered on the Mac: cleared %+v; want %s up to %d, before the finished turn's %d", cleared, asked.T, asked.S, shown[0].Payload.Hermesh.S)
 	}
 }

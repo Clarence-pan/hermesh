@@ -98,8 +98,17 @@ func (a *APNs) Push(ctx context.Context, p Push) error {
 	}
 	req.Header.Set("authorization", "bearer "+tok)
 	req.Header.Set("apns-topic", a.Topic)
-	req.Header.Set("apns-push-type", "alert")
-	req.Header.Set("apns-expiration", fmt.Sprint(time.Now().Add(time.Hour).Unix()))
+	kept := time.Hour
+	if p.Background {
+		req.Header.Set("apns-push-type", "background")
+		kept = retractKept
+	} else {
+		req.Header.Set("apns-push-type", "alert")
+		if p.Thread != "" {
+			req.Header.Set("apns-collapse-id", p.Thread)
+		}
+	}
+	req.Header.Set("apns-expiration", fmt.Sprint(time.Now().Add(kept).Unix()))
 	if p.Urgent {
 		req.Header.Set("apns-priority", "10")
 	} else {
@@ -118,7 +127,7 @@ func (a *APNs) Push(ctx context.Context, p Push) error {
 }
 
 // Spool writes each notification to a file in Dir as JSON ({"token",
-// "environment", "payload", "urgent"}), for tests: a Simulator gets them
+// "environment", "payload", "urgent", "background"}), for tests: a Simulator gets them
 // with `xcrun simctl push`.
 type Spool struct{ Dir string }
 
@@ -128,7 +137,7 @@ func (s Spool) Push(_ context.Context, p Push) error {
 	if err := os.MkdirAll(s.Dir, 0o700); err != nil {
 		return err
 	}
-	b, _ := json.Marshal(map[string]any{"token": p.Token, "environment": p.Environment, "payload": json.RawMessage(p.Payload), "urgent": p.Urgent})
+	b, _ := json.Marshal(map[string]any{"token": p.Token, "environment": p.Environment, "payload": json.RawMessage(p.Payload), "urgent": p.Urgent, "background": p.Background})
 	name := fmt.Sprintf("%d-%s.json", time.Now().UnixNano(), spoolSafe.ReplaceAllString(p.Thread, ""))
 	tmp := filepath.Join(s.Dir, "."+name+".tmp")
 	if err := os.WriteFile(tmp, b, 0o600); err != nil {

@@ -896,3 +896,206 @@ func TestScopesConversationResolutionAndToolCapabilities(t *testing.T) {
 		t.Fatalf("expected gone group removed from ConversationScopes, got %+v", cs)
 	}
 }
+
+func TestOwnerPrivateThreadIsSeparateOwnerConversation(t *testing.T) {
+	e := newEnv(t, owner)
+	threadPlace := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "42", ThreadName: "京都旅游"}
+
+	// Main DM still uses Her's main conversation (conv == "").
+	e.say(ownerD, owner, "主对话你好", false)
+	e.wait("main reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	if len(e.her.Starts) != 0 {
+		t.Fatalf("main DM should not start a place conversation: %+v", e.her.Starts)
+	}
+
+	// Owner's private thread gets its own Her conversation, treated as the owner (not an outsider).
+	e.say(threadPlace, owner, "帮我规划京都行程", false)
+	e.wait("thread reply", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+	if len(e.her.Starts) != 1 {
+		t.Fatalf("expected 1 started conversation for owner thread, got %+v", e.her.Starts)
+	}
+	st := e.her.Starts[0]
+	if st.Title != "林 · 京都旅游" {
+		t.Fatalf("thread title = %q, want %q", st.Title, "林 · 京都旅游")
+	}
+	if strings.Contains(st.Note, "not your owner") || strings.Contains(st.Note, "not made public") {
+		t.Fatalf("owner DM thread note must not treat owner as outsider: %q", st.Note)
+	}
+	if notices := e.sent(kind(channel.Notice)); len(notices) != 0 {
+		t.Fatalf("owner DM thread must not receive stranger notice: %+v", notices)
+	}
+	replies := e.sent(kind(channel.Reply))
+	if replies[1].Place.Thread != "42" || replies[1].Place.ID != owner.ID {
+		t.Fatalf("thread reply went to wrong place: %+v", replies[1].Place)
+	}
+
+	// Turns in Her's main conversation must NOT leak or echo into the private thread.
+	e.her.Emit("", channeltest.Turn("App 主对话消息", channeltest.Reply("App 主对话回复"))...)
+	time.Sleep(250 * time.Millisecond)
+	if len(e.sent(kind(channel.Notice))) != 0 || len(e.sent(kind(channel.Reply))) != 2 {
+		t.Fatalf("main conversation leaked into owner thread: notices=%+v replies=%+v", e.sent(kind(channel.Notice)), e.sent(kind(channel.Reply)))
+	}
+
+	// Approvals in owner DM thread do not include the non-owner restriction line and land in the thread.
+	conv := e.prompts()[1].Conv
+	e.her.Emit(conv,
+		map[string]any{"type": "task_started", "task_id": "t_app"},
+		map[string]any{"type": "approval_requested", "call_id": "c1", "summary": "run cmd"},
+	)
+	e.wait("approval in thread", func() bool { return len(e.sent(kind(channel.Approval))) == 1 })
+	app := e.sent(kind(channel.Approval))[0]
+	if app.Place.Thread != "42" {
+		t.Fatalf("approval place = %+v, want thread 42", app.Place)
+	}
+	if strings.Contains(app.Out.Text, "批准有效") {
+		t.Fatalf("owner thread approval should not say only owner can approve: %q", app.Out.Text)
+	}
+
+	// Question buttons in owner DM thread route clicks back to the same thread & conversation.
+	e.her.Emit(conv,
+		map[string]any{"type": "task_started", "task_id": "t_q"},
+		map[string]any{"type": "tool_started", "name": "send_to_user", "args": map[string]any{
+			"type": "question", "text": "选哪天？", "options": []map[string]string{{"label": "周六"}},
+		}},
+		map[string]any{"type": "task_completed", "task_id": "t_q"},
+	)
+	e.wait("question in thread", func() bool { return len(e.sent(kind(channel.Question))) == 1 })
+	q := e.sent(kind(channel.Question))[0]
+	if q.Place.Thread != "42" || len(q.Out.Buttons) != 1 {
+		t.Fatalf("question = %+v", q)
+	}
+	if note := e.ch.Press(threadPlace, q.ID, owner, q.Out.Buttons[0].Token); !strings.Contains(note, "周六") {
+		t.Fatalf("click note = %q", note)
+	}
+	e.wait("reply after click in thread", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+	if got := e.sent(kind(channel.Reply))[2]; got.Place.Thread != "42" {
+		t.Fatalf("reply after click went to %+v", got.Place)
+	}
+	if got := e.prompts()[2]; got.Conv != conv {
+		t.Fatalf("click prompt went to conv %q, want %q", got.Conv, conv)
+	}
+}
+
+func TestClaimAndRefusePreserveThread(t *testing.T) {
+	// 1. Claiming from inside a private thread sends the welcome back to that thread.
+	e := newEnv(t, channel.Person{})
+	code, _, err := e.h.ClaimCode("fs-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerThread := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "55"}
+	e.say(ownerThread, owner, "pair "+code, false)
+	e.wait("welcome sent to claiming thread", func() bool { return len(e.sent(kind(channel.Notice))) == 1 })
+	if w := e.sent(kind(channel.Notice))[0]; w.Place.ID != owner.ID || w.Place.Thread != "55" {
+		t.Fatalf("welcome place = %+v, want owner thread 55", w.Place)
+	}
+
+	// 2. Refusing a non-member DM in a thread sends the refusal back to that thread.
+	strangerThread := channel.Place{ID: wang.ID, Kind: channel.DM, Name: wang.Name, Thread: "88"}
+	e.say(strangerThread, wang, "hello from thread", false)
+	e.wait("refuse sent to thread", func() bool { return len(e.sent(kind(channel.Notice))) == 2 })
+	if ref := e.sent(kind(channel.Notice))[1]; ref.Place.ID != wang.ID || ref.Place.Thread != "88" {
+		t.Fatalf("refuse place = %+v, want stranger thread 88", ref.Place)
+	}
+}
+
+// A clock may stand still between two messages (Windows' moves in steps): both are sent, in one
+// place and in two.
+func TestMessagesOfOneInstantAreAllSent(t *testing.T) {
+	e := &env{t: t, store: &memStore{m: map[string][]byte{}}, her: channeltest.NewHer(t.TempDir()), ch: channeltest.NewChannel()}
+	now := time.Now()
+	e.h = hub.New(hub.Config{Store: e.store, Her: e.her, Files: t.TempDir(), Now: func() time.Time { return now }})
+	if err := e.h.Add(hub.Account{ID: "fs-1", Kind: "feishu", Name: "Her", Owner: owner, Created: now.Add(-time.Hour)}, e.ch); err != nil {
+		t.Fatal(err)
+	}
+	e.ch.Ready()
+	t.Cleanup(e.h.Close)
+
+	e.say(ownerD, owner, "你好", false)
+	e.say(team, zhou, "总结一下", true)
+	e.wait("a reply in each place", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+	conv := ""
+	for _, p := range e.prompts() {
+		if p.Conv != "" {
+			conv = p.Conv
+		}
+	}
+	e.her.Emit(conv, channeltest.Turn("从 App 里问", channeltest.Reply("第一条"), channeltest.Reply("第二条"))...)
+	e.wait("both replies of one turn", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+}
+
+func TestForumTopicsIsolationLeftAndMemberDedup(t *testing.T) {
+	e := newEnv(t, owner)
+	topicA := channel.Place{ID: "-100900", Kind: channel.Group, Name: "研发群", Thread: "10", ThreadName: "后端"}
+	topicB := channel.Place{ID: "-100900", Kind: channel.Group, Name: "研发群", Thread: "20"}
+
+	// Background in topic A must not leak into topic B.
+	e.say(topicA, zhou, "后端上线窗口是周五", false)
+	e.say(topicB, wang, "前端准备好了", false)
+	e.say(topicA, zhou, "总结一下", true)
+	e.say(topicB, wang, "总结一下", true)
+	e.wait("two topic replies", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+
+	if len(e.her.Starts) != 2 {
+		t.Fatalf("expected 2 separate conversations for 2 topics, got %+v", e.her.Starts)
+	}
+	for _, p := range e.prompts() {
+		if strings.Contains(p.Prompt.Text, "后端") && strings.Contains(p.Prompt.Text, "前端准备好了") {
+			t.Fatalf("topic B background leaked into topic A: %q", p.Prompt.Text)
+		}
+		if strings.Contains(p.Prompt.Text, "#20") && strings.Contains(p.Prompt.Text, "后端上线窗口") {
+			t.Fatalf("topic A background leaked into topic B: %q", p.Prompt.Text)
+		}
+	}
+
+	// Leaving the group (no thread on Left event) marks ALL topics of that group as Gone.
+	e.ch.Leave(channel.Place{ID: "-100900", Kind: channel.Group, Name: "研发群"})
+	e.wait("all topics marked gone", func() bool {
+		ps, err := e.h.Places("fs-1")
+		if err != nil {
+			return false
+		}
+		gone := 0
+		for _, p := range ps {
+			if p.Place.ID == "-100900" && p.Gone {
+				gone++
+			}
+		}
+		return gone == 2
+	})
+
+	// Re-joining clears Gone on all topics of that group.
+	e.ch.Join(channel.Joined{Place: channel.Place{ID: "-100900", Kind: channel.Group, Name: "研发群"}, By: owner})
+	e.wait("topics restored on rejoin", func() bool {
+		ps, err := e.h.Places("fs-1")
+		if err != nil {
+			return false
+		}
+		active := 0
+		for _, p := range ps {
+			if p.Place.ID == "-100900" && !p.Gone {
+				active++
+			}
+		}
+		return active >= 2
+	})
+
+	// Migrating the group id preserves topic threads and titles.
+	e.ch.Join(channel.Joined{Place: channel.Place{ID: "-100901", Kind: channel.Group, Name: "研发群"}, Was: "-100900"})
+	e.wait("topics migrated to new chat id", func() bool {
+		ps, err := e.h.Places("fs-1")
+		if err != nil {
+			return false
+		}
+		var hasA, hasB bool
+		for _, p := range ps {
+			if p.Place.ID == "-100901" && p.Place.Thread == "10" && p.Place.ThreadName == "后端" {
+				hasA = true
+			}
+			if p.Place.ID == "-100901" && p.Place.Thread == "20" {
+				hasB = true
+			}
+		}
+		return hasA && hasB
+	})
+}

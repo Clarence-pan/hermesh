@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import HermeshKit
 import HermeshProto
+import HermeshSessions
 import UIKit
 import UserNotifications
 
@@ -30,6 +31,19 @@ final class Push {
         // The Simulator may give no token; tests deliver with `simctl push`, which needs none.
         if token == nil, ProcessInfo.processInfo.arguments.contains("-HermeshTestApprove") { token = "simulator" }
         #endif
+    }
+
+    /// What a notification is about (NoticeText), also when the notification
+    /// extension did not run.
+    static func info(_ notification: UNNotification) -> [AnyHashable: Any] {
+        let info = notification.request.content.userInfo
+        guard info["session"] == nil || (info["her"] != nil && info["bot"] == nil),
+              let encoded = (info["hermesh"] as? [String: Any])?["n"] as? String,
+              let sealed = Data(base64Encoded: encoded), let notice = try? NoticeKey.open(sealed) else { return info }
+        let content = UNMutableNotificationContent()
+        content.userInfo = info
+        NoticeText.fill(content, with: notice)
+        return content.userInfo
     }
 
     /// Which APNs the token belongs to: the signing profile's, so a build

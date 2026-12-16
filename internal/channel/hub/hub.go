@@ -338,6 +338,12 @@ func (a *acct) placeRec(p channel.Place) *placeRec {
 	if p.Name != "" {
 		rec.Place.Name = p.Name
 	}
+	if p.Thread != "" {
+		rec.Place.Thread = p.Thread
+	}
+	if p.ThreadName != "" {
+		rec.Place.ThreadName = p.ThreadName
+	}
 	if rec.Askers == nil {
 		rec.Askers = map[string]time.Time{}
 	}
@@ -362,8 +368,8 @@ func (a *acct) placeRun(key string) *place {
 	var pl channel.Place
 	if rec != nil {
 		pl = rec.Place
-	} else if id, ok := strings.CutPrefix(key, "dm:"); ok {
-		pl = channel.Place{ID: id, Kind: channel.DM}
+	} else if parsed, ok := parsePlaceKey(key); ok {
+		pl = parsed
 	}
 	p.r = &renderer{
 		kind:      a.ad.Kind(),
@@ -463,7 +469,7 @@ func (a *acct) follow(p *place, conv string) {
 					return
 				}
 				a.mu.Lock()
-				effects := p.r.take(ev, a.now())
+				effects := p.r.take(ev)
 				a.mu.Unlock()
 				a.apply(p, effects)
 			case <-ctx.Done():
@@ -658,8 +664,8 @@ func (a *acct) sender(p *place) {
 		var place channel.Place
 		if rec := a.st.Places[p.key]; rec != nil {
 			place = rec.Place
-		} else if id, ok := strings.CutPrefix(p.key, "dm:"); ok {
-			place = channel.Place{ID: id, Kind: channel.DM}
+		} else if parsed, ok := parsePlaceKey(p.key); ok {
+			place = parsed
 		}
 		var target string
 		out := channel.Out{}
@@ -812,7 +818,8 @@ func (a *acct) take(p *place, m channel.Message) {
 	rec := a.placeRec(m.Place)
 	p.r.place = rec.Place
 	owner := a.account.Owner
-	main := m.Place.Kind == channel.DM && m.From.ID == owner.ID
+	ownerDM := m.Place.Kind == channel.DM && m.From.ID == owner.ID
+	main := p.key == "dm:"+owner.ID
 	person := a.st.People[m.From.ID]
 	if person == nil {
 		person = &personRec{}
@@ -848,7 +855,7 @@ func (a *acct) take(p *place, m channel.Message) {
 	rec.Last = num
 	rec.Askers[m.From.ID] = a.now()
 	rec.Updated = a.now()
-	if m.Place.Kind == channel.DM && !main && !person.Told {
+	if m.Place.Kind == channel.DM && !ownerDM && !person.Told {
 		person.Told = true
 		name := owner.Name
 		if name == "" {
@@ -951,7 +958,7 @@ func (a *acct) take(p *place, m channel.Message) {
 				Place:   place,
 				Title:   placeTitle(place),
 				Label:   label(kind, place),
-				Note:    placeNote(kind, place, ownerName(owner)),
+				Note:    placeNote(kind, place, ownerName(owner), ownerDM),
 				Scopes:  placeScopes(a.ad, place),
 				// The message's own id: the numbers start again when a place is cleared.
 				Key: a.account.ID + "/" + p.key + "/" + m.ID,
@@ -984,13 +991,21 @@ func ownerName(o channel.Person) string {
 }
 
 func placeTitle(p channel.Place) string {
-	if p.Name != "" {
-		return p.Name
+	base := p.Name
+	if base == "" {
+		if p.Kind == channel.Group {
+			base = "未命名的群"
+		} else {
+			base = p.ID
+		}
 	}
-	if p.Kind == channel.Group {
-		return "未命名的群"
+	if p.Thread == "" {
+		return base
 	}
-	return p.ID
+	if p.ThreadName != "" {
+		return base + " · " + p.ThreadName
+	}
+	return base + " #" + p.Thread
 }
 
 // offline tells the place Her could not take the message.
@@ -1061,8 +1076,8 @@ func (a *acct) isMember(person string) bool {
 	var groups []channel.Place
 	seen := map[string]bool{}
 	for _, rec := range a.st.Places {
-		if rec.Place.Kind == channel.Group && !rec.Gone {
-			groups = append(groups, rec.Place)
+		if rec.Place.Kind == channel.Group && !rec.Gone && !seen[rec.Place.ID] {
+			groups = append(groups, channel.Place{ID: rec.Place.ID, Kind: rec.Place.Kind, Name: rec.Place.Name})
 			seen[rec.Place.ID] = true
 		}
 	}
@@ -1160,8 +1175,8 @@ func (a *acct) Click(c channel.Click) string {
 		place := channel.Place{}
 		if rec != nil {
 			place = rec.Place
-		} else if id, ok := strings.CutPrefix(b.Place, "dm:"); ok {
-			place = channel.Place{ID: id, Kind: channel.DM}
+		} else if parsed, ok := parsePlaceKey(b.Place); ok {
+			place = parsed
 		}
 		a.mu.Unlock()
 		if p == nil {
@@ -1180,13 +1195,25 @@ func (a *acct) Click(c channel.Click) string {
 func (a *acct) Joined(j channel.Joined) {
 	a.mu.Lock()
 	if j.Was != "" {
-		old := placeKey(channel.Place{ID: j.Was, Kind: channel.Group})
-		if rec := a.st.Places[old]; rec != nil && a.st.Places[placeKey(j.Place)] == nil {
+		var oldKeys []string
+		for k, rec := range a.st.Places {
+			if rec.Place.Kind == channel.Group && rec.Place.ID == j.Was {
+				oldKeys = append(oldKeys, k)
+			}
+		}
+		for _, old := range oldKeys {
+			rec := a.st.Places[old]
+			migrated := rec.Place
+			migrated.ID = j.Place.ID
+			newKey := placeKey(migrated)
+			if a.st.Places[newKey] != nil {
+				continue
+			}
 			delete(a.st.Places, old)
 			rec.Place.ID = j.Place.ID
-			a.st.Places[placeKey(j.Place)] = rec
+			a.st.Places[newKey] = rec
 			if q := a.st.Outbox[old]; len(q) > 0 {
-				a.st.Outbox[placeKey(j.Place)] = q
+				a.st.Outbox[newKey] = q
 				delete(a.st.Outbox, old)
 			}
 			if p := a.places[old]; p != nil {
@@ -1198,6 +1225,13 @@ func (a *acct) Joined(j channel.Joined) {
 	rec := a.placeRec(j.Place)
 	rec.Gone = false
 	rec.Updated = a.now()
+	if j.Place.Kind == channel.Group && j.Place.Thread == "" {
+		for _, r := range a.st.Places {
+			if r.Place.Kind == channel.Group && r.Place.ID == j.Place.ID {
+				r.Gone = false
+			}
+		}
+	}
 	a.groupAt = time.Time{}
 	a.members = map[string]memberCheck{}
 	a.save()
@@ -1208,9 +1242,17 @@ func (a *acct) Joined(j channel.Joined) {
 // Left takes the bot leaving a group: the place stays, and says so, until the owner clears it.
 func (a *acct) Left(l channel.Left) {
 	a.mu.Lock()
-	if rec := a.st.Places[placeKey(l.Place)]; rec != nil {
+	now := a.now()
+	if l.Place.Kind == channel.Group && l.Place.Thread == "" {
+		for _, rec := range a.st.Places {
+			if rec.Place.Kind == channel.Group && rec.Place.ID == l.Place.ID {
+				rec.Gone = true
+				rec.Updated = now
+			}
+		}
+	} else if rec := a.st.Places[placeKey(l.Place)]; rec != nil {
 		rec.Gone = true
-		rec.Updated = a.now()
+		rec.Updated = now
 	}
 	a.groupAt = time.Time{}
 	a.members = map[string]memberCheck{}
@@ -1227,7 +1269,7 @@ func (a *acct) Status(s channel.Status) {
 	a.h.changed()
 }
 
-// newToken is a button's token: random, short.
+// newToken is a button's token or a message's key: random, short.
 func newToken() string {
 	var b [9]byte
 	_, _ = rand.Read(b[:])
