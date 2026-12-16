@@ -223,7 +223,7 @@ export async function installer(
     require("node:module").syncBuiltinESMExports();
     import(require("node:url").pathToFileURL(config.entry).href);
   `);
-  const app = await electron.launch({ args: ["-r", background, bootstrap] });
+  const app = await electron.launch({ args: ["-r", background, bootstrap], env: { ...process.env, HERMESH_UPDATES: "1" } });
   const instance = { app, home, closed: false };
   app.on("close", () => { instance.closed = true; });
   instances.push(instance);
@@ -240,7 +240,7 @@ export function daemonSocket(app: ElectronApplication, socket: string) {
 export async function restartInstaller(app: ElectronApplication) {
   const instance = instances.find((i) => i.app === app)!;
   await forceCloseInstance(instance);
-  const next = await electron.launch({ args: ["-r", background, path.join(instance.home, "start.cjs")] });
+  const next = await electron.launch({ args: ["-r", background, path.join(instance.home, "start.cjs")], env: { ...process.env, HERMESH_UPDATES: "1" } });
   instance.app = next;
   instance.closed = false;
   next.on("close", () => { instance.closed = true; });

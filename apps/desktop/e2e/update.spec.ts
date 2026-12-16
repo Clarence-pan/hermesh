@@ -46,7 +46,7 @@ async function start(): Promise<{ child: ChildProcess; browser: Browser; main: P
   fs.mkdirSync(path.dirname(prefs), { recursive: true });
   fs.writeFileSync(prefs, JSON.stringify({ ...(fs.existsSync(prefs) ? JSON.parse(fs.readFileSync(prefs, "utf8")) : {}), language: "zh-CN" }));
   const port = await freePort();
-  const child = spawn(exe, [`--remote-debugging-port=${port}`], { env: { ...process.env, HERMESH_DATA_DIR: data }, stdio: "ignore" });
+  const child = spawn(exe, [`--remote-debugging-port=${port}`], { env: { ...process.env, HERMESH_DATA_DIR: data, HERMESH_UPDATES: "1" }, stdio: "ignore" });
   let browser: Browser | undefined;
   for (let i = 0; !browser && i < 60; i++) {
     browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`).catch(() => undefined);

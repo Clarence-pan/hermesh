@@ -21,6 +21,10 @@ import (
 // that stops a session (yes: it does not ask). check only says whether a
 // newer version or a repair is available.
 func Run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, check, yes bool) error {
+	if !Enabled() {
+		fmt.Fprintln(out, "Hermesh updates are disabled.")
+		return nil
+	}
 	current := machine.Version
 	dir, err := Dir()
 	if err != nil {
@@ -99,6 +103,10 @@ func Run(ctx context.Context, in io.Reader, out io.Writer, dataDir string, check
 
 // Auto is `hermeshd update auto [on|off]`.
 func Auto(out io.Writer, dataDir, arg string) error {
+	if !Enabled() {
+		fmt.Fprintln(out, "Hermesh updates are disabled.")
+		return nil
+	}
 	switch arg {
 	case "on", "off":
 		if err := Edit(dataDir, func(s *State) { s.Off = arg == "off" }); err != nil {
@@ -118,6 +126,9 @@ func Auto(out io.Writer, dataDir, arg string) error {
 
 // Line is how updates are, for `hermeshd status`.
 func Line(dataDir string) string {
+	if !Enabled() {
+		return "disabled"
+	}
 	s := Load(dataDir)
 	line := "automatic"
 	if s.Off {

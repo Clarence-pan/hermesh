@@ -168,7 +168,11 @@ func (a *app) root(defaultOutput string) *cobra.Command {
 // (docs/machine-updates.md).
 func (a *app) updateCmd() *cobra.Command {
 	var check, yes bool
-	c := &cobra.Command{Use: "update", Short: "Update Hermesh here to the latest release", Args: cobra.NoArgs,
+	short := "Update Hermesh here to the latest release"
+	if !update.Enabled() {
+		short = "Updates are disabled"
+	}
+	c := &cobra.Command{Use: "update", Short: short, Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			if a.output == "json" {
 				return &exitError{code: exitUsage, kind: "usage", err: errors.New("hermesh update has no JSON output"), hint: "run it without -o json"}

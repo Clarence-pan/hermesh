@@ -638,17 +638,23 @@ in), a LaunchAgent on macOS, a Task Scheduler logon task on Windows.
 	}
 
 	var updateCheck, updateYes bool
-	upd := &cobra.Command{
-		Use:   "update",
-		Short: "Update Hermesh here to the latest release and restart the service",
-		Long: `Update hermeshd and hermesh, where they are installed, to the latest signed
+	short := "Update Hermesh here to the latest release and restart the service"
+	long := `Update hermeshd and hermesh, where they are installed, to the latest signed
 release, and restart the background service. Linux machines also receive
 missing Her components, including when already on the latest release.
 When a restart would stop a session, the command asks first.
 
 Hermesh also updates itself when no session is running, unless
-"hermeshd update auto off" turned that off.`,
-		Args: cobra.NoArgs,
+"hermeshd update auto off" turned that off.`
+	if !update.Enabled() {
+		short = "Updates are disabled"
+		long = "Hermesh updates are disabled. This command does not contact the release server or install anything."
+	}
+	upd := &cobra.Command{
+		Use:   "update",
+		Short: short,
+		Long:  long,
+		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return update.Run(cmd.Context(), cmd.InOrStdin(), cmd.OutOrStdout(), dataDir, updateCheck, updateYes)
 		},

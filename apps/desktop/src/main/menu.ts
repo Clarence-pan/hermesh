@@ -3,6 +3,7 @@ import type { Command } from "../shared/bridge";
 import { editContextItems, type EditContextAction } from "../shared/editMenu";
 import { i18n } from "../shared/i18n";
 import { keys, platformKeys } from "../shared/keys";
+import { updatesEnabled } from "../shared/update";
 import { daemonControlAvailable, daemonListeners, daemonState, quitStoppingDaemon, startBackgroundService, stopBackgroundService } from "./daemon";
 import { command, currentMenuState, menuStateListeners } from "./ipc";
 import { world, worldListeners } from "./notify";
@@ -151,13 +152,14 @@ function template(): MenuItemConstructorOptions[] {
   const settings: MenuItemConstructorOptions = { id: "settings", label: t("settings"), accelerator: "CmdOrCtrl+,", enabled: main, click: () => showSettings() };
   const settingsOpen = settingsVisible();
   const u = updateInfo().update;
-  const updates: MenuItemConstructorOptions[] = [
+  // 更新关闭时不放「检查更新」，点了也不会去请求。
+  const updates: MenuItemConstructorOptions[] = updatesEnabled() ? [
     { id: "checkForUpdates", label: t("update.check"), click: () => openUpdates(true) },
     ...(u.state === "ready" ? [
       { id: "showUpdateDetails", label: t("update.details"), click: () => openUpdates() },
       { id: "installUpdate", label: t("update.install"), click: install },
     ] : []),
-  ];
+  ] : [];
 
   return [
     ...(mac

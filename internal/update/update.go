@@ -48,6 +48,15 @@ var (
 // TestBuild reports whether this binary was built with a test update interval.
 func TestBuild() bool { return testInterval != "" }
 
+// Enabled 是 Hermesh 自更新的总开关，默认关闭：不请求发布源，也不下载或安装。
+// 带 testInterval 的测试构建，或环境变量 HERMESH_UPDATES=1，才会打开，供更新器自己的测试使用。
+func Enabled() bool {
+	if testInterval != "" {
+		return true
+	}
+	return os.Getenv("HERMESH_UPDATES") == "1"
+}
+
 // Programs are the programs an update replaces, where they are (Windows:
 // with hermeshdw, the windowless hermeshd its service runs; elsewhere with
 // her, Her's kernel, and hermesh-screen, Computer Control's helper, which

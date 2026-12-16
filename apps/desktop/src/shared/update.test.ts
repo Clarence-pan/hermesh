@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { checkEvery, feedNotes, newer, nextCheckDelay, nextUpdate, releaseBody, releaseCatalog, releaseFeed, releaseNotesProblem, squirrelFailure, type Update, type UpdateEvent } from "./update.ts";
+import { checkEvery, feedNotes, newer, nextCheckDelay, nextUpdate, releaseBody, releaseCatalog, releaseFeed, releaseNotesProblem, squirrelFailure, updatesEnabled, type Update, type UpdateEvent } from "./update.ts";
+
+test("updates stay off unless HERMESH_UPDATES=1", () => {
+  const prev = process.env.HERMESH_UPDATES;
+  delete process.env.HERMESH_UPDATES;
+  assert.equal(updatesEnabled(), false);
+  process.env.HERMESH_UPDATES = "1";
+  assert.equal(updatesEnabled(), true);
+  process.env.HERMESH_UPDATES = "0";
+  assert.equal(updatesEnabled(), false);
+  if (prev === undefined) delete process.env.HERMESH_UPDATES;
+  else process.env.HERMESH_UPDATES = prev;
+});
 
 test("newer compares versions as numbers, releases after their pre-releases", () => {
   const cases: [string, string, boolean][] = [

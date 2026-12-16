@@ -11,7 +11,7 @@ import enNotes from "../locales/en/releases.json";
 import jaNotes from "../locales/ja/releases.json";
 import koNotes from "../locales/ko/releases.json";
 import zhNotes from "../locales/zh-CN/releases.json";
-import { feedNotes, newer, nextCheckDelay, nextUpdate, releaseCatalog, squirrelFailure, type ReleaseNote, type Update, type UpdateEvent, type UpdateInfo } from "../shared/update";
+import { feedNotes, newer, nextCheckDelay, nextUpdate, releaseCatalog, squirrelFailure, updatesEnabled, type ReleaseNote, type Update, type UpdateEvent, type UpdateInfo } from "../shared/update";
 import { prepareUpdateQuit } from "./daemon";
 import { joinInFlight } from "./gateway";
 import { command } from "./ipc";
@@ -44,7 +44,8 @@ let windowsPackage: WindowsPackage | undefined;
 type LinuxPackage = { url: string; sha256: string };
 let linuxPackages: { deb?: LinuxPackage; rpm?: LinuxPackage } | undefined;
 let linuxDownloaded: { file: string; kind: "deb" | "rpm" } | undefined;
-let update: Update = { state: supported ? "idle" : "unsupported" };
+// 打包后的正式应用默认也是 unsupported：不检查发布源。
+let update: Update = { state: supported && updatesEnabled() ? "idle" : "unsupported" };
 let remoteRequestId = "";
 export const updateListeners = new Set<() => void>();
 const bundled = releaseCatalog(enNotes, zhNotes, __HERMESH_RELEASE_VERSION__, jaNotes, koNotes, deNotes);
@@ -107,7 +108,7 @@ export function updateInfo(): UpdateInfo {
   const p = prefs();
   return { version: app.getVersion(), autoDownload: p.autoDownload, checkedAt: p.checkedAt,
     attemptedAt: p.attemptedAt, snoozedVersion: p.snoozedVersion, snoozedUntil: p.snoozedUntil,
-    approvalPending: approvalBusy(), notes, update };
+    approvalPending: approvalBusy(), notes, update, updatesEnabled: updatesEnabled() };
 }
 function apply(e: UpdateEvent): Update {
   update = nextUpdate(update, e);
@@ -133,7 +134,8 @@ function delay() {
 }
 function schedule(minimum = 0) {
   clearTimeout(timer);
-  if (!supported || ["unsupported", "downloading", "ready"].includes(update.state)) return;
+  // 总开关关闭时不安排下一次检查。
+  if (!updatesEnabled() || !supported || ["unsupported", "downloading", "ready"].includes(update.state)) return;
   timer = setTimeout(() => net.isOnline() ? check() : schedule(5 * 60_000), Math.max(minimum, delay()));
 }
 /** A wake or online event catches up only if the last successful check is stale. */
@@ -187,7 +189,7 @@ function syncRemoteUpdateRequest() {
     return;
   }
   if (req.availableVersion && !newer(req.availableVersion, app.getVersion())) return;
-  if (!supported || platform.token === "linux") {
+  if (!updatesEnabled() || !supported || platform.token === "linux") {
     void reportLocalUpdate({ requestId: req.requestId, phase: "failed", error: "Remote self-update is not supported for this desktop installation." });
     return;
   }
@@ -202,6 +204,8 @@ function syncRemoteUpdateRequest() {
 }
 
 export function startUpdater() {
+  // 默认不注册发布源、不轮询、不在唤醒后补查。
+  if (!updatesEnabled()) update = { state: "unsupported" };
   let pending = updateInfo().approvalPending;
   let hadDaemon = world.status !== null;
   worldListeners.add(() => {
@@ -216,7 +220,7 @@ export function startUpdater() {
     if (pending !== next) { pending = next; changed(); }
   });
   signerListeners.add(changed);
-  if (!supported) return;
+  if (!supported || !updatesEnabled()) return;
   // Windows: set to the downloaded package's folder (startDownload).
   if (platform.token === "mac") {
     try { autoUpdater.setFeedURL({ url: feedURL, serverType: "json" }); }
@@ -252,6 +256,7 @@ export function startUpdater() {
 
 /** Manual checks bypass freshness and backoff; concurrent calls share the active operation. */
 export async function check(forceDownload = false) {
+  if (!updatesEnabled()) return;
   if (["unsupported", "checking", "downloading", "ready"].includes(update.state)) return;
   clearTimeout(timer);
   prefs().attemptedAt = Date.now();
@@ -378,12 +383,13 @@ async function downloadPackage(): Promise<string> {
   return dir;
 }
 export function download() {
-  if (update.state !== "available") return;
+  if (!updatesEnabled() || update.state !== "available") return;
   clearTimeout(timer);
   apply({ type: "download" });
   startDownload();
 }
 export function openUpdates(manual = false) {
+  if (!updatesEnabled()) return;
   showUpdates();
   if (manual || update.state === "idle") void check();
 }
@@ -393,7 +399,7 @@ export function returnToApproval() {
 }
 /** Recheck the live guard even when Restart to Update came from a native menu. */
 export function install() {
-  if (update.state !== "ready") return;
+  if (!updatesEnabled() || update.state !== "ready") return;
   if (updateInfo().approvalPending) { showUpdates(); changed(); return; }
   if (platform.token === "linux") return installLinuxPackage();
   prepareUpdateQuit();

@@ -127,7 +127,7 @@ export function UpdatesWindow() {
       {blocked ? <button className="btn primary" onClick={() => window.hermesh?.returnToApproval()}>{t("returnToApproval")}</button>
         : ready ? <button className="btn primary" onClick={() => window.hermesh?.installUpdate()}>{t("restart")}</button>
         : available ? <button className="btn primary" onClick={() => window.hermesh?.downloadUpdate()}>{t("download")}</button>
-        : state === "error" || state === "idle" ? <button className="btn primary" onClick={() => window.hermesh?.checkForUpdates()}>{t(state === "error" ? "retry" : "check")}</button> : null}
+        : info?.updatesEnabled && (state === "error" || state === "idle") ? <button className="btn primary" onClick={() => window.hermesh?.checkForUpdates()}>{t(state === "error" ? "retry" : "check")}</button> : null}
     </footer>
   </main>;
 }
@@ -148,10 +148,11 @@ export function WhatsNewWindow() {
 
 export function AboutWindow() {
   const { t } = useTranslation("updates");
+  const info = useUpdate();
   return <main className="update-window about-window" aria-label={t("about")}>
     <header className="update-title drag">{t("about")}</header>
     <div className="update-scroll"><Mark size={64} /><h1>Hermesh</h1><p>{t("version", { version: window.hermesh?.version })}</p><p className="update-muted">{t("aboutBody")}</p>
-      <div className="update-links"><button className="link" onClick={() => window.hermesh?.openUpdates(true)}>{t("check")}</button><button className="link" onClick={() => window.hermesh?.openWhatsNew()}>{t("whatsNew")}</button></div>
+      <div className="update-links">{info?.updatesEnabled ? <button className="link" onClick={() => window.hermesh?.openUpdates(true)}>{t("check")}</button> : null}<button className="link" onClick={() => window.hermesh?.openWhatsNew()}>{t("whatsNew")}</button></div>
     </div>
   </main>;
 }

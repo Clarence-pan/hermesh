@@ -586,3 +586,56 @@ func testInstallHerFolder(t *testing.T, folder string) {
 		t.Errorf("the previous the program is %q", b)
 	}
 }
+
+// 默认关闭时，后台轮询、手动更新和远程触发都不会访问发布源。
+func TestDisabledSkipsReleaseChecks(t *testing.T) {
+	t.Setenv("HERMESH_UPDATES", "")
+	setVar(t, &testInterval, "")
+	if Enabled() {
+		t.Fatal("updates are enabled")
+	}
+	hits := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		hits++
+	}))
+	defer srv.Close()
+	setVar(t, &releases, srv.URL)
+
+	data := t.TempDir()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	if Background(ctx, data, "0.1.0", func() int { return 0 }, log) {
+		t.Fatal("background updated while disabled")
+	}
+	var out bytes.Buffer
+	if err := Run(context.Background(), strings.NewReader(""), &out, data, true, true); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Hermesh updates are disabled.") {
+		t.Fatalf("Run: %q", out.String())
+	}
+	var auto bytes.Buffer
+	if err := Auto(&auto, data, "on"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(auto.String(), "Hermesh updates are disabled.") {
+		t.Fatalf("Auto: %q", auto.String())
+	}
+	if line := Line(data); line != "disabled" {
+		t.Fatalf("Line: %q", line)
+	}
+	mgr := NewManager(ManagerOptions{DataDir: data, Current: "0.1.0", Logger: log, ForceSupervised: true, Restart: func() {}})
+	mgr.Start(ctx)
+	mgr.CheckNow(context.Background())
+	if err := mgr.Trigger(context.Background(), true); err == nil || !strings.Contains(err.Error(), "disabled") {
+		t.Fatalf("Trigger: %v", err)
+	}
+	if st := mgr.Status(); st.Supported || st.AvailableVersion != "" || st.Phase != "" {
+		t.Fatalf("status: %+v", st)
+	}
+	time.Sleep(50 * time.Millisecond)
+	if hits != 0 {
+		t.Fatalf("release server hits: %d", hits)
+	}
+}

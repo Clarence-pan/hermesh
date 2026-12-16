@@ -73,6 +73,8 @@ export async function launch(
     env: {
       ...cleanEnv,
       HERMESH_SOCKET: socket,
+      // 更新器默认关闭；这些测试仍走原来的检查与安装流程。
+      HERMESH_UPDATES: "1",
       ...(process.platform !== "darwin" ? { HERMESH_TEST_LANGUAGES: languages.join(",") } : {}),
       HERMESH_USER_DATA: o.profile ?? fs.mkdtempSync(path.join(os.tmpdir(), "hmdesk-")),
       ...o.env,

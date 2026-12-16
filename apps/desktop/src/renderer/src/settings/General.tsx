@@ -181,6 +181,8 @@ function Language({ prefs, setPrefs }: { prefs?: Preferences; setPrefs: (p: Pref
 function Updates() {
   const { t } = useTranslation("settings");
   const info = useUpdate();
+  // 关闭更新后这行开关没有作用，直接不显示。
+  if (!info?.updatesEnabled) return null;
   return (
     <SRow title={t("update.autoDownload")} desc={t("update.autoDownloadDesc")}>
       <Switch label={t("update.autoDownload")} on={info?.autoDownload ?? true} disabled={!info || info.update.state === "unsupported"} set={(on) => { void window.hermesh?.setAutoDownload(on); }} />

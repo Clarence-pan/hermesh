@@ -1,3 +1,11 @@
 - **Think before coding:** State assumptions and trade-offs explicitly. When a requirement is ambiguous, ask rather than guessing; push back if a simpler approach exists.
 - **Simplicity & surgical scope:** Solve only what was asked with the least code—no speculative abstractions, flags, or impossible-case handling. Touch only lines required by the task; mention unrelated dead code instead of deleting it.
 - **Verify end-to-end:** Define verifiable checks before editing and test real user-facing entrypoints alongside unit tests. Run `make lint` before calling work done.
+
+## Updates
+
+Hermesh self-update checks, downloads, and installs are off by default.
+
+- Go: `update.Enabled()` in `internal/update`. Background polling (`Background`, `Manager.Start`, `CheckNow`), `hermesh` / `hermeshd update`, and remote `Trigger` all no-op without contacting the release server. A test build (`-X internal/update.testInterval=...`) or `HERMESH_UPDATES=1` turns this back on for the updater's own tests.
+- Desktop: `updatesEnabled()` in `apps/desktop/src/shared/update.ts` is the same switch. The packaged app does not set the feed URL, poll, or download unless `HERMESH_UPDATES=1`. Check-for-updates menu items, the About check link, and the auto-download setting are hidden when it is off.
+- Left as-is: version-skew "needs an update" pages (they do not fetch a release), install-script links, and opt-in coding-agent maintenance (`provider` auto-update uses a version baked into the binary, not the Hermesh release feed).
