@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 /** The coding agents a grant can name; matches machine.AgentNames in hermeshd. */
 val codingAgentIDs = listOf(
     "claude", "codex", "gemini", "antigravity", "cursor", "copilot", "opencode", "qwen", "goose", "omp", "auggie", "kimi", "kiro",
-    "qoder", "qoder-cn", "deepseek", "codebuddy", "minimax", "grok",
+    "qoder", "qoder-cn", "deepseek", "codebuddy", "minimax", "grok", "pi",
 )
 
 /** The coding agents ready on some machine. */

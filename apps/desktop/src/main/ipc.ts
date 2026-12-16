@@ -94,6 +94,7 @@ const terminalCommands: Record<TerminalCommand, string> = {
   minimaxLogin: "mcode login",
   grokLogin: "grok",
   auggieLogin: "auggie login",
+  piLogin: "pi",
 };
 
 export function registerIPC() {

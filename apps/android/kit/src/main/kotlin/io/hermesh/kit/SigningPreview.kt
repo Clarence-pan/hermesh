@@ -755,6 +755,7 @@ fun codingAgentTitle(name: String) = when (name) {
     "codebuddy" -> "CodeBuddy Code"
     "minimax" -> "MiniMax Code"
     "grok" -> "Grok"
+    "pi" -> "Pi"
     else -> name
 }
 

@@ -696,6 +696,8 @@ func agentTitle(id string) string {
 		return "MiniMax Code"
 	case "grok":
 		return "Grok"
+	case "pi":
+		return "Pi"
 	}
 	return id
 }

@@ -279,7 +279,7 @@ hermesh message hook claude --install                      # または codex：�
 
 **オーケストレーション側エージェント（タスク依頼元）：** Her、MCP 対応のすべてのアシスタント（ChatGPT、Claude.ai、Grok Bot、Muse、Cursor）、および `hermesh` CLI を呼び出せるあらゆるエージェント。
 
-**コーディングエージェント（タスク実行側）：** Claude Code と Codex にネイティブ対応するほか、[Agent Client Protocol (ACP)](https://agentclientprotocol.com) 経由で Google Antigravity、Cursor、GitHub Copilot CLI、OpenCode、Qwen Code、QwenPaw、Goose、OMP、Augment、Kimi、Kiro、Qoder、Grok、DeepSeek Harness、CodeBuddy Code、MiniMax Code に対応しています。
+**コーディングエージェント（タスク実行側）：** Claude Code と Codex にネイティブ対応するほか、[Agent Client Protocol (ACP)](https://agentclientprotocol.com) 経由で Google Antigravity、Cursor、GitHub Copilot CLI、OpenCode、Qwen Code、QwenPaw、Goose、OMP、Augment、Kimi、Kiro、Qoder、Grok、DeepSeek Harness、CodeBuddy Code、MiniMax Code、Pi に対応しています。
 
 <details>
 <summary>各コーディングエージェントとの連携方式</summary>
@@ -301,6 +301,7 @@ hermesh message hook claude --install                      # または codex：�
 | `deepseek` | DeepSeek Harness | `dsh --profile acp`、または DSH デスクトップアプリ同梱バイナリ |
 | `codebuddy` | CodeBuddy Code | `codebuddy --acp` |
 | `minimax` | MiniMax Code | `mcode acp` |
+| `pi` | Pi | `pi-acp`（ACP アダプタ。PATH に `pi` が必要） |
 
 各 ACP セッションは常駐プロセスとして動作し、マルチターン会話・中断・再開に対応し、ツール呼び出しや権限確認はすべて Hermesh を通じて処理されます。ACP には事前の認証状態チェック機能がないため、利用前にその環境の OS ユーザーで各 CLI に一度サインインしておいてください。インストール済みでアクセス権の許可範囲に含まれるエージェントは `hermesh project list` に自動表示されます。
 

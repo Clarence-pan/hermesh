@@ -802,6 +802,7 @@ public func codingAgentTitle(_ name: String) -> String {
     case "codebuddy": return "CodeBuddy Code"
     case "minimax": return "MiniMax Code"
     case "grok": return "Grok"
+    case "pi": return "Pi"
     default: return name
     }
 }

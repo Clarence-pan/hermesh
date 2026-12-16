@@ -279,7 +279,7 @@ A Mac or Windows PC can serve as both a trusted device and an execution machine 
 
 **Orchestrating agents (task dispatchers):** Her, and any MCP-compatible assistant (ChatGPT, Claude.ai, Grok Bot, Muse, Cursor) or any agent capable of invoking the `hermesh` CLI.
 
-**Coding agents (task executors):** Claude Code and Codex natively, plus Google Antigravity, Cursor, GitHub Copilot CLI, OpenCode, Qwen Code, QwenPaw, Goose, OMP, Augment, Kimi, Kiro, Qoder, Grok, DeepSeek Harness, CodeBuddy Code, and MiniMax Code via the [Agent Client Protocol (ACP)](https://agentclientprotocol.com).
+**Coding agents (task executors):** Claude Code and Codex natively, plus Google Antigravity, Cursor, GitHub Copilot CLI, OpenCode, Qwen Code, QwenPaw, Goose, OMP, Augment, Kimi, Kiro, Qoder, Grok, DeepSeek Harness, CodeBuddy Code, MiniMax Code, and Pi via the [Agent Client Protocol (ACP)](https://agentclientprotocol.com).
 
 <details>
 <summary>How Hermesh integrates with each coding agent</summary>
@@ -301,6 +301,7 @@ A Mac or Windows PC can serve as both a trusted device and an execution machine 
 | `deepseek` | DeepSeek Harness | `dsh --profile acp`, or the bundled binary inside the DSH Desktop app |
 | `codebuddy` | CodeBuddy Code | `codebuddy --acp` |
 | `minimax` | MiniMax Code | `mcode acp` |
+| `pi` | Pi | `pi-acp` (ACP adapter; `pi` must be on PATH) |
 
 Each ACP session runs as a long-lived process supporting multi-turn conversation, interruption, and resumption, with all tool calls and permission prompts surfaced through Hermesh. Because ACP does not expose pre-flight authentication checks, sign in to each CLI once under the machine's OS user before use. Installed agents permitted by a grant appear automatically in `hermesh project list`.
 

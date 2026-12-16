@@ -20,6 +20,7 @@ export const codingAgentIds: readonly string[] = [
   "codebuddy",
   "minimax",
   "grok",
+  "pi",
 ];
 
 const titles = new Map([
@@ -43,6 +44,7 @@ const titles = new Map([
   ["codebuddy", "CodeBuddy Code"],
   ["minimax", "MiniMax Code"],
   ["grok", "Grok"],
+  ["pi", "Pi"],
   // Her, a provider of her own conversations (docs/her-conversations.md).
   ["her", "Her"],
 ]);

@@ -22,6 +22,7 @@ let installPage: [String: URL] = [
     "kiro": URL(string: "https://kiro.dev/docs/getting-started/installation/")!,
     "deepseek": URL(string: "https://github.com/deepseek-ai/deepseek-harness")!,
     "minimax": URL(string: "https://code.minimax.io")!,
+    "pi": URL(string: "https://pi.dev")!,
 ]
 
 let providerLoginCommands: [String: String] = [
@@ -39,6 +40,7 @@ let providerLoginCommands: [String: String] = [
     "minimax": "mcode login",
     "grok": "grok",
     "auggie": "auggie login",
+    "pi": "pi",
 ]
 
 /// "v1.2.3" or "1.2.3-dev" as [1, 2, 3]; nil for a build with no version.
