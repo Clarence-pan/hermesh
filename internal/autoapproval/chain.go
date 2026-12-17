@@ -57,11 +57,12 @@ func (h *Health) failure(id string, threshold int, cool time.Duration, now time.
 }
 
 type CallResult struct {
-	Scores     map[string]float64
-	Model      string
-	Slot       Slot
-	Latency    time.Duration
-	AuthFailed bool
+	Scores        map[string]float64
+	Model         string
+	Slot          Slot
+	Latency       time.Duration
+	AuthFailed    bool
+	RegionBlocked bool
 }
 
 // Call 在总预算内依次试槽位。全部失败返回错误，调用方问人。
@@ -99,6 +100,19 @@ func (c *Chain) Call(ctx context.Context, cfg Config, state string, questions []
 			}
 			return CallResult{AuthFailed: true, Slot: slot}, err
 		}
+		var region *RegionError
+		if errors.As(err, &region) {
+			// 这一次不再打同一个被地区拦住的槽位，换链上的下一个。
+			if c.Log != nil {
+				c.Log.Warn("region_blocked", "provider", slot.Provider, "model", slot.Model, "status", region.Status)
+			}
+			c.Health.failure(id, cfg.FailoverThreshold, cfg.FailoverCooldown, now(), true)
+			last = err
+			if now().After(deadline) {
+				break
+			}
+			continue
+		}
 		var st *StatusError
 		count := true
 		if errors.As(err, &st) && st.Context {
@@ -113,7 +127,8 @@ func (c *Chain) Call(ctx context.Context, cfg Config, state string, questions []
 	if last == nil {
 		last = errors.New("no judge slot available")
 	}
-	return CallResult{}, last
+	var region *RegionError
+	return CallResult{RegionBlocked: errors.As(last, &region)}, last
 }
 
 func (c *Chain) trySlot(ctx context.Context, cfg Config, slot Slot, state string, questions []Question, deadline time.Time, now func() time.Time, sleep func(context.Context, time.Duration) error) (map[string]float64, string, error) {
@@ -149,6 +164,10 @@ func (c *Chain) trySlot(ctx context.Context, cfg Config, slot Slot, state string
 		last = err
 		var auth *AuthError
 		if errors.As(err, &auth) {
+			return nil, "", err
+		}
+		var region *RegionError
+		if errors.As(err, &region) {
 			return nil, "", err
 		}
 		var st *StatusError

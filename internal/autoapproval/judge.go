@@ -56,14 +56,8 @@ func (h HTTPJudge) Ask(ctx context.Context, slot Slot, state string, questions [
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
-		return nil, "", &AuthError{Status: res.StatusCode}
-	}
-	if res.StatusCode == http.StatusBadRequest {
-		return nil, "", &StatusError{Status: res.StatusCode, Context: contextLike(raw)}
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return nil, "", &StatusError{Status: res.StatusCode}
+	if err := classifyStatus(res.StatusCode, raw); err != nil {
+		return nil, "", err
 	}
 	return parseAnswers(raw)
 }
@@ -128,10 +122,43 @@ func parseAnswers(raw []byte) (map[string]float64, string, error) {
 	return scores, parsed.Model, nil
 }
 
-// AuthError 是 401 或 403。不重试，不换槽位。
+// AuthError 是 401，或正文看不出地区限制的 403。这一次不重试，也不换槽位。
 type AuthError struct{ Status int }
 
 func (e *AuthError) Error() string { return fmt.Sprintf("auth_failed: http %d", e.Status) }
+
+// RegionError 是 HTTP 451，或正文写明地区/地理限制的 403。这一次不重试，但可以换下一个槽位。
+type RegionError struct{ Status int }
+
+func (e *RegionError) Error() string { return fmt.Sprintf("region_blocked: http %d", e.Status) }
+
+// classifyStatus 把非 2xx 收成认证、地区限制或普通状态错误。2xx 返回 nil。
+func classifyStatus(status int, body []byte) error {
+	if status == http.StatusUnauthorized {
+		return &AuthError{Status: status}
+	}
+	if status == http.StatusUnavailableForLegalReasons || (status == http.StatusForbidden && regionRestricted(body)) {
+		return &RegionError{Status: status}
+	}
+	if status == http.StatusForbidden {
+		return &AuthError{Status: status}
+	}
+	if status == http.StatusBadRequest {
+		return &StatusError{Status: status, Context: contextLike(body)}
+	}
+	if status < 200 || status >= 300 {
+		return &StatusError{Status: status}
+	}
+	return nil
+}
+
+// regionRestricted 只认地区不可用和地理限制，避免把普通 403 当成密钥错误以外的另一种失败。
+func regionRestricted(body []byte) bool {
+	s := strings.ToLower(string(body))
+	return strings.Contains(s, "not available in your region") ||
+		strings.Contains(s, "unavailable in your region") ||
+		strings.Contains(s, "geo restriction")
+}
 
 // StatusError 是其它 HTTP 状态。Context 为真时不计入冷却。
 type StatusError struct {

@@ -156,7 +156,7 @@ Her 已经能接 API key、Ollama、llama.cpp、自建 base URL（`her/docs/cli/
 
 对外接口做成模型无关的 Judge。默认适配器按优先级只是文档建议，不写进代码：
 
-1. 要和 OpenRouter / TypeSafe cookbook 同一套语义：钉 `jev-1.16.0`（或当时的 LTSafe），走 `POST /v1/systemone` 或 OpenRouter Decisions。数据会出机器。
+1. 要和 OpenRouter / TypeSafe cookbook 同一套语义：TypeSafe 钉 `jev-1.16.0`（没有 `typesafe/` 前缀），OpenRouter 钉 slug `typesafe/jev-1.16`（有前缀，没有 `.0`）。走 `POST /v1/systemone` 或 OpenRouter Decisions。数据会出机器。
 2. 要数据留在本机、又要小：Jev-Style 0.8B 的本地 System One 服务，或 AgentApproval-Jev-350M 这种只吃 command/shell 的分类器。两者都要过硬规则；350M 卡自己承认高分误放行。
 3. Llama Guard / ShieldGemma / Granite Guardian 不作为第一版审批器。taxonomy 对不上。
 
@@ -359,13 +359,13 @@ Provider 只认三种，避免每个厂商一套客户端：
 
 | provider | 请求 |
 | --- | --- |
-| `typesafe` | `POST {base_url}/v1/systemone`，默认 base `https://api.typesafe.ai`。美国区把 base 设成 `https://api.us.typesafe.ai` |
-| `openrouter` | `POST {base_url}/decisions`，默认 base `https://openrouter.ai/api/v1`。模型 id 用 `typesafe/jev-1.16` 这种 slug |
+| `typesafe` | `POST {base_url}/v1/systemone`，默认 base `https://api.typesafe.ai`。美国区把 base 设成 `https://api.us.typesafe.ai`。model id 是 `jev-1.16.0`，不要加 `typesafe/` 前缀 |
+| `openrouter` | `POST {base_url}/decisions`，默认 base `https://openrouter.ai/api/v1`。模型 slug 是 `typesafe/jev-1.16`（有前缀，没有 `.0`），不要写成 `typesafe/jev-1.16.0` |
 | `systemone` | `POST {base_url}/v1/systemone`。给 jev-style 和其它自托管的 System One 兼容服务。loopback 才算数据留在本机 |
 
 同一条链上可以混用这三种。例如 primary 是本机 jev-style，fallback 是 TypeSafe。专用分类器（只有 `allow_score` 的 350M）不在这三种里，第一版不接。
 
-失败后换下一条的语义对齐 Her（`her/crates/her-protocol/src/op.rs`）：连续 3 次失败的**审批请求**后，该槽位冷却 1 小时，期间跳过，冷却结束再试，因为它在链上更靠前。超时算失败。一次审批里的重试见 6.3，那几次重试合计只算这一条请求的一次失败或一次成功。401 / 403 是密钥或配置错误，不进入冷却轮转，直接问人并在日志里写 `auth_failed`。context 类的 400 同样不计入冷却。
+失败后换下一条的语义对齐 Her（`her/crates/her-protocol/src/op.rs`）：连续 3 次失败的**审批请求**后，该槽位冷却 1 小时，期间跳过，冷却结束再试，因为它在链上更靠前。超时算失败。一次审批里的重试见 6.3，那几次重试合计只算这一条请求的一次失败或一次成功。401，以及正文看不出地区限制的 403，是密钥或配置错误，不重试、不换槽位、不进入冷却，直接问人并在日志里写 `auth_failed`。HTTP 451，以及正文写明 `not available in your region` 或 `geo restriction` 的 403，记为 `region_blocked`：这一次不重试该槽位，但继续试链上的下一个（例如本机 loopback）；全部失败才问人，规则是 `region_blocked`，不是 `auth_failed`。这种失败算一次，可以进入冷却。context 类的 400 同样不计入冷却。
 
 密钥不进配置文件，也不进日志。客户端只显示「已配置 / 未配置」和 host。
 
@@ -405,7 +405,8 @@ Choice 不做放行条件。专用 `allow_score` 分类器第一版不接。
 - 这一槽位的时间预算是 `3 × 800 + 100 + 250 = 2750` ms。预算用尽就停止这一槽位剩余的尝试。
 - 然后换链上的下一个 fallback，同样最多 3 次尝试、同样的退避。整次审批的总预算是 8000 ms。预算用尽就不再叫后面的槽位。
 - 所有槽位都失败，或总预算用尽：问人。不自动通过，也不自动拒绝。
-- 401 / 403：不重试，不换槽位，问人。
+- 401，以及正文没有地区限制的 403：不重试，不换槽位，问人，规则 `auth_failed`。
+- HTTP 451，以及正文写明地区或地理限制的 403：不重试该槽位，换下一个槽位。全部失败则问人，规则 `region_blocked`。
 - 硬规则在调用之前就问人，不占用预算。
 - 响应里多出来的字段忽略。`forbidden` 没到 0.90 时，模型即使在别的字段里写了 deny，也不自动拒绝。
 
@@ -465,7 +466,7 @@ model = "jev-style-0.8b"
 [[auto_approval.judge]]
 provider = "typesafe"
 base_url = "https://api.typesafe.ai"
-model = "jev-1.16.0"
+model = "jev-1.16.0"          # TypeSafe 自己的 id。OpenRouter 用 typesafe/jev-1.16
 api_key_env = "TYPESAFE_API_KEY"
 
 [[auto_approval.summarizer]]

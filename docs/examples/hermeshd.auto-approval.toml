@@ -18,7 +18,9 @@ allow_prefixes = []
 provider = "typesafe" # typesafe | openrouter | systemone
 base_url = "https://api.typesafe.ai"
 api_key_env = "TYPESAFE_API_KEY"
-model = "typesafe/jev-1.16.0"
+# TypeSafe 自己的 model id 是 jev-1.16.0，没有 typesafe/ 前缀。
+# OpenRouter 的 slug 是 typesafe/jev-1.16（有前缀，没有 .0）。
+model = "jev-1.16.0"
 
 [[auto_approval.summarizer]]
 provider = "openai-compatible"

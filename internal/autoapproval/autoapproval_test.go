@@ -418,6 +418,97 @@ func TestAuthDoesNotRetryOrFailover(t *testing.T) {
 	}
 }
 
+func TestOpenRouterGeoBlockDoesNotRetry(t *testing.T) {
+	const body = `{"error":{"message":"This model is not available in your region.","code":403,"metadata":{"failed_routing_step":"Gate Endpoints with Geo Restrictions"}}}`
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	cfg := enforceCfg()
+	cfg.MaxRetries = 2
+	cfg.Judge = []Slot{{Provider: "openrouter", BaseURL: srv.URL + "/api/v1", Model: "typesafe/jev-1.16"}}
+	ch := &Chain{Slots: cfg.Judge, Judge: HTTPJudge{Client: srv.Client()}, Health: NewHealth(), Sleep: func(context.Context, time.Duration) error { return nil }}
+	d := Decide(context.Background(), cfg, baseReq("go test ./..."), ch)
+	if d.Action != ActionAsk || d.Rule != "region_blocked" || n != 1 {
+		t.Fatalf("openrouter geo: %+v n=%d", d, n)
+	}
+}
+
+func TestTypeSafe451IsRegionBlocked(t *testing.T) {
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		w.WriteHeader(http.StatusUnavailableForLegalReasons)
+		_, _ = w.Write([]byte(`{"title":"Typesafe is not available in your region.","status":451}`))
+	}))
+	defer srv.Close()
+	cfg := enforceCfg()
+	cfg.MaxRetries = 2
+	cfg.Judge = []Slot{{Provider: "typesafe", BaseURL: srv.URL, Model: "jev-1.16.0"}}
+	ch := &Chain{Slots: cfg.Judge, Judge: HTTPJudge{Client: srv.Client()}, Health: NewHealth(), Sleep: func(context.Context, time.Duration) error { return nil }}
+	d := Decide(context.Background(), cfg, baseReq("go test ./..."), ch)
+	if d.Action != ActionAsk || d.Rule != "region_blocked" || n != 1 {
+		t.Fatalf("typesafe 451: %+v n=%d", d, n)
+	}
+}
+
+func TestRegionBlockedFallsThroughToNextSlot(t *testing.T) {
+	first := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		first++
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"message":"This model is not available in your region.","code":403}}`))
+	}))
+	defer srv.Close()
+	second := 0
+	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		second++
+		_, _ = w.Write([]byte(`{"model":"local","answers":{"reversible":{"type":"noul","noul":0.95},"in_workspace":{"type":"noul","noul":0.95},"no_priv_esc":{"type":"noul","noul":0.95}}}`))
+	}))
+	defer srv2.Close()
+	cfg := enforceCfg()
+	cfg.MaxRetries = 2
+	cfg.Judge = []Slot{
+		{Provider: "openrouter", BaseURL: srv.URL + "/api/v1", Model: "typesafe/jev-1.16"},
+		{Provider: "systemone", BaseURL: srv2.URL, Model: "local"},
+	}
+	ch := &Chain{Slots: cfg.Judge, Judge: HTTPJudge{Client: srv.Client()}, Health: NewHealth(), Sleep: func(context.Context, time.Duration) error { return nil }}
+	d := Decide(context.Background(), cfg, baseReq("go test ./..."), ch)
+	if d.Action != ActionAllow || d.Model != "local" || first != 1 || second != 1 {
+		t.Fatalf("fallback: %+v first=%d second=%d", d, first, second)
+	}
+}
+
+func TestPlain403StaysAuthFailed(t *testing.T) {
+	n := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		n++
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"message":"Invalid API key","code":403}}`))
+	}))
+	defer srv.Close()
+	second := 0
+	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		second++
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv2.Close()
+	cfg := enforceCfg()
+	cfg.MaxRetries = 2
+	cfg.Judge = []Slot{
+		{Provider: "typesafe", BaseURL: srv.URL, Model: "jev-1.16.0"},
+		{Provider: "systemone", BaseURL: srv2.URL, Model: "local"},
+	}
+	ch := &Chain{Slots: cfg.Judge, Judge: HTTPJudge{Client: srv.Client()}, Health: NewHealth(), Sleep: func(context.Context, time.Duration) error { return nil }}
+	d := Decide(context.Background(), cfg, baseReq("go test ./..."), ch)
+	if d.Action != ActionAsk || d.Rule != "auth_failed" || n != 1 || second != 0 {
+		t.Fatalf("plain 403: %+v n=%d second=%d", d, n, second)
+	}
+}
+
 func TestMalformedResponseAsks(t *testing.T) {
 	n := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

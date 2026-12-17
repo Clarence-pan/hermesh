@@ -131,11 +131,7 @@ func Decide(ctx context.Context, cfg Config, req Request, chain *Chain) Decision
 	})
 	lat := time.Since(start)
 	if err != nil {
-		rule := "judge_error"
-		if res.AuthFailed {
-			rule = "auth_failed"
-		}
-		return Decision{Action: ActionAsk, Rule: rule, Model: res.Model, Latency: lat, Asked: true}
+		return Decision{Action: ActionAsk, Rule: failureRule(res), Model: res.Model, Latency: lat, Asked: true}
 	}
 	pass := scoreOK(res.Scores["reversible"], cfg.Threshold) &&
 		scoreOK(res.Scores["in_workspace"], cfg.Threshold) &&
@@ -158,10 +154,7 @@ func askOne(ctx context.Context, cfg Config, chain *Chain, facts Facts, id, inst
 	d := Decision{Scores: res.Scores, Model: res.Model, Latency: time.Since(start), Asked: true}
 	if err != nil {
 		d.Action = ActionAsk
-		d.Rule = "judge_error"
-		if res.AuthFailed {
-			d.Rule = "auth_failed"
-		}
+		d.Rule = failureRule(res)
 		return d, true
 	}
 	if id == "forbidden" {
@@ -178,6 +171,16 @@ func askOne(ctx context.Context, cfg Config, chain *Chain, facts Facts, id, inst
 	}
 	d.Action = ActionAsk
 	return d, true
+}
+
+func failureRule(res CallResult) string {
+	if res.AuthFailed {
+		return "auth_failed"
+	}
+	if res.RegionBlocked {
+		return "region_blocked"
+	}
+	return "judge_error"
 }
 
 func scoreOK(v, threshold float64) bool {

@@ -99,11 +99,8 @@ func (c OpenAIChat) Complete(ctx context.Context, slot Slot, system, user string
 	}
 	defer res.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
-		return "", &AuthError{Status: res.StatusCode}
-	}
-	if res.StatusCode < 200 || res.StatusCode >= 300 {
-		return "", &StatusError{Status: res.StatusCode, Context: contextLike(raw)}
+	if err := classifyStatus(res.StatusCode, raw); err != nil {
+		return "", err
 	}
 	var parsed struct {
 		Choices []struct {
@@ -242,6 +239,12 @@ func (c *summaryChain) completeDirect(ctx context.Context, cfg Config, system, u
 			var auth *AuthError
 			if errors.As(err, &auth) {
 				return "", err
+			}
+			var region *RegionError
+			if errors.As(err, &region) {
+				// 地区限制不在这一次里重试，换下一个摘要槽位。
+				last = err
+				break
 			}
 			last = err
 		}

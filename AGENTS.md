@@ -22,7 +22,7 @@ Hermesh self-update checks, downloads, and installs are off by default.
 
 ## Auto-approval
 
-`docs/design/hermeshd-auto-approval-jev.md` is implemented on this branch and stays off unless `hermeshd.toml` sets `auto_approval.mode` to `shadow` or `enforce`. `HERMESH_AUTO_APPROVAL=off` forces it off. The judge runs in hermeshd `Engine.makeGate` after `policy.EvaluateTool` asks for a person. Hard rules, force-push, and protected branches (`main`, `master`, plus extras) still ask. An empty session summary can auto-approve unrelated low-risk tools, but a push asks. Desktop, iOS, and Android edit the same file and show `auto_approved` / `auto_denied` transcript rows. Do not send diffs or raw user text to the judge.
+`docs/design/hermeshd-auto-approval-jev.md` is implemented on this branch and stays off unless `hermeshd.toml` sets `auto_approval.mode` to `shadow` or `enforce`. `HERMESH_AUTO_APPROVAL=off` forces it off. The judge runs in hermeshd `Engine.makeGate` after `policy.EvaluateTool` asks for a person. Hard rules, force-push, and protected branches (`main`, `master`, plus extras) still ask. An empty session summary can auto-approve unrelated low-risk tools, but a push asks. Desktop, iOS, and Android edit the same file and show `auto_approved` / `auto_denied` transcript rows. Do not send diffs or raw user text to the judge. TypeSafe's model id is `jev-1.16.0`; OpenRouter's slug is `typesafe/jev-1.16`. HTTP 451 and a 403 whose body says the model is region-blocked are `region_blocked` and the chain tries the next slot; HTTP 401 and any other 403 stay `auth_failed` and ask immediately.
 
 ## Upstream
 
