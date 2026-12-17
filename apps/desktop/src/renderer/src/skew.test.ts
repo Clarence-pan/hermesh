@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Machine } from "@hermesh/proto/local";
-import { herAnswers, inviteErrorKey, machineAnswers, needsUpdate, signingErrorKey, workspaceKeptError } from "./skew.ts";
+import { herAnswers, herBinaryTooOld, inviteErrorKey, machineAnswers, needsUpdate, signingErrorKey, workspaceKeptError } from "./skew.ts";
 import enCommon from "../../locales/en/common.json" with { type: "json" };
 import zhCommon from "../../locales/zh-CN/common.json" with { type: "json" };
 import zhShare from "../../locales/zh-CN/share.json" with { type: "json" };
@@ -16,6 +16,15 @@ test("unimplemented and an unknown method of her's say the machine needs an upda
   assert.equal(needsUpdate({ kind: "invalid_params" }), false);
   assert.equal(needsUpdate(new Error("x")), false);
   assert.equal(needsUpdate(null), false);
+});
+
+test("an op her's running build does not know says Her itself is old, not a raw serde error", () => {
+  const raw = "invalid params: unknown variant `set_fallbacks`, expected one of `prompt`, `resend`, `continue`, `interrupt`, `withdraw`, `requeue`, `steer_now`, `agent_interrupt`, `approval`, `agent_approval`, `set_model`, `set_approval_mode`, `set_permission_mode`, `set_title`, `set_archived`, `compact`, `shutdown` at line 1 column 132";
+  assert.equal(herBinaryTooOld(new Error(raw)), true);
+  assert.equal(herBinaryTooOld({ message: raw }), true);
+  assert.equal(needsUpdate({ kind: "invalid_params", message: raw }), false);
+  assert.equal(herBinaryTooOld(new Error("invalid params: missing field `model`")), false);
+  assert.equal(herBinaryTooOld(null), false);
 });
 
 test("what a machine lists is what it answers; nothing listed is unknown", () => {

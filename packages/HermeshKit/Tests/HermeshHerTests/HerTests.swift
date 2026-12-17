@@ -437,6 +437,9 @@ final class FakeSignIn: @unchecked Sendable {
     #expect(e.needsUpdate && e.message == HerRPCError.needsUpdateText && e.errorDescription == HerRPCError.needsUpdateText)
     let other = HerRPCError(code: -32602, message: "invalid params", data: ["kind": "invalid_params"])
     #expect(!other.needsUpdate && other.message == "invalid params")
+    let stale = "invalid params: unknown variant `set_fallbacks`, expected one of `prompt`, `set_model`, `shutdown` at line 1 column 132"
+    let old = HerRPCError(code: -32602, message: stale, data: ["kind": "invalid_params"])
+    #expect(!old.needsUpdate && old.message == HerRPCError.herTooOldText && old.errorDescription == HerRPCError.herTooOldText)
 
     var her = Hermesh_Machine_V1_HerStatus()
     #expect(herAnswers(her, "bots/memory") == nil)

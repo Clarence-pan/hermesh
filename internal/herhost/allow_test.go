@@ -53,6 +53,7 @@ func TestCheck(t *testing.T) {
 		{"no method", "", ``, connect.CodeUnimplemented},
 		{"params that are not JSON", "bots/open", `{"bot_id":`, connect.CodeInvalidArgument},
 
+		{"fallback models", "session/op", `{"session_id":"s","op":{"type":"set_fallbacks","models":[{"model":"other/m","thinking":"low"}],"threshold":3,"cooldown_secs":3600}}`, 0},
 		{"asking first", "session/op", `{"session_id":"s","op":{"type":"set_permission_mode","mode":"manual"}}`, 0},
 		{"accepting edits", "session/op", `{"session_id":"s","op":{"type":"set_permission_mode","mode":"accept-edits"}}`, 0},
 		{"auto mode", "session/op", `{"session_id":"s","op":{"type":"set_permission_mode","mode":"auto"}}`, 0},
@@ -65,9 +66,21 @@ func TestCheck(t *testing.T) {
 		{"signing in to a command", "mcp/login", `{"name":"fs","server":{"command":"sh"}}`, connect.CodePermissionDenied},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			_, err := check(c.method, []byte(c.params))
+			out, err := check(c.method, []byte(c.params))
 			if got := connect.CodeOf(err); err == nil && c.code != 0 || err != nil && got != c.code {
 				t.Fatalf("check(%s, %s) = %v, want code %v", c.method, c.params, err, c.code)
+			}
+			// session/op is re-encoded, not matched against an op enum. The type her will
+			// deserialize has to still be in what leaves the daemon.
+			if err == nil && c.method == "session/op" && strings.Contains(c.params, `"type":"set_fallbacks"`) {
+				var v struct {
+					Op struct {
+						Type string `json:"type"`
+					} `json:"op"`
+				}
+				if json.Unmarshal(out, &v) != nil || v.Op.Type != "set_fallbacks" {
+					t.Fatalf("set_fallbacks was rewritten: %s", out)
+				}
 			}
 		})
 	}

@@ -497,6 +497,10 @@ class EnvironmentTest {
         val other = HerRPCError(-32602, "invalid params", j("kind" to "invalid_params"))
         assertFalse(other.needsUpdate)
         assertEquals("invalid params", other.message)
+        val stale = "invalid params: unknown variant `set_fallbacks`, expected one of `prompt`, `set_model`, `shutdown` at line 1 column 132"
+        val old = HerRPCError(-32602, stale, j("kind" to "invalid_params"))
+        assertFalse(old.needsUpdate)
+        assertEquals(HerRPCError.herTooOldText, old.message)
 
         assertNull(herAnswers(Machine.HerStatus.getDefaultInstance(), "bots/memory"))
         val her = Machine.HerStatus.newBuilder().addAllMethods(listOf("bots/subscribe", "bots/memory")).build()
@@ -511,6 +515,7 @@ class EnvironmentTest {
                 assertEquals(lang, Strings.language)
                 assertNotEquals("Delegate a sample task", HerReviewDemo.delegate, lang)
                 assertNotEquals("Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again.", HerRPCError.needsUpdateText, lang)
+                assertNotEquals("Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again.", HerRPCError.herTooOldText, lang)
             }
         } finally {
             Strings.use(listOf("en"))

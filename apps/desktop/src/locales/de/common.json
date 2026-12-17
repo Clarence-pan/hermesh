@@ -340,6 +340,9 @@
     "body": "Hermesh auf {{machine}} unterstützt das noch nicht. Aktualisiere Hermesh dort, dann lädt diese Seite automatisch.",
     "text": "Hermesh auf diesem Computer ist älter und unterstützt das noch nicht. Aktualisiere Hermesh dort und versuche es erneut."
   },
+  "herTooOld": {
+    "text": "Her auf diesem Computer ist noch ein älterer Build und kennt das noch nicht. Aktualisiere Hermesh falls nötig, starte Her neu und versuche es erneut."
+  },
   "signing": {
     "declined": "Nichts signiert: Die Anfrage wurde im Signierdienst abgelehnt oder nicht bestätigt.",
     "unavailable": "Nichts signiert: Der Signierdienst wurde vor der Bestätigung unerwartet beendet.",

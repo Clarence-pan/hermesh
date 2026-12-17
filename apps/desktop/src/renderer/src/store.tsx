@@ -29,7 +29,7 @@ import { useFirstRunDone, useProgress } from "./firstrun/progress";
 import { notNow, setNotNow, startPage } from "./start";
 import { useWorld } from "./useWorld";
 import { i18n } from "../../shared/i18n";
-import { needsUpdate, signingErrorKey, workspaceKeptError } from "./skew";
+import { herBinaryTooOld, needsUpdate, signingErrorKey, workspaceKeptError } from "./skew";
 import { noteRelay } from "./connection";
 import { useReportSeen } from "./useReportSeen";
 import { syncKnownPrsFromSessions } from "./session/githubRefs";
@@ -230,6 +230,7 @@ export function useStoreRef(): { readonly current: Store } {
 
 export function errorText(e: unknown): string {
   if (needsUpdate(e)) return i18n.t("common:needsUpdate.text");
+  if (herBinaryTooOld(e)) return i18n.t("common:herTooOld.text");
   const signKey = signingErrorKey(e);
   if (signKey) return i18n.t(`common:signing.${signKey}`);
   // A Connect error's message starts with its code ("[permission_denied] …"); people see the words only.

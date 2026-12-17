@@ -395,6 +395,78 @@ mod tests {
         assert_eq!(serde_json::to_string(&Op::Interrupt).unwrap(), r#"{"type":"interrupt"}"#);
     }
 
+    /// Every op the schema (and therefore the generated clients) can send, parsed the way
+    /// `session/op` parses it: `SessionOpParams`, whose `op` field is this enum. A new variant
+    /// has to grow a sample here, or the names diverge from `schema.json`.
+    #[test]
+    fn every_schema_op_round_trips_through_session_op_params() {
+        let schema: serde_json::Value = serde_json::from_str(include_str!("../schema.json")).unwrap();
+        let one_of = schema["definitions"]["Op"]["oneOf"].as_array().expect("Op oneOf");
+        let mut schema_names: Vec<&str> = one_of
+            .iter()
+            .map(|branch| branch["properties"]["type"]["enum"][0].as_str().expect("op type"))
+            .collect();
+        schema_names.sort_unstable();
+        let samples = op_samples();
+        let mut sample_names: Vec<&str> = samples.iter().map(|(name, _)| *name).collect();
+        sample_names.sort_unstable();
+        assert_eq!(sample_names, schema_names, "add a sample when Op gains a variant");
+        for (name, json) in samples {
+            let op: Op = serde_json::from_str(json).unwrap_or_else(|e| panic!("{name}: {e}"));
+            let again = serde_json::to_string(&op).unwrap();
+            let op2: Op = serde_json::from_str(&again).unwrap();
+            assert_eq!(op, op2, "{name}");
+            let wrapped = format!(r#"{{"session_id":"s","op":{json}}}"#);
+            let params: crate::api::SessionOpParams =
+                serde_json::from_str(&wrapped).unwrap_or_else(|e| panic!("session/op {name}: {e}"));
+            assert_eq!(params.op, op, "{name}");
+        }
+        // Protocol v1 still sends this alias; it is the same variant as set_permission_mode.
+        let legacy: crate::api::SessionOpParams = serde_json::from_str(
+            r#"{"session_id":"s","op":{"type":"set_approval_mode","mode":"manual"}}"#,
+        )
+        .unwrap();
+        assert!(matches!(legacy.op, Op::SetPermissionMode { mode: PermissionMode::Manual }));
+        let err = serde_json::from_str::<crate::api::SessionOpParams>(
+            r#"{"session_id":"s","op":{"type":"not_an_op"}}"#,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("unknown variant"), "{err}");
+        assert!(
+            err.contains("`set_fallbacks`"),
+            "this parser must accept set_fallbacks; an older her binary is what omits it: {err}"
+        );
+    }
+
+    fn op_samples() -> Vec<(&'static str, &'static str)> {
+        vec![
+            ("prompt", r#"{"type":"prompt","input":[]}"#),
+            ("resend", r#"{"type":"resend","message_id":"m","input":[]}"#),
+            ("continue", r#"{"type":"continue"}"#),
+            ("interrupt", r#"{"type":"interrupt"}"#),
+            ("withdraw", r#"{"type":"withdraw","id":"i"}"#),
+            ("requeue", r#"{"type":"requeue","id":"i","mode":"steer"}"#),
+            ("steer_now", r#"{"type":"steer_now"}"#),
+            ("agent_interrupt", r#"{"type":"agent_interrupt","agent":"a"}"#),
+            ("approval", r#"{"type":"approval","call_id":"c","decision":{"type":"approve"}}"#),
+            (
+                "agent_approval",
+                r#"{"type":"agent_approval","agent":"a","call_id":"c","decision":{"type":"approve"}}"#,
+            ),
+            ("set_model", r#"{"type":"set_model","model":"p/m"}"#),
+            (
+                "set_fallbacks",
+                r#"{"type":"set_fallbacks","models":[{"model":"other/m","thinking":"low"}],"threshold":3,"cooldown_secs":3600}"#,
+            ),
+            ("set_permission_mode", r#"{"type":"set_permission_mode","mode":"manual"}"#),
+            ("set_title", r#"{"type":"set_title","title":"t"}"#),
+            ("set_archived", r#"{"type":"set_archived","archived":true}"#),
+            ("compact", r#"{"type":"compact"}"#),
+            ("shutdown", r#"{"type":"shutdown"}"#),
+        ]
+    }
+
     #[test]
     fn approve_for_session_takes_an_optional_grant() {
         // Clients that predate site grants send no index.
