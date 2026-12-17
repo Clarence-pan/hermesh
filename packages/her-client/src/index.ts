@@ -2,6 +2,7 @@
 // framework: a desktop page, a web page or an editor extension can use it.
 
 export * from "./alerts.ts";
+export * from "./logs.ts";
 export * from "./bots.ts";
 export * from "./botChat.ts";
 export * from "./calendar.ts";

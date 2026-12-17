@@ -18,23 +18,25 @@ import { isEmpty, MemoryPage, useMemory } from "./Memory";
 import { MenuButton, MenuItem } from "./menus";
 import type { FileScope } from "./Messages";
 import { useSeenRoutineFailures } from "./seenFailures";
+import { LogsTab } from "./Logs";
 import { AvatarChoices, NAME_MAX, pickPicture } from "./sheets";
 
 const modes: PermissionMode[] = ["manual", "accept-edits", "auto", "bypass-permissions"];
 
-/** The three tabs of Her's page. */
-export type HerTab = "work" | "abilities" | "settings";
+/** The four tabs of Her's page. Logs is the stream beside the conversation, not a fifth page. */
+export type HerTab = "work" | "abilities" | "settings" | "logs";
 const tabs: { id: HerTab; icon: string }[] = [
   { id: "work", icon: "checklist" },
   { id: "abilities", icon: "puzzle" },
   { id: "settings", icon: "gear" },
+  { id: "logs", icon: "log" },
 ];
 
 /** The tab chosen last: her page opens on it. */
 function rememberedTab(): HerTab {
   try {
     const t = localStorage.getItem("her-tab");
-    return t === "abilities" || t === "settings" ? t : "work";
+    return t === "abilities" || t === "settings" || t === "logs" ? t : "work";
   } catch {
     return "work";
   }
@@ -42,7 +44,7 @@ function rememberedTab(): HerTab {
 
 /**
  * Her's page, beside the conversation (docs/her-panel-demo.html): her avatar and name, changed where they are, and
- * three tabs, one kind of thing in each. Work: the files she sent and her scheduled tasks (Progress is a button of her top).
+ * four tabs, one kind of thing in each. Work: the files she sent and her scheduled tasks (Progress is a button of her top).
  * Abilities: what she remembers, her skills, the apps and services she is connected to, the chat channels people find
  * her on, web search and the browsers.
  * Settings: her model, what she may do without asking (full access is signed, docs/her-server.md §8), whether she
@@ -89,9 +91,10 @@ export function AssistantPanel({ bot, view, files, onClose }: { bot: BotSummary;
         <BotHero key={bot.id} bot={bot} />
         <div className="hp-tabs" role="tablist" aria-label={t("hp.tabs")}>
           {tabs.map((x) => (
-            <button key={x.id} role="tab" aria-selected={x.id === tab} className={x.id === tab ? "on" : ""} data-testid={`her-tab-${x.id}`} onClick={() => setTab(x.id)}>
+            <button key={x.id} role="tab" aria-selected={x.id === tab} aria-label={t(`hp.tab.${x.id}`)} title={t(`hp.tab.${x.id}`)} className={x.id === tab ? "on" : ""} data-testid={`her-tab-${x.id}`} onClick={() => setTab(x.id)}>
               <Icon name={x.icon} />
-              {t(`hp.tab.${x.id}`)}
+              <span className="full">{t(`hp.tab.${x.id}`)}</span>
+              <span className="short">{t(`hp.tabShort.${x.id}`)}</span>
               {x.id === "work" && workAttention && tab !== "work" && <i className="hp-dot" aria-hidden="true" />}
             </button>
           ))}
@@ -99,6 +102,7 @@ export function AssistantPanel({ bot, view, files, onClose }: { bot: BotSummary;
         <div className="hp-page" key={tab} role="tabpanel">
           {tab === "work" && <WorkCards bot={bot} />}
           {tab === "abilities" && <AbilityCards bot={bot} />}
+          {tab === "logs" && <LogsTab />}
           {tab === "settings" && (
             <div className="form">
               <section>

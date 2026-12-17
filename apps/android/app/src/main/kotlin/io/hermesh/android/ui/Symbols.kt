@@ -285,6 +285,7 @@ object Symbols {
         "gauge.with.dots.needle.67percent" to Icons.Outlined.Speed,
         "gauge.with.dots.needle.bottom.50percent" to Icons.Outlined.Speed,
         "gearshape" to Icons.Outlined.Settings,
+        "list.bullet.rectangle" to Icons.AutoMirrored.Outlined.Article,
         "globe" to Icons.Outlined.Language,
         "hand.raised" to Icons.Outlined.BackHand,
         "hand.raised.fill" to Icons.Filled.FrontHand,

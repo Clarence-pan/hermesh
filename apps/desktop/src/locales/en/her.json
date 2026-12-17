@@ -850,7 +850,39 @@
     "tab": {
       "work": "Work",
       "abilities": "Abilities",
-      "settings": "Settings"
+      "settings": "Settings",
+      "logs": "Logs"
+    },
+    "tabShort": {
+      "work": "Work",
+      "abilities": "Able",
+      "settings": "Set",
+      "logs": "Logs"
+    },
+    "log": {
+      "search": "Search",
+      "pause": "Pause",
+      "resume": "Resume",
+      "bottom": "Back to bottom",
+      "copy": "Copy",
+      "export": "Export",
+      "exportTitle": "Export log",
+      "exportWarning": "This export may contain commands, file contents and secrets.",
+      "exportGo": "Export anyway",
+      "cancel": "Cancel",
+      "empty": "Nothing in the log yet.",
+      "all": "All",
+      "types": {
+        "thinking": "Thinking",
+        "tool": "Tool",
+        "progress": "Progress",
+        "task": "Task",
+        "error": "Error",
+        "approval": "Approval",
+        "compaction": "Compaction",
+        "mcp": "MCP",
+        "agent": "Agent"
+      }
     },
     "environment": "Environment",
     "newFiles_one": "{{count}} new",

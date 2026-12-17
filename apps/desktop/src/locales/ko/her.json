@@ -821,7 +821,39 @@
     "tab": {
       "work": "작업",
       "abilities": "기능",
-      "settings": "설정"
+      "settings": "설정",
+      "logs": "기록"
+    },
+    "tabShort": {
+      "work": "작업",
+      "abilities": "기능",
+      "settings": "설정",
+      "logs": "기록"
+    },
+    "log": {
+      "search": "검색",
+      "pause": "일시정지",
+      "resume": "계속",
+      "bottom": "맨 아래로",
+      "copy": "복사",
+      "export": "내보내기",
+      "exportTitle": "로그 내보내기",
+      "exportWarning": "내보낸 내용에 명령, 파일 내용, 비밀이 들어 있을 수 있습니다.",
+      "exportGo": "그래도 내보내기",
+      "cancel": "취소",
+      "empty": "로그가 아직 없습니다.",
+      "all": "전체",
+      "types": {
+        "thinking": "생각",
+        "tool": "도구",
+        "progress": "진행",
+        "task": "작업",
+        "error": "오류",
+        "approval": "승인",
+        "compaction": "압축",
+        "mcp": "MCP",
+        "agent": "하위 에이전트"
+      }
     },
     "environment": "환경",
     "newFiles_other": "새 항목 {{count}}개",

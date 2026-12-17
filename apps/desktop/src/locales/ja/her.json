@@ -821,7 +821,39 @@
     "tab": {
       "work": "作業",
       "abilities": "機能",
-      "settings": "設定"
+      "settings": "設定",
+      "logs": "記録"
+    },
+    "tabShort": {
+      "work": "作業",
+      "abilities": "機能",
+      "settings": "設定",
+      "logs": "記録"
+    },
+    "log": {
+      "search": "検索",
+      "pause": "一時停止",
+      "resume": "再開",
+      "bottom": "一番下へ",
+      "copy": "コピー",
+      "export": "書き出す",
+      "exportTitle": "ログを書き出す",
+      "exportWarning": "書き出した内容にはコマンド、ファイルの内容、秘密が含まれることがあります。",
+      "exportGo": "それでも書き出す",
+      "cancel": "キャンセル",
+      "empty": "ログはまだありません。",
+      "all": "すべて",
+      "types": {
+        "thinking": "思考",
+        "tool": "ツール",
+        "progress": "経過",
+        "task": "タスク",
+        "error": "エラー",
+        "approval": "承認",
+        "compaction": "圧縮",
+        "mcp": "MCP",
+        "agent": "サブエージェント"
+      }
     },
     "environment": "環境",
     "newFiles_other": "{{count}} 件の新着",
