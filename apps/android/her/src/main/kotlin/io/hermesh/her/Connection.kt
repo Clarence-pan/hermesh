@@ -29,8 +29,8 @@ interface HerLocal {
 class HerRPCError(val code: Int, message: String, val data: JSON = JSON.Null) : Exception() {
     val kind: String = data["kind"].string ?: "internal_error"
 
-    // her answers a method it doesn't have only when it is older than this app (docs/version-skew.md §6.3).
-    override val message: String = if (kind == "method_not_found") needsUpdateText else message
+    // 没有这个方法，是整台机器的 Hermesh 比 App 旧。认识 session/op 但不认识某个操作，是正在跑的 her 进程还是旧构建。
+    override val message: String = shown(kind, message)
 
     /** her on that machine is older than this app and lacks what was asked. */
     val needsUpdate: Boolean get() = kind == "method_not_found"
@@ -43,6 +43,19 @@ class HerRPCError(val code: Int, message: String, val data: JSON = JSON.Null) : 
         /** What a her older than this app says, for what it doesn't have. */
         val needsUpdateText: String
             get() = L("Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again.")
+
+        /** The her process still running there was built before this operation existed. */
+        val herTooOldText: String
+            get() = L("Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again.")
+
+        /** serde 的 unknown variant，且期望列表是会话操作（以 prompt 开头）。别的参数错误仍原文展示。 */
+        fun herOpUnknown(message: String) = message.contains("unknown variant `") && message.contains("expected one of `prompt`")
+
+        private fun shown(kind: String, message: String) = when {
+            kind == "method_not_found" -> needsUpdateText
+            kind == "invalid_params" && herOpUnknown(message) -> herTooOldText
+            else -> message
+        }
 
         /** The connection ended before the answer came. */
         val disconnected: HerRPCError get() = HerRPCError(-32099, "disconnected from her", JSON.obj("kind" to "disconnected"))

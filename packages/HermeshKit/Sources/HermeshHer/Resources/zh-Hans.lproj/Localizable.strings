@@ -2,6 +2,7 @@
 
 /* A machine's her older than this app lacks what was asked (docs/version-skew.md) */
 "Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again." = "那台电脑上的 Hermesh 版本较旧，还没有这项功能。在那台电脑上更新 Hermesh 后再试。";
+"Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again." = "这台电脑上的 Her 还是旧版本，还不认识这项操作。如尚未更新，请先更新 Hermesh，然后重启 Her 再试。";
 
 // Public review demo.
 "Delegate a sample task" = "委派示例任务";

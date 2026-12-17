@@ -13,6 +13,15 @@ export function needsUpdate(e: unknown): boolean {
 }
 
 /**
+ * her 进程比这个客户端旧：`session/op` 的 Op 枚举里没有客户端发来的变体，serde 原样报错。
+ * 方法列表里仍有 `session/op`，所以这和「机器没有这个方法」不是同一件事。重启后的 her 才认识新操作。
+ */
+export function herBinaryTooOld(e: unknown): boolean {
+  const raw = e instanceof Error ? e.message : typeof e === "string" ? e : (e as { message?: unknown } | null)?.message;
+  return typeof raw === "string" && /unknown variant `[^`]+`, expected one of `prompt`/.test(raw);
+}
+
+/**
  * Whether the owner's devices can call `method` of her's protocol on this machine (§6.1): undefined
  * while unknown (her not running there, or a machine too old to list its methods), which callers
  * take as yes.

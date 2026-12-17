@@ -2,6 +2,7 @@
 
 /* A machine's her older than this app lacks what was asked (docs/version-skew.md) */
 "Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again." = "해당 컴퓨터의 Hermesh 버전이 오래되어 아직 이 기능을 지원하지 않습니다. 그 컴퓨터에서 Hermesh를 업데이트한 후 다시 시도하세요.";
+"Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again." = "이 컴퓨터의 Her는 아직 이전 빌드라 이 작업을 모릅니다. 필요하면 Hermesh를 업데이트한 뒤 Her를 다시 시작하고 다시 시도하세요.";
 
 // Public review demo.
 "Delegate a sample task" = "샘플 작업 위임";
