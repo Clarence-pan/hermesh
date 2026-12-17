@@ -821,7 +821,39 @@
     "tab": {
       "work": "工作",
       "abilities": "能力",
-      "settings": "设置"
+      "settings": "设置",
+      "logs": "日志"
+    },
+    "tabShort": {
+      "work": "工作",
+      "abilities": "能力",
+      "settings": "设置",
+      "logs": "日志"
+    },
+    "log": {
+      "search": "搜索",
+      "pause": "暂停",
+      "resume": "继续",
+      "bottom": "回到底部",
+      "copy": "复制",
+      "export": "导出",
+      "exportTitle": "导出日志",
+      "exportWarning": "导出内容可能包含命令、文件内容和密钥。",
+      "exportGo": "仍然导出",
+      "cancel": "取消",
+      "empty": "日志还是空的。",
+      "all": "全部",
+      "types": {
+        "thinking": "思考",
+        "tool": "工具",
+        "progress": "进度",
+        "task": "任务",
+        "error": "错误",
+        "approval": "审批",
+        "compaction": "压缩",
+        "mcp": "MCP",
+        "agent": "子代理"
+      }
     },
     "environment": "环境",
     "newFiles_other": "{{count}} 份新的",

@@ -850,7 +850,39 @@
     "tab": {
       "work": "Arbeit",
       "abilities": "Fähigkeiten",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "logs": "Protokoll"
+    },
+    "tabShort": {
+      "work": "Arbeit",
+      "abilities": "Kön.",
+      "settings": "Einst.",
+      "logs": "Log"
+    },
+    "log": {
+      "search": "Suchen",
+      "pause": "Pause",
+      "resume": "Weiter",
+      "bottom": "Nach unten",
+      "copy": "Kopieren",
+      "export": "Exportieren",
+      "exportTitle": "Protokoll exportieren",
+      "exportWarning": "Dieser Export kann Befehle, Dateiinhalte und Geheimnisse enthalten.",
+      "exportGo": "Trotzdem exportieren",
+      "cancel": "Abbrechen",
+      "empty": "Noch nichts im Protokoll.",
+      "all": "Alle",
+      "types": {
+        "thinking": "Denken",
+        "tool": "Werkzeug",
+        "progress": "Fortschritt",
+        "task": "Aufgabe",
+        "error": "Fehler",
+        "approval": "Freigabe",
+        "compaction": "Verdichtung",
+        "mcp": "MCP",
+        "agent": "Agent"
+      }
     },
     "environment": "Umgebung",
     "newFiles_one": "{{count}} neu",

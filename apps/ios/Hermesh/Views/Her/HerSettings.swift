@@ -39,9 +39,9 @@ struct HerSettings: View {
     }
 }
 
-/// The three tabs of Her's page.
+/// The four tabs of Her's page. Logs is its own stream, not part of the conversation reducer.
 enum HerTab: String, CaseIterable {
-    case work, abilities, settings
+    case work, abilities, settings, logs
 }
 
 private struct HerPageBody: View {
@@ -49,6 +49,7 @@ private struct HerPageBody: View {
     let chat: HerChat
     let machine: HerMachine
     @AppStorage("herTab") private var tab = HerTab.work
+    @Environment(\.scenePhase) private var scenePhase
     /// What the Abilities tab's cards say of web search and the browsers, once read.
     @State private var searching: Bool?
     @State private var browsing: Bool?
@@ -87,6 +88,7 @@ private struct HerPageBody: View {
                     case .work: work
                     case .abilities: abilities
                     case .settings: settings
+                    case .logs: HerLogs(chat: chat)
                     }
                 }
                 .padding(.top, 4)
@@ -110,6 +112,11 @@ private struct HerPageBody: View {
         .animation(.snappy(duration: 0.28), value: tab)
         .modifier(HerLoadsConnectors(state: connectors))
         .onAppear { shown += 1 }
+        // 只有日志标签在前台、并且这一页还在屏幕上时才开第二条连接。离开或进后台，task 取消，连接拆掉。
+        .task(id: "\(tab.rawValue) \(scenePhase == .active) \(chat.bot?.id ?? "")") {
+            guard tab == .logs, scenePhase == .active, let id = chat.bot?.id else { return }
+            await chat.followLogs(botID: id)
+        }
         .task(id: "\(herReachable(machine)) \(chat.envUp) \(chat.settingsChanged) \(tab == .abilities) \(shown)") {
             guard herReachable(machine), tab == .abilities else { return }
             // Web search and the browsers at once, on requests of their own; her memory on her connection, as its page reads it.
@@ -329,7 +336,7 @@ private struct HerPageBody: View {
     }
 }
 
-/// The tabs under her name: a capsule of three, the one shown filled.
+/// The tabs under her name: a capsule of four, the one shown filled. Narrow widths use the short name.
 private struct HerTabs: View {
     @Binding var tab: HerTab
     var workAttention = false
@@ -340,7 +347,12 @@ private struct HerTabs: View {
             ForEach(HerTab.allCases, id: \.self) { t in
                 Button { tab = t } label: {
                     HStack(spacing: 5) {
-                        Label(title(t), systemImage: symbol(t))
+                        ViewThatFits(in: .horizontal) {
+                            Label(title(t), systemImage: symbol(t))
+                            Label(shortTitle(t), systemImage: symbol(t))
+                            Image(systemName: symbol(t))
+                        }
+                        .lineLimit(1)
                         if t == .work && workAttention && tab != .work {
                             Circle().fill(.orange).frame(width: 7, height: 7).accessibilityHidden(true)
                         }
@@ -355,6 +367,7 @@ private struct HerTabs: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(t == tab ? .isSelected : [])
+                .accessibilityLabel(Text(title(t)))
                 .accessibilityIdentifier("her-tab-\(t.rawValue)")
             }
         }
@@ -368,6 +381,16 @@ private struct HerTabs: View {
         case .work: "Work"
         case .abilities: "Abilities"
         case .settings: "Settings"
+        case .logs: "Logs"
+        }
+    }
+
+    private func shortTitle(_ t: HerTab) -> LocalizedStringKey {
+        switch t {
+        case .work: "Work"
+        case .abilities: "Able"
+        case .settings: "Set"
+        case .logs: "Log"
         }
     }
 
@@ -376,6 +399,7 @@ private struct HerTabs: View {
         case .work: "checklist"
         case .abilities: "puzzlepiece.extension"
         case .settings: "gearshape"
+        case .logs: "list.bullet.rectangle"
         }
     }
 }

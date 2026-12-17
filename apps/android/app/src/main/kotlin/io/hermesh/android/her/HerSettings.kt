@@ -11,6 +11,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -46,6 +47,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import hermesh.local.v1.Local
 import io.hermesh.android.AppPrefs
@@ -104,8 +107,8 @@ fun herThinkingName(l: String): String = when (l) {
     else -> effortName(l)
 }
 
-/** The three tabs of Her's page. */
-enum class HerTab(val raw: String) { WORK("work"), ABILITIES("abilities"), SETTINGS("settings") }
+/** The four tabs of Her's page. Logs is its own stream, not part of the conversation reducer. */
+enum class HerTab(val raw: String) { WORK("work"), ABILITIES("abilities"), SETTINGS("settings"), LOGS("logs") }
 
 /**
  * Her's page (docs/her-panel-demo.html), from her mark: her name, and under it three tabs, one kind of thing in each.
@@ -152,11 +155,21 @@ private fun HerPageBody(chat: HerChat, machine: HerMachine) {
     var channels by remember { mutableStateOf<io.hermesh.her.HerChannels?>(null) }
     // Moves each time the page shows again, back from one of its pages: what the cards say is read again.
     var shown by remember { mutableIntStateOf(0) }
+    var foreground by remember { mutableStateOf(true) }
     val connectors = remember { HerConnectorsState(chat) }
     var fullAccess by remember { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     val clearFrom = remember { ConfirmAnchor() }
     var granting by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { foreground = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { foreground = false }
+    val botId = chat.bot?.id
+    val watchLogs = tab == HerTab.LOGS && foreground && model.path.lastOrNull() == Route.HerSettings && botId != null
+    // 只有日志标签在前台、并且这一页还在导航栈顶时才开第二条连接。
+    LaunchedEffect(watchLogs, botId) {
+        if (!watchLogs || botId == null) return@LaunchedEffect
+        chat.followLogs(botId)
+    }
     LifecycleResumeEffect(Unit) {
         shown += 1
         onPauseOrDispose {}
@@ -235,6 +248,7 @@ private fun HerPageBody(chat: HerChat, machine: HerMachine) {
                     HerTab.WORK -> WorkTab(chat, machine)
                     HerTab.ABILITIES -> AbilitiesTab(machine, connectors, searching, browsing, memoryEmpty, channels)
                     HerTab.SETTINGS -> SettingsTab(chat, machine, granting, { granting = it }, { fullAccess = true }, ::setMode, clearFrom) { clearing = true }
+                    HerTab.LOGS -> HerLogs(chat)
                 }
             }
         }
@@ -426,27 +440,37 @@ private fun modelLine(chat: HerChat): String {
     return if (chat.models.thinkingLevels(s.model).isEmpty()) title else "$title · ${herThinkingName(s.thinking)}"
 }
 
-/** The tabs under her name: a capsule of three, the one shown filled. */
+/** The tabs under her name: a capsule of four, the one shown filled. Narrow widths use the short name. */
 @Composable
 private fun HerTabs(tab: HerTab, workAttention: Boolean, set: (HerTab) -> Unit) {
     val p = colors
-    Row(Modifier.padding(vertical = 10.dp).fillMaxWidth().background(p.secondaryGroupedBackground, Capsule).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (t in HerTab.entries) {
-            val on = t == tab
-            val (title, symbol) = when (t) {
-                HerTab.WORK -> L("Work") to "checklist"
-                HerTab.ABILITIES -> L("Abilities") to "puzzlepiece.extension"
-                HerTab.SETTINGS -> L("Settings") to "gearshape"
-            }
-            Row(
-                Modifier.weight(1f).heightIn(min = 44.dp).then(if (on) Modifier.background(p.fill3, Capsule) else Modifier)
-                    .semantics { selected = on }.tap(id = "her-tab-${t.raw}", label = title) { set(t) },
-                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Sym(symbol, 15.dp, color = if (on) p.label else p.secondaryLabel)
-                T(title, style = if (on) Type.subheadline.semibold else Type.subheadline.medium, color = if (on) p.label else p.secondaryLabel, maxLines = 1)
-                if (t == HerTab.WORK && workAttention && tab != HerTab.WORK) Box(Modifier.size(7.dp).background(p.orange, CircleShape))
+    BoxWithConstraints(Modifier.padding(vertical = 10.dp).fillMaxWidth()) {
+        val narrow = maxWidth < 480.dp
+        Row(Modifier.fillMaxWidth().background(p.secondaryGroupedBackground, Capsule).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            for (t in HerTab.entries) {
+                val on = t == tab
+                val (full, symbol) = when (t) {
+                    HerTab.WORK -> L("Work") to "checklist"
+                    HerTab.ABILITIES -> L("Abilities") to "puzzlepiece.extension"
+                    HerTab.SETTINGS -> L("Settings") to "gearshape"
+                    HerTab.LOGS -> L("Logs") to "list.bullet.rectangle"
+                }
+                val brief = when (t) {
+                    HerTab.WORK -> L("Work")
+                    HerTab.ABILITIES -> L("Able")
+                    HerTab.SETTINGS -> L("Set")
+                    HerTab.LOGS -> L("Log")
+                }
+                Row(
+                    Modifier.weight(1f).heightIn(min = 44.dp).then(if (on) Modifier.background(p.fill3, Capsule) else Modifier)
+                        .semantics { selected = on }.tap(id = "her-tab-${t.raw}", label = full) { set(t) },
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Sym(symbol, 15.dp, color = if (on) p.label else p.secondaryLabel)
+                    T(if (narrow) brief else full, style = if (on) Type.subheadline.semibold else Type.subheadline.medium, color = if (on) p.label else p.secondaryLabel, maxLines = 1)
+                    if (t == HerTab.WORK && workAttention && tab != HerTab.WORK) Box(Modifier.size(7.dp).background(p.orange, CircleShape))
+                }
             }
         }
     }

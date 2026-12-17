@@ -45,6 +45,7 @@ import io.hermesh.her.HerSignInEnd
 import io.hermesh.her.HerSignInRefusal
 import io.hermesh.her.HerUserContent
 import io.hermesh.her.JSON
+import io.hermesh.her.LogBook
 import io.hermesh.her.baseName
 import io.hermesh.her.herAgentHistoryCursor
 import io.hermesh.her.herAgentsToRead
@@ -71,6 +72,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -107,6 +109,10 @@ class HerChat(val machineID: String, val conversation: String?, private val mode
 
     /** The conversation as her sends it, while it has been opened. */
     var live by mutableStateOf<HerSession?>(null)
+
+    /** The log tab's own projection. The conversation reducer never sees these deltas. */
+    var logs by mutableStateOf(LogBook())
+    var logsError by mutableStateOf<String?>(null)
 
     /** What this phone keeps of Her, until her answers and while the machine is offline. */
     var kept by mutableStateOf<HerKept?>(null)
@@ -645,6 +651,74 @@ class HerChat(val machineID: String, val conversation: String?, private val mode
             }
             failures += 1
             if (backoff(failures, forConv = true)) failures = 0
+        }
+    }
+
+    /**
+     * A second bots/open that keeps thinking, tool arguments and progress. Torn down when this coroutine is cancelled
+     * (the log tab hid, or the app left the foreground). No resume cursor: deltas are not replayed.
+     */
+    suspend fun followLogs(botID: String) {
+        logs = LogBook()
+        logsError = null
+        val transport = transport ?: return
+        if (conversation == "") return
+        var failures = 0
+        while (currentCoroutineContext().isActive) {
+            val c = HerConnection(transport, machineID)
+            val open = linkedMapOf<String, Any?>(
+                "bot_id" to botID,
+                "events" to JSON.obj("exclude" to listOf("text_delta")),
+                "history_limit" to 40,
+            )
+            if (!conversation.isNullOrEmpty()) open["conversation"] = conversation
+            var opened: String? = null
+            var book = LogBook()
+            try {
+                c.open(listOf("bots/open" to JSON.of(open))).collect { e ->
+                    ensureActive()
+                    when (e) {
+                        is HerConnectionEvent.Opened -> {
+                            val r = e.responses.firstOrNull() ?: return@collect
+                            val s = r.getOrElse { err ->
+                                logsError = err.message
+                                return@collect
+                            }
+                            if (s["snapshot"].isNull) return@collect
+                            failures = 0
+                            logsError = null
+                            opened = s["session_id"].string
+                            book = LogBook.seeded(s["snapshot"])
+                            logs = book
+                            var pages = 0
+                            while (book.before != null && book.rows.size < LogBook.RING && pages < 40 && currentCoroutineContext().isActive) {
+                                val cursor = book.before ?: break
+                                val page = c.call("session/history", JSON.obj("session_id" to (opened ?: book.sessionId), "before" to cursor))
+                                val next = book.prepended(page)
+                                if (next.before == cursor && next.rows.size == book.rows.size) break
+                                book = next
+                                logs = book
+                                pages += 1
+                            }
+                        }
+                        is HerConnectionEvent.Notification -> when {
+                            e.method == "session/event" && e.params["session_id"].string == opened -> {
+                                book = book.applied(e.params["event"])
+                                logs = book
+                            }
+                            e.method == "session/detached" && e.params["session_id"].string == opened -> throw CancellationException()
+                        }
+                    }
+                }
+            } catch (e: CancellationException) {
+                if (!currentCoroutineContext().isActive) throw e
+            } catch (t: Throwable) {
+                if (!currentCoroutineContext().isActive) break
+                logsError = (t as? APIError)?.message ?: t.message ?: t.toString()
+            }
+            if (!currentCoroutineContext().isActive) break
+            failures += 1
+            delay((1000L * (1 shl minOf(5, maxOf(0, failures - 1)))).coerceAtMost(30_000))
         }
     }
 

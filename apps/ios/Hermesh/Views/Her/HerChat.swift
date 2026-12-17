@@ -149,6 +149,9 @@ final class HerChat {
     var models = HerModels.none
     /// The conversation as her sends it, while it has been opened.
     var live: HerSession?
+    /// The log tab's own projection. The conversation reducer never sees these deltas.
+    var logs = LogBook.empty
+    var logsError: String?
     /// What this iPhone keeps of Her, until her answers and while the machine is offline.
     var kept: HerKept?
     /// her can't open the conversation: no model works in the environment.
@@ -651,6 +654,68 @@ final class HerChat {
             }
             failures += 1
             if await pause(failures, forConv: true) { failures = 0 }
+        }
+    }
+
+    /// A second bots/open that keeps thinking, tool arguments and progress. Torn down when the task is cancelled
+    /// (the log tab hid, or the app left the foreground). No resume cursor: deltas are not replayed.
+    func followLogs(botID: String) async {
+        logs = .empty
+        logsError = nil
+        guard let transport, conversation != "" else { return }
+        var failures = 0
+        while !Task.isCancelled {
+            let c = HerConnection(local: transport, machineID: machineID)
+            var openObj: [String: JSON] = [
+                "bot_id": .string(botID),
+                "events": ["exclude": ["text_delta"]],
+                "history_limit": .number(40),
+            ]
+            if let conversation, !conversation.isEmpty { openObj["conversation"] = .string(conversation) }
+            var opened: String?
+            var book = LogBook.empty
+            do {
+                for try await e in c.open(setup: [("bots/open", .object(openObj))]) {
+                    if Task.isCancelled { break }
+                    switch e {
+                    case .opened(let r):
+                        guard case .success(let s)? = r.first, !s["snapshot"].isNull else {
+                            if case .failure(let err)? = r.first { logsError = err.message }
+                            continue
+                        }
+                        failures = 0
+                        logsError = nil
+                        opened = s["session_id"].string
+                        book = LogBook.seeded(s["snapshot"])
+                        logs = book
+                        var pages = 0
+                        while let cursor = book.before, book.rows.count < LogBook.ring, pages < 40, !Task.isCancelled {
+                            let page = try await c.call("session/history", ["session_id": .string(opened ?? book.sessionId), "before": .string(cursor)])
+                            let next = book.prepended(page)
+                            if next.before == cursor && next.rows.count == book.rows.count { break }
+                            book = next
+                            logs = book
+                            pages += 1
+                        }
+                    case .notification("session/event", let p) where p["session_id"].string == opened:
+                        book = book.applied(p["event"])
+                        logs = book
+                    case .notification("session/detached", let p) where p["session_id"].string == opened:
+                        throw CancellationError()
+                    default:
+                        break
+                    }
+                }
+            } catch is CancellationError {
+                if Task.isCancelled { break }
+            } catch {
+                if Task.isCancelled { break }
+                logsError = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            }
+            if Task.isCancelled { break }
+            failures += 1
+            let seconds = min(30, 1 << min(5, max(0, failures - 1)))
+            try? await Task.sleep(for: .seconds(seconds))
         }
     }
 

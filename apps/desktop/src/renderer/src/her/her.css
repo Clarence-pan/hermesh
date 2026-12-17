@@ -727,20 +727,55 @@ button.wb-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .dlv-note-in span{color:var(--l1);overflow-wrap:anywhere}
 .dlv-note.bar .dlv-note-in span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Her's page (docs/her-panel-demo.html): three tabs under her name, and under each one kind of thing. Her work and
+/* Her's page (docs/her-panel-demo.html): four tabs under her name, and under each one kind of thing. Her work and
    her abilities are cards, each only a way in: panes of glass over a field of Her's own colours. Her settings are
-   rows. */
+   rows. The log is its own stream, scrolled inside the page. */
 .her-id-av{position:relative}
 /* Progress, in her top: marked orange while her work waits, blue while it runs */
 .tb.rtn-btn{position:relative}
 .tb .rtn-dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%;background:var(--orange)}
 .tb .rtn-dot.run{background:var(--accent)}
-.hp-tabs{display:flex;gap:2px;padding:3px;margin:-10px 0 4px;border-radius:11px;background:var(--win2)}
-.hp-tabs button{flex:1;height:28px;display:flex;align-items:center;justify-content:center;gap:5px;border:0;border-radius:8px;background:none;font:inherit;font-size:12.5px;font-weight:500;color:var(--l2)}
-.hp-tabs button .ic{width:14px;height:14px}
+.hp-tabs{container-type:inline-size;display:flex;gap:2px;padding:3px;margin:-10px 0 4px;border-radius:11px;background:var(--win2)}
+.hp-tabs button{flex:1;min-width:0;height:28px;display:flex;align-items:center;justify-content:center;gap:4px;border:0;border-radius:8px;background:none;font:inherit;font-size:12.5px;font-weight:500;color:var(--l2)}
+.hp-tabs button .ic{width:14px;height:14px;flex:none}
+.hp-tabs button .short{display:none}
+.hp-tabs button .full,.hp-tabs button .short{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* 340px 的面板里四个全称（尤其是德语）排不开，窄的时候改成图标加短标签。 */
+@container (max-width: 360px){
+  .hp-tabs button .full{display:none}
+  .hp-tabs button .short{display:inline}
+}
 .hp-tabs button:hover{color:var(--l1)}
 .hp-tabs button.on{background:var(--fill3);color:var(--l1);font-weight:600}
 .hp-page{padding-top:12px;animation:hp-in .22s var(--ease-out)}
+.her-panel-body:has(.hp-log){display:flex;flex-direction:column;overflow:hidden}
+.her-panel-body:has(.hp-log) .hp-page{flex:1;min-height:0;display:flex;flex-direction:column;padding-top:8px}
+.hp-log{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;gap:8px}
+.hp-log-bar{display:flex;gap:4px;align-items:center}
+.hp-log-search{flex:1;min-width:0;height:26px;padding:0 8px;border:0;border-radius:7px;background:var(--win2);font:inherit;font-size:12px;color:var(--l1)}
+.hp-log-bar>button,.hp-log-types button,.hp-log-bottom,.hp-log-warn button{height:26px;padding:0 7px;border:0;border-radius:7px;background:var(--win2);font:inherit;font-size:11.5px;color:var(--l2);cursor:pointer}
+.hp-log-bar>button.on,.hp-log-types button.on,.hp-log-warn button.on{background:var(--fill3);color:var(--l1);font-weight:600}
+.hp-log-bar>button:disabled{opacity:.4;cursor:default}
+.hp-log-types{display:flex;flex-wrap:wrap;gap:4px}
+.hp-log-err{margin:0;font-size:12px;color:var(--orange)}
+.hp-log-list{flex:1;min-height:0;overflow-y:auto}
+.hp-log-empty{margin:12px 0;font-size:12.5px;color:var(--l3)}
+.hp-log-row{display:grid;grid-template-columns:16px 1fr;gap:6px;align-items:start;padding:6px 0;border-bottom:.5px solid var(--sep)}
+.hp-log-row input{margin-top:3px}
+.hp-log-main{display:flex;flex-direction:column;gap:2px;width:100%;padding:0;border:0;background:none;font:inherit;text-align:left;color:inherit;cursor:pointer}
+.hp-log-meta{display:flex;gap:6px;align-items:center;font-size:10.5px;color:var(--l3)}
+.hp-log-meta i{font-style:normal;color:var(--l2)}
+.hp-log-row.live .hp-log-meta i{color:var(--accent-t, var(--accent))}
+.hp-log-sid{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hp-log-sum{font-size:12.5px;line-height:1.35;color:var(--l1);overflow-wrap:anywhere}
+.hp-log-body{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font:11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--l2)}
+.hp-log-bottom{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);box-shadow:0 4px 14px rgba(0,0,0,.16)}
+/* 导出确认盖住底部时，回到底部的按钮抬到它上面。 */
+.hp-log:has(.hp-log-warn) .hp-log-bottom{bottom:128px}
+.hp-log-warn{position:absolute;left:8px;right:8px;bottom:8px;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;background:var(--win);box-shadow:0 8px 28px rgba(0,0,0,.2),inset 0 0 0 .5px var(--sep)}
+.hp-log-warn b{font-size:13px}
+.hp-log-warn p{margin:0;font-size:12.5px;line-height:1.4;color:var(--l1)}
+.hp-log-warn div{display:flex;justify-content:flex-end;gap:6px}
 @keyframes hp-in{from{opacity:0;transform:translateY(4px)}}
 @media (prefers-reduced-motion:reduce){.hp-page{animation:none}}
 .hp-cards{position:relative;display:grid;grid-template-columns:1fr 1fr;gap:8px;--fa:.9}
