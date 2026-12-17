@@ -90,6 +90,14 @@ struct SessionInfoSheet: View {
                         LabeledContent("Coding agent", value: agentTitle(s.agent))
                         if !s.branch.isEmpty { LabeledContent("Branch", value: s.branch) }
                         LabeledContent("Started", value: s.createdDate.formatted(date: .abbreviated, time: .shortened))
+                        if s.agentPid > 0 {
+                            // 长按可选中拷贝。pid 属于 agentHost 那台机器。
+                            LabeledContent("Process ID") {
+                                Text(agentProcText(s))
+                                    .textSelection(.enabled)
+                                    .accessibilityIdentifier("session-info-pid")
+                            }
+                        }
                     }
                     if !s.model.isEmpty || !s.effort.isEmpty {
                         // What the agent does not tell (Claude Code's effort) follows its own setting.
@@ -108,6 +116,12 @@ struct SessionInfoSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+}
+
+/// ACP 子进程的 pid。有主机名时一起写出，避免和别的机器上的同号进程搞混。
+private func agentProcText(_ s: Session) -> String {
+    if s.agentHost.isEmpty { return String(s.agentPid) }
+    return String(format: String(localized: "PID %lld on %@"), Int64(s.agentPid), s.agentHost)
 }
 
 /// One file's changes, unified: the phone is too narrow for side by side.

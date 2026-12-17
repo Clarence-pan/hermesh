@@ -577,6 +577,7 @@ type Engine struct {
 	proposalNoticeAt     map[[2]string]time.Time       // [session_id, person_id] -> last OnNotice time
 	retryWakes           map[string]chan struct{}      // session_id -> early retry wakeup
 	pumps                map[string]*leasePump         // provider_session_id -> pump
+	agentProcWatch       sync.Map                      // sessionID+"\x00"+pid -> <-chan struct{} being watched
 	titleSem             chan struct{}                 // bounds concurrent title generations
 	titleCancels         map[string]context.CancelFunc // session_id -> cancel
 	titleDoneChs         map[string]chan struct{}      // session_id -> closed on completion
@@ -681,6 +682,8 @@ func Open(cfg Config) (*Engine, error) {
 	if err := e.recoverOrphans(); err != nil {
 		e.log.Warn("orphan recovery warning", "err", err)
 	}
+	// 进程跟着上次的 hermeshd 一起没了，库里留下的 pid 已经不能再 kill。
+	e.clearDetachedAgentProcs()
 	e.seedPersonUploads()
 	e.wg.Add(1)
 	go e.autoImportLoop()
@@ -5145,6 +5148,10 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			e.startLeasePump(activeLease, workdir)
 		}
 
+		// 新拉起的 ACP 子进程，或仍活着的那个：把 pid 写进会话，退出时清掉。
+		if activeLease != nil {
+			e.noteAgentProcess(sessionID, activeLease.Session)
+		}
 		<-baseline
 		tl.Mark("baseline_wait")
 		pump := e.ensureLeasePump(activeLease, workdir)

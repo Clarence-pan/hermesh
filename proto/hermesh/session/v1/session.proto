@@ -671,6 +671,14 @@ message Session {
   // (MarkSessionsSeen, docs/notifications.md §4). Sent to the owner's
   // devices only; 0 when they saw none since this is kept.
   uint32 seen_turns = 49;
+  // OS process id of the ACP agent child this conversation's machine is
+  // running, so it can be stopped with kill when the in-app stop does not.
+  // 0 when none is running (idle with no child, exited, or a driver that
+  // does not spawn one). Optional: older clients and servers ignore it.
+  int32 agent_pid = 50;
+  // Hostname of the machine that owns agent_pid. Empty when agent_pid is 0.
+  // A pid alone is ambiguous across machines.
+  string agent_host = 51;
 }
 
 // Where a conversation of Her's is when it is a place on a chat channel (docs/her-channels.md):

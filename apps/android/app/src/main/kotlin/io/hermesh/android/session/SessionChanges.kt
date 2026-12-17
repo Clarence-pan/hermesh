@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -58,6 +59,7 @@ import io.hermesh.android.ui.T
 import io.hermesh.android.ui.Type
 import io.hermesh.android.ui.Unavailable
 import io.hermesh.android.ui.colors
+import io.hermesh.android.ui.copyText
 import io.hermesh.android.ui.monospaced
 import io.hermesh.android.ui.section
 import io.hermesh.android.ui.semibold
@@ -105,6 +107,21 @@ fun SessionInfoSheet(id: String) {
             LabeledRow(L("Coding agent"), agentTitle(s.agent))
             if (s.branch.isNotEmpty()) LabeledRow(L("Branch"), s.branch)
             LabeledRow(L("Started"), Formats.dateTime(s.createdDate.epochSecond))
+            if (s.agentPid > 0) {
+                // 点一下拷贝 pid。主机名写在旁边，避免和别的机器上的同号进程搞混。
+                val context = LocalContext.current
+                val proc = if (s.agentHost.isNotEmpty()) L("PID %lld on %@", s.agentPid, s.agentHost) else s.agentPid.toString()
+                LabeledRow(L("Process ID"), id = "session-info-pid") {
+                    Row(
+                        Modifier.tap(id = "session-info-pid-copy", label = L("Copy")) {
+                            copyText(context, s.agentPid.toString(), model)
+                        },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        SelectionContainer { T(proc) }
+                    }
+                }
+            }
         }
         if (s.model.isNotEmpty() || s.effort.isNotEmpty()) {
             // What the agent does not tell (Claude Code's effort) follows its own setting.
