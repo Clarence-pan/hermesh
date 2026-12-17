@@ -3,6 +3,22 @@
     "improvements": [],
     "fixes": []
   },
+  "0.8.2": {
+    "improvements": [
+      "Project icons in the Desktop sidebar and New Session view: automatically detected locally from each repository's own assets with fallback colored initial tiles, plus a picker panel to choose another found icon or color, toggle initials, reset to automatic, or rescan.",
+      "Smarter multi-device notifications: reading a reply or answering a request clears unread dots and withdraws stale banners and push notifications on your other devices; iPhone and Mac also add an opt-in setting so only the device currently in use rings while other devices hold alerts until handled or left.",
+      "Added OMP (oh-my-pi) as a supported ACP coding agent across Desktop, iOS, Android and the daemon, complete with its logo, install guidance and provider disambiguation when flat model names clash.",
+      "Single-layer branch popover card with header utility icons across Desktop, iOS and Android (bringing the anchored popover and one-click agent delivery actions to Android), and Desktop now displays the provider logo before the session header title.",
+      "Faster new-session startup and warm turn dispatch across Codex, Claude and Antigravity ACP with no extra resident memory, using pure-Go .git metadata resolution, parallel worktree checkout, and pipelined session initialization.",
+      "Telegram channels now preserve thread and topic context in private Threaded Mode and supergroup Forum Topics, and HerBot guarantees a text reply within browser tool budgets while guarding interrupted writes during retries and live takeover."
+    ],
+    "fixes": [
+      "Observers and collaborators in shared sessions can now open files, images, pages and changed files shown by the conversation on Desktop and iOS (while keeping unmentioned, git-ignored and private files closed), and a second session shared from the same machine now displays its title immediately instead of staying on \"…\".",
+      "Moving a session between machines now holds its connection through commit and ignored-file copy, preventing \"lost connection during commit\" failures when a relayed link upgrades to a direct connection mid-move.",
+      "iOS coding sessions now preserve scroll position when returning from the background while reading earlier history, deferring disjoint tail refreshes until you return to the bottom and preventing inline image/diagram height collapse or unnecessary view rebuilds on notification taps.",
+      "Fixed Her chat channels dropping back-to-back messages sent within the same clock tick on Windows by using random message keys instead of nanosecond timestamps."
+    ]
+  },
   "0.8.1": {
     "improvements": [
       "Side-by-side PDF reading, citation and bilingual translation on Desktop: open PDFs in the side panel for both Her and coding sessions (with multi-file tabs in Her that keep your reading position), annotate selected text or cropped regions to send cross-page quotes and screenshots, jump back to highlighted sources from citation cards or herdoc: links, and switch between original, bilingual and translation-only views using Her.",
