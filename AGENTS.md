@@ -20,6 +20,10 @@ Hermesh self-update checks, downloads, and installs are off by default.
 - Desktop: `updatesEnabled()` in `apps/desktop/src/shared/update.ts` is the same switch. The packaged app does not set the feed URL, poll, or download unless `HERMESH_UPDATES=1`. Check-for-updates menu items, the About check link, and the auto-download setting are hidden when it is off.
 - Left as-is: version-skew "needs an update" pages (they do not fetch a release), install-script links, and opt-in coding-agent maintenance (`provider` auto-update uses a version baked into the binary, not the Hermesh release feed).
 
+## Auto-approval design
+
+`docs/design/hermeshd-auto-approval-jev.md` is research only (2026-12-17). It does not enable a classifier. Approval behavior stays `policy.EvaluateTool` until a later change says otherwise. Do not treat Jev, shadow mode, or the hard-rule list in that doc as shipped.
+
 ## Upstream
 
 Fork `main` includes `hermeshai/hermesh` `main` through `f80b5069` (#276, 2026-12-16). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker stay on their own branches until those PRs land.
