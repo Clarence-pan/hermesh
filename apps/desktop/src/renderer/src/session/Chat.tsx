@@ -650,6 +650,13 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
       return <WorkspaceLine id={rowKey} row={it} />;
     case "notice":
       return <div className="tnote">{t("chat.forkedCopy")}</div>;
+    case "autoApproval":
+      return (
+        <div className="tnote" data-testid={it.denied ? "auto-denied" : "auto-approved"}>
+          <b>{t(it.denied ? "chat.autoDenied" : "chat.autoApproved")}</b>
+          {it.text ? <div>{it.text}</div> : null}
+        </div>
+      );
     case "modelSwitch":
       return <ModelSwitchLine row={it} machineId={machineId} providers={providers} />;
     case "migration":

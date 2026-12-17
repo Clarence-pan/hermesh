@@ -59,6 +59,7 @@ private func kind(_ it: TranscriptItem) -> String {
     case .modelSwitch: "modelSwitch"
     case .workspace: "workspace"
     case .migration: "migration"
+    case .autoApproval: "autoApproval"
     }
 }
 

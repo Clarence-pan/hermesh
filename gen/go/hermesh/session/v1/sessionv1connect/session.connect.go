@@ -178,6 +178,15 @@ const (
 	// SessionServiceSyncMigrationIgnoredFilesProcedure is the fully-qualified name of the
 	// SessionService's SyncMigrationIgnoredFiles RPC.
 	SessionServiceSyncMigrationIgnoredFilesProcedure = "/hermesh.session.v1.SessionService/SyncMigrationIgnoredFiles"
+	// SessionServiceGetAutoApprovalProcedure is the fully-qualified name of the SessionService's
+	// GetAutoApproval RPC.
+	SessionServiceGetAutoApprovalProcedure = "/hermesh.session.v1.SessionService/GetAutoApproval"
+	// SessionServiceSetAutoApprovalProcedure is the fully-qualified name of the SessionService's
+	// SetAutoApproval RPC.
+	SessionServiceSetAutoApprovalProcedure = "/hermesh.session.v1.SessionService/SetAutoApproval"
+	// SessionServiceRememberAskRuleProcedure is the fully-qualified name of the SessionService's
+	// RememberAskRule RPC.
+	SessionServiceRememberAskRuleProcedure = "/hermesh.session.v1.SessionService/RememberAskRule"
 )
 
 // SessionServiceClient is a client for the hermesh.session.v1.SessionService service.
@@ -256,6 +265,11 @@ type SessionServiceClient interface {
 	FinalizeSessionMigration(context.Context, *v1.FinalizeSessionMigrationRequest) (*v1.FinalizeSessionMigrationResponse, error)
 	AbortSessionMigration(context.Context, *v1.AbortSessionMigrationRequest) (*v1.AbortSessionMigrationResponse, error)
 	SyncMigrationIgnoredFiles(context.Context, *v1.SyncMigrationIgnoredFilesRequest) (*v1.SyncMigrationIgnoredFilesResponse, error)
+	// Auto-approval settings live in hermeshd.toml on the machine that runs the agents.
+	GetAutoApproval(context.Context, *v1.GetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
+	SetAutoApproval(context.Context, *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
+	// RememberAskRule records that this class of tool approval should keep asking the human.
+	RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error)
 }
 
 // NewSessionServiceClient constructs a client for the hermesh.session.v1.SessionService service. By
@@ -563,6 +577,24 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("SyncMigrationIgnoredFiles")),
 			connect.WithClientOptions(opts...),
 		),
+		getAutoApproval: connect.NewClient[v1.GetAutoApprovalRequest, v1.AutoApprovalSettings](
+			httpClient,
+			baseURL+SessionServiceGetAutoApprovalProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("GetAutoApproval")),
+			connect.WithClientOptions(opts...),
+		),
+		setAutoApproval: connect.NewClient[v1.SetAutoApprovalRequest, v1.AutoApprovalSettings](
+			httpClient,
+			baseURL+SessionServiceSetAutoApprovalProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("SetAutoApproval")),
+			connect.WithClientOptions(opts...),
+		),
+		rememberAskRule: connect.NewClient[v1.RememberAskRuleRequest, v1.RememberAskRuleResponse](
+			httpClient,
+			baseURL+SessionServiceRememberAskRuleProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("RememberAskRule")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -617,6 +649,9 @@ type sessionServiceClient struct {
 	finalizeSessionMigration  *connect.Client[v1.FinalizeSessionMigrationRequest, v1.FinalizeSessionMigrationResponse]
 	abortSessionMigration     *connect.Client[v1.AbortSessionMigrationRequest, v1.AbortSessionMigrationResponse]
 	syncMigrationIgnoredFiles *connect.Client[v1.SyncMigrationIgnoredFilesRequest, v1.SyncMigrationIgnoredFilesResponse]
+	getAutoApproval           *connect.Client[v1.GetAutoApprovalRequest, v1.AutoApprovalSettings]
+	setAutoApproval           *connect.Client[v1.SetAutoApprovalRequest, v1.AutoApprovalSettings]
+	rememberAskRule           *connect.Client[v1.RememberAskRuleRequest, v1.RememberAskRuleResponse]
 }
 
 // ListProviders calls hermesh.session.v1.SessionService.ListProviders.
@@ -1032,6 +1067,33 @@ func (c *sessionServiceClient) SyncMigrationIgnoredFiles(ctx context.Context, re
 	return nil, err
 }
 
+// GetAutoApproval calls hermesh.session.v1.SessionService.GetAutoApproval.
+func (c *sessionServiceClient) GetAutoApproval(ctx context.Context, req *v1.GetAutoApprovalRequest) (*v1.AutoApprovalSettings, error) {
+	response, err := c.getAutoApproval.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// SetAutoApproval calls hermesh.session.v1.SessionService.SetAutoApproval.
+func (c *sessionServiceClient) SetAutoApproval(ctx context.Context, req *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error) {
+	response, err := c.setAutoApproval.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// RememberAskRule calls hermesh.session.v1.SessionService.RememberAskRule.
+func (c *sessionServiceClient) RememberAskRule(ctx context.Context, req *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error) {
+	response, err := c.rememberAskRule.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SessionServiceHandler is an implementation of the hermesh.session.v1.SessionService service.
 type SessionServiceHandler interface {
 	ListProviders(context.Context, *v1.ListProvidersRequest) (*v1.ListProvidersResponse, error)
@@ -1108,6 +1170,11 @@ type SessionServiceHandler interface {
 	FinalizeSessionMigration(context.Context, *v1.FinalizeSessionMigrationRequest) (*v1.FinalizeSessionMigrationResponse, error)
 	AbortSessionMigration(context.Context, *v1.AbortSessionMigrationRequest) (*v1.AbortSessionMigrationResponse, error)
 	SyncMigrationIgnoredFiles(context.Context, *v1.SyncMigrationIgnoredFilesRequest) (*v1.SyncMigrationIgnoredFilesResponse, error)
+	// Auto-approval settings live in hermeshd.toml on the machine that runs the agents.
+	GetAutoApproval(context.Context, *v1.GetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
+	SetAutoApproval(context.Context, *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
+	// RememberAskRule records that this class of tool approval should keep asking the human.
+	RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1411,6 +1478,24 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("SyncMigrationIgnoredFiles")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceGetAutoApprovalHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceGetAutoApprovalProcedure,
+		svc.GetAutoApproval,
+		connect.WithSchema(sessionServiceMethods.ByName("GetAutoApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceSetAutoApprovalHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceSetAutoApprovalProcedure,
+		svc.SetAutoApproval,
+		connect.WithSchema(sessionServiceMethods.ByName("SetAutoApproval")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceRememberAskRuleHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceRememberAskRuleProcedure,
+		svc.RememberAskRule,
+		connect.WithSchema(sessionServiceMethods.ByName("RememberAskRule")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.session.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SessionServiceListProvidersProcedure:
@@ -1511,6 +1596,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceAbortSessionMigrationHandler.ServeHTTP(w, r)
 		case SessionServiceSyncMigrationIgnoredFilesProcedure:
 			sessionServiceSyncMigrationIgnoredFilesHandler.ServeHTTP(w, r)
+		case SessionServiceGetAutoApprovalProcedure:
+			sessionServiceGetAutoApprovalHandler.ServeHTTP(w, r)
+		case SessionServiceSetAutoApprovalProcedure:
+			sessionServiceSetAutoApprovalHandler.ServeHTTP(w, r)
+		case SessionServiceRememberAskRuleProcedure:
+			sessionServiceRememberAskRuleHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1714,4 +1805,16 @@ func (UnimplementedSessionServiceHandler) AbortSessionMigration(context.Context,
 
 func (UnimplementedSessionServiceHandler) SyncMigrationIgnoredFiles(context.Context, *v1.SyncMigrationIgnoredFilesRequest) (*v1.SyncMigrationIgnoredFilesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SyncMigrationIgnoredFiles is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) GetAutoApproval(context.Context, *v1.GetAutoApprovalRequest) (*v1.AutoApprovalSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.GetAutoApproval is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) SetAutoApproval(context.Context, *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetAutoApproval is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.RememberAskRule is not implemented"))
 }

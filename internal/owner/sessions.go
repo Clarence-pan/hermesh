@@ -1416,6 +1416,52 @@ func (o *Owner) rewriteOutboxSessionID(oldID, newID string) {
 // ---------------------------------------------------------------------------
 // Owner SessionServiceHandler Implementation
 
+func (s *ownerSessionService) GetAutoApproval(ctx context.Context, req *sessionv1.GetAutoApprovalRequest) (*sessionv1.AutoApprovalSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.GetAutoApprovalSettings()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.GetAutoApproval(ctx, req)
+}
+
+func (s *ownerSessionService) SetAutoApproval(ctx context.Context, req *sessionv1.SetAutoApprovalRequest) (*sessionv1.AutoApprovalSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.SetAutoApprovalSettings(req.GetSettings())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SetAutoApproval(ctx, req)
+}
+
+func (s *ownerSessionService) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		eng.RememberAskRule(req.GetSessionId(), req.GetRuleKey())
+		return &sessionv1.RememberAskRuleResponse{}, nil
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.RememberAskRule(ctx, req)
+}
+
 func (s *ownerSessionService) ListProviders(ctx context.Context, req *sessionv1.ListProvidersRequest) (*sessionv1.ListProvidersResponse, error) {
 	o := s.o()
 	if eng, _ := o.localEngineFor(req.MachineId); eng != nil {

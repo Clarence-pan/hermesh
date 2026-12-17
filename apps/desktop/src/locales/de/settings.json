@@ -685,5 +685,46 @@
     "offNote_win": "Agent-Anbieter, Projekte und Her auf diesem PC funktionieren wie gewohnt.",
     "offNote_linux": "Agent-Anbieter, Projekte und Her auf diesem Computer funktionieren wie gewohnt.",
     "signIn": "Melde dich an, um die Fernsteuerung einzuschalten."
+  },
+  "autoApproval": {
+    "title": "Automatische Freigabe",
+    "loading": "Wird geladen…",
+    "fileNote": "Die Konfigurationsdatei ist maßgeblich ({{path}}). Speichern schreibt diese Datei.",
+    "defaultPath": "~/.config/hermesh/hermeshd.toml",
+    "killed": "HERMESH_AUTO_APPROVAL=off erzwingt Aus.",
+    "mode": {
+      "off": "Aus",
+      "shadow": "Beobachten",
+      "enforce": "Durchsetzen"
+    },
+    "modeNote": {
+      "off": "Wenn dies aus ist, wartet jede Werkzeugfreigabe auf dich.",
+      "shadow": "Beobachten zeichnet das Urteil auf und fragt dich trotzdem.",
+      "enforce": "Durchsetzen lässt das Modell erlauben oder ablehnen. Unsicheres fragt dich."
+    },
+    "threshold": "Schwelle",
+    "thresholdNote": "Kann nicht unter 0,90 liegen.",
+    "timeout": "Zeitlimit (ms)",
+    "retries": "Wiederholungen",
+    "budget": "Budget (ms)",
+    "failover": "Fehler bis zum Überspringen",
+    "cooldown": "Pause nach dem Überspringen (Sekunden)",
+    "branches": "Weitere geschützte Branches",
+    "branchesHint": "release, production",
+    "branchesNote": "main und master bleiben immer geschützt.",
+    "prefixes": "Erlaubte Befehlspräfixe",
+    "judge": "Entscheidungsmodelle",
+    "summarizer": "Zusammenfassungsmodelle",
+    "slotN": "Modell {{n}}",
+    "remove": "Entfernen",
+    "provider": "Anbieter",
+    "model": "Modell",
+    "baseUrl": "Basis-URL",
+    "baseUrlHint": "Leer lassen für die Vorgabe des Anbieters",
+    "keyEnv": "Umgebungsvariable des API-Schlüssels",
+    "leaves": "Dieser Aufruf verlässt diesen Computer.",
+    "refused": "Dieser Platz hatte einen Klartextschlüssel und wurde übersprungen.",
+    "add": "Modell hinzufügen",
+    "shadowCount": "Beobachtete Fälle {{n}}, davon {{dangerous}} mit einer harten Regel."
   }
 }

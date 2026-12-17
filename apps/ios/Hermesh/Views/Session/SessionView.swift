@@ -253,6 +253,17 @@ struct StepView: View, Equatable {
             }
         case .tool:
             EmptyView()
+        case .autoApproval(_, let denied, let text):
+            VStack(alignment: .leading, spacing: 4) {
+                Text(denied ? "Auto-denied" : "Auto-approved")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(denied ? Color.red : .secondary)
+                if !text.isEmpty {
+                    Text(verbatim: text).font(.footnote).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier(denied ? "auto-denied" : "auto-approved")
         }
     }
 

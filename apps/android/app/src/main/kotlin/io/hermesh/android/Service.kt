@@ -157,6 +157,19 @@ suspend fun AppAPI.downloadBlob(sessionID: String, sha256: String, machineID: St
 suspend fun AppAPI.respondRuntimeRequest(r: RespondRuntimeRequestRequest): RespondRuntimeRequestResponse =
     call("$sessionSvc/RespondRuntimeRequest", r, RespondRuntimeRequestResponse.parser(), 15)
 
+/** 读这台机器上的自动审批配置。machineID 空着时走本机 hermeshd。 */
+suspend fun AppAPI.getAutoApproval(machineID: String = ""): AutoApprovalSettings =
+    call("$sessionSvc/GetAutoApproval", GetAutoApprovalRequest.newBuilder().setMachineId(machineID).build(), AutoApprovalSettings.parser(), 15)
+
+/** 把自动审批写回 hermeshd 的配置文件。 */
+suspend fun AppAPI.setAutoApproval(machineID: String, settings: AutoApprovalSettings): AutoApprovalSettings =
+    call(
+        "$sessionSvc/SetAutoApproval",
+        SetAutoApprovalRequest.newBuilder().setMachineId(machineID).setSettings(settings).build(),
+        AutoApprovalSettings.parser(),
+        15,
+    )
+
 suspend fun AppAPI.answer(sessionID: String, question: String, answers: List<Answer>, decline: Boolean): Session {
     val r = RespondRuntimeRequestRequest.newBuilder().setCommandId(commandID()).setSessionId(sessionID).setRequestId(question).setDecline(decline)
         .setDecision(if (decline) ApprovalDecision.APPROVAL_DECISION_DECLINE else ApprovalDecision.APPROVAL_DECISION_ACCEPT_ONCE)

@@ -646,5 +646,46 @@
     "offNote_win": "この PC のエージェントプロバイダ、プロジェクト、Her はそのまま使えます。",
     "offNote_linux": "このコンピュータ のエージェントプロバイダ、プロジェクト、Her はそのまま使えます。",
     "signIn": "サインインするとリモートコントロールをオンにできます。"
+  },
+  "autoApproval": {
+    "title": "自動承認",
+    "loading": "読み込み中…",
+    "fileNote": "設定ファイルが正です（{{path}}）。ここでの保存はそのファイルに書き込みます。",
+    "defaultPath": "~/.config/hermesh/hermeshd.toml",
+    "killed": "HERMESH_AUTO_APPROVAL=off はこれを強制的にオフにします。",
+    "mode": {
+      "off": "オフ",
+      "shadow": "観察",
+      "enforce": "実行"
+    },
+    "modeNote": {
+      "off": "オフのとき、ツールの承認は毎回人が行います。",
+      "shadow": "観察は判定を記録し、それでも人に尋ねます。",
+      "enforce": "実行では判定モデルが許可または拒否します。不確かなものは人に尋ねます。"
+    },
+    "threshold": "しきい値",
+    "thresholdNote": "0.90 未満にはできません。",
+    "timeout": "タイムアウト（ミリ秒）",
+    "retries": "再試行",
+    "budget": "予算（ミリ秒）",
+    "failover": "スキップまでの失敗回数",
+    "cooldown": "スキップの冷却（秒）",
+    "branches": "追加の保護ブランチ",
+    "branchesHint": "release, production",
+    "branchesNote": "main と master は常に保護されます。",
+    "prefixes": "許可するコマンド接頭辞",
+    "judge": "判定モデル",
+    "summarizer": "要約モデル",
+    "slotN": "モデル {{n}}",
+    "remove": "削除",
+    "provider": "プロバイダ",
+    "model": "モデル",
+    "baseUrl": "ベース URL",
+    "baseUrlHint": "空ならプロバイダの既定です",
+    "keyEnv": "API キーの環境変数",
+    "leaves": "この呼び出しはこのコンピュータの外に出ます。",
+    "refused": "この枠は平文の鍵があったためスキップされました。",
+    "add": "モデルを追加",
+    "shadowCount": "観察 {{n}} 件。うち {{dangerous}} 件がハードルールに一致しました。"
   }
 }

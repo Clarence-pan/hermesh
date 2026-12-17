@@ -115,6 +115,7 @@ struct SessionOrHerPage: View {
     case .devices: DevicesView()
     case .sharing: SharingSettingsView()
     case .appearance: AppearanceView()
+    case .autoApproval: AutoApprovalSettingsView()
     case .herSettings: HerSettings()
     case .herConnectors: HerConnectorsPage()
     case .herConnector(let name): HerConnectorPage(name: name)

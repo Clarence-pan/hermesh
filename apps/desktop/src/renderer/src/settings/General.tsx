@@ -5,6 +5,7 @@ import type { Appearance, Preferences } from "../../../shared/bridge";
 import { languages, resolveLanguage, type LanguageChoice } from "../../../shared/i18n";
 import { useIsDark } from "../appearance";
 import { useUpdate } from "../update";
+import { AutoApprovalSection } from "./AutoApproval";
 import { SRow, Switch } from "./common";
 import { ThisMachine } from "./Environment";
 import { StayOnline } from "./StayOnline";
@@ -96,6 +97,7 @@ export function General({ go }: { go: (sub: string) => void }) {
       <StayOnline>
         <Updates />
       </StayOnline>
+      <AutoApprovalSection />
       <ThisMachine go={go} />
     </div>
   );

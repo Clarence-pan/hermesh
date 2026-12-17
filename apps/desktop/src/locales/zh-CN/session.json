@@ -100,7 +100,9 @@
       "offline": "{{name}} 离线了，这里是上次读到的内容。",
       "noAnswer": "{{name}} 暂时没有回应，这里是上次读到的内容。"
     },
-    "toBottom": "回到底部"
+    "toBottom": "回到底部",
+    "autoApproved": "已自动通过",
+    "autoDenied": "已自动拒绝"
   },
   "control": {
     "label": "这一轮",

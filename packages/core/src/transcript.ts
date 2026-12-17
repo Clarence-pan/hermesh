@@ -107,6 +107,8 @@ export type TranscriptItem =
   | { kind: "message"; seq: bigint; direction: "in" | "out"; name: string; address: string; text: string; delivered: string }
   /** A note from the machine the conversation shows; so far only that an imported session went on in a copy (code "forked_copy"). */
   | { kind: "notice"; seq: bigint; code: string }
+  /** hermeshd 自动批准或自动拒绝的一行。text 是已经打码的理由、规则和分数。 */
+  | { kind: "autoApproval"; seq: bigint; denied: boolean; text: string }
   /** A model or provider switch recorded between turns (`MODEL_SWITCH` or cross-provider `HANDOFF`). */
   | ModelSwitchRow
   /** Where the session works, set up by its first turn: a worktree made, a branch switched to, or the folder kept. */
@@ -499,6 +501,11 @@ export function sessionTranscript(proj: SessionProjection | null | undefined): T
         out.push(toolItem(it, run, activeBgItems));
         break;
       case TurnItemKind.RUNTIME_REQUEST: {
+        // 自动审批已经落成一条请求记录，不需要等人点。
+        if (it.code === "auto_approved" || it.code === "auto_denied") {
+          out.push({ kind: "autoApproval", seq, denied: it.code === "auto_denied", text: it.text });
+          break;
+        }
         const req = reqs.get(it.requestId);
         if (req && req.kind === RuntimeRequestKind.USER_INPUT && req.status !== RuntimeRequestStatus.PENDING) {
           out.push({
