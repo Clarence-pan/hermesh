@@ -478,7 +478,8 @@
     "memoryNone": "还没有",
     "clear": "清空聊天记录",
     "clearMemory": "清空记忆",
-    "turnOff": "在 {{machine}} 上关闭 Her…"
+    "turnOff": "在 {{machine}} 上关闭 Her…",
+    "build": "Her {{version}} · {{commit}}"
   },
   "approval": {
     "label": "等你批准",

@@ -478,7 +478,8 @@
     "memoryNone": "아직 없음",
     "clear": "대화 기록 비우기",
     "clearMemory": "메모리 비우기",
-    "turnOff": "{{machine}}에서 Her 끄기…"
+    "turnOff": "{{machine}}에서 Her 끄기…",
+    "build": "Her {{version}} · {{commit}}"
   },
   "approval": {
     "label": "승인 대기 중",

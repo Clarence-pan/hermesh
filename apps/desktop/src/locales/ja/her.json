@@ -478,7 +478,8 @@
     "memoryNone": "まだありません",
     "clear": "チャット履歴を消去",
     "clearMemory": "メモリを消去",
-    "turnOff": "{{machine}} で Her をオフにする…"
+    "turnOff": "{{machine}} で Her をオフにする…",
+    "build": "Her {{version}} · {{commit}}"
   },
   "approval": {
     "label": "承認待ち",

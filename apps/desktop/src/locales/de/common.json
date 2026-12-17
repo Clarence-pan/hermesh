@@ -341,7 +341,9 @@
     "text": "Hermesh auf diesem Computer ist älter und unterstützt das noch nicht. Aktualisiere Hermesh dort und versuche es erneut."
   },
   "herTooOld": {
-    "text": "Her auf diesem Computer ist noch ein älterer Build und kennt das noch nicht. Aktualisiere Hermesh falls nötig, starte Her neu und versuche es erneut."
+    "text": "Her auf diesem Computer ist noch ein älterer Build und kennt das noch nicht. Aktualisiere Hermesh falls nötig, starte Her neu und versuche es erneut.",
+    "detail": "Laufende Her {{version}} · {{commit}}. Diese App {{app}} ({{appCommit}}) benötigt {{needs}}.",
+    "unknown": "unbekannt (vor {{since}})"
   },
   "signing": {
     "declined": "Nichts signiert: Die Anfrage wurde im Signierdienst abgelehnt oder nicht bestätigt.",

@@ -21,6 +21,54 @@ export function herBinaryTooOld(e: unknown): boolean {
   return typeof raw === "string" && /unknown variant `[^`]+`, expected one of `prompt`/.test(raw);
 }
 
+/** 这条提示对应的协议能力。旧构建不认识它。 */
+export const HER_CAPABILITY = "set_fallbacks";
+
+// 桌面构建时由 electron-vite 注入。测试和未注入的环境里这个标识不存在。
+declare const __HERMESH_COMMIT__: string | undefined;
+
+let notedHerRaw = "";
+
+/** 记住这台机器上正在跑的 her 报上来的版本串（语义化版本，或 `版本+提交`）。提示文案读这里。 */
+export function noteHerBuild(raw: string | undefined | null) {
+  notedHerRaw = (raw ?? "").trim();
+}
+
+export function notedHerBuild(): string {
+  return notedHerRaw;
+}
+
+/** 从 `0.2.0+abc` 拆出版本和提交。没有 `+` 是旧 her：只有版本，提交未知。 */
+export function splitHerBuild(raw: string | undefined | null): { version: string; commit: string } {
+  const text = (raw ?? "").trim();
+  const plus = text.indexOf("+");
+  if (!text) return { version: "", commit: "" };
+  if (plus < 0) return { version: text, commit: "" };
+  return { version: text.slice(0, plus), commit: text.slice(plus + 1) };
+}
+
+export function desktopCommit(): string {
+  try {
+    return typeof __HERMESH_COMMIT__ === "string" ? __HERMESH_COMMIT__.trim() : "";
+  } catch {
+    return "";
+  }
+}
+
+/** 提示和设置页脚要用的几段。空的版本/提交留给文案填「未知」；没有应用提交号时用破折号，不说它早于某项能力。 */
+export function describeHerBuild(raw: string | undefined | null, appVersion: string, appCommit: string) {
+  const build = splitHerBuild(raw);
+  const commit = appCommit.trim();
+  return {
+    version: build.version,
+    commit: build.commit,
+    app: appVersion.trim(),
+    appCommit: commit || "—",
+    needs: HER_CAPABILITY,
+    since: HER_CAPABILITY,
+  };
+}
+
 /**
  * Whether the owner's devices can call `method` of her's protocol on this machine (§6.1): undefined
  * while unknown (her not running there, or a machine too old to list its methods), which callers
