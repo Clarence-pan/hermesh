@@ -178,6 +178,9 @@ private fun SettingsPage() {
                 },
                 leading = { SettingsIcon("circle.lefthalf.filled") },
             ) { model.push(Route.Appearance) }
+            NavRow(L("Auto-approval"), Modifier.separatorInset(61.dp), id = "account-auto-approval", leading = { SettingsIcon("checkmark.shield") }) {
+                model.push(Route.AutoApproval)
+            }
         }
         // What holds for the whole account, in the Mac's sidebar order.
         section("account-wide") {

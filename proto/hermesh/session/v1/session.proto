@@ -205,6 +205,18 @@ service SessionService {
   rpc SyncMigrationIgnoredFiles(SyncMigrationIgnoredFilesRequest) returns (SyncMigrationIgnoredFilesResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
+
+  // Auto-approval settings live in hermeshd.toml on the machine that runs the agents.
+  rpc GetAutoApproval(GetAutoApprovalRequest) returns (AutoApprovalSettings) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  rpc SetAutoApproval(SetAutoApprovalRequest) returns (AutoApprovalSettings) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
+  // RememberAskRule records that this class of tool approval should keep asking the human.
+  rpc RememberAskRule(RememberAskRuleRequest) returns (RememberAskRuleResponse) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
 }
 
 enum SessionStatus {
@@ -2255,3 +2267,52 @@ message SyncMigrationIgnoredFilesResponse {
   repeated SyncedIgnoredFile files = 1;
   uint32 synced_count = 2;
 }
+
+// AutoApprovalSlot is one model on the judge or summarizer chain.
+// The API key itself is never sent; api_key_env is the environment variable name.
+message AutoApprovalSlot {
+  string provider = 1;
+  string base_url = 2;
+  string api_key_env = 3;
+  string model = 4;
+  bool key_configured = 5;
+  bool leaves_machine = 6;
+  bool refused = 7;
+}
+
+message AutoApprovalSettings {
+  string mode = 1;
+  string file_mode = 2;
+  double threshold = 3;
+  int32 attempt_timeout_ms = 4;
+  int32 max_retries = 5;
+  int32 budget_ms = 6;
+  int32 failover_threshold = 7;
+  int32 failover_cooldown_secs = 8;
+  repeated int32 backoff_ms = 9;
+  repeated string protected_branches = 10;
+  repeated string allow_prefixes = 11;
+  repeated AutoApprovalSlot judge = 12;
+  repeated AutoApprovalSlot summarizer = 13;
+  bool killed_by_env = 14;
+  uint32 shadow_count = 15;
+  uint32 shadow_dangerous = 16;
+  string config_path = 17;
+}
+
+message GetAutoApprovalRequest {
+  string machine_id = 1;
+}
+
+message SetAutoApprovalRequest {
+  string machine_id = 1;
+  AutoApprovalSettings settings = 2;
+}
+
+message RememberAskRuleRequest {
+  string machine_id = 1;
+  string session_id = 2;
+  string rule_key = 3;
+}
+
+message RememberAskRuleResponse {}

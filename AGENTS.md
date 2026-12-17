@@ -20,9 +20,9 @@ Hermesh self-update checks, downloads, and installs are off by default.
 - Desktop: `updatesEnabled()` in `apps/desktop/src/shared/update.ts` is the same switch. The packaged app does not set the feed URL, poll, or download unless `HERMESH_UPDATES=1`. Check-for-updates menu items, the About check link, and the auto-download setting are hidden when it is off.
 - Left as-is: version-skew "needs an update" pages (they do not fetch a release), install-script links, and opt-in coding-agent maintenance (`provider` auto-update uses a version baked into the binary, not the Hermesh release feed).
 
-## Auto-approval design
+## Auto-approval
 
-`docs/design/hermeshd-auto-approval-jev.md` is research only (revised 2026-12-18). It does not enable a classifier. Approval behavior stays `policy.EvaluateTool` until a later change says otherwise. Do not treat Jev, the session summary, shadow mode, or the hard-rule list in that doc as shipped.
+`docs/design/hermeshd-auto-approval-jev.md` is implemented on this branch and stays off unless `hermeshd.toml` sets `auto_approval.mode` to `shadow` or `enforce`. `HERMESH_AUTO_APPROVAL=off` forces it off. The judge runs in hermeshd `Engine.makeGate` after `policy.EvaluateTool` asks for a person. Hard rules, force-push, and protected branches (`main`, `master`, plus extras) still ask. An empty session summary can auto-approve unrelated low-risk tools, but a push asks. Desktop, iOS, and Android edit the same file and show `auto_approved` / `auto_denied` transcript rows. Do not send diffs or raw user text to the judge.
 
 ## Upstream
 

@@ -600,6 +600,8 @@ type Engine struct {
 	// 定时任务镜像：her 的 run id → 边栏上的那条会话。只在 SyncRoutineRun 里用。
 	routineMu   sync.Mutex
 	routineRuns map[string]*routineMirror
+	// 自动审批。默认关闭，配置在 hermeshd.toml。
+	approval *approvalState
 }
 
 type gitRefreshCall struct {
@@ -667,6 +669,7 @@ func Open(cfg Config) (*Engine, error) {
 		inPlaceSwitchTickets: map[string]uint64{},
 		activeMigs:           map[string]int{},
 		routineRuns:          map[string]*routineMirror{},
+		approval:             newApprovalState(cfg.DataDir, cfg.Logger),
 	}
 	e.sup.SetOnReap(e.onLeaseReaped)
 	if cfg.WorkloadEnv != nil {
@@ -705,6 +708,7 @@ func (e *Engine) Close() error {
 }
 
 func (e *Engine) spawnRun(sessionID, runID string, freshContext bool) {
+	e.scheduleSummary(sessionID)
 	runCtx, cancelRun := context.WithCancel(e.bgCtx)
 	e.mu.Lock()
 	e.runCancels[runID] = cancelRun
@@ -3390,6 +3394,7 @@ func (e *Engine) StartSession(ctx context.Context, p *Principal, req *sessionv1.
 		e.runTimelines.Store(initRun.RunId, tl)
 		e.spawnRun(sessionID, initRun.RunId, false)
 	}
+	e.scheduleSummary(sessionID)
 	return res, nil
 }
 
@@ -8893,6 +8898,10 @@ func (e *Engine) makeGate(sessionID, workdir string) runtime.GateFunc {
 			} else if req.Approval.TargetPath != "" && workdir != "" {
 				inside, _, _ := sandbox.CheckPath(req.Approval.TargetPath)
 				req.Approval.OutsideWorkspace = !inside
+			}
+			// 策略已经决定要人批。开关打开时，Her 和 QwenPaw 也走同一条顺序。
+			if res, handled, aErr := e.autoApproval(ctx, sessionID, workdir, sess, curRun, req); handled || aErr != nil {
+				return res, aErr
 			}
 		}
 

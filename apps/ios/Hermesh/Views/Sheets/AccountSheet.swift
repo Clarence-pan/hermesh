@@ -51,6 +51,10 @@ struct AccountSheet: View {
                         }
                     }
                     .accessibilityIdentifier("account-appearance")
+                    NavigationLink(value: Route.autoApproval) {
+                        Label { Text("Auto-approval") } icon: { SettingsIcon(symbol: "checkmark.shield") }
+                    }
+                    .accessibilityIdentifier("account-auto-approval")
                 } header: {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone").accessibilityIdentifier("account-settings")
                 }

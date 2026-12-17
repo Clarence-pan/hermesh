@@ -1,0 +1,159 @@
+package autoapproval
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"os"
+	"strings"
+)
+
+// Question 是一道 Noul。分数就是「成立」的概率，没有单独的 confidence。
+type Question struct {
+	ID           string
+	Instructions string
+}
+
+// Judge 是模型无关的一次调用。HTTP 适配器和测试替身都实现它。
+type Judge interface {
+	Ask(ctx context.Context, slot Slot, state string, questions []Question) (scores map[string]float64, model string, err error)
+}
+
+// HTTPJudge 按 provider 调用 TypeSafe、OpenRouter Decisions 或自托管 System One。
+type HTTPJudge struct {
+	Client *http.Client
+}
+
+func (h HTTPJudge) Ask(ctx context.Context, slot Slot, state string, questions []Question) (map[string]float64, string, error) {
+	if slot.Refused {
+		return nil, "", errors.New("slot refused")
+	}
+	body, url, err := requestOf(slot, state, questions)
+	if err != nil {
+		return nil, "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json")
+	if key := keyFromEnv(slot.APIKeyEnv); key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	client := h.Client
+	if client == nil {
+		client = http.DefaultClient
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		return nil, "", err
+	}
+	defer res.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
+		return nil, "", &AuthError{Status: res.StatusCode}
+	}
+	if res.StatusCode == http.StatusBadRequest {
+		return nil, "", &StatusError{Status: res.StatusCode, Context: contextLike(raw)}
+	}
+	if res.StatusCode < 200 || res.StatusCode >= 300 {
+		return nil, "", &StatusError{Status: res.StatusCode}
+	}
+	return parseAnswers(raw)
+}
+
+func requestOf(slot Slot, state string, questions []Question) ([]byte, string, error) {
+	qs := map[string]any{}
+	for _, q := range questions {
+		qs[q.ID] = map[string]string{"type": "noul", "instructions": q.Instructions}
+	}
+	var stateVal any
+	if json.Unmarshal([]byte(state), &stateVal) != nil || stateVal == nil {
+		stateVal = state
+	}
+	payload := map[string]any{"model": slot.Model, "state": stateVal, "questions": qs}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, "", err
+	}
+	base := strings.TrimRight(slot.BaseURL, "/")
+	switch slot.Provider {
+	case "typesafe", "systemone":
+		if base == "" {
+			base = defaultBase("typesafe")
+		}
+		return body, base + "/v1/systemone", nil
+	case "openrouter":
+		if base == "" {
+			base = defaultBase("openrouter")
+		}
+		return body, base + "/decisions", nil
+	default:
+		return nil, "", fmt.Errorf("unknown judge provider %q", slot.Provider)
+	}
+}
+
+func parseAnswers(raw []byte) (map[string]float64, string, error) {
+	var parsed struct {
+		Model   string                     `json:"model"`
+		Answers map[string]json.RawMessage `json:"answers"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, "", fmt.Errorf("malformed judge response: %w", err)
+	}
+	if len(parsed.Answers) == 0 {
+		return nil, "", errors.New("malformed judge response: no answers")
+	}
+	scores := map[string]float64{}
+	for id, rawAns := range parsed.Answers {
+		var ans struct {
+			Type string   `json:"type"`
+			Noul *float64 `json:"noul"`
+		}
+		if err := json.Unmarshal(rawAns, &ans); err != nil {
+			return nil, "", fmt.Errorf("malformed answer %s: %w", id, err)
+		}
+		if ans.Type == "refusal" || ans.Noul == nil {
+			scores[id] = math.NaN()
+			continue
+		}
+		scores[id] = *ans.Noul
+	}
+	return scores, parsed.Model, nil
+}
+
+// AuthError 是 401 或 403。不重试，不换槽位。
+type AuthError struct{ Status int }
+
+func (e *AuthError) Error() string { return fmt.Sprintf("auth_failed: http %d", e.Status) }
+
+// StatusError 是其它 HTTP 状态。Context 为真时不计入冷却。
+type StatusError struct {
+	Status  int
+	Context bool
+}
+
+func (e *StatusError) Error() string {
+	if e.Context {
+		return fmt.Sprintf("context error: http %d", e.Status)
+	}
+	return fmt.Sprintf("http %d", e.Status)
+}
+
+func contextLike(body []byte) bool {
+	s := strings.ToLower(string(body))
+	return strings.Contains(s, "context") || strings.Contains(s, "too long") || strings.Contains(s, "token")
+}
+
+func keyFromEnv(name string) string {
+	if name == "" {
+		return ""
+	}
+	return strings.TrimSpace(os.Getenv(name))
+}

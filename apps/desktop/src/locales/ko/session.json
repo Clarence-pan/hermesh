@@ -100,7 +100,9 @@
       "offline": "{{name}} 환경이 오프라인입니다. 마지막으로 동기화된 메시지를 표시합니다.",
       "noAnswer": "{{name}} 환경이 응답하지 않습니다. 마지막으로 동기화된 메시지를 표시합니다."
     },
-    "toBottom": "맨 아래로 이동"
+    "toBottom": "맨 아래로 이동",
+    "autoApproved": "자동 허용",
+    "autoDenied": "자동 거부"
   },
   "control": {
     "label": "현재 턴",

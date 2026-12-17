@@ -366,6 +366,21 @@ extension AppAPI {
         try await call("\(sessionSvc)/SyncMigrationIgnoredFiles", r, timeout: 30)
     }
 
+    /// 读这台机器上的自动审批配置。machineID 空着时走本机 hermeshd。
+    func getAutoApproval(machineID: String = "") async throws -> Hermesh_Session_V1_AutoApprovalSettings {
+        var r = Hermesh_Session_V1_GetAutoApprovalRequest()
+        r.machineID = machineID
+        return try await call("\(sessionSvc)/GetAutoApproval", r, timeout: 15)
+    }
+
+    /// 把自动审批写回 hermeshd 的配置文件。
+    func setAutoApproval(machineID: String = "", settings: Hermesh_Session_V1_AutoApprovalSettings) async throws -> Hermesh_Session_V1_AutoApprovalSettings {
+        var r = Hermesh_Session_V1_SetAutoApprovalRequest()
+        r.machineID = machineID
+        r.settings = settings
+        return try await call("\(sessionSvc)/SetAutoApproval", r, timeout: 15)
+    }
+
     func diff(_ sessionID: String) async throws -> String {
         var r = Hermesh_Session_V1_GetDiffRequest()
         r.sessionID = sessionID

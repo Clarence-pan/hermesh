@@ -115,6 +115,9 @@ sealed class TranscriptItem {
     data class Migration(val row: EnvironmentMigrationRow) : TranscriptItem() {
         override val seq get() = row.seq
     }
+
+    /** hermeshd 自动批准或自动拒绝。text 是已经打码的理由、规则和分数。 */
+    data class AutoApproval(override val seq: Long, val denied: Boolean, val text: String) : TranscriptItem()
 }
 
 /** Cross-environment migration divider recorded when a session moves to another environment. */
@@ -447,6 +450,10 @@ fun sessionTranscript(proj: SessionProjection?): List<TranscriptItem> {
             TurnItemKind.TURN_ITEM_KIND_COMMAND_EXECUTION, TurnItemKind.TURN_ITEM_KIND_FILE_CHANGE ->
                 out += TranscriptItem.Tool(toolItem(it, run, activeBgItems))
             TurnItemKind.TURN_ITEM_KIND_RUNTIME_REQUEST -> {
+                // 自动审批已经落成一条请求记录，不需要等人点。
+                if (it.code == "auto_approved" || it.code == "auto_denied") {
+                    out += TranscriptItem.AutoApproval(seq, it.code == "auto_denied", it.text)
+                } else {
                 val req = requests[it.requestId]
                 if (req != null && req.status != RuntimeRequestStatus.RUNTIME_REQUEST_STATUS_PENDING) {
                     if (req.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_USER_INPUT) {
@@ -456,6 +463,7 @@ fun sessionTranscript(proj: SessionProjection?): List<TranscriptItem> {
                             req.resolvedDecision == ApprovalDecision.APPROVAL_DECISION_ACCEPT_FOR_SESSION
                         out += TranscriptItem.PlanReview(seq, req.planReview.title.trim(), approved, actorId(if (req.hasResolvedBy()) req.resolvedBy else null))
                     }
+                }
                 }
             }
             TurnItemKind.TURN_ITEM_KIND_MESSAGE_RECEIVED -> {

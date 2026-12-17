@@ -109,6 +109,40 @@ func (s *Service) UpdateSession(ctx context.Context, req *sessionv1.UpdateSessio
 	return s.engine.UpdateSession(ctx, s.principal(ctx), req)
 }
 
+func (s *Service) GetAutoApproval(ctx context.Context, _ *sessionv1.GetAutoApprovalRequest) (*sessionv1.AutoApprovalSettings, error) {
+	p := s.principal(ctx)
+	if p == nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
+	}
+	if err := denyPersonPrincipal(p); err != nil {
+		return nil, err
+	}
+	return s.engine.GetAutoApprovalSettings()
+}
+
+func (s *Service) SetAutoApproval(ctx context.Context, req *sessionv1.SetAutoApprovalRequest) (*sessionv1.AutoApprovalSettings, error) {
+	p := s.principal(ctx)
+	if p == nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
+	}
+	if err := denyPersonPrincipal(p); err != nil {
+		return nil, err
+	}
+	return s.engine.SetAutoApprovalSettings(req.GetSettings())
+}
+
+func (s *Service) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
+	p := s.principal(ctx)
+	if p == nil {
+		return nil, connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
+	}
+	if err := denyPersonPrincipal(p); err != nil {
+		return nil, err
+	}
+	s.engine.RememberAskRule(req.GetSessionId(), req.GetRuleKey())
+	return &sessionv1.RememberAskRuleResponse{}, nil
+}
+
 func (s *Service) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
 	return s.engine.MarkSessionsSeen(ctx, s.principal(ctx), req)
 }

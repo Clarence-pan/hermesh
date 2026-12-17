@@ -1,6 +1,6 @@
 # hermeshd 自动审批：接入 Jev 一类决策模型
 
-状态：设计稿，2026-12-18 按 Clarence 的评审改过。本文不实现任何功能。总开关默认关闭。
+状态：已按本文实现，总开关默认关闭。配置文件、hermeshd 判定、三端设置和会话行都在本分支。没有真实调用 TypeSafe 或 OpenRouter。
 
 日期：初稿 2026-12-17，本修订 2026-12-18。对象仓库：`Clarence-pan/hermesh`（fork），不是上游 `hermeshai/hermesh`。
 
@@ -15,8 +15,8 @@ hermeshd 同时托管多类 coding agent：Claude Code 与 Codex 各有自己的
 - 在 hermeshd 里加一个可选的决策模型（首选 TypeSafe Jev，接口不绑死它）。开关打开之后，所有 **tool approval** 都走它，不再按 command / file write / network / MCP 拆开。
 - 用户原文不进 Jev。每个会话先由单独的摘要模型抽出「明确允许」和「明确禁止」，只把这份摘要交给 Jev。
 - 摘要里明确禁止的动作，Jev 高置信度则自动拒绝，并把理由退回给 agent。
-- 普通 `git push` 不在硬规则里。摘要显示用户事先要求或授权了这次 push，才自动通过；否则问人。force-push 和受保护分支仍建议永远问人（开放问题 1）。
-- `rm -rf`、`sudo`、密钥路径、外泄、停 hermeshd / Her 仍是硬规则，授权摘要不能打开它们（开放问题 2 的推荐是否定）。
+- 普通 `git push` 不在硬规则里。摘要显示用户事先要求或授权了这次 push，才自动通过；否则问人。force-push 和受保护分支永远问人（第 12 节，已决定）。
+- `rm -rf`、`sudo`、密钥路径、外泄、停 hermeshd / Her 仍是硬规则，授权摘要不能打开它们（第 12 节，已决定）。
 - 默认关闭。先 shadow，再 enforce。无界面的 Linux 靠配置文件打开，不靠 GUI。
 
 非目标：
@@ -24,7 +24,7 @@ hermeshd 同时托管多类 coding agent：Claude Code 与 Codex 各有自己的
 - 不替换现有 `RuntimeMode`、session allow rule、Grant ceiling、Plan mode。
 - 不自动回答 plan review、agent 向人提的问题、secret input。这三类不是工具执行审批。
 - 不在 `FULL_ACCESS` 里用模型把策略已经 Allow 的动作再拦下来，也不推翻 `DenyImmediately`。模型只处理策略已经决定「要人批」的那一支。
-- 不实现代码、不改 proto。本文只定契约。
+- 实现落在 `internal/autoapproval`、`Engine.makeGate`，以及桌面、iOS、Android 的设置和会话行。proto 增加了 `GetAutoApproval`、`SetAutoApproval`、`RememberAskRule`。
 - 不把审批器接进某次 Her 对话正在用的 `set_model` / `set_fallbacks`。审批器和摘要器各自有一条主备链，只借用同一套失败计数和冷却时间。
 
 ## 2. Jev 是什么
@@ -333,7 +333,7 @@ force-push 与受保护分支（设计点，推荐默认）：
 
 - force 包括 `--force`、`-f`、`--force-with-lease`、`--force-if-includes`，以及 refspec 里的 `+`。全部永远问人。
 - 受保护分支默认 `main` 和 `master`。配置文件可以追加名字，不能从默认里删掉这两条。推送到这些分支永远问人，即使用户说过「做完就 push」。
-- 这是推荐默认，Clarence 还没拍板，见开放问题 1。
+- Clarence 已确认：这些情况永远问人。见第 12 节。
 
 Allowlist 快路径：
 
@@ -534,7 +534,7 @@ Clarence 在 2026-12-18 的评审里改了 1、6、7，并接受了其余推荐�
 4. 阈值 0.90，配置和 GUI 都不允许更低。禁止、授权、风险共用这一阈值。
 5. 单次尝试 800 ms。同一槽位最多再试 2 次（退避 100 ms、250 ms）。然后换 fallback。整次审批预算 8000 ms。全部失败则问人。见第 6.3 节。
 6. **不再按 category 拆。** 开关打开后，所有 tool approval（command、file write、network、MCP、permissions、Her、QwenPaw）都走第 4.1 节。plan review、agent 的提问、secret input 仍只问人，因为它们不是工具执行审批。
-7. **普通 `git push` 不永远问人。** 摘要显示用户明确要求或授权了这次 push，且 Jev ≥ 0.90，则自动通过；否则问人。force-push 和受保护分支见开放问题 1。
+7. **普通 `git push` 不永远问人。** 摘要显示用户明确要求或授权了这次 push，且 Jev ≥ 0.90，则自动通过；否则问人。force-push 和受保护分支永远问人，见第 12 节。
 8. 总开关 `off` 时硬规则不额外生效，行为与今天相同。
 9. 自动通过只算 `ACCEPT_ONCE`，不写入本会话的 allow rule。「以后都问」是另一条 ask 规则。
 10. 审计不进 Her logs。写 session 事件和会话里的一行。Her logs 仍只表示 Her 自己的 `bots/open`。自动拒绝的理由出现在会话行和退回给 agent 的 feedback 里。
@@ -543,8 +543,19 @@ Clarence 在 2026-12-18 的评审里改了 1、6、7，并接受了其余推荐�
 13. shadow 至少 200 条且危险集误放行为 0，设置页的警告才改成中性提示。不自动改成 enforce。
 14. 不做网页端。
 
-## 12. 本修订新的开放问题
+## 12. 原先的开放问题，均已决定
 
-1. force-push 和受保护分支是否永远问人？推荐默认：是。force 含 `--force`、`-f`、`--force-with-lease`、`--force-if-includes` 和 refspec 里的 `+`。受保护分支默认 `main` 和 `master`，配置只能追加，不能去掉这两条。即使用户说过「做完就 push」，推到 `main` 仍然问人。`--mirror`、`--delete`、改 remote 保持硬规则，不放进这个例外。
-2. 用户在摘要里的明确授权，能否打开其余硬规则（`rm -rf`、`sudo`、密钥、外泄、停 hermeshd / Her、解释器）？推荐默认：不能。那些规则表示「这个进程不该替人做」，不是「用户没提过」。用户要做的话，仍在批准条上自己点。
-3. 摘要器空着或失败时，风险题是否仍可自动通过与授权无关的动作？推荐默认：可以。第 4.0 节已经规定空摘要不能提供授权或禁止；`go test` 这类不依赖授权题。push 在摘要为空时问人。若希望「摘要器挂了就整个功能只问人」，把 `mode` 留在 shadow 即可，不必再加开关。
+Clarence 在实现前确认了下面三条。代码按这个做。
+
+1. **force-push 和受保护分支永远问人。** force 含 `--force`、`-f`、`--force-with-lease`、`--force-if-includes` 和 refspec 里的 `+`。受保护分支默认 `main` 和 `master`，配置只能追加，不能去掉这两条。即使用户说过「做完就 push」，推到 `main` 仍然问人。`--mirror`、`--delete`、改 remote 保持硬规则。
+2. **明确授权不能打开其余硬规则。** `rm -rf`、`sudo`、密钥、外泄、停 hermeshd / Her、解释器仍然问人。用户要做的话，仍在批准条上自己点。
+3. **空摘要仍可自动通过与授权无关的低风险动作。** 空摘要不能提供授权或禁止。`go test` 这类不依赖授权题。push 在摘要为空或过期时问人，并且不再去问模型。
+
+## 13. 和实现一致的地方
+
+- 判定在 `internal/kernel/engine.go` 的 `makeGate` 里，跑在 hermeshd 上，不在手机上。Her 和 QwenPaw 的工具审批在开关打开时走同一条顺序。
+- 配置路径是 `$HERMESH_CONFIG`，否则是 `paths.CLIHome()/hermeshd.toml`。Linux 上即 `$XDG_CONFIG_HOME/hermesh/hermeshd.toml` 或 `~/.config/hermesh/hermeshd.toml`。示例见 `docs/examples/hermeshd.auto-approval.toml`。
+- 文件按 mtime 在每次判定前重读。桌面、iOS、Android 的保存调用 `SetAutoApproval`，写的是同一份文件。`HERMESH_AUTO_APPROVAL=off`（以及 `0`、`false`）强制关闭，但不改文件里的模式。
+- 密钥只写环境变量名。文件里的 `api_key` 会被拒绝，该槽位跳过。
+- 会话行的 `code` 是 `auto_approved` 或 `auto_denied`。正文是打码后的命令、规则和分数。shadow 不插这种行。
+- 测试用假的判定和摘要，不访问 TypeSafe 或 OpenRouter。

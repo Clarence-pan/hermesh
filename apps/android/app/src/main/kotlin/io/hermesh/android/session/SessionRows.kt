@@ -376,6 +376,16 @@ private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Insta
             }
         }
         is TranscriptItem.Tool -> {}
+        is TranscriptItem.AutoApproval -> Column(
+            Modifier.fillMaxWidth().padding(vertical = 4.dp).testTag(if (item.denied) "auto-denied" else "auto-approved"),
+        ) {
+            T(
+                if (item.denied) L("Auto-denied") else L("Auto-approved"),
+                style = Type.subheadline.semibold,
+                color = if (item.denied) Color.Red else colors.secondaryLabel,
+            )
+            if (item.text.isNotEmpty()) T(item.text, style = Type.footnote, color = colors.secondaryLabel)
+        }
     }
 }
 

@@ -102,7 +102,9 @@
       "offline": "{{name}} is offline. Showing last synced messages.",
       "noAnswer": "{{name}} isn’t responding. Showing last synced messages."
     },
-    "toBottom": "Jump to the latest"
+    "toBottom": "Jump to the latest",
+    "autoApproved": "Auto-approved",
+    "autoDenied": "Auto-denied"
   },
   "control": {
     "label": "This turn",

@@ -54,6 +54,8 @@ sealed class Route {
     /** The trusted devices, from Settings. */
     data object Devices : Route()
     data object Appearance : Route()
+    /** hermeshd 自动审批，写在那台机器的配置文件里。 */
+    data object AutoApproval : Route()
     data object Notifications : Route()
     data object NetworkDiagnostics : Route()
     data object Erase : Route()

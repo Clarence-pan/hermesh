@@ -55,6 +55,7 @@ enum Route: Hashable {
     case devices // the trusted devices, from Settings
     case sharing // what this owner shares and what is shared with it (docs/collaboration.md §3.1)
     case appearance
+    case autoApproval // hermeshd 自动审批，写在那台机器的配置文件里
     case herSettings // the environment's Her shown
     case herConnectors // the environment's connectors (docs/her-connectors-v2-demo.html)
     case herConnector(String) // one of them, by name

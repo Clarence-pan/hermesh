@@ -646,5 +646,46 @@
     "offNote_win": "이 PC의 에이전트 프로바이더, 프로젝트, Her는 그대로 사용할 수 있습니다.",
     "offNote_linux": "이 컴퓨터의 에이전트 프로바이더, 프로젝트, Her는 그대로 사용할 수 있습니다.",
     "signIn": "로그인하면 원격 제어를 켤 수 있습니다."
+  },
+  "autoApproval": {
+    "title": "자동 승인",
+    "loading": "불러오는 중…",
+    "fileNote": "설정 파일이 기준입니다({{path}}). 여기서 저장하면 그 파일에 씁니다.",
+    "defaultPath": "~/.config/hermesh/hermeshd.toml",
+    "killed": "HERMESH_AUTO_APPROVAL=off 는 이 기능을 강제로 끕니다.",
+    "mode": {
+      "off": "끄기",
+      "shadow": "관찰",
+      "enforce": "적용"
+    },
+    "modeNote": {
+      "off": "꺼져 있으면 도구 승인은 매번 사람이 합니다.",
+      "shadow": "관찰은 판정을 기록하고 여전히 사람에게 묻습니다.",
+      "enforce": "적용하면 판정 모델이 허용하거나 거절합니다. 불확실하면 사람에게 묻습니다."
+    },
+    "threshold": "임계값",
+    "thresholdNote": "0.90보다 낮게 둘 수 없습니다.",
+    "timeout": "시간 제한(ms)",
+    "retries": "재시도",
+    "budget": "예산(ms)",
+    "failover": "건너뛰기 전 실패 횟수",
+    "cooldown": "건너뛰기 대기(초)",
+    "branches": "추가 보호 브랜치",
+    "branchesHint": "release, production",
+    "branchesNote": "main 과 master 는 항상 보호됩니다.",
+    "prefixes": "허용 명령 접두사",
+    "judge": "판정 모델",
+    "summarizer": "요약 모델",
+    "slotN": "모델 {{n}}",
+    "remove": "제거",
+    "provider": "제공자",
+    "model": "모델",
+    "baseUrl": "기본 URL",
+    "baseUrlHint": "비우면 제공자의 기본 주소",
+    "keyEnv": "API 키 환경 변수",
+    "leaves": "이 호출은 이 컴퓨터를 벗어납니다.",
+    "refused": "이 슬롯은 평문 키가 있어 건너뛰었습니다.",
+    "add": "모델 추가",
+    "shadowCount": "관찰 표본 {{n}}건, 그중 {{dangerous}}건이 하드 룰에 맞았습니다."
   }
 }

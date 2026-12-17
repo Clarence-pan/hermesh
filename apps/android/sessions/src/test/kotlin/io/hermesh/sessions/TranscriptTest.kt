@@ -76,6 +76,7 @@ private fun kind(it: TranscriptItem) = when (it) {
     is TranscriptItem.ModelSwitch -> "modelSwitch"
     is TranscriptItem.Workspace -> "workspace"
     is TranscriptItem.Migration -> "migration"
+    is TranscriptItem.AutoApproval -> "autoApproval"
 }
 
 private fun sel(instance: String, model: String) = ModelSelection.newBuilder().setInstanceId(instance).setModel(model).build()

@@ -100,7 +100,9 @@
       "offline": "{{name}} はオフラインです。最後に同期されたメッセージを表示しています。",
       "noAnswer": "{{name}} が応答していません。最後に同期されたメッセージを表示しています。"
     },
-    "toBottom": "最新へ移動"
+    "toBottom": "最新へ移動",
+    "autoApproved": "自動で許可",
+    "autoDenied": "自動で拒否"
   },
   "control": {
     "label": "このターン",

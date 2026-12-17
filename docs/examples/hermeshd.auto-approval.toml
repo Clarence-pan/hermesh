@@ -1,0 +1,27 @@
+# hermeshd 自动审批示例。复制到 $HERMESH_CONFIG，
+# 或 ~/.config/hermesh/hermeshd.toml（Linux）。
+# 缺省文件等于关闭。不要在这里写明文密钥。
+
+[auto_approval]
+mode = "off" # off | shadow | enforce
+threshold = 0.90
+attempt_timeout_ms = 800
+max_retries = 2
+backoff_ms = [100, 250]
+budget_ms = 8000
+failover_threshold = 3
+failover_cooldown_secs = 3600
+protected_branches = ["main", "master"]
+allow_prefixes = []
+
+[[auto_approval.judge]]
+provider = "typesafe" # typesafe | openrouter | systemone
+base_url = "https://api.typesafe.ai"
+api_key_env = "TYPESAFE_API_KEY"
+model = "typesafe/jev-1.16.0"
+
+[[auto_approval.summarizer]]
+provider = "openai-compatible"
+base_url = "http://127.0.0.1:8080/v1"
+api_key_env = "SUMMARY_API_KEY"
+model = "local-summary"

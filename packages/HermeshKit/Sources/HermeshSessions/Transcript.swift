@@ -75,12 +75,14 @@ public enum TranscriptItem: Equatable {
     case workspace(WorkspaceRow)
     /// Cross-environment migration divider (`TURN_ITEM_KIND_ENVIRONMENT_MIGRATION`).
     case migration(EnvironmentMigrationRow)
+    /// hermeshd 自动批准或自动拒绝。text 是已经打码的理由、规则和分数。
+    case autoApproval(seq: UInt64, denied: Bool, text: String)
 
     public var seq: UInt64 {
         switch self {
         case .turn(let s, _, _, _), .user(let s, _, _, _, _, _, _, _, _), .agent(let s, _, _), .thinking(let s, _, _),
              .question(let s, _, _), .planReview(let s, _, _, _), .turnEnd(let s, _, _, _), .error(let s, _),
-             .message(let s, _, _, _, _): s
+             .message(let s, _, _, _, _), .autoApproval(let s, _, _): s
         case .tool(let t): t.seq
         case .modelSwitch(let m): m.seq
         case .workspace(let w): w.seq
@@ -486,6 +488,11 @@ public func sessionTranscript(_ proj: Hermesh_Session_V1_SessionProjection?) -> 
         case .commandExecution, .fileChange:
             out.append(.tool(toolItem(it, run: run, activeBgItems: activeBgItems)))
         case .runtimeRequest:
+            // 自动审批已经落成一条请求记录，不需要等人点。
+            if it.code == "auto_approved" || it.code == "auto_denied" {
+                out.append(.autoApproval(seq: seq, denied: it.code == "auto_denied", text: it.text))
+                break
+            }
             if let req = requests[it.requestID], req.status != .pending {
                 if req.kind == .userInput {
                     out.append(.question(seq: seq, question: sessionQuestion(req), resolution: settledQuestionResolution(req)))

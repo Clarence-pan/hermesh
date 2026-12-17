@@ -516,6 +516,15 @@ export const GrantSchema: GenMessage<Grant> = /*@__PURE__*/
  * whose grantee, resource or role it does not support, so that a later
  * kind of share is never let in by an older machine as something else.
  *
+ * Wire-ordering invariant for hardware-signed messages with oneofs:
+ * Go's proto.MarshalOptions{Deterministic: true} marshals all non-oneof
+ * fields before any oneof fields, whereas SwiftProtobuf and Protobuf-Java
+ * marshal fields strictly in ascending tag-number order. Any new field on
+ * Share (or any other hardware-signed message with oneofs) MUST either live
+ * inside a oneof or have a field number smaller than every oneof field
+ * (and pass TestHardwareSignedMessagesFieldOrderMatchesTagOrder), so that
+ * every platform's SigningPreview.strict re-serializes identical wire bytes.
+ *
  * @generated from message hermesh.identity.v1.Share
  */
 export type Share = Message<"hermesh.identity.v1.Share"> & {

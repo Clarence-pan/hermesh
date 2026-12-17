@@ -102,7 +102,9 @@
       "offline": "{{name}} ist offline. Zuletzt synchronisierte Nachrichten werden angezeigt.",
       "noAnswer": "{{name}} antwortet nicht. Zuletzt synchronisierte Nachrichten werden angezeigt."
     },
-    "toBottom": "Zum Ende springen"
+    "toBottom": "Zum Ende springen",
+    "autoApproved": "Automatisch erlaubt",
+    "autoDenied": "Automatisch abgelehnt"
   },
   "control": {
     "label": "Aktueller Durchlauf",

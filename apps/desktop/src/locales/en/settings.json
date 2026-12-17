@@ -685,5 +685,46 @@
     "offNote_win": "Agent providers, projects and Her on this PC work as usual.",
     "offNote_linux": "Agent providers, projects and Her on this computer work as usual.",
     "signIn": "Sign in to turn on Remote Control."
+  },
+  "autoApproval": {
+    "title": "Auto-approval",
+    "loading": "Loading…",
+    "fileNote": "The config file is the source of truth ({{path}}). Saving here writes that file.",
+    "defaultPath": "~/.config/hermesh/hermeshd.toml",
+    "killed": "HERMESH_AUTO_APPROVAL=off forces this off.",
+    "mode": {
+      "off": "Off",
+      "shadow": "Shadow",
+      "enforce": "Enforce"
+    },
+    "modeNote": {
+      "off": "When this is off, every tool approval waits for you.",
+      "shadow": "Shadow records what the judge would do and still asks you.",
+      "enforce": "Enforce lets the judge allow or deny. Anything uncertain still asks you."
+    },
+    "threshold": "Threshold",
+    "thresholdNote": "Cannot be set below 0.90.",
+    "timeout": "Timeout (ms)",
+    "retries": "Retries",
+    "budget": "Budget (ms)",
+    "failover": "Failures before skip",
+    "cooldown": "Skip cooldown (seconds)",
+    "branches": "Extra protected branches",
+    "branchesHint": "release, production",
+    "branchesNote": "main and master always stay protected.",
+    "prefixes": "Allow prefixes",
+    "judge": "Judge models",
+    "summarizer": "Summarizer models",
+    "slotN": "Model {{n}}",
+    "remove": "Remove",
+    "provider": "Provider",
+    "model": "Model",
+    "baseUrl": "Base URL",
+    "baseUrlHint": "Leave empty for the provider default",
+    "keyEnv": "API key variable",
+    "leaves": "This call leaves this computer.",
+    "refused": "This slot had a plaintext key and was skipped.",
+    "add": "Add model",
+    "shadowCount": "Shadow samples {{n}}, of which {{dangerous}} matched a hard rule."
   }
 }

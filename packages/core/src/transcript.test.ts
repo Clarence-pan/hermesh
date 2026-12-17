@@ -1169,3 +1169,21 @@ test("sessionTranscript preserves Run.interruptedBy Actor metadata and interrupt
     }),
   ).toEqual({ kind: "named", name: "Alice" });
 });
+
+describe("auto-approval rows", () => {
+  it("shows an auto-approved and an auto-denied line without a pending question", () => {
+    const proj = create(SessionProjectionSchema, {
+      session: create(SessionSchema, { sessionId: "s_auto", status: SessionStatus.IDLE }),
+      runs: [create(RunSchema, { runId: "r1", ordinal: 1, status: RunStatus.COMPLETED })],
+      items: [
+        item(1, "r1", TurnItemKind.RUNTIME_REQUEST, { code: "auto_approved", text: "go test · reversible 0.95", requestId: "q1" }),
+        item(2, "r1", TurnItemKind.RUNTIME_REQUEST, { code: "auto_denied", text: "Forbidden by the user's instructions: do not read .env", requestId: "q2" }),
+      ],
+    });
+    const rows = sessionTranscript(proj).filter((r) => r.kind === "autoApproval");
+    expect(rows).toEqual([
+      { kind: "autoApproval", seq: 4n, denied: false, text: "go test · reversible 0.95" },
+      { kind: "autoApproval", seq: 8n, denied: true, text: "Forbidden by the user's instructions: do not read .env" },
+    ]);
+  });
+});
