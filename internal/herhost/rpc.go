@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"sync"
 	"time"
 
@@ -79,6 +80,19 @@ var errClosed = errors.New("the connection to her closed")
 
 // dial connects to her on sock and initializes the connection; with notes,
 // her's notifications on it are kept for the caller to read.
+// herBuildVersion 是客户端缓存的那一串。提交号为空，或版本里已经有 +，保持原样：
+// 旧 her 的 "9.9" 仍是 "9.9"，新 her 自己拼过的 "0.2.0+abc" 不会变成 "0.2.0+abc+abc"。
+func herBuildVersion(version, commit string) string {
+	commit = strings.TrimSpace(commit)
+	if commit == "" || strings.Contains(version, "+") {
+		return version
+	}
+	if version == "" {
+		return commit
+	}
+	return version + "+" + commit
+}
+
 func dial(ctx context.Context, sock, version string, notes bool) (*conn, error) {
 	nc, err := localipc.Dial(ctx, sock)
 	if err != nil {
@@ -101,11 +115,13 @@ func dial(ctx context.Context, sock, version string, notes bool) (*conn, error) 
 	var init struct {
 		ServerInfo struct {
 			Version string `json:"version"`
+			Commit  string `json:"commit"`
 		} `json:"server_info"`
 		Methods []string `json:"methods"`
 	}
 	json.Unmarshal(res.Result, &init)
-	c.version, c.methods = init.ServerInfo.Version, init.Methods
+	// 客户端只缓存这一段。新 her 已经把提交号写进 version；这里只在还没有 + 时补上。
+	c.version, c.methods = herBuildVersion(init.ServerInfo.Version, init.ServerInfo.Commit), init.Methods
 	return c, nil
 }
 

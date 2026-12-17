@@ -255,7 +255,10 @@ private fun nextFallback(primary: String, existing: List<String>, menu: List<Her
     return (free.firstOrNull { it.provider != provider } ?: free.firstOrNull())?.id ?: menu.firstOrNull { it.id == primary }?.id
 }
 
+@Composable
 private fun HerModelList(chat: HerChat, machine: HerMachine) {
+    val buildRaw = herBuildRaw(machine)
+    LaunchedEffect(buildRaw) { rememberHerBuild(machine) }
     val model = LocalModel.current
     val p = colors
     val scope = rememberCoroutineScope()
@@ -379,6 +382,7 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
             val threshold = s.failoverThreshold.coerceIn(1, 20)
             val minutes = (s.failoverCooldownSecs / 60).coerceIn(1, 10080)
             fun send(rows: List<FbDraft>, nextThreshold: Int = threshold, nextMinutes: Int = minutes) {
+                rememberHerBuild(machine)
                 scope.launch {
                     chat.op(JSON.obj(
                         "type" to "set_fallbacks",

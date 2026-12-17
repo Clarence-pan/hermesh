@@ -6,7 +6,7 @@ import { local } from "../api";
 import { useComputerUse } from "../her-computer/ComputerUse";
 import { computerUseView } from "../her-computer/status";
 import { EnvironmentBadge, Icon } from "../icons";
-import { herAnswers } from "../skew";
+import { herAnswers, splitHerBuild } from "../skew";
 import { useStore } from "../store";
 import { BotAvatar } from "./Avatar";
 import { useChannelsStatus } from "./ChannelPages";
@@ -53,8 +53,11 @@ function rememberedTab(): HerTab {
  */
 export function AssistantPanel({ bot, view, files, onClose }: { bot: BotSummary; view: SessionView | null; files: FileScope; onClose: () => void }) {
   const { t } = useTranslation("her");
+  const { t: tc } = useTranslation("common");
   const st = useStore();
   const her = useHer();
+  const herBuild = splitHerBuild(her.machine.her?.version);
+  const unknownBuild = tc("herTooOld.unknown", { since: "set_fallbacks" });
   const [tab, setTabState] = useState<HerTab>(rememberedTab);
   const setTab = (next: HerTab) => {
     setTabState(next);
@@ -146,6 +149,7 @@ export function AssistantPanel({ bot, view, files, onClose }: { bot: BotSummary;
                   {t("panel.clear")}
                 </button>
               </section>
+              <p className="set-note" data-testid="her-build">{t("panel.build", { version: herBuild.version || unknownBuild, commit: herBuild.commit || unknownBuild })}</p>
             </div>
           )}
         </div>

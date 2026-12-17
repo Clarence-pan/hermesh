@@ -52,6 +52,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import hermesh.local.v1.Local
 import io.hermesh.android.AppPrefs
+import io.hermesh.android.BuildConfig
 import io.hermesh.android.Expectation
 import io.hermesh.android.LocalModel
 import io.hermesh.android.Route
@@ -83,6 +84,7 @@ import io.hermesh.android.ui.section
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.tap
 import io.hermesh.her.HerAbilityCalls
+import io.hermesh.her.HerRPCError
 import io.hermesh.her.HerMachine
 import io.hermesh.her.HerRoutineDot
 import io.hermesh.her.JSON
@@ -97,6 +99,16 @@ import kotlinx.coroutines.launch
 
 /** The calls of the console's pages, on the environment's connection, each on a request of its own (callAlone): a page asks at once, not after the environment's connection has opened through the relay. */
 val HerChat.abilities: HerAbilityCalls get() = HerAbilityCalls { m, p -> callAlone(m, p) }
+
+/** 状态里的版本优先。旧 her 只有语义化版本，没有 `+提交`。 */
+fun herBuildRaw(m: HerMachine): String {
+    val fromStatus = if (m.hasStatus()) m.status.her.version else ""
+    return if (fromStatus.isNotEmpty()) fromStatus else m.her.version
+}
+
+fun rememberHerBuild(m: HerMachine) {
+    HerRPCError.note(herBuildRaw(m), BuildConfig.VERSION_NAME)
+}
 
 /** A thinking level as the Mac's thinking menu names it. */
 fun herThinkingName(l: String): String = when (l) {
@@ -360,6 +372,8 @@ private fun SettingsTab(
     val model = LocalModel.current
     val p = colors
     val scope = rememberCoroutineScope()
+    val buildRaw = herBuildRaw(machine)
+    LaunchedEffect(buildRaw) { rememberHerBuild(machine) }
     Column(Modifier.padding(top = 10.dp)) {
         if (herLacksGrant(machine)) {
             HerGroup(herGrantNote) {
@@ -430,6 +444,7 @@ private fun SettingsTab(
                 HerRow(id = "her-clear", modifier = Modifier.confirmAnchor(clearFrom), onClick = clear) { T(L("Clear Conversation"), style = Type.body, color = p.red) }
             }
         }
+        T(HerRPCError.herBuildLine(buildRaw), Modifier.padding(horizontal = 16.dp, vertical = 8.dp).testTag("her-build"), style = Type.footnote, color = p.secondaryLabel)
     }
 }
 

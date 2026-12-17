@@ -39,6 +39,7 @@ pub use transport::serve_stdio;
 pub use transport::serve_unix;
 
 mod bots;
+mod build_id;
 mod browser_host;
 mod browser_live;
 mod browser_setup;

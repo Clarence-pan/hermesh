@@ -4147,6 +4147,8 @@ export type PdfTranslateParams = {
 };
 
 export type PeerInfo = {
+  /** Git commit of this build, when it was compiled from a checkout. Absent on older builds. */
+  commit?: string | null;
   name: string;
   version?: string | null;
 };

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Code, ConnectError } from "@connectrpc/connect";
 import type { Machine } from "@hermesh/proto/local";
-import { herAnswers, herBinaryTooOld, inviteErrorKey, machineAnswers, needsUpdate, signingErrorKey, workspaceKeptError } from "./skew.ts";
+import { describeHerBuild, herAnswers, herBinaryTooOld, inviteErrorKey, machineAnswers, needsUpdate, noteHerBuild, notedHerBuild, signingErrorKey, splitHerBuild, workspaceKeptError } from "./skew.ts";
 import enCommon from "../../locales/en/common.json" with { type: "json" };
 import zhCommon from "../../locales/zh-CN/common.json" with { type: "json" };
 import zhShare from "../../locales/zh-CN/share.json" with { type: "json" };
@@ -16,6 +16,42 @@ test("unimplemented and an unknown method of her's say the machine needs an upda
   assert.equal(needsUpdate({ kind: "invalid_params" }), false);
   assert.equal(needsUpdate(new Error("x")), false);
   assert.equal(needsUpdate(null), false);
+});
+
+test("a her build is version plus commit; a version alone has no commit", () => {
+  assert.deepEqual(splitHerBuild("0.2.0+abcdef123456"), { version: "0.2.0", commit: "abcdef123456" });
+  assert.deepEqual(splitHerBuild("0.2.0"), { version: "0.2.0", commit: "" });
+  assert.deepEqual(splitHerBuild(""), { version: "", commit: "" });
+  assert.deepEqual(splitHerBuild(null), { version: "", commit: "" });
+  assert.deepEqual(splitHerBuild("  9.9+abc  "), { version: "9.9", commit: "abc" });
+});
+
+test("the old-build line names the running her and what this app needs", () => {
+  noteHerBuild("0.2.0+abc123");
+  const id = describeHerBuild(notedHerBuild(), "1.4.0", "def456");
+  assert.equal(id.version, "0.2.0");
+  assert.equal(id.commit, "abc123");
+  assert.equal(id.app, "1.4.0");
+  assert.equal(id.appCommit, "def456");
+  assert.equal(id.needs, "set_fallbacks");
+  const old = describeHerBuild("0.2.0", "", "");
+  assert.equal(old.version, "0.2.0");
+  assert.equal(old.commit, "");
+  assert.equal(old.appCommit, "—");
+  const missing = describeHerBuild("", "1.0.0", "");
+  assert.equal(missing.version, "");
+  assert.equal(missing.commit, "");
+  assert.equal(missing.app, "1.0.0");
+  for (const catalog of [enCommon, zhCommon]) {
+    const block = catalog.herTooOld;
+    assert.match(block.detail, /\{\{version\}\}/);
+    assert.match(block.detail, /\{\{commit\}\}/);
+    assert.match(block.detail, /\{\{app\}\}/);
+    assert.match(block.detail, /\{\{appCommit\}\}/);
+    assert.match(block.detail, /\{\{needs\}\}/);
+    assert.match(block.unknown, /\{\{since\}\}/);
+  }
+  assert.match(zhCommon.herTooOld.unknown, /未知（早于 \{\{since\}\}）/);
 });
 
 test("an op her's running build does not know says Her itself is old, not a raw serde error", () => {

@@ -485,7 +485,8 @@
     "memoryNone": "Nothing yet",
     "clear": "Clear Chat",
     "clearMemory": "Clear Memory",
-    "turnOff": "Turn Off Her on {{machine}}…"
+    "turnOff": "Turn Off Her on {{machine}}…",
+    "build": "Her {{version}} · {{commit}}"
   },
   "approval": {
     "label": "Waiting for your approval",

@@ -485,7 +485,8 @@
     "memoryNone": "Noch leer",
     "clear": "Chat leeren",
     "clearMemory": "Gedächtnis leeren",
-    "turnOff": "Her auf {{machine}} deaktivieren…"
+    "turnOff": "Her auf {{machine}} deaktivieren…",
+    "build": "Her {{version}} · {{commit}}"
   },
   "approval": {
     "label": "Wartet auf deine Genehmigung",

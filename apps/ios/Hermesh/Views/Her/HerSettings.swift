@@ -273,8 +273,16 @@ private struct HerPageBody: View {
                         }
                 }
             }
+            Text(HerRPCError.herBuildLine(herBuildRaw(machine)))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16)
+                .padding(.top, 8)
+                .accessibilityIdentifier("her-build")
         }
         .padding(.top, 10)
+        .onAppear { rememberHerBuild(machine) }
     }
 
     /// The model and, when it offers levels, how hard it thinks: "GPT-5.5 · High".
@@ -643,6 +651,17 @@ private var herGrantNote: String {
 /// Her was on once on m and her data is still there (docs/her-server.md §5.6): as m says while it answers, else
 /// as last seen. A machine older than this says neither.
 func herData(_ m: HerMachine) -> Bool { m.hasStatus ? m.status.her.data : m.her.data }
+
+/// 状态里的版本优先。旧 her 只有语义化版本，没有 `+提交`。
+func herBuildRaw(_ m: HerMachine) -> String {
+    let fromStatus = m.hasStatus ? m.status.her.version : ""
+    return fromStatus.isEmpty ? m.her.version : fromStatus
+}
+
+func rememberHerBuild(_ m: HerMachine) {
+    let app = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
+    HerBuildNote.remember(raw: herBuildRaw(m), appVersion: app)
+}
 
 /// Where Her can run, to turn her on (docs/her-server.md §9.2): the owner's Macs and Linux machines, those online
 /// first; one offline, a Windows one or one that can't run her shows why. Turning her on is signed with Face ID,

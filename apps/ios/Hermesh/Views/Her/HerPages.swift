@@ -208,7 +208,10 @@ private struct HerModelList: View {
         }
         .listSectionSpacing(.compact)
         .environment(\.editMode, $editing)
-        .onAppear { syncDrafts() }
+        .onAppear {
+            syncDrafts()
+            rememberHerBuild(machine)
+        }
         .onChange(of: chat.settingsChanged) { _, _ in syncDrafts() }
         .task(id: "\(herReachable(machine)) \(chat.settingsChanged)") { await load() }
         .alert("Turn on thinking?", isPresented: Binding(get: { enablingThinking != nil }, set: { if !$0 { enablingThinking = nil } }), presenting: enablingThinking) { level in
@@ -354,6 +357,7 @@ private struct HerModelList: View {
     }
 
     private func sendFallbacks() {
+        rememberHerBuild(machine)
         let models: JSON = .array(drafts.map { .object(["model": .string($0.model), "thinking": .string($0.thinking)]) })
         let secs = min(10080, max(1, cooldownMinutes)) * 60
         Task {
