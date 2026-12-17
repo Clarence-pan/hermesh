@@ -121,7 +121,12 @@ type Server struct {
 	noticeLimit *limiter
 	pushMem     memoryPush
 	notices     noticeLog
-	deltaMem    memoryDeltas
+	// What waits while the owner uses another device (hold.go), and the
+	// limit of the reports that decide it.
+	activityLimit *limiter
+	activityMem   memoryActivity
+	heldMem       memoryHeld
+	deltaMem      memoryDeltas
 	// The post office (messages.go): its store when the Backend has none,
 	// its limits, and what hears of each message it takes in.
 	messageMem   memoryMessages
@@ -210,6 +215,7 @@ func New(cfg Config) (*Server, error) {
 	s.limiter = s.newLimiter("pairing", cfg.PairingsPerMinute, time.Minute)
 	s.notices.every = retractEvery
 	s.noticeLimit = s.newLimiter("notices", noticesPerMinute, time.Minute)
+	s.activityLimit = s.newLimiter("activity", activityPerMinute, time.Minute)
 	s.messageLimit = s.newLimiter("messages", messagesPerMinute, time.Minute)
 	s.pairLimit = s.newLimiter("message-pairs", pairPerHour, time.Hour)
 	s.shareLimit = s.newLimiter("share-calls", shareCallsPerMinute, time.Minute)
@@ -270,6 +276,9 @@ func New(cfg Config) (*Server, error) {
 			return nil, err
 		}
 		go s.clusterLoop()
+	}
+	if cfg.Pusher != nil {
+		go s.heldLoop()
 	}
 	return s, nil
 }
@@ -455,6 +464,7 @@ func (s *Server) chainChanged(t *tenant) {
 	s.broadcastMachineUpdate(t, &relayv1.MachineUpdate{Update: &relayv1.MachineUpdate_RootChain{RootChain: t.trust.RootChain()}})
 	// A removed device gets no more notices or encrypted deltas.
 	s.broadcastPushTargets(t)
+	s.consentChanged(t)
 	s.broadcastSyncTargets(t)
 	// A device removed from the chain is disconnected now, not when it
 	// next connects.
@@ -1473,6 +1483,10 @@ func (s *Server) forget(ownerID string) {
 	s.mu.Unlock()
 	for _, p := range peers {
 		p.sess.Close()
+	}
+	s.heldMem.forget(ownerID)
+	if err := s.activities().ForgetInUse(ownerID); err != nil {
+		s.log.Warn("forgetting which devices are in use", "err", err)
 	}
 	if t != nil {
 		s.log.Info("owner forgotten", "owner", ownerID, "disconnected", len(peers))

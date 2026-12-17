@@ -482,6 +482,7 @@ func (r *replica) watchOwner(s *sources, answer chan struct{}, onFirst func()) (
 		default:
 		}
 	}()
+	defer r.o.act.unheard()
 	for stream.Receive() {
 		u := stream.Msg()
 		var machines []*localv1.Machine
@@ -489,6 +490,9 @@ func (r *replica) watchOwner(s *sources, answer chan struct{}, onFirst func()) (
 		if u.Machines != nil {
 			r.o.rememberMachineCerts(u.Machines)
 			machines, mErr = r.o.keepListed(r.o.machinesFrom(u.Machines), nil)
+		}
+		if u.Activity != nil { // after the root chain (with the machines), which a new phone's choice is checked by
+			r.o.act.told(u.Activity)
 		}
 		if len(u.DeltaStreams) > 0 {
 			go func() {

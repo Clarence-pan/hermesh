@@ -263,6 +263,9 @@ const (
 	// LocalServiceRegisterPushProcedure is the fully-qualified name of the LocalService's RegisterPush
 	// RPC.
 	LocalServiceRegisterPushProcedure = "/hermesh.local.v1.LocalService/RegisterPush"
+	// LocalServiceReportActivityProcedure is the fully-qualified name of the LocalService's
+	// ReportActivity RPC.
+	LocalServiceReportActivityProcedure = "/hermesh.local.v1.LocalService/ReportActivity"
 	// LocalServiceMigrateSessionProcedure is the fully-qualified name of the LocalService's
 	// MigrateSession RPC.
 	LocalServiceMigrateSessionProcedure = "/hermesh.local.v1.LocalService/MigrateSession"
@@ -506,6 +509,11 @@ type LocalServiceClient interface {
 	// push token and notice key, signed with its device key and sent to the
 	// relay, which hands them to the owner's machines.
 	RegisterPush(context.Context, *v1.RegisterPushRequest) (*v1.RegisterPushResponse, error)
+	// Whether this device is in use, as its app sees it: told when it changes
+	// and every 10 s; 25 s without word and it is not. Of it the relay hears
+	// one yes or no, and that only once the owner agreed to it on a phone
+	// (docs/notifications-presence.md §2).
+	ReportActivity(context.Context, *v1.ReportActivityRequest) (*v1.ReportActivityResponse, error)
 	// Cross-environment session migration (docs/session-migration.md).
 	MigrateSession(context.Context, *v1.MigrateSessionRequest) (*connect.ServerStreamForClient[v1.MigrateSessionProgress], error)
 	CancelSessionMigration(context.Context, *v1.CancelSessionMigrationRequest) (*v1.CancelSessionMigrationResponse, error)
@@ -1049,6 +1057,12 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("RegisterPush")),
 			connect.WithClientOptions(opts...),
 		),
+		reportActivity: connect.NewClient[v1.ReportActivityRequest, v1.ReportActivityResponse](
+			httpClient,
+			baseURL+LocalServiceReportActivityProcedure,
+			connect.WithSchema(localServiceMethods.ByName("ReportActivity")),
+			connect.WithClientOptions(opts...),
+		),
 		migrateSession: connect.NewClient[v1.MigrateSessionRequest, v1.MigrateSessionProgress](
 			httpClient,
 			baseURL+LocalServiceMigrateSessionProcedure,
@@ -1215,6 +1229,7 @@ type localServiceClient struct {
 	watchSessions            *connect.Client[v1.WatchSessionsRequest, v1.WatchSessionsResponse]
 	queryWork                *connect.Client[v1.QueryWorkRequest, v1.QueryWorkResponse]
 	registerPush             *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
+	reportActivity           *connect.Client[v1.ReportActivityRequest, v1.ReportActivityResponse]
 	migrateSession           *connect.Client[v1.MigrateSessionRequest, v1.MigrateSessionProgress]
 	cancelSessionMigration   *connect.Client[v1.CancelSessionMigrationRequest, v1.CancelSessionMigrationResponse]
 	createShareInvite        *connect.Client[v1.CreateShareInviteRequest, v1.CreateShareInviteResponse]
@@ -1961,6 +1976,15 @@ func (c *localServiceClient) RegisterPush(ctx context.Context, req *v1.RegisterP
 	return nil, err
 }
 
+// ReportActivity calls hermesh.local.v1.LocalService.ReportActivity.
+func (c *localServiceClient) ReportActivity(ctx context.Context, req *v1.ReportActivityRequest) (*v1.ReportActivityResponse, error) {
+	response, err := c.reportActivity.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // MigrateSession calls hermesh.local.v1.LocalService.MigrateSession.
 func (c *localServiceClient) MigrateSession(ctx context.Context, req *v1.MigrateSessionRequest) (*connect.ServerStreamForClient[v1.MigrateSessionProgress], error) {
 	return c.migrateSession.CallServerStream(ctx, connect.NewRequest(req))
@@ -2277,6 +2301,11 @@ type LocalServiceHandler interface {
 	// push token and notice key, signed with its device key and sent to the
 	// relay, which hands them to the owner's machines.
 	RegisterPush(context.Context, *v1.RegisterPushRequest) (*v1.RegisterPushResponse, error)
+	// Whether this device is in use, as its app sees it: told when it changes
+	// and every 10 s; 25 s without word and it is not. Of it the relay hears
+	// one yes or no, and that only once the owner agreed to it on a phone
+	// (docs/notifications-presence.md §2).
+	ReportActivity(context.Context, *v1.ReportActivityRequest) (*v1.ReportActivityResponse, error)
 	// Cross-environment session migration (docs/session-migration.md).
 	MigrateSession(context.Context, *v1.MigrateSessionRequest, *connect.ServerStream[v1.MigrateSessionProgress]) error
 	CancelSessionMigration(context.Context, *v1.CancelSessionMigrationRequest) (*v1.CancelSessionMigrationResponse, error)
@@ -2816,6 +2845,12 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("RegisterPush")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceReportActivityHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceReportActivityProcedure,
+		svc.ReportActivity,
+		connect.WithSchema(localServiceMethods.ByName("ReportActivity")),
+		connect.WithHandlerOptions(opts...),
+	)
 	localServiceMigrateSessionHandler := connect.NewServerStreamHandlerSimple(
 		LocalServiceMigrateSessionProcedure,
 		svc.MigrateSession,
@@ -3062,6 +3097,8 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceQueryWorkHandler.ServeHTTP(w, r)
 		case LocalServiceRegisterPushProcedure:
 			localServiceRegisterPushHandler.ServeHTTP(w, r)
+		case LocalServiceReportActivityProcedure:
+			localServiceReportActivityHandler.ServeHTTP(w, r)
 		case LocalServiceMigrateSessionProcedure:
 			localServiceMigrateSessionHandler.ServeHTTP(w, r)
 		case LocalServiceCancelSessionMigrationProcedure:
@@ -3427,6 +3464,10 @@ func (UnimplementedLocalServiceHandler) QueryWork(context.Context, *v1.QueryWork
 
 func (UnimplementedLocalServiceHandler) RegisterPush(context.Context, *v1.RegisterPushRequest) (*v1.RegisterPushResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.RegisterPush is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) ReportActivity(context.Context, *v1.ReportActivityRequest) (*v1.ReportActivityResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.ReportActivity is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) MigrateSession(context.Context, *v1.MigrateSessionRequest, *connect.ServerStream[v1.MigrateSessionProgress]) error {

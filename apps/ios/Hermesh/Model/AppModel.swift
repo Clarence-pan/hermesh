@@ -55,6 +55,7 @@ enum Route: Hashable {
     case devices // the trusted devices, from Settings
     case sharing // what this owner shares and what is shared with it (docs/collaboration.md §3.1)
     case appearance
+    case notifications
     case herSettings // the environment's Her shown
     case herConnectors // the environment's connectors (docs/her-connectors-v2-demo.html)
     case herConnector(String) // one of them, by name
@@ -279,6 +280,10 @@ final class AppModel {
     var devices: [Device] = []
     /// Who this owner shares sessions with, and who shares with it (docs/collaboration.md; Sharing.swift).
     var sharing = Sharing()
+    /// Notifying only the device in use (docs/notifications-presence.md); nil with a relay that cannot.
+    private(set) var activity: Hermesh_Local_V1_Activity?
+    private var activityTask: Task<Void, Never>?
+    private var activityTold: Task<Void, Never>?
     /// The shared session this owner is leaving (DropShare): its page goes without saying it was stopped.
     var droppingShare = ""
     var projects: [Project] = []
@@ -721,6 +726,9 @@ final class AppModel {
         bgTaskID = UIApplication.shared.beginBackgroundTask(withName: "hermesh.graceful-pause") { [weak self] in
             Task { @MainActor in self?.performFullPause() }
         }
+        activityTask?.cancel()
+        activityTask = nil
+        reportActivity()
         if phase == .ready {
             syncBadge(force: true)
             saveWorld(now: false)
@@ -734,6 +742,22 @@ final class AppModel {
             try? await Task.sleep(for: Self.backgroundGraceDuration)
             guard !Task.isCancelled else { return }
             self?.performFullPause()
+        }
+    }
+
+    /// Tells the core whether this app is in front, once the owner agreed to it (it tells the relay a yes or a no):
+    /// every 10 s while it is, and once when it no longer is. One after another, so the last one holds.
+    private func reportActivity() {
+        guard !isDemo, activity?.on == true, let api = api?.live else { return }
+        let before = activityTold
+        activityTold = Task {
+            await before?.value
+            let s = await UNUserNotificationCenter.current().notificationSettings()
+            let prefs = NotificationPrefs.current
+            var r = Hermesh_Local_V1_ReportActivityRequest()
+            r.awake = active
+            r.alerts = s.authorizationStatus == .authorized && s.alertSetting == .enabled && prefs.questions && prefs.results && prefs.herReplies && prefs.herRequests
+            let _: Hermesh_Local_V1_ReportActivityResponse? = try? await api.call("ReportActivity", r, timeout: 5)
         }
     }
 
@@ -907,7 +931,11 @@ final class AppModel {
             UserDefaults.standard.removeObject(forKey: Guide.key) // the guide is the owner's
             UserDefaults.standard.removeObject(forKey: Guide.stepKey)
             UserDefaults.standard.removeObject(forKey: "sessions.readState")
+            var prefs = NotificationPrefs.current // what the owner agreed to was for their devices, not the next one's
+            prefs.onlyInUse = false
+            prefs.save()
         }
+        activity = nil
         readState = nil
         seenTold = [:]
         unreadSessionIDs = []
@@ -1103,6 +1131,14 @@ final class AppModel {
 
     private func begin() {
         flushNetworkChange()
+        if api != nil, !isDemo, activityTask == nil {
+            activityTask = Task {
+                while !Task.isCancelled {
+                    reportActivity()
+                    try? await Task.sleep(for: .seconds(10))
+                }
+            }
+        }
         guard api != nil, watchTask == nil else { return }
         watchTask = Task { await watch() }
         clockTask = Task { await clock() }
@@ -1288,6 +1324,12 @@ final class AppModel {
         if nextDevices != devices { devices = nextDevices }
         let nextProjects = upsert(r.reset ? [] : projects, r.projects, removed: r.removedProjects.map { "\($0.machineID)/\($0.projectID)" }, key: { "\($0.machineID)/\($0.projectID)" })
         if nextProjects != projects { projects = nextProjects }
+        if r.reset || r.hasActivity {
+            let on = activity?.on == true
+            let next = r.hasActivity ? r.activity : nil
+            if next != activity { activity = next }
+            if !on, next?.on == true { reportActivity() }
+        }
         let prevSharedWithMe = sharing.sharedWithMe
         if r.hasSharing, r.sharing != sharing { sharing = r.sharing }
         let evictedShared: [String] = if r.hasSharing {

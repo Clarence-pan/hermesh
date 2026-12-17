@@ -6,19 +6,27 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
+
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	herv1 "github.com/hermeshai/hermesh/gen/go/hermesh/her/v1"
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
+	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
+	"github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1/relayv1connect"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/pkg/identity"
+	"github.com/hermeshai/hermesh/pkg/transport"
 )
 
 // spooled is one notification the relay handed to the push service (its
@@ -604,4 +612,189 @@ func TestPushTakenBack(t *testing.T) {
 	if len(cleared) != 1 || cleared[0].Payload.Hermesh.R[asked.T] != asked.S || shown[0].Payload.Hermesh.S <= asked.S {
 		t.Fatalf("answered on the Mac: cleared %+v; want %s up to %d, before the finished turn's %d", cleared, asked.T, asked.S, shown[0].Payload.Hermesh.S)
 	}
+}
+
+// TestPushWaitsForTheDeviceInUse: on a phone whose owner chose that it stays
+// quiet while another device is in use, a finished turn does not ring while
+// the Mac says it is in use; seen there, it never does; and once the Mac is
+// left, what is still unseen does, at once. A phone without that choice
+// rings as ever, and no device is asked to report before one made it.
+func TestPushWaitsForTheDeviceInUse(t *testing.T) {
+	if testing.Short() {
+		t.Skip("e2e")
+	}
+	fake := filepath.Join(binaries(t), "fakeacp")
+	w := newOwnerMac(t, []string{"HERMESH_GEMINI_BIN=" + fake, "FAKE_ACP_STATE=" + filepath.Join(t.TempDir(), "fakeacp")},
+		&localv1.GrantSpec{Agents: []string{"gemini"}})
+	spool := filepath.Join(t.TempDir(), "push")
+	w.relayArgs = append(w.relayArgs, "--push-spool", spool)
+	w.restartRelay()
+	eventually(t, 30*time.Second, "the machine is back on the relay", func() bool {
+		r := w.cli(30*time.Second, "project", "list")
+		return r.code == 0 && strings.Contains(r.stdout, "owner-mac/demo")
+	})
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	ph := w.newPhone(ctx)
+	phone, notices := ph.relay, ph.notices
+	_, mac := w.relayDevice(ctx, "mac")
+	register := func(onlyInUse bool) {
+		t.Helper()
+		if err := ph.register(ctx, onlyInUse); err != nil {
+			t.Fatal(err)
+		}
+	}
+	report := func(c relayv1connect.OwnerControlServiceClient, inUse bool) *relayv1.Activity {
+		t.Helper()
+		res, err := c.ReportActivity(ctx, &relayv1.ReportActivityRequest{InUse: inUse})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Activity
+	}
+	// What the phone is told over its update stream.
+	var elsewhere, consents atomic.Int32
+	updates, err := phone.WatchOwner(ctx, &relayv1.WatchOwnerRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() {
+		for updates.Receive() {
+			if a := updates.Msg().GetActivity(); a != nil {
+				consents.Store(int32(len(a.Consents)))
+				elsewhere.Store(0)
+				if a.InUseElsewhere {
+					elsewhere.Store(1)
+				}
+			}
+		}
+	}()
+	seen := map[string]bool{}
+	shown := func() []spooled {
+		t.Helper()
+		time.Sleep(3 * time.Second) // what comes has come
+		return readSpool(t, spool, seen)
+	}
+	turn := func() string {
+		t.Helper()
+		res, err := w.app.sessions.StartSession(ctx, &sessionv1.StartSessionRequest{ProjectId: "demo",
+			ModelSelection: &sessionv1.ModelSelection{InstanceId: "gemini"}, InitialPrompt: "say hi"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id := res.Session.SessionId
+		eventually(t, 40*time.Second, "the session is done", func() bool {
+			res, _ := w.app.sessions.GetSession(ctx, &sessionv1.GetSessionRequest{SessionId: id})
+			return res.GetProjection().GetSession().GetStatus() == sessionv1.SessionStatus_SESSION_STATUS_IDLE
+		})
+		return id
+	}
+
+	register(false)
+	if a := report(mac, true); len(a.Consents) != 0 || a.EverySeconds == 0 {
+		t.Fatalf("nobody chose it, and the Mac is told %v", a)
+	}
+	turn()
+	if got := shown(); len(got) != 1 {
+		t.Fatalf("without the choice: %+v; want it at once", got)
+	}
+
+	register(true)
+	eventually(t, 10*time.Second, "the phone hears of the choice", func() bool { return consents.Load() == 1 })
+	if a := report(mac, true); len(a.Consents) != 1 || a.InUseElsewhere {
+		t.Fatalf("the Mac is told %v", a)
+	}
+	eventually(t, 10*time.Second, "the phone hears that another device is in use", func() bool { return elsewhere.Load() == 1 })
+	id := turn()
+	left := turn()
+	if got := shown(); len(got) != 0 {
+		t.Fatalf("while the Mac is in use: %+v", got)
+	}
+	if _, err := w.app.sessions.MarkSessionsSeen(ctx, &sessionv1.MarkSessionsSeenRequest{Sessions: []*sessionv1.SeenSession{{SessionId: id, Turns: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(time.Second)
+	report(mac, false)
+	got := shown()
+	if len(got) != 1 || got[0].Payload.Hermesh.K != "turn_done" {
+		t.Fatalf("the Mac left, one of two seen: %+v", got)
+	}
+	sealed, _ := base64.StdEncoding.DecodeString(got[0].Payload.Hermesh.N)
+	nt := &sessionv1.Notice{}
+	if err := identity.OpenNotice(notices.Bytes(), sealed, nt); err != nil || nt.SessionId != left {
+		t.Fatalf("rang for %s (%v); want %s, the one not seen", nt.SessionId, err, left)
+	}
+	eventually(t, 10*time.Second, "the phone hears that none is", func() bool { return elsewhere.Load() == 0 })
+}
+
+// testPhone is a phone of the owner's as the relay and the machines know
+// it: registered for finished turns and questions.
+type testPhone struct {
+	ownerID string
+	key     *identity.SoftwareKey
+	relay   relayv1connect.OwnerControlServiceClient
+	notices *ecdh.PrivateKey
+}
+
+func (w *ownerMac) newPhone(ctx context.Context) *testPhone {
+	w.t.Helper()
+	p := &testPhone{ownerID: identity.OwnerID(rootPub(w.root))}
+	p.key, p.relay = w.relayDevice(ctx, "phone")
+	p.notices, _ = ecdh.X25519().GenerateKey(rand.Reader)
+	return p
+}
+
+// register registers the phone anew. onlyInUse is the owner's choice on it
+// that it stays quiet while another device is in use.
+func (p *testPhone) register(ctx context.Context, onlyInUse bool) error {
+	reg, err := identity.Sign(&identityv1.PushRegistration{OwnerId: p.ownerID, DevicePublicKey: identity.MarshalPublicKey(p.key.Public()),
+		Token: "abc123", Environment: "development", NoticePublicKey: p.notices.PublicKey().Bytes(), Kinds: []string{"question", "turn_done"},
+		IssuedAt: timestamppb.Now(), OnlyInUse: onlyInUse}, p.key)
+	if err != nil {
+		return err
+	}
+	_, err = p.relay.RegisterPush(ctx, &relayv1.RegisterPushRequest{Registration: reg})
+	time.Sleep(time.Second) // the machine hears of it over its update stream
+	return err
+}
+
+// relayDevice connects one more of the owner's devices to the relay: its
+// key, and the relay as it reaches it.
+func (w *ownerMac) relayDevice(ctx context.Context, label string) (*identity.SoftwareKey, relayv1connect.OwnerControlServiceClient) {
+	w.t.Helper()
+	var st struct {
+		RelayURL  string `json:"relay_url"`
+		RootChain []byte `json:"root_chain"`
+	}
+	b, err := os.ReadFile(filepath.Join(w.tmp, "agent", "state.json")) // the paired CLI has the owner's chain
+	if err == nil {
+		err = json.Unmarshal(b, &st)
+	}
+	chain := &identityv1.RootChain{}
+	if err == nil {
+		err = proto.Unmarshal(st.RootChain, chain)
+	}
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	key, _ := identity.GenerateKey()
+	cert, err := identity.Sign(&identityv1.OwnerDeviceCert{OwnerId: identity.OwnerID(rootPub(w.root)), DevicePublicKey: identity.MarshalPublicKey(key.Public()),
+		Label: label, IssuedAt: timestamppb.Now()}, w.root)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	conn, err := (&transport.Dialer{RelayURL: st.RelayURL, Role: relayv1.Role_ROLE_OWNER, Key: key, HTTPClient: http.DefaultClient,
+		Credentials: func() *identityv1.Credentials {
+			return &identityv1.Credentials{RootChain: chain, Subject: &identityv1.Credentials_DeviceCert{DeviceCert: cert}}
+		}}).Dial(ctx)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	w.t.Cleanup(func() { conn.Close() })
+	hc, err := conn.Control()
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return key, relayv1connect.NewOwnerControlServiceClient(hc, "http://relay", transport.ClientNoCompression)
 }

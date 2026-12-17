@@ -3,6 +3,8 @@ package relay
 import (
 	"context"
 	"encoding/json"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -114,6 +116,14 @@ func (l *noticeLog) settle(ownerID, thread string, seq uint64, now time.Time) ma
 	return out
 }
 
+// dealtWith says whether a thread's notices up to seq are.
+func (l *noticeLog) dealtWith(ownerID, thread string, seq uint64) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	o := l.owners[ownerID]
+	return o != nil && seq <= o.settled[thread].seq
+}
+
 // retract is what a device is to clear now: each thread it was sent notices
 // of that is dealt with, and up to which seq.
 func (l *noticeLog) retract(ownerID, device string, now time.Time) map[string]uint64 {
@@ -176,9 +186,28 @@ func (s *Server) settleNotices(ownerID, thread string, seq uint64) {
 	if s.cfg.Pusher == nil || ownerID == "" || thread == "" {
 		return
 	}
-	for device, wait := range s.notices.settle(ownerID, threadID(thread), seq, time.Now()) {
+	thread = threadID(thread)
+	s.takeBack(ownerID, thread, seq)
+	s.dropSettled(ownerID, thread, seq) // noted first: one held just now looks (keepHeld)
+	s.publish(ownerID, Event{Kind: EventSettled, ID: settledID(thread, seq)})
+}
+
+// takeBack has the devices this node sent a thread's notices to clear them.
+func (s *Server) takeBack(ownerID, thread string, seq uint64) {
+	for device, wait := range s.notices.settle(ownerID, thread, seq, time.Now()) {
 		time.AfterFunc(wait, func() { s.retract(ownerID, device) })
 	}
+}
+
+// settledID names a thread and how far it is dealt with in an Event.
+func settledID(thread string, seq uint64) string {
+	return thread + ":" + strconv.FormatUint(seq, 10)
+}
+
+func parseSettledID(id string) (thread string, seq uint64, ok bool) {
+	thread, n, _ := strings.Cut(id, ":")
+	seq, err := strconv.ParseUint(n, 10, 64)
+	return thread, seq, err == nil && thread != ""
 }
 
 // settleOwn is settleNotices for a thread of the relay's own notices, up to now.
@@ -213,6 +242,6 @@ func (s *Server) retract(ownerID, device string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	if err := s.cfg.Pusher.Push(ctx, Push{Token: reg.Token, Environment: reg.Environment, Payload: payload, Background: true}); err != nil {
-		s.log.Warn("taking notices back failed", "owner", ownerID, "err", err)
+		s.pushFailed(ownerID, device, reg, err)
 	}
 }

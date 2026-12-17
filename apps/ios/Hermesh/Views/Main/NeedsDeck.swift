@@ -79,6 +79,7 @@ struct NeedsDeck: View {
 struct NeedCard: View {
     @Environment(AppModel.self) private var model
     @AppStorage("hideSecondDevice") private var hideSecondDevice = false
+    @AppStorage(NotificationPrefs.onlyInUseTold) private var onlyInUseTold = false
     @AppStorage(Guide.key) private var guide = ""
     let need: Need
     let team: TeamState
@@ -192,6 +193,20 @@ struct NeedCard: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("notifications-off")
+        case .onlyInUse:
+            card(label: Text("Notifications"), title: Text("\(UIDevice.current.model) can stay quiet while you use your Mac"),
+                 detail: Text("It notifies you once you leave the Mac."), lines: 2) {
+                symbol("bell.and.waves.left.and.right", .secondary)
+            } actions: {
+                act(Text("Take a Look"), prominent: true, id: "only-in-use-open") {
+                    model.accountPresented = true
+                    model.accountPath = [.notifications]
+                    onlyInUseTold = true
+                }
+                act(Text("No Thanks"), id: "only-in-use-hide") { onlyInUseTold = true }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("only-in-use")
         case .secondDevice:
             card(label: Text("Device"), title: nil,
                  detail: Text("Only this iPhone can approve. If you lose it, you’ll set up again and pair your machines and agents again."), lines: 3) {

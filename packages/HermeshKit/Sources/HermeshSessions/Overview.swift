@@ -28,6 +28,8 @@ public enum Need: Hashable, Identifiable, Sendable {
     /// Her runs nowhere yet.
     case herOff
     case notificationsOff
+    /// This device could stay quiet while a Mac is in use, told of once (docs/notifications-presence.md).
+    case onlyInUse
     /// This phone is the only device that can approve.
     case secondDevice
 
@@ -43,6 +45,7 @@ public enum Need: Hashable, Identifiable, Sendable {
         case .guide: "guide"
         case .herOff: "her"
         case .notificationsOff: "notifications"
+        case .onlyInUse: "only-in-use"
         case .secondDevice: "device"
         }
     }
@@ -52,7 +55,7 @@ public enum Need: Hashable, Identifiable, Sendable {
 /// waits (questions, the latest first; then requests to connect, then people
 /// asking to observe or inviting this owner to), what went wrong, then reminders.
 public func needs(team: TeamState, pairings: [String], shareRequests: [String] = [], shareInvites: [String] = [], expiring: [String],
-                  guide: Bool, herOff: Bool, notificationsOff: Bool, secondDevice: Bool) -> [Need] {
+                  guide: Bool, herOff: Bool, notificationsOff: Bool, onlyInUse: Bool = false, secondDevice: Bool) -> [Need] {
     var seenProposals: Set<String> = []
     let proposed = (team.waiting + team.running + team.failed + team.finished)
         .filter { $0.pendingProposals > 0 && seenProposals.insert($0.sessionID).inserted }
@@ -61,7 +64,7 @@ public func needs(team: TeamState, pairings: [String], shareRequests: [String] =
     return team.waiting.map { .question($0.sessionID) } + pairings.map(Need.pairing) + shareRequests.map(Need.shareRequest)
         + proposed + shareInvites.map(Need.shareInvite) + team.failed.map { .failed($0.sessionID) }
         + expiring.map(Need.expiring) + (guide ? [.guide] : []) + (herOff ? [.herOff] : [])
-        + (notificationsOff ? [.notificationsOff] : []) + (secondDevice ? [.secondDevice] : [])
+        + (notificationsOff ? [.notificationsOff] : []) + (onlyInUse ? [.onlyInUse] : []) + (secondDevice ? [.secondDevice] : [])
 }
 
 /// Which of the needs is in front of the deck: the one that was, while it

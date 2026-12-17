@@ -35,6 +35,8 @@ export type Fixture = {
   beforeHer?: string;
   beforeHerDaemon?: string;
   screenLog?: string;
+  /** A phone of the owner's, played by the test (TestDesktopActivity). */
+  phone?: string;
   githubMock?: string;
   remoteUpdate?: { machineId: string; controlURL: string };
   /** A fake Feishu, where POST /e2e/scan scans its QR code (TestDesktopHerChannels). */

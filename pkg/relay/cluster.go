@@ -92,8 +92,8 @@ type Seen struct {
 // Event says what changed for an owner.
 type Event struct {
 	Kind EventKind
-	// ID is the machine (EventCert, EventPresence) or the inbox (EventInbox)
-	// the event is about.
+	// ID is the machine (EventCert, EventPresence), the inbox (EventInbox) or
+	// the thread (EventSettled) the event is about.
 	ID string
 	// Epoch is the connection that made a machine's presence change.
 	Epoch string
@@ -110,8 +110,11 @@ const (
 	EventPresence    EventKind = "presence"
 	// EventLists: what WatchOwner sends changed otherwise (pairing
 	// requests, agents' cards).
-	EventLists     EventKind = "lists"
-	EventInbox     EventKind = "inbox"
+	EventLists EventKind = "lists"
+	EventInbox EventKind = "inbox"
+	// EventSettled: a thread's notices are dealt with (settledID). The node
+	// that sent them takes them back.
+	EventSettled   EventKind = "settled"
 	EventForgotten EventKind = "forgotten"
 )
 
@@ -193,6 +196,11 @@ func (s *Server) onEvent(ownerID string, e Event) {
 		s.superseded(t, e.ID, e.Epoch)
 	case EventInbox:
 		s.wakeInbox(t, e.ID)
+	case EventSettled:
+		if thread, seq, ok := parseSettledID(e.ID); ok {
+			s.takeBack(ownerID, thread, seq)
+		}
+		return
 	case EventForgotten:
 		s.forget(ownerID)
 		s.cluster.Unsubscribe(ownerID)

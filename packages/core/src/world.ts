@@ -1,4 +1,4 @@
-import type { Client, Device, GetStatusResponse, Machine, PairingDetails, Project, Sharing, Unreachable, WatchResponse } from "@hermesh/proto/local";
+import type { Activity, Client, Device, GetStatusResponse, Machine, PairingDetails, Project, Sharing, Unreachable, WatchResponse } from "@hermesh/proto/local";
 import { SessionStatus, type Session, type SessionCursor } from "@hermesh/proto/session";
 import { mergeSessions, relistedCursor } from "./sessions";
 
@@ -24,6 +24,8 @@ export type World = {
   workVersion: number;
   /** What this owner shares and is shared (docs/collaboration.md), sent whole when it changes; undefined until it comes. */
   sharing?: Sharing;
+  /** Notifying only the device in use (docs/notifications-presence.md), sent whole when it changes; undefined with a relay that cannot. */
+  activity?: Activity;
 };
 
 export const emptyWorld: World = { machines: [], clients: [], devices: [], projects: [], pairings: [], sessions: [], loaded: false, workVersion: 0 };
@@ -78,6 +80,7 @@ export function applyWatch(w: World, m: WatchResponse): World {
     status: m.status ?? base.status,
     workVersion: m.workVersion ? Number(m.workVersion) : base.workVersion,
     sharing,
+    activity: m.activity ?? base.activity,
     machines,
     clients: upsert(base.clients, m.clients, m.removedGrantIds, (x) => x.grantId),
     devices: upsert(base.devices, m.devices, m.removedDeviceKeyIds, (x) => x.keyId),

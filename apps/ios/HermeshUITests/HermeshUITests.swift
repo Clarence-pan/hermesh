@@ -89,6 +89,85 @@ final class HermeshUITests: XCTestCase {
         tap("close")
     }
 
+    /// Notifying only the device in use (docs/notifications-presence.md): told of once on the overview, turned on
+    /// after what it takes was read, and then quiet while the Mac is in use:
+    ///     HERMESH_IPHONE_E2E=1 HERMESH_IPHONE_GREP=testOnlyInUse go test ./e2e -run 'TestIPhone$' -v
+    func testOnlyInUse() throws {
+        func shot(_ name: String) {
+            let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            a.name = name; a.lifetime = .keepAlways; add(a)
+        }
+        func registered(_ on: Bool) throws {
+            try waitFor("registered, only in use: \(on)") { try self.control("registered")["onlyInUse"] as? Bool == on ? true : nil }
+        }
+        /// Whether the Mac hears that this iPhone is in use.
+        func phoneInUse(macInUse: Bool = false) throws -> Bool { try control("mac-in-use?on=\(macInUse ? 1 : 0)", method: "POST")["other"] as? Bool == true }
+        func pushed() throws -> Int { try control("pushed")["pushed"] as? Int ?? 0 }
+        try join()
+        XCTAssertFalse(try phoneInUse(), "nothing is told before the owner agreed")
+
+        // The card, behind what is more pressing: it leads to the settings, and is gone for good.
+        let open = app.buttons["only-in-use-open"]
+        for _ in 0..<12 where !(open.exists && open.isHittable) {
+            app.descendants(matching: .any)["needs"].firstMatch.swipeLeft()
+            usleep(600_000)
+        }
+        shot("only-in-use-card")
+        open.tap()
+        let row = app.switches["notify-only-in-use"]
+        for _ in 0..<5 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertEqual(row.value as? String, "0")
+        shot("only-in-use-settings")
+        let toggle = row.switches.firstMatch.exists ? row.switches.firstMatch : row
+
+        // It asks first, and Cancel leaves it off.
+        let ask = app.alerts["开启「只提醒正在用的设备」？"]
+        toggle.tap()
+        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        XCTAssertTrue(ask.staticTexts["为了知道该提醒哪台设备，你的各台设备会定时上报是否正在使用。只上报这一个状态，不包含任何其他信息。"].exists)
+        shot("only-in-use-ask")
+        ask.buttons["取消"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(row.value as? String, "0")
+        try registered(false)
+        XCTAssertFalse(try phoneInUse())
+        toggle.tap()
+        ask.buttons["开启"].tap()
+        XCTAssertTrue(ask.waitForNonExistence(timeout: 5))
+        try registered(true)
+        XCTAssertEqual(row.value as? String, "1")
+        try waitFor("the Mac hears that this iPhone is in use") { try phoneInUse() ? true : nil }
+
+        // Away from the app it no longer is, at once; the Mac in use, a finished turn waits, and rings once the Mac is left.
+        XCUIDevice.shared.press(.home)
+        try waitFor("the Mac hears that it no longer is") { try phoneInUse() ? nil : true }
+        XCTAssertFalse(try phoneInUse(macInUse: true))
+        let before = try pushed()
+        _ = try control("turn", method: "POST")
+        sleep(4)
+        XCTAssertEqual(try pushed(), before, "quiet while the Mac is in use")
+        XCTAssertFalse(try phoneInUse(macInUse: false))
+        try waitFor("it rings once the Mac is left") { try pushed() > before ? true : nil }
+
+        // Off again, with no question; the card does not come back.
+        app.activate()
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        toggle.tap()
+        try registered(false)
+        XCTAssertFalse(ask.exists)
+        try waitFor("nothing is told any more") { try phoneInUse() ? nil : true }
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        tap("close")
+        // The whole deck, once around: the card is not in it.
+        let deck = app.descendants(matching: .any)["needs"].firstMatch
+        XCTAssertTrue(deck.waitForExistence(timeout: 10))
+        for _ in 0..<6 {
+            XCTAssertFalse(open.exists)
+            deck.swipeLeft()
+            usleep(600_000)
+        }
+    }
+
     func testHomeScreenBadge() throws {
         try join()
         XCTAssertTrue(app.descendants(matching: .any)["session-选颜色"].firstMatch.waitForExistence(timeout: 30))

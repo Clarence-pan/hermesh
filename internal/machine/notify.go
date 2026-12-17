@@ -40,6 +40,9 @@ type pushTarget struct {
 	keyID string
 	key   []byte
 	kinds map[string]bool
+	// onlyInUse: its notices may wait at the relay while the owner uses
+	// another device (docs/notifications-presence.md).
+	onlyInUse bool
 }
 
 // notices keeps the push targets and the notices the relay has not taken.
@@ -121,7 +124,7 @@ func (n *Machine) acceptPushTargets(pts *relayv1.PushTargets) {
 		for _, k := range reg.Kinds {
 			kinds[k] = true
 		}
-		ts = append(ts, pushTarget{keyID: identity.KeyID(pub), key: reg.NoticePublicKey, kinds: kinds})
+		ts = append(ts, pushTarget{keyID: identity.KeyID(pub), key: reg.NoticePublicKey, kinds: kinds, onlyInUse: reg.OnlyInUse})
 	}
 	n.notices.mu.Lock()
 	n.notices.targets = ts
@@ -376,7 +379,11 @@ func (n *Machine) notify(nt *sessionv1.Notice, thread string, fill func()) {
 		if err != nil {
 			continue
 		}
-		out = append(out, &relayv1.SealedNotice{DeviceKeyId: t.keyID, Sealed: sealed, Kind: nt.Kind, Thread: noticeThread(thread), Seq: seq})
+		sn := &relayv1.SealedNotice{DeviceKeyId: t.keyID, Sealed: sealed, Kind: nt.Kind, Thread: noticeThread(thread), Seq: seq}
+		if t.onlyInUse && !always {
+			sn.Alert = subscription
+		}
+		out = append(out, sn)
 	}
 	if len(out) == 0 {
 		return
