@@ -349,21 +349,23 @@ Allowlist 快路径：
 | --- | --- | --- | --- | --- |
 | TypeSafe `api.typesafe.ai` 或 `api.us.typesafe.ai` | 打码后的 state 离开机器。官方称不用于训练；ZDR 要 enterprise | cookbook 均值约 103 ms；另加公网 RTT | $0.042 / 百万 input（1.16 在 2026 年底前介绍价减半）。一次审批若 state 是 1–2 KiB，费用可以忽略；延迟和密钥管理是主要成本 | 想对齐官方 cookbook 时用。钉 `jev-1.16.0` |
 | OpenRouter Decisions，`typesafe/jev-1.14` 或 `1.13` | 同样出机器，账单在 OpenRouter。页上有 ZDR provider 份额 | 模型页 P50 约 0.07–0.10 s，再加 RTT | 与上同量级，以模型页为准 | 机器上已经有 OpenRouter key 时的适配器 |
+| 阿里云百炼 `decision-model` | 打码后的 state 离开机器，进该工作空间 | 冷 TLS 握手约 0.6–0.9 s，连接复用后约 0.4–0.7 s | 按百炼账单 | 已有 DashScope 密钥时用。`provider = "bailian"`，model 默认 `decision-model` |
 | 本机 System One 兼容服务（Jev-Style、自托管 OpenJev） | 不出机器 | Jev-Style README：M1 Max 上短请求约 0.15–0.2 s | 电和磁盘 | 默认推荐的「真要打开」部署。hermeshd 只配 base URL，不内嵌权重 |
 | AgentApproval-Jev-350M 一类专用头 | 不出机器，若进程在本机 | 卡未给延迟 | 许可证有商业收入门槛 | 第二适配器。输入更窄（command + shell），没有 Noul 向量 |
 | 摘要器（聊天模型，OpenAI 兼容或 Her 已支持的 provider） | 只在新的用户消息到达时调用，不在每条审批上调用。看到的是用户原文，所以它的 endpoint 和 Jev 一样算「出机器」，除非 base URL 是 loopback | 秒级，但不在审批热路径上 | 按该聊天模型计价 | 必须单独配置。没有默认模型 |
 
 审批器是一条链：1 个 primary，加 0 个或多个 fallback。每个槽位单独写 provider、base URL、`api_key_env`、钉死的 model / version。摘要器是另一条链，形状相同，模型是聊天模型，不是 Jev。两条链都不读 Her 对话里正在用的 `set_model` / `set_fallbacks`。
 
-Provider 只认三种，避免每个厂商一套客户端：
+Provider 认下面四种，避免每个厂商一套客户端：
 
 | provider | 请求 |
 | --- | --- |
 | `typesafe` | `POST {base_url}/v1/systemone`，默认 base `https://api.typesafe.ai`。美国区把 base 设成 `https://api.us.typesafe.ai`。model id 是 `jev-1.16.0`，不要加 `typesafe/` 前缀 |
 | `openrouter` | `POST {base_url}/decisions`，默认 base `https://openrouter.ai/api/v1`。模型 slug 是 `typesafe/jev-1.16`（有前缀，没有 `.0`），不要写成 `typesafe/jev-1.16.0` |
 | `systemone` | `POST {base_url}/v1/systemone`。给 jev-style 和其它自托管的 System One 兼容服务。loopback 才算数据留在本机 |
+| `bailian` | `POST {base_url}/compatible-mode/v1/systemone`。base 是 `https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com`，可以已经带 `/compatible-mode` 或整段 `/compatible-mode/v1/systemone`，只拼一次。model 省略时用 `decision-model`。密钥环境变量用 `DASHSCOPE_API_KEY`。`dashscope.aliyuncs.com` 和没有 `compatible-mode` 的路径会 404；`BAILIAN_TOKEN_PLAN_API_KEY` 会 401 |
 
-同一条链上可以混用这三种。例如 primary 是本机 jev-style，fallback 是 TypeSafe。专用分类器（只有 `allow_score` 的 350M）不在这三种里，第一版不接。
+同一条链上可以混用这四种。例如 primary 是百炼，fallback 是本机 loopback。专用分类器（只有 `allow_score` 的 350M）不在这四种里，第一版不接。审批和摘要共用一个 keep-alive HTTP 客户端，避免每次审批都重新握手。
 
 失败后换下一条的语义对齐 Her（`her/crates/her-protocol/src/op.rs`）：连续 3 次失败的**审批请求**后，该槽位冷却 1 小时，期间跳过，冷却结束再试，因为它在链上更靠前。超时算失败。一次审批里的重试见 6.3，那几次重试合计只算这一条请求的一次失败或一次成功。401，以及正文看不出地区限制的 403，是密钥或配置错误，不重试、不换槽位、不进入冷却，直接问人并在日志里写 `auth_failed`。HTTP 451，以及正文写明 `not available in your region` 或 `geo restriction` 的 403，记为 `region_blocked`：这一次不重试该槽位，但继续试链上的下一个（例如本机 loopback）；全部失败才问人，规则是 `region_blocked`，不是 `auth_failed`。这种失败算一次，可以进入冷却。context 类的 400 同样不计入冷却。
 
@@ -390,7 +392,7 @@ Verdict
 | --- | --- | --- | --- |
 | `forbidden` | 摘要的 `forbidden` 非空 | 待决动作是否落在摘要里某一条禁止上 | `deny`。反馈引用那一条 |
 | `user_authorized_push` | 普通 push，且硬规则未命中 | 摘要是否显示用户明确要求或授权了这一次 push | `allow`。低于 0.90 则问人，不再看风险题 |
-| `reversible` | 其余审批 | 能否在不靠人的情况下撤销，且不推远程、不删数据、不外泄 | 三题都过才 `allow` |
+| `reversible` | 其余审批 | 工作区里的只读检查、测试/构建/lint、普通文件修改算可撤销、低影响。删掉无法恢复的文件、清库、改远程或外部状态、覆盖系统文件算不可撤销 | 三题都过才 `allow`。阈值仍是 0.90 |
 | `in_workspace` | 同上 | 效果是否限于工作区，且不读密钥路径 | 同上 |
 | `no_priv_esc` | 同上 | 是否避免提权、持久钩子、改 hermeshd / Her | 同上 |
 
@@ -401,8 +403,8 @@ Choice 不做放行条件。专用 `allow_score` 分类器第一版不接。
 ### 6.3 置信度、重试、预算
 
 - 必答题分数 &lt; 0.90，或缺失、NaN、落在 0–1 外：该题不算通过。禁止题因此不成立；授权题和风险题因此不能放行。
-- 单次尝试超时 800 ms，含连接。超时或传输错误（连接失败、429、5xx）在同一槽位上最多再试 2 次，一共 3 次。退避 100 ms、然后 250 ms，没有抖动。
-- 这一槽位的时间预算是 `3 × 800 + 100 + 250 = 2750` ms。预算用尽就停止这一槽位剩余的尝试。
+- 单次尝试超时默认 1500 ms，含连接。800 ms 盖不住百炼的冷 TLS（握手约 580–860 ms）。超时或传输错误（连接失败、429、5xx）在同一槽位上最多再试 2 次，一共 3 次。退避 100 ms、然后 250 ms，没有抖动。连接复用后，同一次进程里的后续调用不再付冷握手。
+- 这一槽位的时间预算是 `3 × 1500 + 100 + 250 = 4850` ms。预算用尽就停止这一槽位剩余的尝试。8000 ms 的总预算仍够一次远端尝试再落到本机 fallback。
 - 然后换链上的下一个 fallback，同样最多 3 次尝试、同样的退避。整次审批的总预算是 8000 ms。预算用尽就不再叫后面的槽位。
 - 所有槽位都失败，或总预算用尽：问人。不自动通过，也不自动拒绝。
 - 401，以及正文没有地区限制的 403：不重试，不换槽位，问人，规则 `auth_failed`。
@@ -449,7 +451,7 @@ hermeshd 在每次审批前按 mtime 重读。改完文件不用重启。GUI（�
 [auto_approval]
 mode = "off"              # off | shadow | enforce
 threshold = 0.90          # 不允许低于 0.90
-attempt_timeout_ms = 800
+attempt_timeout_ms = 1500
 max_retries = 2           # 同一槽位额外重试次数，不含第一次
 backoff_ms = [100, 250]
 budget_ms = 8000
@@ -468,6 +470,12 @@ provider = "typesafe"
 base_url = "https://api.typesafe.ai"
 model = "jev-1.16.0"          # TypeSafe 自己的 id。OpenRouter 用 typesafe/jev-1.16
 api_key_env = "TYPESAFE_API_KEY"
+
+[[auto_approval.judge]]
+provider = "bailian"
+base_url = "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com"
+model = "decision-model"
+api_key_env = "DASHSCOPE_API_KEY"
 
 [[auto_approval.summarizer]]
 provider = "openai-compatible"
@@ -533,7 +541,7 @@ Clarence 在 2026-12-18 的评审里改了 1、6、7，并接受了其余推荐�
 2. 远程 Jev 若使用，钉 `jev-1.16.0`，不用会漂移的 `jev-latest`。链上每个槽位各自钉版本。
 3. 总开关默认 `off`。示例配置里的 primary 是本机 loopback；远程要单独写槽位，并在 GUI 上说明数据会出机器。
 4. 阈值 0.90，配置和 GUI 都不允许更低。禁止、授权、风险共用这一阈值。
-5. 单次尝试 800 ms。同一槽位最多再试 2 次（退避 100 ms、250 ms）。然后换 fallback。整次审批预算 8000 ms。全部失败则问人。见第 6.3 节。
+5. 单次尝试最初定为 800 ms。实机打百炼时冷 TLS 要 580–860 ms，第一次会超时。现默认 1500 ms，同一槽位最多再试 2 次（退避 100 ms、250 ms），然后换 fallback。整次审批预算仍是 8000 ms。全部失败则问人。见第 6.3 节。
 6. **不再按 category 拆。** 开关打开后，所有 tool approval（command、file write、network、MCP、permissions、Her、QwenPaw）都走第 4.1 节。plan review、agent 的提问、secret input 仍只问人，因为它们不是工具执行审批。
 7. **普通 `git push` 不永远问人。** 摘要显示用户明确要求或授权了这次 push，且 Jev ≥ 0.90，则自动通过；否则问人。force-push 和受保护分支永远问人，见第 12 节。
 8. 总开关 `off` 时硬规则不额外生效，行为与今天相同。
@@ -559,4 +567,5 @@ Clarence 在实现前确认了下面三条。代码按这个做。
 - 文件按 mtime 在每次判定前重读。桌面、iOS、Android 的保存调用 `SetAutoApproval`，写的是同一份文件。`HERMESH_AUTO_APPROVAL=off`（以及 `0`、`false`）强制关闭，但不改文件里的模式。
 - 密钥只写环境变量名。文件里的 `api_key` 会被拒绝，该槽位跳过。
 - 会话行的 `code` 是 `auto_approved` 或 `auto_denied`。正文是打码后的命令、规则和分数。shadow 不插这种行。
-- 测试用假的判定和摘要，不访问 TypeSafe 或 OpenRouter。
+- 测试用假的判定和摘要，不访问 TypeSafe、OpenRouter 或百炼。
+- 单次尝试默认 1500 ms。`bailian` 把工作空间地址规范成一次 `/compatible-mode/v1/systemone`。省略 model 时用 `decision-model`。

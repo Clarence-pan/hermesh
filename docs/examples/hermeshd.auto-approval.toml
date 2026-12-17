@@ -5,7 +5,7 @@
 [auto_approval]
 mode = "off" # off | shadow | enforce
 threshold = 0.90
-attempt_timeout_ms = 800
+attempt_timeout_ms = 1500
 max_retries = 2
 backoff_ms = [100, 250]
 budget_ms = 8000
@@ -15,12 +15,21 @@ protected_branches = ["main", "master"]
 allow_prefixes = []
 
 [[auto_approval.judge]]
-provider = "typesafe" # typesafe | openrouter | systemone
+provider = "typesafe" # typesafe | openrouter | systemone | bailian
 base_url = "https://api.typesafe.ai"
 api_key_env = "TYPESAFE_API_KEY"
 # TypeSafe 自己的 model id 是 jev-1.16.0，没有 typesafe/ 前缀。
 # OpenRouter 的 slug 是 typesafe/jev-1.16（有前缀，没有 .0）。
 model = "jev-1.16.0"
+
+# 阿里云百炼决策模型。base_url 是工作空间地址，可以带或不带 /compatible-mode。
+# 不要用 dashscope.aliyuncs.com，也不要漏掉 compatible-mode（会 404）。
+# 密钥是 DASHSCOPE_API_KEY。BAILIAN_TOKEN_PLAN_API_KEY 会 401。
+# [[auto_approval.judge]]
+# provider = "bailian"
+# base_url = "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com"
+# api_key_env = "DASHSCOPE_API_KEY"
+# model = "decision-model"
 
 [[auto_approval.summarizer]]
 provider = "openai-compatible"

@@ -91,18 +91,18 @@ fun AutoApprovalPage() {
                 }
                 T(modeNote(settings.mode), style = Type.footnote, color = colors.secondaryLabel)
                 Num("Threshold", settings.threshold.toString()) { settings = settings.toBuilder().setThreshold(it.toDoubleOrNull() ?: 0.9).build(); save(settings) }
-                Num("Timeout (ms)", settings.attemptTimeoutMs.toString()) { settings = settings.toBuilder().setAttemptTimeoutMs(it.toIntOrNull() ?: 800).build(); save(settings) }
+                Num("Timeout (ms)", settings.attemptTimeoutMs.toString()) { settings = settings.toBuilder().setAttemptTimeoutMs(it.toIntOrNull() ?: 1500).build(); save(settings) }
                 Num("Retries", settings.maxRetries.toString()) { settings = settings.toBuilder().setMaxRetries(it.toIntOrNull() ?: 2).build(); save(settings) }
                 Num("Budget (ms)", settings.budgetMs.toString()) { settings = settings.toBuilder().setBudgetMs(it.toIntOrNull() ?: 8000).build(); save(settings) }
                 T(L("main and master stay protected."), style = Type.footnote, color = colors.secondaryLabel)
                 Num("Protected branches", extra) { extra = it; save(settings, branches = it) }
                 Num("Allow prefixes", prefixes) { prefixes = it; save(settings, prefixText = it) }
                 T(L("The config file is the source of truth. Saving here writes that file."), style = Type.footnote, color = colors.secondaryLabel)
-                Chain(L("Judge models"), settings.judgeList, "typesafe") { slots ->
+                Chain(L("Judge models"), settings.judgeList, "typesafe", listOf("typesafe", "openrouter", "systemone", "bailian")) { slots ->
                     settings = settings.toBuilder().clearJudge().addAllJudge(slots).build()
                     save(settings)
                 }
-                Chain(L("Summarizer"), settings.summarizerList, "openai-compatible") { slots ->
+                Chain(L("Summarizer"), settings.summarizerList, "openai-compatible", listOf("openai-compatible")) { slots ->
                     settings = settings.toBuilder().clearSummarizer().addAllSummarizer(slots).build()
                     save(settings)
                 }
@@ -132,14 +132,19 @@ private fun Num(label: String, value: String, onChange: (String) -> Unit) {
 }
 
 @Composable
-private fun Chain(title: String, slots: List<AutoApprovalSlot>, provider: String, onChange: (List<AutoApprovalSlot>) -> Unit) {
+private fun Chain(title: String, slots: List<AutoApprovalSlot>, provider: String, providers: List<String>, onChange: (List<AutoApprovalSlot>) -> Unit) {
     T(title, style = Type.headline, modifier = Modifier.padding(top = 12.dp))
     slots.forEachIndexed { i, slot ->
+        val choices = if (slot.provider.isNotEmpty() && slot.provider !in providers) providers + slot.provider else providers
         Column(Modifier.padding(vertical = 6.dp)) {
-            Field(slot.provider, { onChange(slots.replace(i) { s -> s.toBuilder().setProvider(it).build() }) }, L("Provider"))
-            Field(slot.model, { onChange(slots.replace(i) { s -> s.toBuilder().setModel(it).build() }) }, L("Model"))
-            Field(slot.baseUrl, { onChange(slots.replace(i) { s -> s.toBuilder().setBaseUrl(it).build() }) }, L("Base URL"))
-            Field(slot.apiKeyEnv, { onChange(slots.replace(i) { s -> s.toBuilder().setApiKeyEnv(it).build() }) }, L("API key variable"))
+            T(L("Provider"), style = Type.footnote, color = colors.secondaryLabel)
+            for (name in choices) {
+                val mark = if (name == slot.provider) "✓ $name" else name
+                T(mark, Modifier.fillMaxWidth().tap(id = "auto-approval-provider-$i-$name") { onChange(slots.replace(i) { s -> s.toBuilder().setProvider(name).build() }) })
+            }
+            Field(slot.model, { onChange(slots.replace(i) { s -> s.toBuilder().setModel(it).build() }) }, if (slot.provider == "bailian") "decision-model" else L("Model"))
+            Field(slot.baseUrl, { onChange(slots.replace(i) { s -> s.toBuilder().setBaseUrl(it).build() }) }, if (slot.provider == "bailian") "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com" else L("Base URL"))
+            Field(slot.apiKeyEnv, { onChange(slots.replace(i) { s -> s.toBuilder().setApiKeyEnv(it).build() }) }, if (slot.provider == "bailian") "DASHSCOPE_API_KEY" else L("API key variable"))
             if (slot.leavesMachine) T(L("This model call leaves this computer."), style = Type.footnote, color = colors.secondaryLabel)
             T(L("Remove"), Modifier.tap(id = "auto-approval-remove-$i") { onChange(slots.filterIndexed { j, _ -> j != i }) })
             if (i > 0) T("↑", Modifier.tap { onChange(slots.swap(i, i - 1)) })

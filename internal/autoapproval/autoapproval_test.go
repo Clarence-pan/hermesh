@@ -610,6 +610,118 @@ func TestOpenRouterPath(t *testing.T) {
 	}
 }
 
+func TestReversibleQuestionCoversRoutineAndDestructive(t *testing.T) {
+	s := strings.ToLower(reversibleInstructions)
+	for _, phrase := range []string{
+		"read-only", "test", "build", "lint", "version-controlled",
+		"unrecoverable", "database", "remote", "system files",
+	} {
+		if !strings.Contains(s, phrase) {
+			t.Fatalf("reversible prompt missing %q", phrase)
+		}
+	}
+}
+
+func TestDefaultAttemptTimeoutFitsBudget(t *testing.T) {
+	cfg := Defaults()
+	if cfg.AttemptTimeout != 1500*time.Millisecond {
+		t.Fatalf("default timeout %s", cfg.AttemptTimeout)
+	}
+	oneSlot := time.Duration(cfg.MaxRetries+1)*cfg.AttemptTimeout + cfg.Backoff[0] + cfg.Backoff[1]
+	if oneSlot >= cfg.Budget {
+		t.Fatalf("one slot %s does not fit in %s", oneSlot, cfg.Budget)
+	}
+}
+
+func TestBailianEndpointAndDefaultModel(t *testing.T) {
+	host := "https://ws.cn-beijing.maas.aliyuncs.com"
+	want := host + "/compatible-mode/v1/systemone"
+	for _, in := range []string{
+		host,
+		host + "/",
+		host + "/compatible-mode",
+		host + "/compatible-mode/",
+		host + "/compatible-mode/v1",
+		host + "/compatible-mode/v1/systemone",
+		host + "/compatible-mode/v1/systemone/",
+		host + "/v1/systemone",
+	} {
+		_, url, err := requestOf(Slot{Provider: "bailian", BaseURL: in, Model: "decision-model"}, `{}`, []Question{{ID: "reversible", Instructions: "x"}})
+		if err != nil || url != want {
+			t.Fatalf("%s -> %s (%v)", in, url, err)
+		}
+	}
+	if _, _, err := requestOf(Slot{Provider: "bailian", Model: "decision-model"}, `{}`, nil); err == nil {
+		t.Fatal("missing base url should fail")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hermeshd.toml")
+	body := `
+[auto_approval]
+mode = "shadow"
+[[auto_approval.judge]]
+provider = "bailian"
+base_url = "https://ws.cn-beijing.maas.aliyuncs.com"
+`
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Judge) != 1 || cfg.Judge[0].Model != "decision-model" || cfg.AttemptTimeout != 1500*time.Millisecond {
+		t.Fatalf("bailian defaults: %+v timeout=%s", cfg.Judge, cfg.AttemptTimeout)
+	}
+}
+
+func TestBailianPostsSystemOneOnce(t *testing.T) {
+	var path string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.URL.Path
+		if r.Header.Get("Authorization") != "Bearer dash-key" {
+			t.Errorf("auth %q", r.Header.Get("Authorization"))
+		}
+		_, _ = w.Write([]byte(`{"model":"decision-model","answers":{"reversible":{"type":"noul","noul":0.95},"in_workspace":{"type":"noul","noul":0.95},"no_priv_esc":{"type":"noul","noul":0.95}}}`))
+	}))
+	defer srv.Close()
+	t.Setenv("DASHSCOPE_API_KEY", "dash-key")
+	cfg := enforceCfg()
+	cfg.Judge = []Slot{{Provider: "bailian", BaseURL: srv.URL + "/compatible-mode/v1/systemone", Model: "decision-model", APIKeyEnv: "DASHSCOPE_API_KEY"}}
+	ch := &Chain{Slots: cfg.Judge, Judge: HTTPJudge{Client: srv.Client()}, Health: NewHealth()}
+	d := Decide(context.Background(), cfg, baseReq("go test ./..."), ch)
+	if d.Action != ActionAllow {
+		t.Fatalf("%+v", d)
+	}
+	if path != "/compatible-mode/v1/systemone" {
+		t.Fatalf("path %s", path)
+	}
+}
+
+func TestHTTPJudgeReusesConnection(t *testing.T) {
+	var addrs []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		addrs = append(addrs, r.RemoteAddr)
+		_, _ = w.Write([]byte(`{"model":"m","answers":{"reversible":{"type":"noul","noul":0.5}}}`))
+	}))
+	defer srv.Close()
+	j := HTTPJudge{}
+	slot := Slot{Provider: "systemone", BaseURL: srv.URL, Model: "m"}
+	q := []Question{{ID: "reversible", Instructions: "x"}}
+	for i := 0; i < 2; i++ {
+		if _, _, err := j.Ask(context.Background(), slot, `{}`, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(addrs) != 2 || addrs[0] == "" || addrs[0] != addrs[1] {
+		t.Fatalf("expected one kept connection, got %v", addrs)
+	}
+	chat := OpenAIChat{}
+	if httpClient(nil) != httpClient(chat.Client) || httpClient(j.Client) != sharedHTTP {
+		t.Fatal("judge and summarizer should share the keep-alive client")
+	}
+}
+
 func count(ss []string, want string) int {
 	n := 0
 	for _, s := range ss {

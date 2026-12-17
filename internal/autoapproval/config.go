@@ -20,8 +20,9 @@ const (
 	ModeShadow  = "shadow"
 	ModeEnforce = "enforce"
 
-	DefaultThreshold      = 0.90
-	DefaultAttemptTimeout = 800 * time.Millisecond
+	DefaultThreshold = 0.90
+	// 1500 ms 盖住百炼这类远端的冷 TLS（实测握手约 580–860 ms），又留在 8 秒总预算里。
+	DefaultAttemptTimeout = 1500 * time.Millisecond
 	DefaultMaxRetries     = 2
 	DefaultBudget         = 8 * time.Second
 	DefaultFailoverTries  = 3
@@ -248,6 +249,10 @@ func normalizeSlots(in []fileSlot, summarizer bool) []Slot {
 			slog.Warn("refusing inline api key")
 			slot.Refused = true
 		}
+		if slot.Provider == "bailian" && slot.Model == "" && !slot.Refused {
+			// 百炼决策模型的默认 id。调用方仍可钉别的版本。
+			slot.Model = "decision-model"
+		}
 		if slot.Provider == "" || slot.Model == "" || slot.Refused {
 			if slot.Refused {
 				out = append(out, slot)
@@ -267,7 +272,7 @@ func normalizeSlots(in []fileSlot, summarizer bool) []Slot {
 
 func knownProvider(p string, summarizer bool) bool {
 	switch p {
-	case "typesafe", "openrouter", "systemone":
+	case "typesafe", "openrouter", "systemone", "bailian":
 		return !summarizer
 	case "openai-compatible":
 		return summarizer

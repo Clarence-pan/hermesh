@@ -56,7 +56,7 @@ struct AutoApprovalSettingsView: View {
         Binding(get: { settings.mode.isEmpty ? "off" : settings.mode }, set: { settings.mode = $0; Task { await save() } })
     }
     private var threshold: Binding<String> { number(\.threshold, { settings.threshold = $0 }, 0.9) }
-    private var attempt: Binding<String> { int(\.attemptTimeoutMs, { settings.attemptTimeoutMs = $0 }, 800) }
+    private var attempt: Binding<String> { int(\.attemptTimeoutMs, { settings.attemptTimeoutMs = $0 }, 1500) }
     private var retries: Binding<String> { int(\.maxRetries, { settings.maxRetries = $0 }, 2) }
     private var budget: Binding<String> { int(\.budgetMs, { settings.budgetMs = $0 }, 8000) }
     private var branches: Binding<String> {
@@ -103,10 +103,18 @@ struct AutoApprovalSettingsView: View {
         Section(title) {
             ForEach(slots.wrappedValue.indices, id: \.self) { i in
                 VStack(alignment: .leading) {
-                    TextField("Provider", text: slot(slots, i, \.provider))
+                    Picker("Provider", selection: slot(slots, i, \.provider)) {
+                        ForEach(providerChoices(title, slots.wrappedValue[i].provider), id: \.self) { name in
+                            Text(verbatim: name).tag(name)
+                        }
+                    }
                     TextField("Model", text: slot(slots, i, \.model))
                     TextField("Base URL", text: slot(slots, i, \.baseURL))
                     TextField("API key variable", text: slot(slots, i, \.apiKeyEnv))
+                    if slots.wrappedValue[i].provider == "bailian" {
+                        Text(verbatim: "decision-model, DASHSCOPE_API_KEY, workspace host")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
                     if slots.wrappedValue[i].leavesMachine {
                         Text("This model call leaves this computer.").font(.footnote).foregroundStyle(.secondary)
                     }
@@ -128,6 +136,16 @@ struct AutoApprovalSettingsView: View {
                 slots.wrappedValue.append(slot)
             }
         }
+    }
+
+    private func providerChoices(_ title: String, _ current: String) -> [String] {
+        var list = title == "Summarizer"
+            ? ["openai-compatible"]
+            : ["typesafe", "openrouter", "systemone", "bailian"]
+        if !current.isEmpty && !list.contains(current) {
+            list.append(current)
+        }
+        return list
     }
 
     private func slot(_ slots: Binding<[Hermesh_Session_V1_AutoApprovalSlot]>, _ i: Int, _ key: WritableKeyPath<Hermesh_Session_V1_AutoApprovalSlot, String>) -> Binding<String> {

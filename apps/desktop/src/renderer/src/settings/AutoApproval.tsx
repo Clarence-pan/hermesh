@@ -24,10 +24,29 @@ type Draft = {
   configPath: string;
 };
 
-const PROVIDERS = ["typesafe", "openrouter", "systemone", "openai-compatible"];
+const JUDGE_PROVIDERS = ["typesafe", "openrouter", "systemone", "bailian"];
+const SUMMARY_PROVIDERS = ["openai-compatible"];
 const LOCKED = ["main", "master"];
 
-const emptySlot = (): SlotDraft => ({ provider: "typesafe", baseUrl: "", apiKeyEnv: "", model: "", leavesMachine: false, refused: false });
+const emptySlot = (provider = "typesafe"): SlotDraft => ({ provider, baseUrl: "", apiKeyEnv: "", model: "", leavesMachine: false, refused: false });
+
+function keyHint(provider: string): string {
+  if (provider === "bailian") return "DASHSCOPE_API_KEY";
+  if (provider === "openrouter") return "OPENROUTER_API_KEY";
+  return "TYPESAFE_API_KEY";
+}
+
+function providerChoices(chain: "judge" | "summarizer", current: string): string[] {
+  const list = chain === "summarizer" ? SUMMARY_PROVIDERS : JUDGE_PROVIDERS;
+  return current && !list.includes(current) ? [...list, current] : list;
+}
+
+function modelHint(provider: string): string {
+  if (provider === "bailian") return "decision-model";
+  if (provider === "typesafe") return "jev-1.16.0";
+  if (provider === "openrouter") return "typesafe/jev-1.16";
+  return "";
+}
 
 function move<T>(list: T[], from: number, to: number): T[] {
   const next = list.slice();
@@ -59,7 +78,7 @@ export function AutoApprovalSection() {
       setDraft({
         mode: s.mode || "off",
         threshold: String(s.threshold || 0.9),
-        attemptTimeoutMs: String(s.attemptTimeoutMs || 800),
+        attemptTimeoutMs: String(s.attemptTimeoutMs || 1500),
         maxRetries: String(s.maxRetries ?? 2),
         budgetMs: String(s.budgetMs || 8000),
         failoverThreshold: String(s.failoverThreshold || 3),
@@ -88,7 +107,7 @@ export function AutoApprovalSection() {
         settings: {
           mode: next.mode,
           threshold: num(next.threshold, 0.9),
-          attemptTimeoutMs: num(next.attemptTimeoutMs, 800),
+          attemptTimeoutMs: num(next.attemptTimeoutMs, 1500),
           maxRetries: num(next.maxRetries, 2),
           budgetMs: num(next.budgetMs, 8000),
           failoverThreshold: num(next.failoverThreshold, 3),
@@ -151,26 +170,26 @@ export function AutoApprovalSection() {
             <label className="frow">
               <span className="ft">{t("autoApproval.provider")}</span>
               <select value={row.provider} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, provider: e.target.value } : r))}>
-                {PROVIDERS.map((p) => <option key={p} value={p}>{p}</option>)}
+                {providerChoices(which, row.provider).map((p) => <option key={p} value={p}>{p}</option>)}
               </select>
             </label>
             <label className="frow">
               <span className="ft">{t("autoApproval.model")}</span>
-              <input value={row.model} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, model: e.target.value } : r))} />
+              <input value={row.model} placeholder={modelHint(row.provider)} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, model: e.target.value } : r))} />
             </label>
             <label className="frow">
               <span className="ft">{t("autoApproval.baseUrl")}</span>
-              <input value={row.baseUrl} placeholder={t("autoApproval.baseUrlHint")} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, baseUrl: e.target.value } : r))} />
+              <input value={row.baseUrl} placeholder={row.provider === "bailian" ? "https://<WorkspaceId>.cn-beijing.maas.aliyuncs.com" : t("autoApproval.baseUrlHint")} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, baseUrl: e.target.value } : r))} />
             </label>
             <label className="frow">
               <span className="ft">{t("autoApproval.keyEnv")}</span>
-              <input value={row.apiKeyEnv} placeholder="TYPESAFE_API_KEY" onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, apiKeyEnv: e.target.value } : r))} />
+              <input value={row.apiKeyEnv} placeholder={keyHint(row.provider)} onChange={(e) => setRows(rows.map((r, j) => j === i ? { ...r, apiKeyEnv: e.target.value } : r))} />
             </label>
             {row.leavesMachine && <p className="set-note warn">{t("autoApproval.leaves")}</p>}
             {row.refused && <p className="set-note warn">{t("autoApproval.refused")}</p>}
           </div>
         ))}
-        <button className="frow bpn-go" type="button" onClick={() => setRows([...rows, emptySlot()])}>{t("autoApproval.add")}</button>
+        <button className="frow bpn-go" type="button" onClick={() => setRows([...rows, emptySlot(which === "summarizer" ? "openai-compatible" : "typesafe")])}>{t("autoApproval.add")}</button>
       </div>
     );
   };

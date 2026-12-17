@@ -46,11 +46,7 @@ func (h HTTPJudge) Ask(ctx context.Context, slot Slot, state string, questions [
 	if key := keyFromEnv(slot.APIKeyEnv); key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	client := h.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	res, err := client.Do(req)
+	res, err := httpClient(h.Client).Do(req)
 	if err != nil {
 		return nil, "", err
 	}
@@ -83,6 +79,11 @@ func requestOf(slot Slot, state string, questions []Question) ([]byte, string, e
 			base = defaultBase("typesafe")
 		}
 		return body, base + "/v1/systemone", nil
+	case "bailian":
+		if base == "" {
+			return nil, "", errors.New("bailian base_url is required")
+		}
+		return body, bailianEndpoint(base), nil
 	case "openrouter":
 		if base == "" {
 			base = defaultBase("openrouter")
@@ -176,6 +177,46 @@ func (e *StatusError) Error() string {
 func contextLike(body []byte) bool {
 	s := strings.ToLower(string(body))
 	return strings.Contains(s, "context") || strings.Contains(s, "too long") || strings.Contains(s, "token")
+}
+
+const bailianPath = "/compatible-mode/v1/systemone"
+
+// bailianEndpoint 把工作空间地址收成一次 POST .../compatible-mode/v1/systemone。
+// 已经带了 compatible-mode、或整段路径，都不再拼第二遍。
+func bailianEndpoint(base string) string {
+	base = strings.TrimRight(base, "/")
+	switch {
+	case strings.HasSuffix(base, bailianPath):
+		return base
+	case strings.HasSuffix(base, "/compatible-mode/v1"):
+		return base + "/systemone"
+	case strings.HasSuffix(base, "/compatible-mode"):
+		return base + "/v1/systemone"
+	case strings.HasSuffix(base, "/v1/systemone"):
+		return strings.TrimSuffix(base, "/v1/systemone") + bailianPath
+	default:
+		return base + bailianPath
+	}
+}
+
+// sharedHTTP 是审批和摘要共用的 keep-alive 客户端。空 Client 不再每次新建连接。
+var sharedHTTP = newSharedHTTP()
+
+func newSharedHTTP() *http.Client {
+	tr := &http.Transport{}
+	if base, ok := http.DefaultTransport.(*http.Transport); ok {
+		tr = base.Clone()
+	}
+	tr.DisableKeepAlives = false
+	tr.MaxIdleConnsPerHost = 8
+	return &http.Client{Transport: tr}
+}
+
+func httpClient(c *http.Client) *http.Client {
+	if c != nil {
+		return c
+	}
+	return sharedHTTP
 }
 
 func keyFromEnv(name string) string {

@@ -89,11 +89,7 @@ func (c OpenAIChat) Complete(ctx context.Context, slot Slot, system, user string
 	if key := keyFromEnv(slot.APIKeyEnv); key != "" {
 		req.Header.Set("Authorization", "Bearer "+key)
 	}
-	client := c.Client
-	if client == nil {
-		client = http.DefaultClient
-	}
-	res, err := client.Do(req)
+	res, err := httpClient(c.Client).Do(req)
 	if err != nil {
 		return "", err
 	}
