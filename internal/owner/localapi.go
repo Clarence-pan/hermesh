@@ -545,6 +545,20 @@ func (l *localService) ListMachineRepos(ctx context.Context, req *localv1.ListMa
 	return &localv1.ListMachineReposResponse{Repos: repos}, err
 }
 
+func (l *localService) ListProjectPictures(ctx context.Context, req *localv1.ListProjectPicturesRequest) (*machinev1.ListProjectPicturesResponse, error) {
+	return l.o().ProjectPictures(ctx, req)
+}
+
+func (l *localService) GetProjectPicture(ctx context.Context, req *localv1.GetProjectPictureRequest) (*machinev1.ProjectPicture, error) {
+	return l.o().ProjectPicture(ctx, req)
+}
+
+func (l *localService) SetProjectIcon(ctx context.Context, req *localv1.SetProjectIconRequest) (*machinev1.SetProjectIconResponse, error) {
+	res, err := l.o().SetProjectIcon(ctx, req)
+	l.o().wrote(ctx, err, false, req.MachineId)
+	return res, err
+}
+
 func (l *localService) ListMachineFolders(ctx context.Context, req *localv1.ListMachineFoldersRequest) (*machinev1.ListFoldersResponse, error) {
 	return l.o().MachineFolders(ctx, req.MachineId, req.Path, req.Hidden)
 }

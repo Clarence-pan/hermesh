@@ -12,6 +12,7 @@ import { GitDeliveryBox } from "./GitDeliveryBox";
 import { SessionLogo } from "./her/ChannelMark";
 import { createHoverController, type HoverCardState, type HoverController, type Rect } from "./hoverIntent";
 import { buildSessionExcerpt } from "./searchModel";
+import { ProjectIconButton } from "./ProjectMark";
 import { lastProjects, remembered } from "./session/choices";
 import { UpdateReminder } from "./update";
 import { ImportReminder } from "./importReminder";
@@ -963,6 +964,7 @@ function Sessions({ now }: { now: Date }) {
           return (
           <div key={id} role="group" aria-label={sectionTitle(st, sec)} data-sec-id={id}>
             <div className="grp-hrow">
+              {sec.grouping === "project" && sec.key !== HER_SECTION && <ProjectIconButton name={sec.key} />}
               <button
                 className={`grp-h ${open ? "" : "shut"}`}
                 aria-expanded={open}

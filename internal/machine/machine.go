@@ -92,6 +92,9 @@ type Config struct {
 	// machine (docs/version-skew.md §6.7): its status carries no Her, and
 	// Her's admin commands are unknown, answered as that version did.
 	TestBeforeHer bool
+	// TestRelayOnly opens no direct doors, so that a test which cuts the way
+	// to the relay cuts the machine off.
+	TestRelayOnly bool
 }
 
 type Machine struct {
@@ -109,6 +112,8 @@ type Machine struct {
 
 	changesOnce      sync.Once
 	changeLog        *changeLog
+	iconsOnce        sync.Once
+	projectIcons     *projectIcons
 	wsCache          workspaceCache
 	autoReleaseEvery time.Duration
 	testNotice       func(*sessionv1.Session, *sessionv1.SessionEvent)
@@ -344,6 +349,7 @@ func (n *Machine) loadState() error {
 }
 
 func (n *Machine) Close() error {
+	n.icons().close()
 	n.stopWorkspaceCache()
 	n.stopProviderManager()
 	n.screen.Stop()
@@ -929,6 +935,7 @@ func (n *Machine) Run(ctx context.Context) error {
 	}
 	go n.Janitor(ctx)
 	go n.CountWork(ctx)
+	go n.icons().checkAll(true)
 	go n.serveSessionTools(ctx)
 	go n.serveControl(ctx)
 	n.ensureLocalHerGrant()
@@ -970,8 +977,10 @@ func (n *Machine) startMeshIfNeeded(parent context.Context) {
 
 	var wg sync.WaitGroup
 	wg.Go(func() { n.serveLocal(mctx) })
-	wg.Go(func() { n.serveDirect(mctx) })
-	wg.Go(func() { n.serveDirectQUIC(mctx) })
+	if !n.cfg.TestRelayOnly {
+		wg.Go(func() { n.serveDirect(mctx) })
+		wg.Go(func() { n.serveDirectQUIC(mctx) })
+	}
 	wg.Go(func() {
 		n.runLink(mctx)
 		mcancel()

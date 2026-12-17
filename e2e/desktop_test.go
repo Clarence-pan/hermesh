@@ -74,6 +74,10 @@ type desktopFixture struct {
 	Feishu string `json:"feishu,omitempty"`
 	// Weixin is a fake WeChat: POST /e2e/scan scans its QR code.
 	Weixin string `json:"weixin,omitempty"`
+	// IconRepo is the repository of project aurora, which has icons, and Metrics where this Mac's hermeshd says
+	// what its looks at projects came to (project-icons.spec.ts).
+	IconRepo string `json:"iconRepo,omitempty"`
+	Metrics  string `json:"metrics,omitempty"`
 	// Phone is a phone of the owner's, played by the test (TestDesktopActivity).
 	Phone string `json:"phone,omitempty"`
 	owner *ownerMac
@@ -180,6 +184,9 @@ func TestDesktop(t *testing.T) {
 			}
 			if name == "session-files" {
 				f.OtherMac = otherMacFiles(t, f)
+			}
+			if name == "project-icons" {
+				f.OtherMac = iconProjects(t, &f)
 			}
 			if name == "limits" {
 				otherMacLimits(t, f)

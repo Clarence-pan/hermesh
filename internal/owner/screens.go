@@ -39,6 +39,9 @@ const screenTick = time.Second
 var errNewRound = errors.New("new round")
 
 func (l *localService) Watch(ctx context.Context, _ *localv1.WatchRequest, stream *connect.ServerStream[localv1.WatchResponse]) error {
+	if m := l.o().local(); m != nil {
+		m.CheckProjectIcons()
+	}
 	for {
 		if err := l.watchRound(ctx, stream.Send); !errors.Is(err, errNewRound) {
 			return err

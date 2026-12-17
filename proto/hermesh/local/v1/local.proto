@@ -194,6 +194,11 @@ service LocalService {
   rpc RemoveProject(RemoveProjectRequest) returns (RemoveProjectResponse);
   // Makes or changes a project group (docs/project-groups.md §3.2, §3.3).
   rpc SetProjectGroup(SetProjectGroupRequest) returns (SetProjectGroupResponse);
+  // A project's icon (docs/project-icons.md), as MachineAdminService's; this
+  // device keeps each picture it has read.
+  rpc ListProjectPictures(ListProjectPicturesRequest) returns (hermesh.machine.v1.ListProjectPicturesResponse);
+  rpc GetProjectPicture(GetProjectPictureRequest) returns (hermesh.machine.v1.ProjectPicture);
+  rpc SetProjectIcon(SetProjectIconRequest) returns (hermesh.machine.v1.SetProjectIconResponse);
 
   // Agents.
   rpc ListClients(ListClientsRequest) returns (ListClientsResponse);
@@ -1268,6 +1273,27 @@ message Project {
   // As hermesh.machine.v1.Project.members: a project group's; path is its
   // root folder, if it has one.
   repeated hermesh.identity.v1.ProjectGroupMember members = 10;
+  // As hermesh.machine.v1.Project.icon.
+  hermesh.machine.v1.ProjectIcon icon = 11;
+}
+
+message ListProjectPicturesRequest {
+  string machine_id = 1;
+  string project_id = 2;
+  bool again = 3;
+}
+
+message GetProjectPictureRequest {
+  string machine_id = 1;
+  string project_id = 2;
+  string picture = 3;
+}
+
+message SetProjectIconRequest {
+  string machine_id = 1;
+  string project_id = 2;
+  // Unset: back to what is found by itself.
+  hermesh.machine.v1.ProjectIcon icon = 3;
 }
 
 message ListProjectsRequest {

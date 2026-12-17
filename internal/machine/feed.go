@@ -160,6 +160,9 @@ func (n *Machine) Watch(ctx context.Context, p *Principal, req *machinev1.WatchR
 	if p.Kind != PrincipalVisitor {
 		n.CheckAgents(false, AgentsOnce)
 	}
+	if p.Kind == PrincipalOwner {
+		n.icons().checkAll(false)
+	}
 	status := n.statusFor(p)
 	first.Status = status
 	work := n.workSeqFor(p)

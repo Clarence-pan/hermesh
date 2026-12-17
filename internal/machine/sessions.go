@@ -241,6 +241,10 @@ func (n *Machine) openSessions() error {
 		},
 		OnWork: func(sess *sessionv1.Session, run *sessionv1.Run, ev *sessionv1.SessionEvent) {
 			n.st.recordKernelWork(sess, run, ev)
+			switch ev.Type {
+			case "run.completed", "run.failed", "run.interrupted":
+				n.icons().check(sess.ProjectId)
+			}
 		},
 		OnSessionChanged: func(sess *sessionv1.Session) {
 			n.onWorkspaceSessionChanged(sess)
