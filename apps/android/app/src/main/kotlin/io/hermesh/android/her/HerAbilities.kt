@@ -675,7 +675,7 @@ private fun HerSearchList(chat: HerChat, machine: HerMachine) {
  * finger is down, moved only in how they are drawn: moving them would end the drag.
  */
 @Composable
-private fun <T> Reorderable(
+internal fun <T> Reorderable(
     items: List<T>,
     editing: Boolean,
     enabled: Boolean,

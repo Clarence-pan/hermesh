@@ -708,6 +708,9 @@ async fn run_task(session: &Arc<Session>, task: &TaskCtx, input: Option<Input>) 
     let mut reminded = false;
     // The next request is a reminder's: what came meanwhile joins after it.
     let mut hold_input = false;
+    // How many times this task has already moved to another model. Caps a threshold of 1
+    // so one prompt cannot walk the chain forever.
+    let mut failover_hops: u32 = 0;
     loop {
         // Turn boundary: reports first, then queued steering input, so the user has the last word.
         if !hold_input {
@@ -724,6 +727,8 @@ async fn run_task(session: &Arc<Session>, task: &TaskCtx, input: Option<Input>) 
             }
         }
         session.apply_pending_model();
+        // 降级：冷却到期则回到更靠前的模型，解析不了的槽位跳过。
+        session.prepare_call_model();
         // System connectors' and MCP tools join or change only here, between requests.
         session.prepare_system();
         if let Err(error) = session.prepare_mcp(&task.cancel, turn == 0).await {
@@ -817,6 +822,17 @@ async fn run_task(session: &Arc<Session>, task: &TaskCtx, input: Option<Input>) 
                         Err(CompactError::Failed(_)) => {}
                     }
                 }
+                // 上下文溢出不算模型故障。超时和其他错误都计入连续失败，达到阈值就换下一个降级模型并重试这一轮。
+                let kind = message.error.as_ref().map(|e| e.kind);
+                if kind.is_none_or(crate::failover::counts_as_model_failure) {
+                    let timeout = kind.is_some_and(crate::failover::failure_is_timeout);
+                    let hops = session.fallback_hop_limit();
+                    if session.note_model_failure(timeout) && failover_hops < hops {
+                        failover_hops += 1;
+                        turn += 1;
+                        continue;
+                    }
+                }
                 let mut error = message
                     .error
                     .as_deref()
@@ -830,6 +846,7 @@ async fn run_task(session: &Arc<Session>, task: &TaskCtx, input: Option<Input>) 
             }
             StopReason::Stop | StopReason::Length | StopReason::ToolUse => {
                 compactions.since_response = false;
+                session.note_model_success();
                 session.calibrate(&message.usage, estimated);
             }
         }

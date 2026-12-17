@@ -314,6 +314,8 @@ mod tests {
             model: Some("m".into()),
             thinking: None,
             permission_mode: None,
+            fallbacks: None,
+            failover: None,
         })
     }
 

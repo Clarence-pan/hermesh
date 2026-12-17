@@ -9,6 +9,7 @@ use her_llm::UsageTotals;
 use her_protocol::CompactionReason;
 use her_protocol::CompletionReason;
 use her_protocol::MailInfo;
+use her_protocol::ModelFallbacks;
 use her_protocol::PermissionMode;
 use her_protocol::ErrorInfo;
 use serde::Deserialize;
@@ -132,6 +133,12 @@ pub enum EntryKind {
         thinking: Option<ThinkingLevel>,
         #[serde(default, skip_serializing_if = "Option::is_none", alias = "approval_mode")]
         permission_mode: Option<PermissionMode>,
+        /// Set when this line changes the fallback policy. Absent leaves the previous one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fallbacks: Option<ModelFallbacks>,
+        /// Set when failover health changed. Absent leaves the previous snapshot.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        failover: Option<crate::failover::FailoverSnapshot>,
     },
     /// A checkpoint: the context continues from `retained` and `summary` instead of the
     /// messages before this entry, which stay in the log.
@@ -382,6 +389,8 @@ mod tests {
                 model: None,
                 thinking: None,
                 permission_mode: Some(PermissionMode::BypassPermissions),
+                fallbacks: None,
+                failover: None,
             }
         );
         let json = serde_json::to_string(&settings).unwrap();

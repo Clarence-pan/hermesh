@@ -436,8 +436,11 @@ private fun SettingsTab(
 /** The model and, when it offers levels, how hard it thinks: "GPT-5.5 · High". */
 private fun modelLine(chat: HerChat): String {
     val s = chat.live ?: return ""
-    val title = chat.models.title(s.model)
-    return if (chat.models.thinkingLevels(s.model).isEmpty()) title else "$title · ${herThinkingName(s.thinking)}"
+    // 降级之后显示正在回答的模型。
+    val model = s.activeModel ?: s.model
+    val thinking = if (s.activeModel == null) s.thinking else s.activeThinking ?: s.thinking
+    val title = chat.models.title(model)
+    return if (chat.models.thinkingLevels(model).isEmpty()) title else "$title · ${herThinkingName(thinking)}"
 }
 
 /** The tabs under her name: a capsule of four, the one shown filled. Narrow widths use the short name. */

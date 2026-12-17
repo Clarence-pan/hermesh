@@ -193,6 +193,25 @@ test("a coded warning becomes a notice, the latest per code, and leaving bypass-
   assert.deepEqual(play([bypass, mode("manual")]).notices, []);
 });
 
+test("fallback policy sticks across a permission change, and a missing active model means the primary", () => {
+  const set = play([{
+    type: "settings_changed",
+    model: "p/m",
+    thinking: "off",
+    permission_mode: "manual",
+    context_window: 1000,
+    fallbacks: { models: [{ model: "anthropic/claude", thinking: "low" }], threshold: 3, cooldown_secs: 3600 },
+    active_model: "anthropic/claude",
+    active_thinking: "low",
+  }]);
+  assert.equal(set.info.active_model, "anthropic/claude");
+  assert.equal(set.info.fallbacks?.models?.[0]?.model, "anthropic/claude");
+  const kept = applyEvents(set, [{ seq: 2, ts: 1002, type: "settings_changed", model: "p/m", thinking: "off", permission_mode: "accept-edits", context_window: 1000 }]);
+  assert.equal(kept.info.fallbacks?.models?.[0]?.model, "anthropic/claude");
+  assert.equal(kept.info.active_model, undefined);
+  assert.equal(kept.info.permission_mode, "accept-edits");
+});
+
 test("a call through call_tool is told as the tool it runs", () => {
   assert.deepEqual(callTarget("call_tool", { name: "cua_snapshot", arguments: { app: "com.apple.finder" } }), { name: "cua_snapshot", args: { app: "com.apple.finder" } });
   assert.deepEqual(callTarget("read", { path: "a" }), { name: "read", args: { path: "a" } });

@@ -222,6 +222,9 @@ impl SessionMirror {
                 thinking,
                 permission_mode,
                 context_window,
+                fallbacks,
+                active_model,
+                active_thinking,
             } => {
                 self.info.model = model.clone();
                 self.info.thinking = *thinking;
@@ -229,6 +232,11 @@ impl SessionMirror {
                 if *context_window > 0 {
                     self.info.context_window = *context_window;
                 }
+                if fallbacks.is_some() {
+                    self.info.fallbacks.clone_from(fallbacks);
+                }
+                self.info.active_model.clone_from(active_model);
+                self.info.active_thinking = *active_thinking;
             }
             EventMsg::TaskStarted { task_id, .. } => {
                 self.active = Some(ActiveTask {
@@ -682,6 +690,9 @@ mod tests {
             context_window: 1000,
             title: None,
             archived: false,
+            fallbacks: None,
+            active_model: None,
+            active_thinking: None,
         }
     }
 

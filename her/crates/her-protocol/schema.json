@@ -12430,11 +12430,39 @@
         },
         {
           "properties": {
+            "active_model": {
+              "description": "The model the next call uses, when failover has moved off `model`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "active_thinking": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ThinkingLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "context_window": {
               "default": 0,
               "format": "uint64",
               "minimum": 0.0,
               "type": "integer"
+            },
+            "fallbacks": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/ModelFallbacks"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Present when this change sets the fallback policy. Absent leaves the client's copy."
             },
             "model": {
               "type": "string"
@@ -12456,6 +12484,55 @@
             "model",
             "permission_mode",
             "thinking",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The model used for calls changed because of failover or because a cooldown ended.",
+          "properties": {
+            "cooldown_until_ms": {
+              "description": "Unix milliseconds when `from_model` may be tried again. Zero on a recovery.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "failures": {
+              "description": "Consecutive failures that tripped the switch. Zero when a cooldown simply ended.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "from_model": {
+              "type": "string"
+            },
+            "kind": {
+              "$ref": "#/definitions/FailoverKind"
+            },
+            "timeout": {
+              "description": "The failure that crossed the threshold was a timeout.",
+              "type": "boolean"
+            },
+            "to_model": {
+              "type": "string"
+            },
+            "to_thinking": {
+              "$ref": "#/definitions/ThinkingLevel"
+            },
+            "type": {
+              "enum": [
+                "model_failover"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "cooldown_until_ms",
+            "failures",
+            "from_model",
+            "kind",
+            "to_model",
+            "to_thinking",
             "type"
           ],
           "type": "object"
@@ -13175,6 +13252,42 @@
           "description": "Set when the extension is connected but cannot be used until one side is updated."
         }
       },
+      "type": "object"
+    },
+    "FailoverKind": {
+      "description": "Why the model used for calls changed.",
+      "oneOf": [
+        {
+          "description": "Consecutive failures reached the threshold; a later model takes over.",
+          "enum": [
+            "failover"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "An earlier model's cooldown ended, so it is tried again.",
+          "enum": [
+            "recover"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "FallbackModel": {
+      "description": "One model Her may fall back to, with its own reasoning effort.",
+      "properties": {
+        "model": {
+          "description": "`provider/model`, the same ids `set_model` takes.",
+          "type": "string"
+        },
+        "thinking": {
+          "$ref": "#/definitions/ThinkingLevel"
+        }
+      },
+      "required": [
+        "model",
+        "thinking"
+      ],
       "type": "object"
     },
     "FileEntry": {
@@ -16180,6 +16293,33 @@
       ],
       "type": "object"
     },
+    "ModelFallbacks": {
+      "description": "Fallback models in failover order, and when to switch.\n\nAbsent on an old session: that session is a primary model with no fallbacks, threshold 3 and a one-hour cooldown (`migrate` in her-core).",
+      "properties": {
+        "cooldown_secs": {
+          "default": 3600,
+          "description": "Seconds the skipped model stays out, then it is tried again from the front of the chain.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "models": {
+          "description": "Tried in order after the primary. Empty means the primary is the only model.",
+          "items": {
+            "$ref": "#/definitions/FallbackModel"
+          },
+          "type": "array"
+        },
+        "threshold": {
+          "default": 3,
+          "description": "Consecutive failed calls (timeouts included) before this model is skipped.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ModelPrice": {
       "description": "Prices per million tokens.",
       "properties": {
@@ -17151,6 +17291,46 @@
           },
           "required": [
             "model",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Replaces the ordered fallback models and the failover policy. The primary model stays whatever `set_model` last set. An empty `models` list means no fallback.",
+          "properties": {
+            "cooldown_secs": {
+              "description": "Seconds a failed-over model is skipped. Absent keeps the current value.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "models": {
+              "items": {
+                "$ref": "#/definitions/FallbackModel"
+              },
+              "type": "array"
+            },
+            "threshold": {
+              "description": "Consecutive failed calls before a model is skipped. Absent keeps the current value.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "type": {
+              "enum": [
+                "set_fallbacks"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "models",
             "type"
           ],
           "type": "object"
@@ -19682,6 +19862,23 @@
     },
     "SessionInfo": {
       "properties": {
+        "active_model": {
+          "description": "The model the next call uses when failover has moved off `model`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "active_thinking": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ThinkingLevel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "archived": {
           "default": false,
           "type": "boolean"
@@ -19693,6 +19890,17 @@
         },
         "cwd": {
           "type": "string"
+        },
+        "fallbacks": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ModelFallbacks"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Fallback models and the failover policy. Absent on sessions saved before fallbacks existed: primary only, threshold 3, cooldown one hour."
         },
         "model": {
           "type": "string"

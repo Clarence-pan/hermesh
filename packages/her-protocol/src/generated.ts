@@ -2786,11 +2786,28 @@ export type Event = {
   returned_input?: UserMessage[];
   type: "session_rewound";
 } | {
+  /** The model the next call uses, when failover has moved off `model`. */
+  active_model?: string | null;
+  active_thinking?: ThinkingLevel | null;
   context_window: number;
+  /** Present when this change sets the fallback policy. Absent leaves the client's copy. */
+  fallbacks?: ModelFallbacks | null;
   model: string;
   permission_mode: PermissionMode;
   thinking: ThinkingLevel;
   type: "settings_changed";
+} | {
+  /** Unix milliseconds when `from_model` may be tried again. Zero on a recovery. */
+  cooldown_until_ms: number;
+  /** Consecutive failures that tripped the switch. Zero when a cooldown simply ended. */
+  failures: number;
+  from_model: string;
+  kind: FailoverKind;
+  /** The failure that crossed the threshold was a timeout. */
+  timeout?: boolean;
+  to_model: string;
+  to_thinking: ThinkingLevel;
+  type: "model_failover";
 } | {
   title: string;
   type: "title_changed";
@@ -2930,6 +2947,16 @@ export type ExtensionStatus = {
   instance?: string | null;
   /** Set when the extension is connected but cannot be used until one side is updated. */
   problem?: ExtensionProblem | null;
+};
+
+/** Why the model used for calls changed. */
+export type FailoverKind = "failover" | "recover";
+
+/** One model Her may fall back to, with its own reasoning effort. */
+export type FallbackModel = {
+  /** `provider/model`, the same ids `set_model` takes. */
+  model: string;
+  thinking: ThinkingLevel;
 };
 
 /** One entry of a folder. */
@@ -3687,6 +3714,20 @@ export type ModelCanonical = {
   name: string;
 };
 
+/**
+ * Fallback models in failover order, and when to switch.
+ *
+ * Absent on an old session: that session is a primary model with no fallbacks, threshold 3 and a one-hour cooldown (`migrate` in her-core).
+ */
+export type ModelFallbacks = {
+  /** Seconds the skipped model stays out, then it is tried again from the front of the chain. */
+  cooldown_secs: number;
+  /** Tried in order after the primary. Empty means the primary is the only model. */
+  models?: FallbackModel[];
+  /** Consecutive failed calls (timeouts included) before this model is skipped. */
+  threshold: number;
+};
+
 /** Prices per million tokens. */
 export type ModelPrice = {
   cache_read?: number | null;
@@ -3939,6 +3980,13 @@ export type Op = {
   model: string;
   thinking?: ThinkingLevel | null;
   type: "set_model";
+} | {
+  /** Seconds a failed-over model is skipped. Absent keeps the current value. */
+  cooldown_secs?: number | null;
+  models: FallbackModel[];
+  /** Consecutive failed calls before a model is skipped. Absent keeps the current value. */
+  threshold?: number | null;
+  type: "set_fallbacks";
 } | {
   mode: PermissionMode;
   type: "set_permission_mode";
@@ -4552,9 +4600,14 @@ export type SessionIdParams = {
 };
 
 export type SessionInfo = {
+  /** The model the next call uses when failover has moved off `model`. */
+  active_model?: string | null;
+  active_thinking?: ThinkingLevel | null;
   archived: boolean;
   context_window: number;
   cwd: string;
+  /** Fallback models and the failover policy. Absent on sessions saved before fallbacks existed: primary only, threshold 3, cooldown one hour. */
+  fallbacks?: ModelFallbacks | null;
   model: string;
   permission_mode: PermissionMode;
   session_file: string;

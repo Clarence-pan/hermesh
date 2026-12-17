@@ -23,6 +23,7 @@ pub use crate::event::QueuedInput;
 use crate::event::SkillUse;
 use crate::event::ToolCategory;
 use crate::op::CommandRule;
+use crate::op::ModelFallbacks;
 use crate::op::Op;
 use crate::op::PermissionMode;
 use crate::op::SiteGrant;
@@ -1549,6 +1550,15 @@ pub struct SessionInfo {
     #[serde(alias = "approval_mode")]
     pub permission_mode: PermissionMode,
     pub context_window: u64,
+    /// Fallback models and the failover policy. Absent on sessions saved before fallbacks
+    /// existed: primary only, threshold 3, cooldown one hour.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallbacks: Option<ModelFallbacks>,
+    /// The model the next call uses when failover has moved off `model`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_model: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_thinking: Option<ThinkingLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(default)]

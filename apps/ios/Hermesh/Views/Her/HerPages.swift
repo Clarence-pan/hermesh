@@ -101,6 +101,12 @@ struct HerModelPage: View {
     }
 }
 
+private struct HerFallbackDraft: Identifiable, Equatable {
+    var id = UUID()
+    var model: String
+    var thinking: String
+}
+
 private struct HerModelList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.openURL) private var openURL
@@ -117,6 +123,10 @@ private struct HerModelList: View {
     @State private var forgettingOc = false
     @State private var enablingThinking: String?
     @State private var adding: HerKeySheet.Kind?
+    @State private var drafts: [HerFallbackDraft] = []
+    @State private var threshold = 3
+    @State private var cooldownMinutes = 60
+    @State private var editing = EditMode.inactive
 
     var body: some View {
         List {
@@ -151,6 +161,7 @@ private struct HerModelList: View {
                         .accessibilityIdentifier("her-thinking")
                     }
                 }
+                fallbackSection(s)
             }
             if herAnswers(machine.her, "chatgpt/status") == false {
                 Section { Text(APIError.needsUpdateText).foregroundStyle(.secondary) }
@@ -196,6 +207,9 @@ private struct HerModelList: View {
             }
         }
         .listSectionSpacing(.compact)
+        .environment(\.editMode, $editing)
+        .onAppear { syncDrafts() }
+        .onChange(of: chat.settingsChanged) { _, _ in syncDrafts() }
         .task(id: "\(herReachable(machine)) \(chat.settingsChanged)") { await load() }
         .alert("Turn on thinking?", isPresented: Binding(get: { enablingThinking != nil }, set: { if !$0 { enablingThinking = nil } }), presenting: enablingThinking) { level in
             Button("Cancel", role: .cancel) {}
@@ -215,6 +229,141 @@ private struct HerModelList: View {
             .environment(model)
         }
         .onDisappear { signingIn?.cancel(); ocPolling?.cancel() }
+    }
+
+    /// 主模型下面的降级列表。拖动顺序就是失败后的尝试顺序。同一服务商只提示，不拦截。
+    @ViewBuilder private func fallbackSection(_ s: HerSession) -> some View {
+        Section {
+            if let active = s.activeModel {
+                Text("Now answering with \(chat.models.title(active))")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+            }
+            Stepper(value: Binding(get: { threshold }, set: { n in
+                threshold = n
+                sendFallbacks()
+            }), in: 1...20) {
+                Text("Failures before switching")
+            }
+            .accessibilityIdentifier("her-failover-threshold")
+            Stepper(value: Binding(get: { cooldownMinutes }, set: { n in
+                cooldownMinutes = n
+                sendFallbacks()
+            }), in: 1...10080) {
+                Text("Cooldown (minutes)")
+            }
+            .accessibilityIdentifier("her-failover-cooldown")
+            ForEach(drafts) { row in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("Fallback \(fallbackIndex(row) + 1)")
+                        Spacer()
+                        Button("Remove", role: .destructive) {
+                            drafts.removeAll { $0.id == row.id }
+                            sendFallbacks()
+                        }
+                        .font(.footnote)
+                        .accessibilityIdentifier("her-fallback-remove-\(fallbackIndex(row))")
+                    }
+                    Picker("Model", selection: Binding(get: { row.model }, set: { m in
+                        guard let i = drafts.firstIndex(where: { $0.id == row.id }) else { return }
+                        drafts[i].model = m
+                        drafts[i].thinking = chat.models.thinking(for: m, current: drafts[i].thinking)
+                        sendFallbacks()
+                    })) {
+                        ForEach(chat.models.menu(current: row.model), id: \.id) { m in
+                            Text(chat.models.provider(m.provider).map { "\(m.name) · \($0.name)" } ?? m.name).tag(m.id)
+                        }
+                    }
+                    .pickerStyle(.navigationLink)
+                    let levels = chat.models.thinkingLevels(row.model)
+                    if !levels.isEmpty {
+                        Picker("Thinking", selection: Binding(get: { row.thinking }, set: { l in
+                            guard let i = drafts.firstIndex(where: { $0.id == row.id }) else { return }
+                            drafts[i].thinking = l
+                            sendFallbacks()
+                        })) {
+                            ForEach(["default"] + levels, id: \.self) { l in Text(herThinkingName(l)) }
+                        }
+                    }
+                    let others = [s.model] + drafts.filter { $0.id != row.id }.map(\.model)
+                    if sharesProvider(row.model, others) {
+                        Text("Same provider as another model. A different provider is more likely to help.")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                    }
+                }
+            }
+            .onMove { from, to in
+                drafts.move(fromOffsets: from, toOffset: to)
+                sendFallbacks()
+            }
+            Button("Add a fallback") { addFallback(primary: s.model) }
+                .disabled(drafts.count >= 8 || nextFallback(primary: s.model) == nil)
+                .accessibilityIdentifier("her-fallback-add")
+        } header: {
+            HStack {
+                Text("Fallback models")
+                Spacer()
+                Button(editing.isEditing ? String(localized: "Done") : String(localized: "Reorder")) {
+                    withAnimation { editing = editing.isEditing ? .inactive : .active }
+                }
+                .font(.footnote.weight(.semibold)).textCase(nil)
+                .accessibilityIdentifier("her-fallback-reorder")
+            }
+        } footer: {
+            Text("Tried in this order after the primary. A different provider is more likely to be up when the primary is not.")
+        }
+    }
+
+    private func fallbackIndex(_ row: HerFallbackDraft) -> Int {
+        drafts.firstIndex(where: { $0.id == row.id }) ?? 0
+    }
+
+    private func syncDrafts() {
+        guard let s = chat.live else { return }
+        let pairs = s.fallbacks.map { ($0.model, $0.thinking) }
+        if drafts.map({ ($0.model, $0.thinking) }) != pairs {
+            drafts = s.fallbacks.map { HerFallbackDraft(model: $0.model, thinking: $0.thinking) }
+        }
+        threshold = min(20, max(1, s.failoverThreshold))
+        cooldownMinutes = min(10080, max(1, s.failoverCooldownSecs / 60))
+    }
+
+    private func addFallback(primary: String) {
+        guard drafts.count < 8, let id = nextFallback(primary: primary) else { return }
+        drafts.append(HerFallbackDraft(model: id, thinking: "default"))
+        sendFallbacks()
+    }
+
+    private func sharesProvider(_ model: String, _ others: [String]) -> Bool {
+        let provider = model.split(separator: "/", maxSplits: 1).first.map(String.init) ?? model
+        guard !provider.isEmpty, !model.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
+        return others.contains { other in
+            let theirs = other.split(separator: "/", maxSplits: 1).first.map(String.init) ?? other
+            return !other.isEmpty && theirs == provider
+        }
+    }
+
+    private func nextFallback(primary: String) -> String? {
+        let used = Set([primary] + drafts.map(\.model))
+        let provider = primary.split(separator: "/", maxSplits: 1).first.map(String.init) ?? primary
+        let menu = chat.models.menu(current: nil)
+        let free = menu.filter { !used.contains($0.id) }
+        return (free.first { $0.provider != provider } ?? free.first)?.id ?? menu.first { $0.id == primary }?.id
+    }
+
+    private func sendFallbacks() {
+        let models: JSON = .array(drafts.map { .object(["model": .string($0.model), "thinking": .string($0.thinking)]) })
+        let secs = min(10080, max(1, cooldownMinutes)) * 60
+        Task {
+            await chat.op([
+                "type": "set_fallbacks",
+                "models": models,
+                "threshold": .number(Double(min(20, max(1, threshold)))),
+                "cooldown_secs": .number(Double(secs)),
+            ])
+        }
     }
 
     @ViewBuilder private var openCodeRow: some View {

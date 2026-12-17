@@ -9,6 +9,32 @@ import Foundation
 // and called: the Progress page's record, docs/her-team.md §15), and how
 // secure cards stand. Words being written are never asked for.
 
+/// One fallback model and the thinking level that belongs to it.
+public struct HerFallback: Equatable, Sendable {
+    public var model: String
+    public var thinking: String
+    public init(model: String, thinking: String) {
+        self.model = model
+        self.thinking = thinking
+    }
+}
+
+/// The fallback list plus when to switch. Missing JSON is not a policy (leave the previous one).
+public struct HerFallbackPolicy: Equatable, Sendable {
+    public var models: [HerFallback]
+    public var threshold: Int
+    public var cooldownSecs: Int
+
+    public static func read(_ j: JSON) -> HerFallbackPolicy? {
+        guard j.object != nil else { return nil }
+        let models = (j["models"].array ?? []).compactMap { row -> HerFallback? in
+            guard let model = row["model"].text else { return nil }
+            return HerFallback(model: model, thinking: row["thinking"].string ?? "default")
+        }
+        return HerFallbackPolicy(models: models, threshold: j["threshold"].int ?? 3, cooldownSecs: j["cooldown_secs"].int ?? 3600)
+    }
+}
+
 /// A conversation: its snapshot, with every event after it applied.
 public struct HerSession: Equatable, Sendable {
     public var sessionID: String
@@ -37,6 +63,15 @@ public struct HerSession: Equatable, Sendable {
     public var descriptions: [String: HerToolDescription]
     /// Tokens of the running task's finished turns.
     public var liveTokens: Int
+    /// Fallback models in failover order. Empty on a session saved before fallbacks existed.
+    public var fallbacks: [HerFallback] = []
+    /// Consecutive failed calls before a model is skipped.
+    public var failoverThreshold: Int = 3
+    /// Seconds a failed-over model stays skipped.
+    public var failoverCooldownSecs: Int = 3600
+    /// The model answering now, when failover has left the primary. Nil means the primary.
+    public var activeModel: String?
+    public var activeThinking: String?
 
     /// The conversation a snapshot (her's SessionSnapshot) describes.
     public init?(snapshot s: JSON) {
@@ -45,6 +80,13 @@ public struct HerSession: Equatable, Sendable {
         model = s["session"]["model"].string ?? ""
         thinking = s["session"]["thinking"].string ?? "default"
         permissionMode = s["session"]["permission_mode"].string ?? ""
+        if let policy = HerFallbackPolicy.read(s["session"]["fallbacks"]) {
+            fallbacks = policy.models
+            failoverThreshold = policy.threshold
+            failoverCooldownSecs = policy.cooldownSecs
+        }
+        activeModel = s["session"]["active_model"].text
+        activeThinking = s["session"]["active_thinking"].string
         agents = (s["agents"].array ?? []).compactMap { a in
             guard let agentID = a["agent_id"].string else { return nil }
             return HerAgent(id: agentID, name: a["name"].string ?? "", description: a["description"].string ?? "",
@@ -116,6 +158,16 @@ public struct HerSession: Equatable, Sendable {
             model = e["model"].string ?? model
             thinking = e["thinking"].string ?? thinking
             permissionMode = e["permission_mode"].string ?? permissionMode
+            // session_started 不带策略。settings_changed 缺 fallbacks 就保留；缺 active_model 表示回到主模型。
+            if e["type"].string == "settings_changed" {
+                if let policy = HerFallbackPolicy.read(e["fallbacks"]) {
+                    fallbacks = policy.models
+                    failoverThreshold = policy.threshold
+                    failoverCooldownSecs = policy.cooldownSecs
+                }
+                activeModel = e["active_model"].text
+                activeThinking = e["active_thinking"].string
+            }
         case "task_started":
             failure = nil
             liveTokens = 0

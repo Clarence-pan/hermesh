@@ -9,6 +9,18 @@ package io.hermesh.her
 // A value, as the Swift struct is: its fields are read-only collections, and apply/prepend change only this copy
 // (use applied/withHistory for a new one).
 
+/** One fallback model and the thinking level that belongs to it. */
+data class HerFallback(val model: String, val thinking: String)
+
+/** Models named by a fallbacks object. An absent object is not a policy. */
+fun herFallbacks(j: JSON): List<HerFallback>? {
+    if (j.obj == null) return null
+    return (j["models"].array ?: emptyList()).mapNotNull { row ->
+        val model = row["model"].text ?: return@mapNotNull null
+        HerFallback(model, row["thinking"].string ?: "default")
+    }
+}
+
 /** A conversation: its snapshot, with every event after it applied. */
 data class HerSession(
     var sessionID: String,
@@ -37,6 +49,15 @@ data class HerSession(
     var descriptions: Map<String, HerToolDescription> = emptyMap(),
     /** Tokens of the running task's finished turns. */
     var liveTokens: Int = 0,
+    /** Fallback models in failover order. Empty on a session saved before fallbacks existed. */
+    var fallbacks: List<HerFallback> = emptyList(),
+    /** Consecutive failed calls before a model is skipped. */
+    var failoverThreshold: Int = 3,
+    /** Seconds a failed-over model stays skipped. */
+    var failoverCooldownSecs: Int = 3600,
+    /** The model answering now, when failover has left the primary. Null means the primary. */
+    var activeModel: String? = null,
+    var activeThinking: String? = null,
 ) {
     /** The conversation after an event, as a new value. */
     fun applied(e: JSON): HerSession = copy().also { it.apply(e) }
@@ -80,6 +101,16 @@ data class HerSession(
                 model = e["model"].string ?: model
                 thinking = e["thinking"].string ?: thinking
                 permissionMode = e["permission_mode"].string ?: permissionMode
+                // session_started 不带策略。settings_changed 缺 fallbacks 就保留；缺 active_model 表示回到主模型。
+                if (e["type"].string == "settings_changed") {
+                    herFallbacks(e["fallbacks"])?.let { rows ->
+                        fallbacks = rows
+                        failoverThreshold = e["fallbacks"]["threshold"].int ?: 3
+                        failoverCooldownSecs = e["fallbacks"]["cooldown_secs"].int ?: 3600
+                    }
+                    activeModel = e["active_model"].text
+                    activeThinking = e["active_thinking"].string
+                }
             }
             "task_started" -> {
                 failure = null
@@ -181,6 +212,13 @@ data class HerSession(
                 v.model = s["session"]["model"].string ?: ""
                 v.thinking = s["session"]["thinking"].string ?: "default"
                 v.permissionMode = s["session"]["permission_mode"].string ?: ""
+                herFallbacks(s["session"]["fallbacks"])?.let { rows ->
+                    v.fallbacks = rows
+                    v.failoverThreshold = s["session"]["fallbacks"]["threshold"].int ?: 3
+                    v.failoverCooldownSecs = s["session"]["fallbacks"]["cooldown_secs"].int ?: 3600
+                }
+                v.activeModel = s["session"]["active_model"].text
+                v.activeThinking = s["session"]["active_thinking"].string
                 v.agents = (s["agents"].array ?: emptyList()).mapNotNull { a ->
                     val agentID = a["agent_id"].string ?: return@mapNotNull null
                     HerAgent(

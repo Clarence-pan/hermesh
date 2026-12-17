@@ -393,7 +393,18 @@
     "enableThinkingTitle": "Denken aktivieren?",
     "enableThinkingMessage": "Für dieses Modell wird Denken nicht empfohlen — deaktiviert liefert es schnellere und zuverlässigere Antworten.",
     "enableThinkingButton": "Trotzdem aktivieren",
-    "openConsole": "Konsole öffnen"
+    "openConsole": "Konsole öffnen",
+    "fallbacks": "Ausweichmodelle",
+    "fallbacksNote": "Nach dem Hauptmodell in dieser Reihenfolge. Ein anderer Anbieter bleibt eher erreichbar, wenn der erste ausfällt.",
+    "addFallback": "Ausweichmodell hinzufügen",
+    "removeFallback": "Entfernen",
+    "threshold": "Fehler bis zum Wechsel",
+    "thresholdNote": "Aufeinanderfolgende fehlgeschlagene Aufrufe, Zeitüberschreitungen mitgezählt. Danach wird das Modell übersprungen und die Pause beginnt.",
+    "cooldown": "Pause (Minuten)",
+    "sameProvider": "Gleicher Anbieter wie ein anderes Modell. Ein anderer Anbieter hilft eher.",
+    "active": "Antwortet gerade mit {{model}}",
+    "fallbackN": "Ausweichmodell {{n}}",
+    "maxFallbacks": "Höchstens acht Ausweichmodelle"
   },
   "sheet": {
     "avatar": "Avatar",

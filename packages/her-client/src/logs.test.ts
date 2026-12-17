@@ -152,6 +152,18 @@ test("the ring drops the oldest row when a new one arrives", () => {
   assert.ok(before.includes(book.rows[0].id));
 });
 
+test("a model failover is one task row", () => {
+  let book = seedLog(snap({ last_seq: 0, transcript: { items: [] } }));
+  book = applyLogEvent(book, ev(1, { type: "model_failover", from_model: "openai/gpt", to_model: "anthropic/claude", to_thinking: "low", failures: 3, cooldown_until_ms: 9, timeout: true, kind: "failover" }));
+  assert.equal(book.rows.length, 1);
+  assert.equal(book.rows[0].type, "task");
+  assert.equal(book.rows[0].summary, "failover openai/gpt → anthropic/claude");
+  assert.match(book.rows[0].body, /failures=3/);
+  assert.match(book.rows[0].body, /timeout/);
+  book = applyLogEvent(book, ev(2, { type: "model_failover", from_model: "anthropic/claude", to_model: "openai/gpt", to_thinking: "off", failures: 0, cooldown_until_ms: 0, kind: "recover" }));
+  assert.equal(book.rows[1].summary, "recover anthropic/claude → openai/gpt");
+});
+
 test("export keeps full arguments and carries the warning", () => {
   let book = seedLog(snap({ last_seq: 0, transcript: { items: [] } }));
   book = applyLogEvent(book, ev(1, { type: "tool_started", call_id: "c", name: "bash", title: "bash", category: "execute", args: { cmd: "echo secret-token" } }));

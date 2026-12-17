@@ -388,7 +388,18 @@
     "enableThinkingTitle": "思考モードをオンにしますか？",
     "enableThinkingMessage": "より良い結果と素早い応答を得るため、オフのままにすることをおすすめします。",
     "enableThinkingButton": "有効にする",
-    "openConsole": "コンソールを開く"
+    "openConsole": "コンソールを開く",
+    "fallbacks": "代替モデル",
+    "fallbacksNote": "主モデルの後にこの順で試します。別のプロバイダにしておくと、主モデルが落ちていても続きやすいです。",
+    "addFallback": "代替モデルを追加",
+    "removeFallback": "削除",
+    "threshold": "切り替えるまでの失敗回数",
+    "thresholdNote": "連続して失敗した呼び出しの回数です。タイムアウトも数えます。達するとそのモデルを飛ばし、クールダウンが始まります。",
+    "cooldown": "クールダウン（分）",
+    "sameProvider": "別のモデルと同じプロバイダです。別のプロバイダの方が助けになることが多いです。",
+    "active": "いまは {{model}} が応答しています",
+    "fallbackN": "代替 {{n}}",
+    "maxFallbacks": "代替モデルは8つまでです"
   },
   "sheet": {
     "avatar": "アバター",

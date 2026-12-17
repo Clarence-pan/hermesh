@@ -388,7 +388,18 @@
     "enableThinkingTitle": "开启思维链？",
     "enableThinkingMessage": "为了获得更好的效果和更快的响应，不建议开启思维链。",
     "enableThinkingButton": "仍然开启",
-    "openConsole": "打开控制台"
+    "openConsole": "打开控制台",
+    "fallbacks": "降级模型",
+    "fallbacksNote": "主模型失败后按此顺序尝试。换一个服务商，主模型不可用时更可能还能用。",
+    "addFallback": "添加降级模型",
+    "removeFallback": "移除",
+    "threshold": "连续失败几次后切换",
+    "thresholdNote": "连续失败的调用次数，超时也算。达到后跳过该模型，并开始冷却。",
+    "cooldown": "冷却时间（分钟）",
+    "sameProvider": "与另一个模型使用同一服务商。换一个服务商更可能帮上忙。",
+    "active": "当前由 {{model}} 回答",
+    "fallbackN": "降级 {{n}}",
+    "maxFallbacks": "最多八个降级模型"
   },
   "sheet": {
     "avatar": "头像",

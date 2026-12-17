@@ -388,7 +388,18 @@
     "enableThinkingTitle": "사고 모드를 켤까요?",
     "enableThinkingMessage": "더 나은 결과와 빠른 응답을 위해 사고 모드를 켜지 않는 것을 권장합니다.",
     "enableThinkingButton": "그래도 켜기",
-    "openConsole": "콘솔 열기"
+    "openConsole": "콘솔 열기",
+    "fallbacks": "대체 모델",
+    "fallbacksNote": "기본 모델 다음에 이 순서로 시도합니다. 다른 제공자를 쓰면 기본 모델이 멈춰도 이어질 가능성이 큽니다.",
+    "addFallback": "대체 모델 추가",
+    "removeFallback": "제거",
+    "threshold": "전환까지 실패 횟수",
+    "thresholdNote": "연속으로 실패한 호출 수입니다. 시간 초과도 포함됩니다. 도달하면 그 모델을 건너뛰고 대기 시간이 시작됩니다.",
+    "cooldown": "대기 시간(분)",
+    "sameProvider": "다른 모델과 같은 제공자입니다. 다른 제공자가 더 도움이 될 수 있습니다.",
+    "active": "지금은 {{model}}이(가) 응답 중",
+    "fallbackN": "대체 {{n}}",
+    "maxFallbacks": "대체 모델은 8개까지입니다"
   },
   "sheet": {
     "avatar": "아바타",

@@ -238,6 +238,23 @@ fun HerModelChoicePage() {
 }
 
 @Composable
+private data class FbDraft(val key: Int, val model: String, val thinking: String)
+
+/** 和主模型或其他降级项同一服务商时只提示。斜杠前是服务商。 */
+private fun sharesProvider(model: String, others: List<String>): Boolean {
+    val provider = model.substringBefore('/').trim()
+    if (provider.isEmpty() || model.isBlank()) return false
+    return others.any { it.isNotBlank() && it.substringBefore('/').trim() == provider }
+}
+
+/** 新的降级项优先选一个还没出现、而且服务商不同的模型。 */
+private fun nextFallback(primary: String, existing: List<String>, menu: List<HerModel>): String? {
+    val used = (listOf(primary) + existing).filter { it.isNotEmpty() }.toSet()
+    val provider = primary.substringBefore('/')
+    val free = menu.filter { it.id !in used }
+    return (free.firstOrNull { it.provider != provider } ?: free.firstOrNull())?.id ?: menu.firstOrNull { it.id == primary }?.id
+}
+
 private fun HerModelList(chat: HerChat, machine: HerMachine) {
     val model = LocalModel.current
     val p = colors
@@ -257,6 +274,14 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
     var enablingThinking by remember { mutableStateOf<String?>(null) }
     var adding by remember { mutableStateOf<HerKeyKind?>(null) }
     var addingShown by remember { mutableStateOf<HerKeyKind?>(null) }
+    var reorderFallbacks by remember { mutableStateOf(false) }
+    val livePolicy = chat.live
+    val policyKey = livePolicy?.let { s ->
+        s.fallbacks.joinToString("|") { "${it.model}\u0001${it.thinking}" } + "|${s.failoverThreshold}|${s.failoverCooldownSecs}"
+    } ?: ""
+    var drafts by remember(policyKey) {
+        mutableStateOf(livePolicy?.fallbacks.orEmpty().mapIndexed { i, it -> FbDraft(policyKey.hashCode() + i, it.model, it.thinking) })
+    }
     if (adding != null) addingShown = adding
     val reachable = herReachable(machine)
 
@@ -349,6 +374,89 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
                             scope.launch { chat.op(JSON.obj("type" to JSON.Str("set_model"), "model" to JSON.Str(s.model), "thinking" to JSON.Str(l))) }
                         }
                     }
+                }
+            }
+            val threshold = s.failoverThreshold.coerceIn(1, 20)
+            val minutes = (s.failoverCooldownSecs / 60).coerceIn(1, 10080)
+            fun send(rows: List<FbDraft>, nextThreshold: Int = threshold, nextMinutes: Int = minutes) {
+                scope.launch {
+                    chat.op(JSON.obj(
+                        "type" to "set_fallbacks",
+                        "models" to rows.map { mapOf("model" to it.model, "thinking" to it.thinking) },
+                        "threshold" to nextThreshold.coerceIn(1, 20),
+                        "cooldown_secs" to nextMinutes.coerceIn(1, 10080) * 60,
+                    ))
+                }
+            }
+            section(
+                "fallbacks",
+                L("Fallback models"),
+                L("Tried in this order after the primary. A different provider is more likely to be up when the primary is not."),
+                headerTrailing = {
+                    SmallButton(if (reorderFallbacks) L("Done") else L("Reorder"), id = "her-fallback-reorder") { reorderFallbacks = !reorderFallbacks }
+                },
+            ) {
+                val active = s.activeModel
+                if (active != null) {
+                    ListRow { T(L("Now answering with %@", chat.models.title(active)), style = Type.footnote, color = p.orange) }
+                }
+                PickerRow(L("Failures before switching"), (1..20).map { it to it.toString() }, threshold, id = "her-failover-threshold") { n ->
+                    send(drafts, nextThreshold = n)
+                }
+                val minuteChoices = (listOf(15, 30, 60, 180, 360, 720, 1440, 10080) + minutes).distinct().sorted()
+                PickerRow(L("Cooldown (minutes)"), minuteChoices.map { it to it.toString() }, minutes, id = "her-failover-cooldown") { n ->
+                    send(drafts, nextMinutes = n)
+                }
+                Reorderable(drafts, reorderFallbacks, true, { "${it.key}" }, { order ->
+                    val next = order.mapNotNull { id -> drafts.firstOrNull { it.key.toString() == id } }
+                    drafts = next
+                    send(next)
+                }) { row, handle ->
+                    val index = drafts.indexOfFirst { it.key == row.key }
+                    val others = listOf(s.model) + drafts.filter { it.key != row.key }.map { it.model }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            T(L("Fallback %lld", index + 1), Modifier.weight(1f), style = Type.footnote.semibold, color = p.secondaryLabel)
+                            if (reorderFallbacks) {
+                                Box(handle.size(44.dp).semantics { contentDescription = L("Reorder") }, contentAlignment = Alignment.Center) {
+                                    Sym("line.3.horizontal", 20.dp, color = p.tertiaryLabel)
+                                }
+                            } else {
+                                SmallButton(L("Remove"), id = "her-fallback-remove-$index") {
+                                    val next = drafts.filter { it.key != row.key }
+                                    drafts = next
+                                    send(next)
+                                }
+                            }
+                        }
+                        val choices = chat.models.menu(row.model).map { m ->
+                            val label = chat.models.provider(m.provider)?.let { "${m.name} · ${it.name}" } ?: m.name
+                            m.id to label
+                        }
+                        PickerRow(L("Model"), choices, row.model) { id ->
+                            val thinking = chat.models.thinking(id, row.thinking)
+                            val next = drafts.map { if (it.key == row.key) it.copy(model = id, thinking = thinking) else it }
+                            drafts = next
+                            send(next)
+                        }
+                        val levels = chat.models.thinkingLevels(row.model)
+                        if (levels.isNotEmpty()) {
+                            PickerRow(L("Thinking"), (listOf("default") + levels).map { it to herThinkingName(it) }, row.thinking) { level ->
+                                val next = drafts.map { if (it.key == row.key) it.copy(thinking = level) else it }
+                                drafts = next
+                                send(next)
+                            }
+                        }
+                        if (sharesProvider(row.model, others)) {
+                            T(L("Same provider as another model. A different provider is more likely to help."), style = Type.footnote, color = p.orange)
+                        }
+                    }
+                }
+                ButtonRow(if (drafts.size >= 8) L("Eight fallbacks is the limit") else L("Add a fallback"), id = "her-fallback-add", enabled = drafts.size < 8 && nextFallback(s.model, drafts.map { it.model }, chat.models.menu(null)) != null) {
+                    val id = nextFallback(s.model, drafts.map { it.model }, chat.models.menu(null)) ?: return@ButtonRow
+                    val next = drafts + FbDraft((drafts.maxOfOrNull { it.key } ?: 0) + 1, id, "default")
+                    drafts = next
+                    send(next)
                 }
             }
         }

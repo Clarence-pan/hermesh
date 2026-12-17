@@ -16,6 +16,7 @@ use std::sync::Arc;
 
 use crate::op::ApprovalDecision;
 use crate::op::CommandRule;
+use crate::op::ModelFallbacks;
 use crate::op::PermissionMode;
 use crate::op::PromptMode;
 use crate::op::SiteGrant;
@@ -225,6 +226,28 @@ pub enum EventMsg {
         permission_mode: PermissionMode,
         #[serde(default)]
         context_window: u64,
+        /// Present when this change sets the fallback policy. Absent leaves the client's copy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        fallbacks: Option<ModelFallbacks>,
+        /// The model the next call uses, when failover has moved off `model`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        active_model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        active_thinking: Option<ThinkingLevel>,
+    },
+    /// The model used for calls changed because of failover or because a cooldown ended.
+    ModelFailover {
+        from_model: String,
+        to_model: String,
+        to_thinking: ThinkingLevel,
+        /// Consecutive failures that tripped the switch. Zero when a cooldown simply ended.
+        failures: u32,
+        /// Unix milliseconds when `from_model` may be tried again. Zero on a recovery.
+        cooldown_until_ms: u64,
+        /// The failure that crossed the threshold was a timeout.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        timeout: bool,
+        kind: FailoverKind,
     },
     /// The session was renamed (`set_title`).
     TitleChanged {
@@ -398,6 +421,16 @@ pub enum ContextPartKind {
     Skills,
     /// MCP tool definitions and the MCP part of the system prompt.
     Mcp,
+}
+
+/// Why the model used for calls changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum FailoverKind {
+    /// Consecutive failures reached the threshold; a later model takes over.
+    Failover,
+    /// An earlier model's cooldown ended, so it is tried again.
+    Recover,
 }
 
 /// Warnings a client may recognise. A client meeting a code it does not know shows `message`.

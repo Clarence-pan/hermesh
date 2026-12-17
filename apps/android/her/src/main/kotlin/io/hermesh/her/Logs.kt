@@ -402,6 +402,19 @@ private fun project(event: JSON, sessionId: String, seq: Int, ts: Double, rows: 
             val msg = event["message"].string ?: ""
             rows.upsert(LogRow(id = "err:$sessionId:$seq", seq = seq, ts = ts, type = "error", sessionId = sessionId, summary = oneLine(msg).ifEmpty { "warning" }, body = msg))
         }
+        "model_failover" -> {
+            val from = event["from_model"].string.orEmpty()
+            val to = event["to_model"].string.orEmpty()
+            val kind = event["kind"].string ?: "failover"
+            val summary = if (kind == "recover") "recover $from → $to" else "failover $from → $to"
+            val until = event["cooldown_until_ms"].int ?: 0
+            val body = buildString {
+                append("failures=${event["failures"].int ?: 0}")
+                if (event["timeout"].bool == true) append(" timeout")
+                if (until > 0) append(" cooldown_until_ms=$until")
+            }
+            rows.upsert(LogRow(id = "failover:$sessionId:$seq", seq = seq, ts = ts, type = "task", sessionId = sessionId, summary = summary, body = body))
+        }
         "approval_requested" -> {
             val summary = event["summary"].string ?: event["name"].string ?: ""
             rows.upsert(LogRow(id = "approval:$sessionId:${event["call_id"].string.orEmpty()}", seq = seq, ts = ts, type = "approval", sessionId = sessionId, summary = oneLine(summary).ifEmpty { event["name"].string ?: "" }, body = listOfNotNull(event["summary"].string, event["reason"].string, pretty(event["args"]).ifEmpty { null }).joinToString("\n"), live = true))

@@ -33,6 +33,7 @@ import {
 } from "./abilities";
 import { useHer } from "./context";
 import { reachable } from "./environments";
+import { FallbackEditor } from "./FallbackEditor";
 import { ModelRows } from "./menus";
 
 // The pages Her's page opens beside the conversation (docs/her-panel-demo.html), each with a way back to it: her
@@ -243,6 +244,7 @@ export function ModelPage({ view, op, onBack, onClose }: { view: SessionView | n
         {view && (
           <section>
             <ModelRows below model={view.info.model} thinking={view.info.thinking} onModel={(ref) => void op({ type: "set_model", model: ref })} onThinking={(l) => op({ type: "set_model", model: view.info.model, thinking: l })} />
+            <FallbackEditor view={view} op={op} />
           </section>
         )}
         {herAnswers(her.machine, "chatgpt/status") !== false && (

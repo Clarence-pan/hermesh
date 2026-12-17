@@ -393,7 +393,18 @@
     "enableThinkingTitle": "Turn on thinking?",
     "enableThinkingMessage": "Turning on thinking isn’t recommended for this model — keeping it off gives faster, more reliable responses.",
     "enableThinkingButton": "Turn On Anyway",
-    "openConsole": "Open Console"
+    "openConsole": "Open Console",
+    "fallbacks": "Fallback models",
+    "fallbacksNote": "Tried in this order after the primary. A different provider is more likely to be up when the primary is not.",
+    "addFallback": "Add a fallback",
+    "removeFallback": "Remove",
+    "threshold": "Failures before switching",
+    "thresholdNote": "Consecutive failed calls, including timeouts, before this model is skipped. The cooldown then starts.",
+    "cooldown": "Cooldown (minutes)",
+    "sameProvider": "Same provider as another model. A different provider is more likely to help.",
+    "active": "Now answering with {{model}}",
+    "fallbackN": "Fallback {{n}}",
+    "maxFallbacks": "Eight fallbacks is the limit"
   },
   "sheet": {
     "avatar": "Avatar",

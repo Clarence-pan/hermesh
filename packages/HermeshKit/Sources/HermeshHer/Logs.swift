@@ -393,6 +393,15 @@ private func project(_ event: JSON, sessionId: String, seq: Int, ts: Double, _ r
     case "warning":
         let msg = event["message"].string ?? ""
         upsert(&rows, LogRow(id: "err:\(sessionId):\(seq)", seq: seq, ts: ts, type: "error", sessionId: sessionId, summary: oneLine(msg).isEmpty ? "warning" : oneLine(msg), body: msg))
+    case "model_failover":
+        let from = event["from_model"].string ?? ""
+        let to = event["to_model"].string ?? ""
+        let kind = event["kind"].string ?? "failover"
+        let summary = kind == "recover" ? "recover \(from) → \(to)" : "failover \(from) → \(to)"
+        var body = "failures=\(event["failures"].int ?? 0)"
+        if event["timeout"].bool == true { body += " timeout" }
+        if let until = event["cooldown_until_ms"].int, until > 0 { body += " cooldown_until_ms=\(until)" }
+        upsert(&rows, LogRow(id: "failover:\(sessionId):\(seq)", seq: seq, ts: ts, type: "task", sessionId: sessionId, summary: summary, body: body))
     case "approval_requested":
         let summary = event["summary"].string ?? event["name"].string ?? ""
         upsert(&rows, LogRow(id: "approval:\(sessionId):\(event["call_id"].string ?? "")", seq: seq, ts: ts, type: "approval", sessionId: sessionId, summary: oneLine(summary).isEmpty ? (event["name"].string ?? "") : oneLine(summary), body: [event["summary"].string, event["reason"].string, pretty(event["args"])].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n"), live: true))
