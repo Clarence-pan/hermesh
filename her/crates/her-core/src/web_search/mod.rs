@@ -430,9 +430,9 @@ pub async fn test(settings: &WebSearchSettings, llm: &Arc<ModelRegistry>, id: &s
     Ok(match found {
         Ok(found) => {
             let (hits, _) = pipeline::process(found.hits, &Filters::default());
-            WebSearchTestResult { ok: true, count: hits.len() as u32, elapsed_ms, error: None }
+            WebSearchTestResult { ok: true, count: hits.len() as u32, elapsed_ms, error: None, detail: None }
         }
-        Err(error) => WebSearchTestResult { ok: false, count: 0, elapsed_ms, error: error.kind() },
+        Err(error) => WebSearchTestResult { ok: false, count: 0, elapsed_ms, error: error.kind(), detail: error.detail() },
     })
 }
 

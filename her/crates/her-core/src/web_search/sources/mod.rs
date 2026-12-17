@@ -99,10 +99,11 @@ pub(crate) struct Found {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum SearchError {
-    Auth,
+    /// The service refused the key. The string is a short account of its answer, for the settings test.
+    Auth(String),
     Quota,
     RateLimited,
-    /// Why, for the log.
+    /// Why, for the log and the settings test.
     Unreachable(String),
     BadResponse(String),
     Cancelled,
@@ -112,13 +113,21 @@ impl SearchError {
     /// `None` when the user stopped it: not the service's failure.
     pub(crate) fn kind(&self) -> Option<WebSearchErrorKind> {
         Some(match self {
-            SearchError::Auth => WebSearchErrorKind::AuthFailed,
+            SearchError::Auth(_) => WebSearchErrorKind::AuthFailed,
             SearchError::Quota => WebSearchErrorKind::QuotaExhausted,
             SearchError::RateLimited => WebSearchErrorKind::RateLimited,
             SearchError::Unreachable(_) => WebSearchErrorKind::Unreachable,
             SearchError::BadResponse(_) => WebSearchErrorKind::BadResponse,
             SearchError::Cancelled => return None,
         })
+    }
+
+    /// What the settings page can show. The model only hears [`Self::kind`].
+    pub(crate) fn detail(&self) -> Option<String> {
+        match self {
+            SearchError::Auth(text) | SearchError::Unreachable(text) | SearchError::BadResponse(text) if !text.is_empty() => Some(text.clone()),
+            _ => None,
+        }
     }
 }
 
@@ -134,22 +143,71 @@ fn mentions_quota(text: &str) -> bool {
     ["quota", "balance", "insufficient", "credit", "money", "余额", "额度"].iter().any(|word| text.contains(word))
 }
 
-/// An answer's status as what it means here.
+/// An answer's status as what it means here. A 401, and a 403 that is not about running out, is a refused key.
 pub(crate) fn status_error(status: u16, body: &str) -> SearchError {
     match status {
-        401 => SearchError::Auth,
+        401 => SearchError::Auth(http_detail(status, body)),
         402 | 432 | 433 => SearchError::Quota,
         403 if mentions_quota(body) => SearchError::Quota,
-        403 => SearchError::Auth,
+        403 => SearchError::Auth(http_detail(status, body)),
         429 if mentions_quota(body) => SearchError::Quota,
         429 => SearchError::RateLimited,
-        408 | 500..=599 => SearchError::Unreachable(format!("HTTP {status}")),
-        _ => SearchError::BadResponse(format!("HTTP {status}")),
+        408 | 500..=599 => SearchError::Unreachable(http_detail(status, body)),
+        _ => SearchError::BadResponse(http_detail(status, body)),
     }
 }
 
-/// Sends a request and reads its JSON answer. Nothing of a failed answer's body goes further.
+/// One line for the settings test: the service's own error when it is JSON, else a short clip of the body.
+pub(crate) fn http_detail(status: u16, body: &str) -> String {
+    let message = error_message(body);
+    if message.is_empty() { format!("HTTP {status}") } else { format!("HTTP {status}: {message}") }
+}
+
+fn error_message(body: &str) -> String {
+    let trimmed = body.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if let Ok(value) = serde_json::from_str::<Value>(trimmed)
+        && let Some(text) = json_error_text(&value)
+    {
+        return clip(&text);
+    }
+    let flat = trimmed.split_whitespace().collect::<Vec<_>>().join(" ");
+    let lower = flat.to_ascii_lowercase();
+    // An edge block is a page, not a reason to quote.
+    if lower.contains("<html") || lower.contains("<!doctype") {
+        return "HTML response".into();
+    }
+    clip(&flat)
+}
+
+fn json_error_text(value: &Value) -> Option<String> {
+    if let Some(detail) = value.get("detail")
+        && let Some(text) = detail.as_str().filter(|text| !text.is_empty()).or_else(|| detail.get("error").and_then(Value::as_str)).filter(|text| !text.is_empty())
+    {
+        return Some(text.to_string());
+    }
+    if let Some(error) = value.get("error")
+        && let Some(text) = error.as_str().or_else(|| error.get("message").and_then(Value::as_str)).filter(|text| !text.is_empty())
+    {
+        return Some(text.to_string());
+    }
+    value.get("message").or_else(|| value.get("msg")).and_then(Value::as_str).filter(|text| !text.is_empty()).map(str::to_string)
+}
+
+fn clip(text: &str) -> String {
+    text.chars().take(160).collect()
+}
+
+/// Sends a request and reads its JSON answer. A failure keeps a short detail for the settings test;
+/// the model still only hears [`SearchError::kind`].
 pub(crate) async fn json_answer(request: reqwest::RequestBuilder) -> Result<Value, SearchError> {
+    let (status, body) = read_body(request).await?;
+    decode(status, &body, status_error)
+}
+
+pub(crate) async fn read_body(request: reqwest::RequestBuilder) -> Result<(reqwest::StatusCode, Vec<u8>), SearchError> {
     let mut response = request.send().await.map_err(|e| SearchError::Unreachable(without_url(e)))?;
     let status = response.status();
     let mut body = Vec::new();
@@ -159,10 +217,14 @@ pub(crate) async fn json_answer(request: reqwest::RequestBuilder) -> Result<Valu
             return Err(SearchError::BadResponse("the answer is too large".into()));
         }
     }
+    Ok((status, body))
+}
+
+pub(crate) fn decode(status: reqwest::StatusCode, body: &[u8], classify: fn(u16, &str) -> SearchError) -> Result<Value, SearchError> {
     if !status.is_success() {
-        return Err(status_error(status.as_u16(), &String::from_utf8_lossy(&body)));
+        return Err(classify(status.as_u16(), &String::from_utf8_lossy(body)));
     }
-    serde_json::from_slice(&body).map_err(|e| SearchError::BadResponse(format!("not JSON: {e}")))
+    serde_json::from_slice(body).map_err(|e| SearchError::BadResponse(format!("not JSON: {e}")))
 }
 
 /// Without its URL: a URL can carry the query.
@@ -255,7 +317,7 @@ fn connection_error(error: &McpError, has_key: bool) -> SearchError {
         _ => status,
     };
     match status.map(|status| status_error(status, &text)) {
-        Some(SearchError::Auth) if !has_key => SearchError::Unreachable(text),
+        Some(SearchError::Auth(_)) if !has_key => SearchError::Unreachable(text),
         Some(known) => known,
         None => SearchError::Unreachable(text),
     }
@@ -272,7 +334,7 @@ fn tool_error(text: &str, has_key: bool) -> SearchError {
     }
     let refused = lower.contains("401") || lower.contains("403") || lower.contains("unauthorized") || lower.contains("forbidden") || lower.contains("api key");
     if refused && has_key {
-        return SearchError::Auth;
+        return SearchError::Auth(text.chars().take(200).collect());
     }
     SearchError::Unreachable(text.chars().take(200).collect())
 }
@@ -293,8 +355,9 @@ mod tests {
 
     #[test]
     fn statuses_mean_the_same_from_every_service() {
-        assert_eq!(status_error(401, ""), SearchError::Auth);
-        assert_eq!(status_error(403, "forbidden"), SearchError::Auth);
+        assert_eq!(status_error(401, ""), SearchError::Auth("HTTP 401".into()));
+        assert_eq!(status_error(403, "forbidden"), SearchError::Auth("HTTP 403: forbidden".into()));
+        assert_eq!(status_error(401, r#"{"detail":{"error":"Unauthorized: missing or invalid API key."}}"#), SearchError::Auth("HTTP 401: Unauthorized: missing or invalid API key.".into()));
         assert_eq!(status_error(403, r#"{"message":"You do not have enough money"}"#), SearchError::Quota);
         assert_eq!(status_error(402, ""), SearchError::Quota);
         assert_eq!(status_error(432, ""), SearchError::Quota);
@@ -308,18 +371,18 @@ mod tests {
     fn a_closed_door_without_a_key_is_not_a_bad_key() {
         let forbidden = McpError::Transport("HTTP 403 Forbidden: use a key".into());
         assert!(matches!(connection_error(&forbidden, false), SearchError::Unreachable(_)));
-        assert_eq!(connection_error(&forbidden, true), SearchError::Auth);
+        assert!(matches!(connection_error(&forbidden, true), SearchError::Auth(_)));
         assert_eq!(connection_error(&McpError::Transport("HTTP 429 Too Many Requests: wait".into()), false), SearchError::RateLimited);
         assert!(matches!(connection_error(&McpError::Timeout(10), false), SearchError::Unreachable(_)));
         assert!(matches!(connection_error(&McpError::AuthRequired, false), SearchError::Unreachable(_)));
-        assert_eq!(connection_error(&McpError::AuthRequired, true), SearchError::Auth);
+        assert!(matches!(connection_error(&McpError::AuthRequired, true), SearchError::Auth(_)));
     }
 
     #[test]
     fn a_tools_words_are_understood() {
         assert_eq!(tool_error("Error: 429 rate limited", false), SearchError::RateLimited);
         assert_eq!(tool_error("insufficient credits", true), SearchError::Quota);
-        assert_eq!(tool_error("invalid API key", true), SearchError::Auth);
+        assert_eq!(tool_error("invalid API key", true), SearchError::Auth("invalid API key".into()));
         assert!(matches!(tool_error("invalid API key", false), SearchError::Unreachable(_)));
         assert!(matches!(tool_error("something broke", true), SearchError::Unreachable(_)));
     }

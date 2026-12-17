@@ -48,12 +48,14 @@ pub async fn set_key(overrides: &[String], service: &str) -> anyhow::Result<u8> 
         .await
         .map_err(|err| anyhow::anyhow!("{}", err.message))?;
     if !result.saved {
-        anyhow::bail!("{service} refused the key; nothing was saved");
+        let detail = result.test.detail.unwrap_or_else(|| "the service rejected it".into());
+        anyhow::bail!("{service} refused the key; nothing was saved ({detail})");
     }
     let found = if result.test.ok {
         format!("a test search found {}", result.test.count)
     } else {
-        "the test search failed, for a reason other than the key".to_string()
+        let detail = result.test.detail.unwrap_or_else(|| "a reason other than the key".into());
+        format!("the test search failed: {detail}")
     };
     println!("{service} key saved in the credential store; {found}");
     Ok(0)
@@ -76,7 +78,7 @@ pub async fn check(overrides: &[String], service: Option<String>, as_json: bool)
     } else if result.ok {
         println!("{id}: {} result(s) in {} ms", result.count, result.elapsed_ms);
     } else {
-        let why = result.error.map_or_else(|| "no reason given".to_string(), |kind| serde_json::to_value(kind).map_or_else(|_| String::new(), |v| crate::cmd_web_search::plain(&v)));
+        let why = result.detail.clone().unwrap_or_else(|| result.error.map_or_else(|| "no reason given".to_string(), |kind| serde_json::to_value(kind).map_or_else(|_| String::new(), |v| plain(&v))));
         println!("{id}: failed: {why}");
     }
     Ok(u8::from(!result.ok))

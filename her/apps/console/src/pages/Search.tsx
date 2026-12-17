@@ -18,6 +18,8 @@ const logos = import.meta.glob<string>("../assets/search/*.{svg,png}", { eager: 
 const logoOf = (id: string) => logos[`../assets/search/${id}.svg`] ?? logos[`../assets/search/${id}.png`];
 /** Marks with no ground of their own sit on a white tile, in either theme. */
 const onTile = new Set(["exa", "tavily", "brave", "bocha"]);
+/** 把服务返回的短错误接在已有文案后面，不另做一套翻译。 */
+const withDetail = (text: string, detail?: string | null) => (detail ? `${text} (${detail})` : text);
 
 function Mark({ source }: { source: WebSearchSource }) {
   const logo = logoOf(source.id);
@@ -183,7 +185,7 @@ export function SearchPage({ go }: { go: (page: "models") => void }) {
     try {
       const r = await her.call("web_search/test", { source: source.id });
       if (r.ok) her.show(worked(source.name, r));
-      else her.show(t("search.testFailed", { name: source.name, why: t(`search.why.${r.error ?? "unreachable"}`) }), undefined, true);
+      else her.show(t("search.testFailed", { name: source.name, why: withDetail(t(`search.why.${r.error ?? "unreachable"}`), r.detail) }), undefined, true);
     } catch (e) {
       her.show(errorText(e), undefined, true);
     }
@@ -348,8 +350,8 @@ function KeySheet({ source, first, onClose, onSaved, worked }: { source: WebSear
     setError("");
     try {
       const r = await her.call("web_search/set_key", { source: source.id, key: key.trim() });
-      if (!r.saved) setError(t("search.refused", { name: source.name }));
-      else if (!r.test.ok) onSaved(t("search.savedUntested"), true);
+      if (!r.saved) setError(withDetail(t("search.refused", { name: source.name }), r.test.detail));
+      else if (!r.test.ok) onSaved(withDetail(t("search.savedUntested"), r.test.detail), true);
       else onSaved(worked(source.name, r.test) + (!replacing && !first ? t("search.movedFirst") : ""));
     } catch (e) {
       setError(errorText(e));

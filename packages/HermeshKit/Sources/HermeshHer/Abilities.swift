@@ -202,12 +202,15 @@ public struct HerSearchTest: Equatable, Sendable {
     public var count: Int
     public var seconds: Double
     public var error: String?
+    /// 服务自己返回的短错误。测试成功时为空。
+    public var detail: String?
 
     public init(_ j: JSON) {
         ok = j["ok"].bool ?? false
         count = j["count"].int ?? 0
         seconds = (j["elapsed_ms"].number ?? 0) / 1000
         error = j["error"].text
+        detail = j["detail"].text
     }
 }
 

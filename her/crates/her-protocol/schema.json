@@ -23475,12 +23475,19 @@
       "type": "object"
     },
     "WebSearchTestResult": {
-      "description": "How one real search went.",
+      "description": "How one real search went. `detail` is a short clip of the service's own error, when there is one.",
       "properties": {
         "count": {
           "format": "uint32",
           "minimum": 0.0,
           "type": "integer"
+        },
+        "detail": {
+          "description": "Empty when the search worked. Shown next to the error kind on the settings page.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "elapsed_ms": {
           "format": "uint64",

@@ -507,6 +507,9 @@ private fun herSearchAbout(s: HerSearchSource): String? {
     }
 }
 
+/** 把服务返回的短错误接在已有文案后面。 */
+private fun withSearchDetail(text: String, detail: String?): String = detail?.takeIf { it.isNotBlank() }?.let { "$text ($it)" } ?: text
+
 /** Why a search failed, in a few words. */
 private fun herSearchWhy(kind: String): String = when (kind) {
     "auth_failed" -> L("key rejected")
@@ -567,7 +570,8 @@ private fun HerSearchList(chat: HerChat, machine: HerMachine) {
         scope.launch {
             try {
                 val r = chat.abilities.testSearch(src.id)
-                model.show(if (r.ok) L("%@ works · %lld results · %@ s", src.name, r.count.toLong(), seconds(r.seconds)) else L("%@ did not work: %@", src.name, herSearchWhy(r.error ?: "")))
+                val failed = L("%@ did not work: %@", src.name, herSearchWhy(r.error ?: ""))
+                model.show(if (r.ok) L("%@ works · %lld results · %@ s", src.name, r.count.toLong(), seconds(r.seconds)) else withSearchDetail(failed, r.detail))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -813,10 +817,11 @@ private fun HerSearchKeySheet(chat: HerChat, machine: HerMachine, source: HerSea
             try {
                 val (ok, test) = chat.abilities.setSearchKey(source.id, key)
                 if (!ok) {
-                    error = L("%@ refused this key. It was not saved.", source.name)
+                    error = withSearchDetail(L("%@ refused this key. It was not saved.", source.name), test.detail)
                     return@launch
                 }
-                saved(if (test.ok) L("%@ works · %lld results · %@ s", source.name, test.count.toLong(), seconds(test.seconds)) else L("Key saved, but the test did not get through"))
+                val untested = L("Key saved, but the test did not get through")
+                saved(if (test.ok) L("%@ works · %lld results · %@ s", source.name, test.count.toLong(), seconds(test.seconds)) else withSearchDetail(untested, test.detail))
                 close()
             } catch (e: CancellationException) {
                 throw e

@@ -86,14 +86,17 @@ pub struct WebSearchTestParams {
     pub source: String,
 }
 
-/// How one real search went.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+/// How one real search went. `detail` is a short clip of the service's own error, when there is one.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebSearchTestResult {
     pub ok: bool,
     pub count: u32,
     pub elapsed_ms: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<WebSearchErrorKind>,
+    /// Empty when the search worked. Shown next to the error kind on the settings page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
 }
 
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -111,7 +114,7 @@ impl std::fmt::Debug for WebSearchSetKeyParams {
 
 /// The result of `web_search/set_key`. A key the service refused is not saved; one that could not
 /// be tried is, and the service then goes first in the list, switched on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct WebSearchSetKeyResult {
     pub saved: bool,
     pub test: WebSearchTestResult,

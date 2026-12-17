@@ -453,6 +453,12 @@ private func herSearchAbout(_ s: HerSearchSource) -> String? {
     }
 }
 
+/// 把服务返回的短错误接在已有文案后面。
+private func withSearchDetail(_ text: String, _ detail: String?) -> String {
+    guard let detail, !detail.isEmpty else { return text }
+    return "\(text) (\(detail))"
+}
+
 /// Why a search failed, in a few words.
 private func herSearchWhy(_ kind: String) -> String {
     switch kind {
@@ -616,8 +622,9 @@ private struct HerSearchList: View {
             defer { testing.remove(src.id) }
             do {
                 let r = try await chat.abilities.testSearch(src.id)
+                let failed = String(localized: "\(src.name) did not work: \(herSearchWhy(r.error ?? ""))")
                 model.show(r.ok ? String(localized: "\(src.name) works · \(r.count) results · \(r.seconds.formatted(.number.precision(.fractionLength(1)))) s")
-                    : String(localized: "\(src.name) did not work: \(herSearchWhy(r.error ?? ""))"))
+                    : withSearchDetail(failed, r.detail))
             } catch { model.show(error.localizedDescription) }
             await load()
         }
@@ -701,9 +708,13 @@ private struct HerSearchKeySheet: View {
             defer { busy = false }
             do {
                 let r = try await chat.abilities.setSearchKey(source.id, key: key)
-                if !r.saved { error = String(localized: "\(source.name) refused this key. It was not saved."); return }
+                if !r.saved {
+                    error = withSearchDetail(String(localized: "\(source.name) refused this key. It was not saved."), r.test.detail)
+                    return
+                }
+                let untested = String(localized: "Key saved, but the test did not get through")
                 saved(r.test.ok ? String(localized: "\(source.name) works · \(r.test.count) results · \(r.test.seconds.formatted(.number.precision(.fractionLength(1)))) s")
-                    : String(localized: "Key saved, but the test did not get through"))
+                    : withSearchDetail(untested, r.test.detail))
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
