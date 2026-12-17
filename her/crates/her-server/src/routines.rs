@@ -172,6 +172,9 @@ struct Routine {
     running: Option<CancellationToken>,
     /// The latest run that started, and its id.
     last_run: Option<(String, RoutineRunBrief)>,
+    /// The run under way, and its own session once that exists. Cleared when it finishes.
+    run_id: Option<String>,
+    run_session: Option<String>,
 }
 
 impl Routine {
@@ -212,6 +215,8 @@ impl Routine {
             when: self.when.clone(),
             state: self.state(),
             running: self.running.is_some(),
+            run_id: self.run_id.clone(),
+            run_session: self.run_session.clone(),
             next_run: self.upcoming(now, local).first().copied().map(stamp),
             last_run: self.last_run.as_ref().map(|(_, brief)| brief.clone()),
         }
@@ -341,6 +346,8 @@ fn routine_from(row: &Row<'_>, now: Timestamp) -> rusqlite::Result<Routine> {
         finished: finished_at.is_some(),
         running: None,
         last_run: None,
+        run_id: None,
+        run_session: None,
     })
 }
 
@@ -828,6 +835,8 @@ impl Routines {
                 routine.last_slot = slot;
             }
             routine.running = Some(stop.clone());
+            routine.run_id = Some(run_id.clone());
+            routine.run_session = None;
             routine.last_run = Some((run_id.clone(), RoutineRunBrief { started: started.clone(), outcome: None, delivered: None }));
         });
         self.show(&routine.bot);
@@ -916,6 +925,8 @@ impl Routines {
         self.update(&routine_id, |routine| {
             routine.failures = failures;
             routine.running = None;
+            routine.run_id = None;
+            routine.run_session = None;
             if let Some((run, brief)) = &mut routine.last_run
                 && *run == fire.run.id
             {
@@ -967,6 +978,18 @@ impl Routines {
     fn update(&self, id: &str, change: impl FnOnce(&mut Routine)) {
         if let Some(routine) = self.state.lock().routines.iter_mut().find(|routine| routine.id == id) {
             change(routine);
+        }
+    }
+
+    /// The run's own session exists: tell clients so they can follow it.
+    fn note_run_session(&self, routine_id: &str, session_id: &str) {
+        let mut bot = None;
+        self.update(routine_id, |routine| {
+            routine.run_session = Some(session_id.to_string());
+            bot = Some(routine.bot.clone());
+        });
+        if let Some(bot) = bot {
+            self.show(&bot);
         }
     }
 
@@ -1102,6 +1125,8 @@ impl Routines {
             finished: false,
             running: None,
             last_run: None,
+            run_id: None,
+            run_session: None,
         };
         let row = routine.clone();
         routine.id = db.call(move |conn| insert_routine(conn, &row, &stamp(now))).await?;
@@ -1145,8 +1170,9 @@ impl Routines {
         let saved = routine.saved(now, local);
         let id = routine.id.clone();
         self.update(&id, |kept| {
-            let (running, last_run, failures) = (kept.running.take(), kept.last_run.take(), kept.failures);
-            *kept = Routine { running, last_run, failures, ..routine };
+            let (running, last_run, failures, run_id, run_session) =
+                (kept.running.take(), kept.last_run.take(), kept.failures, kept.run_id.take(), kept.run_session.take());
+            *kept = Routine { running, last_run, failures, run_id, run_session, ..routine };
         });
         self.changed(bot).await;
         Ok(saved)
@@ -1294,7 +1320,7 @@ impl Server {
 
     /// Starts a run in the bot's conversation, loaded for it if need be. A conversation unloading
     /// just now cannot take it, and the next attempt loads it again.
-    async fn start_routine_run(&self, bot: &str, run: RoutineRun) -> Result<(HubHandle, oneshot::Receiver<RunOutcome>), String> {
+    async fn start_routine_run(&self, bot: &str, run: RoutineRun) -> Result<(HubHandle, her_core::routine::RunWatch), String> {
         for _ in 0..2 {
             let hub = self.load_bot_session(bot).await.map_err(|err| err.message)?;
             let (reply, answer) = oneshot::channel();
@@ -1317,17 +1343,27 @@ impl Server {
             log: None,
             usage: UsageTotals::default(),
         };
-        let (hub, mut outcome) = match self.start_routine_run(&fire.bot, fire.run.clone()).await {
+        let (hub, mut watch) = match self.start_routine_run(&fire.bot, fire.run.clone()).await {
             Ok(started) => started,
             Err(_) if self.is_closing() => return (unstarted(RoutineOutcome::Interrupted, None), false),
             // With no conversation, the bot cannot be told (routine-design §5.5).
             Err(why) => return (unstarted(RoutineOutcome::Failed, Some(why)), false),
         };
-        let ended = tokio::select! {
-            ended = &mut outcome => ended,
-            _ = fire.stop.cancelled() => {
-                let _ = hub.send(HubCmd::StopRun { run_id: fire.run.id.clone() }).await;
-                (&mut outcome).await
+        let mut session = watch.session;
+        let mut saw_session = false;
+        let ended = loop {
+            tokio::select! {
+                ended = &mut watch.outcome => break ended,
+                id = &mut session, if !saw_session => {
+                    saw_session = true;
+                    if let Ok(Some(id)) = id {
+                        self.routines().note_run_session(&fire.run.routine_id, &id);
+                    }
+                }
+                _ = fire.stop.cancelled() => {
+                    let _ = hub.send(HubCmd::StopRun { run_id: fire.run.id.clone() }).await;
+                    break (&mut watch.outcome).await;
+                }
             }
         };
         let _ = hub.send(HubCmd::RunEnded).await;

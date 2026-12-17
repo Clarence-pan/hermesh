@@ -87,6 +87,9 @@ public extension Session {
     /// A conversation of the owner's with Her, a session of the her provider (docs/her-conversations.md).
     var isHerConversation: Bool { agent == herAgent || modelSelection.instanceID == herAgent }
 
+    /// 定时任务的一次运行。边栏用时钟标记，结束后也留着。
+    var isRoutineSession: Bool { lineage.relationship == "routine" }
+
     /// The conversation with Her that this work was sent from, if any.
     var herParentID: String? {
         lineage.relationship == herAgent && !lineage.parentSessionID.isEmpty ? lineage.parentSessionID : nil

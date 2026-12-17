@@ -85,6 +85,9 @@ fun Session.isLaterState(than: Session): Boolean {
 /** A conversation of the owner's with Her, a session of the her provider. */
 val Session.isHerConversation get() = agent == HER_AGENT || modelSelection.instanceId == HER_AGENT
 
+/** 定时任务的一次运行。边栏用时钟标记，结束后也留着。 */
+val Session.isRoutineSession get() = lineage.relationship == "routine"
+
 /** The conversation with Her that this work was sent from, if any. */
 val Session.herParentId: String?
     get() = if (lineage.relationship == HER_AGENT && lineage.parentSessionId.isNotEmpty()) lineage.parentSessionId else null

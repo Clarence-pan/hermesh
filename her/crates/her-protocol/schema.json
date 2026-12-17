@@ -12730,6 +12730,89 @@
           "type": "object"
         },
         {
+          "description": "A scheduled task (a routine run) opened its own session. The conversation log is not written; clients that list sessions can show the run from this.",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "routine_id": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "session_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "routine_started"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "routine_id",
+            "run_id",
+            "session_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "One event from that run, so a client can follow it while it works. Same selection as `AgentEvent`: what changes the conversation, not deltas.",
+          "properties": {
+            "event": {
+              "$ref": "#/definitions/Event"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "type": {
+              "enum": [
+                "routine_event"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "run_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The run finished. `outcome` is `reported`, `quiet`, `failed`, `interrupted`, or `skipped`.",
+          "properties": {
+            "outcome": {
+              "type": "string"
+            },
+            "run_id": {
+              "type": "string"
+            },
+            "summary": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "enum": [
+                "routine_ended"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "outcome",
+            "run_id",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
           "description": "A secure card's state changed (docs/her-secure-cards.md §3.5). `note` is her's words: why it waits for another try, or how it ended.",
           "properties": {
             "card_id": {
@@ -19054,6 +19137,20 @@
         },
         "next_run": {
           "description": "RFC 3339. None when it is paused or finished.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_id": {
+          "description": "The run under way, so a client can show it before that run's session exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "run_session": {
+          "description": "That run's own session, once it has one.",
           "type": [
             "string",
             "null"

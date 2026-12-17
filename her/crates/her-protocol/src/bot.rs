@@ -565,6 +565,12 @@ pub struct RoutineSummary {
     pub state: RoutineState,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub running: bool,
+    /// The run under way, so a client can show it before that run's session exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_id: Option<String>,
+    /// That run's own session, once it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_session: Option<String>,
     /// RFC 3339. None when it is paused or finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_run: Option<String>,

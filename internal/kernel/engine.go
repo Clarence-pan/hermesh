@@ -597,6 +597,9 @@ type Engine struct {
 	imports              importState
 	activeMigMu          sync.Mutex
 	activeMigs           map[string]int
+	// 定时任务镜像：her 的 run id → 边栏上的那条会话。只在 SyncRoutineRun 里用。
+	routineMu   sync.Mutex
+	routineRuns map[string]*routineMirror
 }
 
 type gitRefreshCall struct {
@@ -663,6 +666,7 @@ func Open(cfg Config) (*Engine, error) {
 		inPlaceNotify:        make(chan struct{}),
 		inPlaceSwitchTickets: map[string]uint64{},
 		activeMigs:           map[string]int{},
+		routineRuns:          map[string]*routineMirror{},
 	}
 	e.sup.SetOnReap(e.onLeaseReaped)
 	if cfg.WorkloadEnv != nil {
@@ -3437,6 +3441,11 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 	if !p.canViewSession(sess) {
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied for session"))
+	}
+	// 定时任务的会话只是这次运行的记录，不能往里发消息（没有对应的驱动）。
+	if sess.GetLineage().GetRelationship() == routineRelationship {
+		unlock()
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a scheduled task runs on its own"))
 	}
 	review, err := collaboratorMaySend(p, sess, req)
 	if err != nil {
@@ -9555,6 +9564,10 @@ func (e *Engine) InterruptSession(ctx context.Context, p *Principal, req *sessio
 	if collab, _ := p.collaboratorIn(sess); !p.canStopSession(sess) && !collab {
 		unlock()
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
+	}
+	if sess.GetLineage().GetRelationship() == routineRelationship {
+		unlock()
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("a scheduled task runs on its own"))
 	}
 
 	if req.RunId != "" && req.RunId != sess.ActiveRunId {

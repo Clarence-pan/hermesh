@@ -118,6 +118,7 @@ import io.hermesh.sessions.isArchivable
 import io.hermesh.sessions.isChannelPlace
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
+import io.hermesh.sessions.isRoutineSession
 import io.hermesh.sessions.isQueuePaused
 import io.hermesh.sessions.listTime
 import io.hermesh.sessions.machineDeviceKind
@@ -830,6 +831,10 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
     ) {
         if (session.isHerConversation && !logoInMetadata) {
             Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) { io.hermesh.android.her.SessionLogo(session, logo, paused = paused) }
+        } else if (session.isRoutineSession) {
+            Box(Modifier.size(logo, if (isChild) 20.dp else 22.dp), contentAlignment = Alignment.Center) {
+                Sym("clock", size = if (isChild) 14.dp else 15.dp, color = colors.secondaryLabel, label = "Scheduled task")
+            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -50,7 +50,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 use tempfile::TempDir;
-use tokio::sync::oneshot;
 
 struct Harness {
     kernel: Kernel,
@@ -163,7 +162,7 @@ async fn drain(kernel: &mut Kernel) -> Vec<Event> {
     events
 }
 
-async fn outcome(rx: oneshot::Receiver<RunOutcome>) -> RunOutcome {
+async fn outcome(rx: her_core::RunWatch) -> RunOutcome {
     tokio::time::timeout(Duration::from_secs(10), rx).await.expect("timed out waiting for the run").expect("the run went away")
 }
 
@@ -228,8 +227,8 @@ async fn a_run_sees_no_chat_and_cannot_message_or_change_routines() {
     assert!(names.iter().any(|n| n == "manage_routine") && names.iter().any(|n| n == "send_to_user"), "{names:?}");
 }
 
-/// Nothing to tell: the bot's conversation does not move, no event shows it, and nothing is paid
-/// for reading the conversation (routine-design RG3).
+/// Nothing to tell: the bot's conversation does not move and nothing is paid for reading it
+/// (routine-design RG3). The parent only hears the run's own events, which are not written down.
 #[tokio::test]
 async fn a_quiet_run_leaves_the_bot_alone() {
     let mut h = bot(vec![Script::text("  NOTHING_TO_REPORT: 价格 412，没到 300。\n")]).await;
@@ -241,7 +240,13 @@ async fn a_quiet_run_leaves_the_bot_alone() {
     assert!(ended.log.as_ref().is_some_and(|log| log.is_file()));
     assert_eq!(h.api.requests().len(), 1);
     let events = drain(&mut h.kernel).await;
-    assert!(events.is_empty(), "{:?}", events.iter().map(|e| &e.msg).collect::<Vec<_>>());
+    assert!(events.iter().any(|e| matches!(e.msg, EventMsg::RoutineStarted { .. })));
+    assert!(events.iter().any(|e| matches!(e.msg, EventMsg::RoutineEnded { ref outcome, .. } if outcome == "quiet")));
+    assert!(
+        events.iter().all(|e| matches!(e.msg, EventMsg::RoutineStarted { .. } | EventMsg::RoutineEvent { .. } | EventMsg::RoutineEnded { .. })),
+        "{:?}",
+        events.iter().map(|e| &e.msg).collect::<Vec<_>>()
+    );
     assert!(h.kernel.transcript().is_empty());
     // Nor does its log: only what any new session writes.
     let id = h.kernel.session_id().to_string();
@@ -338,7 +343,12 @@ async fn only_the_first_failure_of_a_streak_reaches_the_bot() {
     assert_eq!(ended.outcome, RoutineOutcome::Failed);
     assert!(ended.report.is_some(), "kept for the panel");
     assert_eq!(h.api.requests().len(), 3, "the bot was not woken");
-    assert!(drain(&mut h.kernel).await.is_empty());
+    let left = drain(&mut h.kernel).await;
+    assert!(
+        left.iter().all(|e| matches!(e.msg, EventMsg::RoutineStarted { .. } | EventMsg::RoutineEvent { .. } | EventMsg::RoutineEnded { .. })),
+        "{:?}",
+        left.iter().map(|e| &e.msg).collect::<Vec<_>>()
+    );
 }
 
 /// Stopped from the panel: kept as interrupted, and nothing goes to the bot.
@@ -413,6 +423,34 @@ async fn a_late_run_is_told_it_is_late() {
     let brief = texts(&requests[0].messages[0]);
     assert!(brief.contains("it is now Thu 2026-11-05 23:00, local time. This run is late because"), "{brief}");
     assert!(brief.contains("<instructions>\nKeep {name} and {now} as written.\n</instructions>"), "{brief}");
+}
+
+/// While a run works, the conversation is told its session, and that session stays out of her's
+/// own lists (the desktop shows a separate session of the machine's).
+#[tokio::test]
+async fn a_run_tells_the_conversation_its_session_while_it_works() {
+    let mut h = bot(vec![Script::text("NOTHING_TO_REPORT")]).await;
+    let rx = h.kernel.start_run(a_run()).unwrap();
+    let events = until(&mut h.kernel, |m| matches!(m, EventMsg::RoutineEnded { .. })).await;
+    let started = events.iter().find_map(|e| match &e.msg {
+        EventMsg::RoutineStarted { run_id, routine_id, name, session_id } => {
+            Some((run_id.clone(), routine_id.clone(), name.clone(), session_id.clone()))
+        }
+        _ => None,
+    });
+    let (run_id, routine_id, name, session_id) = started.expect("routine_started");
+    assert_eq!((run_id.as_str(), routine_id.as_str(), name.as_str()), ("run_1", "r_1", "跌破 300"));
+    assert!(events.iter().any(|e| matches!(&e.msg, EventMsg::RoutineEvent { .. })), "a step is forwarded");
+    let ended = events.iter().rev().find_map(|e| match &e.msg {
+        EventMsg::RoutineEnded { outcome, .. } => Some(outcome.as_str()),
+        _ => None,
+    });
+    assert_eq!(ended, Some("quiet"));
+    let log = outcome(rx).await.log.expect("the run's log");
+    let store = JsonlStore::new(h.home.sessions_dir());
+    let (header, _) = store.read(&SessionRef::Path(log)).unwrap();
+    assert_eq!(header.id, session_id);
+    assert!(store.list(10, None).unwrap().iter().all(|s| s.id != session_id));
 }
 
 /// A run keeps its own log, out of every list, naming its routine.

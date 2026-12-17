@@ -2844,6 +2844,21 @@ export type Event = {
   event: Event;
   type: "agent_event";
 } | {
+  name: string;
+  routine_id: string;
+  run_id: string;
+  session_id: string;
+  type: "routine_started";
+} | {
+  event: Event;
+  run_id: string;
+  type: "routine_event";
+} | {
+  outcome: string;
+  run_id: string;
+  summary?: string | null;
+  type: "routine_ended";
+} | {
   card_id: string;
   note?: string | null;
   state: CardState;
@@ -4390,6 +4405,10 @@ export type RoutineSummary = {
   name: string;
   /** RFC 3339. None when it is paused or finished. */
   next_run?: string | null;
+  /** The run under way, so a client can show it before that run's session exists. */
+  run_id?: string | null;
+  /** That run's own session, once it has one. */
+  run_session?: string | null;
   running?: boolean;
   state: RoutineState;
   /** The schedule in the user's words, as the bot wrote it. */

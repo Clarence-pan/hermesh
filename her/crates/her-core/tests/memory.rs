@@ -39,7 +39,6 @@ use std::sync::Arc;
 use std::time::Duration;
 use std::time::Instant;
 use tempfile::TempDir;
-use tokio::sync::oneshot;
 
 struct Harness {
     kernel: Kernel,
@@ -460,7 +459,7 @@ fn a_run() -> RoutineRun {
     }
 }
 
-async fn outcome(rx: oneshot::Receiver<RunOutcome>) -> RunOutcome {
+async fn outcome(rx: her_core::RunWatch) -> RunOutcome {
     tokio::time::timeout(Duration::from_secs(10), rx).await.expect("timed out waiting for the run").expect("the run went away")
 }
 

@@ -57,6 +57,7 @@ import {
   hasAnyReadyAgent,
   isArchivable,
   isProjectGroup,
+  isRoutineSession,
   isSessionRunningOrWaiting,
   language,
   mergeSessionProjectionPage,
@@ -2336,6 +2337,7 @@ export function SessionPage() {
     });
   };
   const archived = currentSession?.status === SessionStatus.ARCHIVED;
+  const routine = isRoutineSession(currentSession);
   const canRewindOrFork = Boolean(
     activeSessionId &&
       currentSession &&
@@ -3166,6 +3168,10 @@ export function SessionPage() {
                         </div>
                       )}
                       <ObserverBar name={sharerName} />
+                    </ComposerZone>
+                  ) : routine ? (onHeight) => (
+                    <ComposerZone onHeight={onHeight}>
+                      <p className="routine-note" data-testid="routine-readonly">{tc("sidebar.routineNote")}</p>
                     </ComposerZone>
                   ) : archived ? undefined : (onHeight) => {
                     // A collaborator's composer stays while a request waits for the owner (§3.3).

@@ -378,6 +378,9 @@ html.vibrant .grp-hrow{position:static;background:transparent}
 /* A session: Her's avatar when talking to Her (coding sessions text-only), the title, one trailing mark; 30 high. */
 .srow{display:flex;gap:6px;padding:5px 9px 5px 10px;border-radius:8px;align-items:flex-start;border:0;background:none;width:100%;text-align:left;font-size:14px;letter-spacing:-.008em;color:var(--side-fg)}
 .slogo{display:flex;align-items:center;justify-content:center;width:16px;height:16px;flex:none;margin-top:2px}
+.slogo.routine{color:var(--accent, var(--l1))}
+.slogo.routine .ic{width:15px;height:15px}
+.routine-note{margin:0 0 8px;color:var(--l2);font-size:12.5px;line-height:1.4}
 .slogo>*{border-radius:4.1px}
 .slogo.slogo-meta{width:13px;height:13px;margin-top:0;margin-right:-3px}
 .slogo.slogo-meta>*{border-radius:3.2px}

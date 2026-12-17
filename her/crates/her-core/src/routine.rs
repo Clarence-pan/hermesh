@@ -22,9 +22,14 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::Value;
 use serde_json::json;
+use std::future::Future;
 use std::path::Path;
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::Context;
+use std::task::Poll;
+use tokio::sync::oneshot;
 
 use crate::history::History;
 use crate::store::SessionRef;
@@ -139,6 +144,21 @@ pub struct RoutineRun {
     pub late: bool,
     /// A failure goes to the bot: the first of a streak does (routine-design D-423).
     pub report_failure: bool,
+}
+
+/// A run that has been started: await it for how it went, or take `session` for the run's own
+/// session id once that session exists (`None` when it never started).
+pub struct RunWatch {
+    pub outcome: oneshot::Receiver<RunOutcome>,
+    pub session: oneshot::Receiver<Option<String>>,
+}
+
+impl Future for RunWatch {
+    type Output = Result<RunOutcome, oneshot::error::RecvError>;
+
+    fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        Pin::new(&mut self.get_mut().outcome).poll(cx)
+    }
 }
 
 /// What a run came to.

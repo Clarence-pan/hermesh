@@ -176,7 +176,7 @@ pub(crate) enum HubCmd {
     /// session is closing, so another attempt can load it again.
     StartRun {
         run: her_core::routine::RoutineRun,
-        reply: oneshot::Sender<Option<Result<oneshot::Receiver<her_core::routine::RunOutcome>, String>>>,
+        reply: oneshot::Sender<Option<Result<her_core::routine::RunWatch, String>>>,
     },
     StopRun { run_id: String },
     /// Her's conversation takes up a connector the owner just connected on a card; the reply

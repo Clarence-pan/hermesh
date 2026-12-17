@@ -16,6 +16,7 @@ import (
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/herhost"
 	"github.com/hermeshai/hermesh/internal/kernel"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	rtacp "github.com/hermeshai/hermesh/internal/runtime/acp"
@@ -177,6 +178,29 @@ func buildRuntimeDrivers(cfg Config) (map[string]rt.Driver, bool) {
 		drivers["scripted"] = scripted.NewDriver()
 	}
 	return drivers, includeScripted
+}
+
+// routineSession mirrors a scheduled task into a session on the sidebar.
+func (n *Machine) routineSession(note herhost.RoutineNote) {
+	if n.sessions == nil || note.RunID == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	err := n.sessions.SyncRoutineRun(ctx, kernel.RoutineNote{
+		Phase:      note.Phase,
+		RunID:      note.RunID,
+		RoutineID:  note.RoutineID,
+		Name:       note.Name,
+		HerSession: note.HerSession,
+		Outcome:    note.Outcome,
+		Summary:    note.Summary,
+		Event:      note.Event,
+		Transcript: note.Transcript,
+	})
+	if err != nil {
+		n.log.Warn("routine session", "err", err, "phase", note.Phase, "run", note.RunID)
+	}
 }
 
 func (n *Machine) openSessions() error {

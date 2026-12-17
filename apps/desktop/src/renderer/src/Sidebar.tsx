@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
 import {
-  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isChannelPlace, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
+  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isChannelPlace, isHerConversation, isQueuePaused, isRoutineSession, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
@@ -1329,6 +1329,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
   const migActive = isMigrationActivePhase(migration?.phase);
   const migFailed = migration?.phase === "failed";
   const herConv = isHerConversation(s);
+  const routine = isRoutineSession(s);
   const logoInMeta = herConv && meta;
   return (
     <div
@@ -1362,6 +1363,11 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       {herConv && !logoInMeta && (
         <span className="slogo" aria-hidden="true">
           <SessionLogo s={s} size={16} />
+        </span>
+      )}
+      {routine && (
+        <span className="slogo routine" title={t("sidebar.routineTip", { name: shownTitle })} aria-label={t("sidebar.routine")} data-testid="routine-mark">
+          <Icon name="clock" />
         </span>
       )}
       <div className="smain">
