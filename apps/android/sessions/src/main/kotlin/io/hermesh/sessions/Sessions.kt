@@ -758,3 +758,65 @@ fun isYesterday(d: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault())
 /** On or after the start of the day six days before now's. */
 fun withinWeek(d: Instant, now: Instant, zone: ZoneId = ZoneId.systemDefault()) =
     !d.isBefore(now.atZone(zone).toLocalDate().minusDays(6).atStartOfDay(zone).toInstant())
+
+// 会话列表的时间筛选。桌面在 packages/core 的 sessionTime.ts，iOS 在 HermeshSessions，三份要一起改。
+// 「今天」从本地今天 0 点起；「最近 N 天」从今天再往前 N−1 个日历日的 0 点起（含今天）。不是滚动的 N×24 小时。
+
+/** 列表时间筛选项，按这个名字存进偏好。默认 All。 */
+@Serializable
+enum class SessionTimeFilter(val raw: String) {
+    @SerialName("all")
+    All("all"),
+    @SerialName("today")
+    Today("today"),
+    @SerialName("3d")
+    Days3("3d"),
+    @SerialName("7d")
+    Days7("7d"),
+    @SerialName("30d")
+    Days30("30d");
+
+    /** 含今天在内的日历天数；All 没有截止。 */
+    val days: Int? get() = when (this) {
+        All -> null
+        Today -> 1
+        Days3 -> 3
+        Days7 -> 7
+        Days30 -> 30
+    }
+
+    companion object {
+        fun of(raw: String?) = entries.firstOrNull { it.raw == raw } ?: All
+    }
+}
+
+/** 列表时间筛选用的最后活动时间：updatedAt 优先，否则 createdAt。 */
+val Session.listActivityDate: Instant? get() = dateOf(updatedAt, hasUpdatedAt()) ?: dateOf(createdAt, hasCreatedAt())
+
+/** 窗口起点（本地午夜，含该时刻）。All 返回 null。 */
+fun sessionTimeCutoff(filter: SessionTimeFilter, now: Instant, zone: ZoneId = ZoneId.systemDefault()): Instant? {
+    val days = filter.days ?: return null
+    return now.atZone(zone).toLocalDate().minusDays((days - 1).toLong()).atStartOfDay(zone).toInstant()
+}
+
+/** 置顶和当前打开的会话不豁免。没有活动时间的会话只出现在「全部」。 */
+fun sessionInTimeFilter(s: Session, filter: SessionTimeFilter, now: Instant, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    val cutoff = sessionTimeCutoff(filter, now, zone) ?: return true
+    val at = s.listActivityDate ?: return false
+    return !at.isBefore(cutoff)
+}
+
+fun filterSessionsByTime(sessions: List<Session>, filter: SessionTimeFilter, now: Instant, zone: ZoneId = ZoneId.systemDefault()): List<Session> =
+    if (filter == SessionTimeFilter.All) sessions else sessions.filter { sessionInTimeFilter(it, filter, now, zone) }
+
+/** 筛选把本来能显示的会话都藏起来了（未打开归档时，归档会话不算）。 */
+fun timeFilterHidesAll(sessions: List<Session>, filter: SessionTimeFilter, now: Instant, showArchived: Boolean, zone: ZoneId = ZoneId.systemDefault()): Boolean {
+    if (filter == SessionTimeFilter.All) return false
+    var any = false
+    for (s in sessions) {
+        if (!showArchived && s.status == SessionStatus.SESSION_STATUS_ARCHIVED) continue
+        any = true
+        if (sessionInTimeFilter(s, filter, now, zone)) return false
+    }
+    return any
+}

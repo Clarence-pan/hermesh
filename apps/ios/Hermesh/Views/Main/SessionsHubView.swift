@@ -107,6 +107,7 @@ struct SessionsHubView: View {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button("Search", systemImage: "magnifyingglass") { model.sheet = .search }
                             .accessibilityIdentifier("search")
+                        SessionTimeFilterMenu(inBar: true)
                         ViewMenu(inBar: true, metadata: $hubMetadata)
                     }
                     .axisBehavior(.verticalPreferred)
@@ -115,6 +116,7 @@ struct SessionsHubView: View {
                         Button("Search", systemImage: "magnifyingglass") { model.sheet = .search }
                             .accessibilityIdentifier("search")
                     }
+                    ToolbarItem(placement: .topBarTrailing) { SessionTimeFilterMenu(inBar: true) }
                     ToolbarItem(placement: .topBarTrailing) {
                         ViewMenu(inBar: true, metadata: $hubMetadata)
                     }
@@ -169,6 +171,7 @@ struct SessionsHubView: View {
                         .buttonStyle(.plain)
                         .accessibilityLabel("Search")
                         .accessibilityIdentifier("search")
+                        SessionTimeFilterMenu()
                         ViewMenu(metadata: $hubMetadata).frame(width: 44, height: 44)
                     }
                 }

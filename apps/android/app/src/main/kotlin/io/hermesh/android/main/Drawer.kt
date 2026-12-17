@@ -105,10 +105,12 @@ import io.hermesh.sessions.SessionBucket
 import io.hermesh.sessions.SessionGrouping
 import io.hermesh.sessions.SessionSection
 import io.hermesh.sessions.SessionSort
+import io.hermesh.sessions.SessionTimeFilter
 import io.hermesh.sessions.TreeMark
 import io.hermesh.sessions.agentTitle
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.evaluateContinueOnMenu
+import io.hermesh.sessions.filterSessionsByTime
 import io.hermesh.sessions.gitMark
 import io.hermesh.sessions.herChildren
 import io.hermesh.sessions.isActive
@@ -126,6 +128,7 @@ import io.hermesh.sessions.sliceChildren
 import io.hermesh.sessions.sliceSectionSessions
 import io.hermesh.sessions.statusTitle
 import io.hermesh.sessions.teamState
+import io.hermesh.sessions.timeFilterHidesAll
 import io.hermesh.sessions.treeMark
 import io.hermesh.sessions.treeStatus
 import io.hermesh.sessions.turnStartedDate
@@ -234,6 +237,7 @@ const val OVERVIEW_SYMBOL = "gauge.with.dots.needle.bottom.50percent"
 private fun SessionsHeading() {
     Row(Modifier.fillMaxWidth().heightIn(min = BUTTON).padding(start = 26.dp, end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         T(L("Sessions"), Modifier.weight(1f), style = Type.footnote.medium, color = colors.secondaryLabel)
+        SessionTimeMenu()
         Box(Modifier.size(BUTTON), contentAlignment = Alignment.Center) { ViewMenu() }
     }
 }
@@ -313,6 +317,53 @@ fun ViewMenu(metadata: Boolean? = null, setMetadata: ((Boolean) -> Unit)? = null
     }
 }
 
+/** 会话列表标题上的时间筛选。选中项留在这台手机上。 */
+@Composable
+fun SessionTimeMenu(inBar: Boolean = false) {
+    val model = LocalModel.current
+    val filter = model.timeFilter
+    PullDownMenu({
+        SessionTimeFilter.entries.map { item ->
+            MenuItem.Action(timeFilterLabel(item), checked = filter == item, id = "session-time-filter-${item.raw}") {
+                model.timeFilter = item
+            }
+        }
+    }) { open ->
+        val active = filter != SessionTimeFilter.All
+        val label = timeFilterChip(filter)
+        if (inBar) {
+            Box(
+                Modifier.height(44.dp).glass(CircleShape).tap(id = "session-time-filter", label = L("Time"), onClick = open).padding(horizontal = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) { T(label, style = Type.footnote.medium, color = if (active) colors.accent else colors.label, maxLines = 1) }
+        } else {
+            T(
+                label,
+                Modifier.tap(id = "session-time-filter", label = L("Time"), onClick = open).padding(horizontal = 8.dp, vertical = 6.dp),
+                style = Type.footnote.medium,
+                color = if (active) colors.accent else colors.secondaryLabel,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+private fun timeFilterLabel(filter: SessionTimeFilter) = when (filter) {
+    SessionTimeFilter.Today -> L("Today")
+    SessionTimeFilter.Days3 -> L("Last 3 days")
+    SessionTimeFilter.Days7 -> L("Last 7 days")
+    SessionTimeFilter.Days30 -> L("Last 30 days")
+    SessionTimeFilter.All -> L("All")
+}
+
+private fun timeFilterChip(filter: SessionTimeFilter) = when (filter) {
+    SessionTimeFilter.Today -> L("Today")
+    SessionTimeFilter.Days3 -> L("3 days")
+    SessionTimeFilter.Days7 -> L("7 days")
+    SessionTimeFilter.Days30 -> L("30 days")
+    SessionTimeFilter.All -> L("All")
+}
+
 private fun groupName(g: SessionGrouping) = when (g) {
     SessionGrouping.Status -> L("By Status")
     SessionGrouping.Date -> L("By Date")
@@ -352,12 +403,15 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
     val zone = ZoneId.systemDefault()
     val dayMidpoint = model.now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().plusSeconds(43_200)
     val base = machineFilter?.let { id -> model.sessions.filter { it.machineId == id } } ?: model.sessions
+    // 置顶和当前会话不豁免；子任务各自按最后活动时间进窗口。
+    val listed = filterSessionsByTime(base, model.timeFilter, model.now)
+    val periodHidesAll = timeFilterHidesAll(base, model.timeFilter, model.now, model.showArchived)
     val sections = sessionSections(
-        base, model.listView, model.showArchived, dayMidpoint, filteredMachines,
+        listed, model.listView, model.showArchived, dayMidpoint, filteredMachines,
         includeEmptyMachines = model.listView.group == SessionGrouping.Machine && machineFilter == null,
         alwaysActive = true, pinnedOrder = model.pinnedOrder, activeOrder = model.activeOrder, sectionOrder = model.sectionOrder,
     )
-    val allTrees = herChildren(if (model.showArchived) base else base.filter { it.status != SessionStatus.SESSION_STATUS_ARCHIVED })
+    val allTrees = herChildren(if (model.showArchived) listed else listed.filter { it.status != SessionStatus.SESSION_STATUS_ARCHIVED })
     val trees = if (model.listView.nest) allTrees else emptyMap()
     val limits = if (st.expandedGroup == model.listView.group) st.expandedLimits else emptyMap()
     var anyTruncated = false
@@ -438,6 +492,17 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
                 !model.hasWorld -> InlineLoader(L("Reading your sessions…"))
+                periodHidesAll -> Column(
+                    Modifier.padding(horizontal = 34.dp).padding(top = 40.dp).testTag("time-filter-empty").semantics(mergeDescendants = true) {},
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    T(L("No conversations in this period"), style = Type.callout.semibold, color = colors.secondaryLabel, align = TextAlign.Center)
+                    T(
+                        L("Show All"),
+                        Modifier.tap(id = "time-filter-show-all") { model.timeFilter = SessionTimeFilter.All },
+                        style = Type.subheadline, color = colors.accent,
+                    )
+                }
                 !model.noOlder -> if (anyTruncated) {
                     if (model.loadingOlder) {
                         InlineLoader(L("Loading earlier sessions…"))

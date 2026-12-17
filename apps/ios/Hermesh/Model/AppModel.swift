@@ -446,6 +446,8 @@ final class AppModel {
     /// How the session list is laid out, whether it shows archived sessions,
     /// and its collapsed sections ("grouping:key"); kept on this iPhone.
     var listView = SessionListLayout() { didSet { save(listView, "listView") } }
+    /// 会话列表的时间筛选，和 listView 一样写进 UserDefaults。默认全部。
+    var timeFilter = SessionTimeFilter.all { didSet { save(timeFilter, "timeFilter") } }
     var showArchived = false { didSet { save(showArchived, "showArchived") } }
     var collapsed: Set<String> = [] { didSet { save(collapsed, "collapsed") } }
     var collapsedTrees: Set<String> = [] { didSet { save(collapsedTrees, "collapsedTrees") } }
@@ -493,6 +495,7 @@ final class AppModel {
         her = HerPlace(persistent: demo == nil)
         if let demo { active = true; api = AppAPI(demo: demo); root = .her; return }
         listView = Self.saved("listView") ?? SessionListLayout()
+        timeFilter = Self.saved("timeFilter") ?? .all
         showArchived = Self.saved("showArchived") ?? false
         collapsed = Self.saved("collapsed") ?? []
         collapsedTrees = Self.saved("collapsedTrees") ?? []

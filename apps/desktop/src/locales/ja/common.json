@@ -157,6 +157,19 @@
     "metadataNested": "メタデータ・ネスト",
     "nestedOnly": "ネスト"
   },
+  "timeFilter": {
+    "title": "期間",
+    "all": "すべて",
+    "today": "今日",
+    "last3": "過去3日間",
+    "last7": "過去7日間",
+    "last30": "過去30日間",
+    "chip3": "3日間",
+    "chip7": "7日間",
+    "chip30": "30日間",
+    "emptyTitle": "この期間の会話はありません",
+    "showAll": "すべて表示"
+  },
   "search": {
     "openSettings": "設定を開く",
     "title": "タスクを検索",

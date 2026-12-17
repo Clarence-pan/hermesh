@@ -861,3 +861,57 @@ func ask(_ s: inout Session) {
     #expect(byMachineWithEmpty[1].sessions.isEmpty)
     #expect(byMachineWithEmpty[2].sessions.isEmpty)
 }
+
+@Test func sessionTimeFilterUsesLocalMidnight() {
+    let today = utc.startOfDay(for: now)
+    #expect(sessionTimeCutoff(.all, now: now, calendar: utc) == nil)
+    #expect(sessionTimeCutoff(.today, now: now, calendar: utc) == today)
+    #expect(sessionTimeCutoff(.days3, now: now, calendar: utc) == utc.date(byAdding: .day, value: -2, to: today))
+    #expect(sessionTimeCutoff(.days7, now: now, calendar: utc) == utc.date(byAdding: .day, value: -6, to: today))
+    #expect(sessionTimeCutoff(.days30, now: now, calendar: utc) == utc.date(byAdding: .day, value: -29, to: today))
+    var parts = DateComponents(year: 2026, month: 1, day: 2, hour: 8)
+    parts.timeZone = utc.timeZone
+    let year = utc.date(from: parts)!
+    var end = DateComponents(year: 2025, month: 12, day: 31)
+    end.timeZone = utc.timeZone
+    #expect(sessionTimeCutoff(.days3, now: year, calendar: utc) == utc.date(from: end))
+
+    var on = session("on", .idle)
+    on.updatedAt = Google_Protobuf_Timestamp(date: today)
+    var before = session("before", .idle)
+    before.updatedAt = Google_Protobuf_Timestamp(date: today.addingTimeInterval(-0.001))
+    #expect(sessionInTimeFilter(on, .today, now: now, calendar: utc))
+    #expect(!sessionInTimeFilter(before, .today, now: now, calendar: utc))
+    #expect(sessionInTimeFilter(before, .days3, now: now, calendar: utc))
+
+    // 创建时间在窗口内，但最后活动在窗口外：按活动时间排除。
+    let updatedOld = session("old", .idle, updated: -3 * 86400, created: -60)
+    #expect(!sessionInTimeFilter(updatedOld, .today, now: now, calendar: utc))
+    #expect(sessionInTimeFilter(updatedOld, .days7, now: now, calendar: utc))
+
+    var createdOnly = session("created", .idle)
+    createdOnly.clearUpdatedAt()
+    createdOnly.createdAt = Google_Protobuf_Timestamp(date: today.addingTimeInterval(3600))
+    #expect(sessionInTimeFilter(createdOnly, .today, now: now, calendar: utc))
+
+    var neither = session("none", .idle)
+    neither.clearUpdatedAt()
+    neither.clearCreatedAt()
+    #expect(!sessionInTimeFilter(neither, .today, now: now, calendar: utc))
+    #expect(sessionInTimeFilter(neither, .all, now: now, calendar: utc))
+
+    // 置顶不豁免。
+    var pinned = session("pin", .idle, updated: -40 * 86400)
+    pinned.pinned = true
+    let fresh = session("fresh", .idle, updated: -60)
+    #expect(!sessionInTimeFilter(pinned, .days30, now: now, calendar: utc))
+    #expect(filterSessionsByTime([pinned, fresh], .today, now: now, calendar: utc).map(\.sessionID) == ["fresh"])
+    #expect(filterSessionsByTime([pinned, fresh], .all, now: now, calendar: utc).map(\.sessionID) == ["pin", "fresh"])
+
+    let archived = session("arch", .archived, updated: -10 * 86400)
+    #expect(timeFilterHidesAll([updatedOld], .today, now: now, showArchived: false, calendar: utc))
+    #expect(!timeFilterHidesAll([fresh], .today, now: now, showArchived: false, calendar: utc))
+    #expect(!timeFilterHidesAll([archived], .today, now: now, showArchived: false, calendar: utc))
+    #expect(timeFilterHidesAll([archived], .today, now: now, showArchived: true, calendar: utc))
+    #expect(!timeFilterHidesAll([], .today, now: now, showArchived: false, calendar: utc))
+}

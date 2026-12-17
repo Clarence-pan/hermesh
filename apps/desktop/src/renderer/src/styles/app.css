@@ -338,9 +338,13 @@ button{font:inherit;color:inherit}
 .busy>i{width:10px;height:10px;border-radius:50%;border:1.5px solid var(--l4);border-top-color:var(--l2);will-change:transform;animation:busy-turn 1s linear infinite}
 @keyframes busy-turn{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.busy>i{animation:none}}
-/* The sessions' heading, with the view menu at its end. */
+/* The sessions' heading, with the time filter and the view menu at its end. */
 .side-h{height:34px;flex:none;display:flex;align-items:center;padding:0 8px 0 18px;font-size:12.5px;color:var(--l2)}
-.side-h .tb{margin-left:auto}
+.side-h-tools{margin-left:auto;display:flex;align-items:center;gap:2px}
+.side-h .side-h-tools .tb{margin-left:0}
+.side-h .time-f{font-size:12px;padding:0 8px;max-width:108px}
+.side-h .time-f span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-h .time-f.on{color:var(--accent-t)}
 .side-list{position:relative;flex:1;overflow-y:auto;min-height:0;padding:0 8px 8px;scrollbar-width:thin}
 .side-sessions>[role=group]{display:flex;flex-direction:column;gap:1px}
 /* An empty group's line and "Show more" start flush with the group heading and session titles. */

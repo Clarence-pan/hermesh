@@ -975,3 +975,65 @@ public func withinWeek(_ d: Date, now: Date, calendar: Calendar = .current) -> B
     guard let start = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now)) else { return false }
     return d >= start
 }
+
+// MARK: Time filter
+
+/// 会话列表的时间筛选。桌面在 packages/core 的 sessionTime.ts，Android 在 sessions/Sessions.kt，三份要一起改。
+///
+/// 边界按本地日历午夜，和 WorkPeriod.firstDay 同一套：
+/// 「今天」从本地今天 0 点起；「最近 N 天」从今天再往前 N−1 个日历日的 0 点起（含今天）。
+/// 不是滚动的 N×24 小时。活动时间取 updatedAt，没有则用 createdAt。
+public enum SessionTimeFilter: String, CaseIterable, Codable, Sendable {
+    case all
+    case today
+    case days3 = "3d"
+    case days7 = "7d"
+    case days30 = "30d"
+
+    /// 含今天在内的日历天数；all 没有截止。
+    public var days: Int? {
+        switch self {
+        case .all: nil
+        case .today: 1
+        case .days3: 3
+        case .days7: 7
+        case .days30: 30
+        }
+    }
+}
+
+extension Session {
+    /// 列表时间筛选用的最后活动时间：updatedAt 优先，否则 createdAt。
+    var listActivityDate: Date? {
+        dateOf(updatedAt, set: hasUpdatedAt) ?? dateOf(createdAt, set: hasCreatedAt)
+    }
+}
+
+/// 窗口起点（本地午夜，含该时刻）。all 返回 nil。
+public func sessionTimeCutoff(_ filter: SessionTimeFilter, now: Date, calendar: Calendar = .current) -> Date? {
+    guard let days = filter.days else { return nil }
+    return calendar.date(byAdding: .day, value: 1 - days, to: calendar.startOfDay(for: now))
+}
+
+/// 置顶和当前打开的会话不豁免。没有活动时间的会话只出现在「全部」。
+public func sessionInTimeFilter(_ s: Session, _ filter: SessionTimeFilter, now: Date, calendar: Calendar = .current) -> Bool {
+    guard let cutoff = sessionTimeCutoff(filter, now: now, calendar: calendar) else { return true }
+    guard let at = s.listActivityDate else { return false }
+    return at >= cutoff
+}
+
+public func filterSessionsByTime(_ sessions: [Session], _ filter: SessionTimeFilter, now: Date, calendar: Calendar = .current) -> [Session] {
+    filter == .all ? sessions : sessions.filter { sessionInTimeFilter($0, filter, now: now, calendar: calendar) }
+}
+
+/// 筛选把本来能显示的会话都藏起来了（未打开归档时，归档会话不算）。
+public func timeFilterHidesAll(_ sessions: [Session], _ filter: SessionTimeFilter, now: Date, showArchived: Bool, calendar: Calendar = .current) -> Bool {
+    guard filter != .all else { return false }
+    var any = false
+    for s in sessions {
+        if !showArchived && s.status == .archived { continue }
+        any = true
+        if sessionInTimeFilter(s, filter, now: now, calendar: calendar) { return false }
+    }
+    return any
+}
