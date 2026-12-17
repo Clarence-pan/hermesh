@@ -81,6 +81,17 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         thinking: Option<ThinkingLevel>,
     },
+    /// Replaces the ordered fallback models and the failover policy. The primary model stays
+    /// whatever `set_model` last set. An empty `models` list means no fallback.
+    SetFallbacks {
+        models: Vec<FallbackModel>,
+        /// Consecutive failed calls before a model is skipped. Absent keeps the current value.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        threshold: Option<u32>,
+        /// Seconds a failed-over model is skipped. Absent keeps the current value.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cooldown_secs: Option<u64>,
+    },
     #[serde(alias = "set_approval_mode")]
     SetPermissionMode {
         mode: PermissionMode,
@@ -116,6 +127,69 @@ pub fn valid_input_id(id: &str) -> bool {
 
 fn yes() -> bool {
     true
+}
+
+/// Consecutive failed model calls before failover. Timeouts count. At least 1.
+pub const DEFAULT_FAILOVER_THRESHOLD: u32 = 3;
+/// How long a model is skipped after failover, in seconds (one hour).
+pub const DEFAULT_FAILOVER_COOLDOWN_SECS: u64 = 3600;
+
+fn default_failover_threshold() -> u32 {
+    DEFAULT_FAILOVER_THRESHOLD
+}
+
+fn default_failover_cooldown_secs() -> u64 {
+    DEFAULT_FAILOVER_COOLDOWN_SECS
+}
+
+/// One model Her may fall back to, with its own reasoning effort.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct FallbackModel {
+    /// `provider/model`, the same ids `set_model` takes.
+    pub model: String,
+    pub thinking: ThinkingLevel,
+}
+
+/// Fallback models in failover order, and when to switch.
+///
+/// Absent on an old session: that session is a primary model with no fallbacks, threshold 3
+/// and a one-hour cooldown (`migrate` in her-core).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ModelFallbacks {
+    /// Tried in order after the primary. Empty means the primary is the only model.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<FallbackModel>,
+    /// Consecutive failed calls (timeouts included) before this model is skipped.
+    #[serde(default = "default_failover_threshold")]
+    pub threshold: u32,
+    /// Seconds the skipped model stays out, then it is tried again from the front of the chain.
+    #[serde(default = "default_failover_cooldown_secs")]
+    pub cooldown_secs: u64,
+}
+
+impl Default for ModelFallbacks {
+    fn default() -> Self {
+        Self {
+            models: Vec::new(),
+            threshold: DEFAULT_FAILOVER_THRESHOLD,
+            cooldown_secs: DEFAULT_FAILOVER_COOLDOWN_SECS,
+        }
+    }
+}
+
+impl ModelFallbacks {
+    /// Clamp a client's numbers and drop blank ids. At most eight fallbacks.
+    pub fn normalized(mut self) -> Self {
+        self.threshold = self.threshold.clamp(1, 100);
+        // One minute is the shortest pause that is still a cooldown; a week is the longest.
+        self.cooldown_secs = self.cooldown_secs.clamp(60, 7 * 24 * 3600);
+        self.models.retain(|m| !m.model.trim().is_empty());
+        self.models.truncate(8);
+        for slot in &mut self.models {
+            slot.model = slot.model.trim().to_string();
+        }
+        self
+    }
 }
 
 fn is_yes(value: &bool) -> bool {

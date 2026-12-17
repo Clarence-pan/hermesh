@@ -12,6 +12,8 @@ use her_llm::now_ms;
 use her_protocol::ApprovalDecision;
 use her_protocol::CommandRule;
 use her_protocol::EventMsg;
+use her_protocol::FailoverKind;
+use her_protocol::ModelFallbacks;
 use her_protocol::MailInfo;
 use her_protocol::MailKind;
 use her_protocol::PermissionMode;
@@ -150,6 +152,10 @@ pub(crate) struct SessionState {
     pub(crate) sub_agent_prompt: Option<Arc<str>>,
     /// A bot's session: which `bot.md` its prompt comes from (bot-turn-design §8).
     pub(crate) prompt_template: Option<String>,
+    /// Fallback models and the failover policy. None until the owner sets one (old sessions).
+    pub(crate) fallbacks: Option<ModelFallbacks>,
+    /// Which model the next call uses, and how many times each has failed.
+    pub(crate) failover: crate::failover::FailoverState,
 }
 
 /// What a sub-agent told the user, not yet in the history. The user has it: `id` is the message's
@@ -212,6 +218,8 @@ impl SessionState {
             routines: None,
             sub_agent_prompt: None,
             prompt_template: None,
+            fallbacks: None,
+            failover: crate::failover::FailoverState::new(1),
         }
     }
 
@@ -840,8 +848,25 @@ impl Session {
     }
 
     pub(crate) fn current_model(&self) -> (Arc<Model>, ThinkingLevel) {
-        let state = self.state.lock();
-        (state.model.clone(), state.thinking)
+        let (reference, thinking, primary, primary_thinking, active) = {
+            let state = self.state.lock();
+            let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
+            let choice = state.failover.choice(&slots);
+            (
+                choice.map(|s| s.model.clone()).unwrap_or_else(|| state.model.reference()),
+                choice.map(|s| s.thinking).unwrap_or(state.thinking),
+                state.model.clone(),
+                state.thinking,
+                state.failover.active,
+            )
+        };
+        if active == 0 || reference == primary.reference() && thinking == primary_thinking {
+            return (primary, primary_thinking);
+        }
+        match self.llm.resolve(&reference) {
+            Ok(resolved) => (resolved.model.clone(), resolved.model.resolve_thinking(thinking)),
+            Err(_) => (primary, primary_thinking),
+        }
     }
 
     pub(crate) fn add_usage(&self, model_ref: &str, usage: &Usage) {
@@ -934,13 +959,19 @@ impl Session {
     }
 
     pub(crate) fn emit_settings(&self) {
-        let (model, thinking, permission_mode, context_window) = {
+        let (model, thinking, permission_mode, context_window, fallbacks, active_model, active_thinking) = {
             let state = self.state.lock();
+            let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
+            let active = state.failover.choice(&slots);
+            let on_primary = state.failover.active == 0;
             (
                 state.model.reference(),
                 state.thinking,
                 state.permission_mode,
                 u64::from(state.model.context_window),
+                state.fallbacks.clone(),
+                (!on_primary).then(|| active.map(|s| s.model.clone())).flatten(),
+                (!on_primary).then(|| active.map(|s| s.thinking)).flatten(),
             )
         };
         self.emit(EventMsg::SettingsChanged {
@@ -948,21 +979,172 @@ impl Session {
             thinking,
             permission_mode,
             context_window,
+            fallbacks,
+            active_model,
+            active_thinking,
         });
     }
 
     fn change_model(&self, model: Arc<Model>, thinking: ThinkingLevel) {
-        {
+        let (fallbacks, health) = {
             let mut state = self.state.lock();
             state.model = model.clone();
             state.thinking = thinking;
-        }
+            // The chain's first model changed, so a cooldown against the old one no longer applies.
+            let len = crate::failover::chain(&model.reference(), thinking, state.fallbacks.as_ref()).len();
+            state.failover.reset(len);
+            (state.fallbacks.clone(), state.failover.snapshot())
+        };
         self.record(EntryKind::Settings {
             model: Some(model.reference()),
             thinking: Some(thinking),
             permission_mode: None,
+            fallbacks,
+            failover: Some(health),
         });
         self.emit_settings();
+    }
+
+    /// Replaces the fallback list and, when given, the threshold or cooldown.
+    pub(crate) fn set_fallbacks(&self, models: Vec<her_protocol::FallbackModel>, threshold: Option<u32>, cooldown_secs: Option<u64>) {
+        let policy = {
+            let state = self.state.lock();
+            let mut policy = state.fallbacks.clone().unwrap_or_default();
+            policy.models = models;
+            if let Some(threshold) = threshold {
+                policy.threshold = threshold;
+            }
+            if let Some(cooldown) = cooldown_secs {
+                policy.cooldown_secs = cooldown;
+            }
+            policy.normalized()
+        };
+        let health = {
+            let mut state = self.state.lock();
+            let len = crate::failover::chain(&state.model.reference(), state.thinking, Some(&policy)).len();
+            state.failover.reset(len);
+            state.fallbacks = Some(policy.clone());
+            state.failover.snapshot()
+        };
+        self.record(EntryKind::Settings {
+            model: None,
+            thinking: None,
+            permission_mode: None,
+            fallbacks: Some(policy),
+            failover: Some(health),
+        });
+        self.emit_settings();
+    }
+
+    /// Move back onto an earlier model whose cooldown has ended, and skip a slot that cannot
+    /// be resolved. Called once before each model request.
+    pub(crate) fn prepare_call_model(&self) {
+        let now = now_ms().max(0) as u64;
+        if let Some(sw) = self.state.lock().failover.select(now) {
+            self.emit_failover(&sw);
+            self.persist_failover();
+            self.emit_settings();
+        }
+        // A missing provider is not a call, but it must not block the rest of the chain.
+        for _ in 0..8 {
+            let reference = {
+                let state = self.state.lock();
+                let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
+                state.failover.choice(&slots).map(|s| s.model.clone())
+            };
+            let Some(reference) = reference else { return };
+            if self.llm.resolve(&reference).is_ok() {
+                return;
+            }
+            // One miss is enough: there is no point spending the failure budget on a model
+            // that cannot be called.
+            if !self.note_model_failure_at(false, Some(1)) {
+                return;
+            }
+        }
+    }
+
+    /// How many times one task may move to the next fallback. One hop per fallback model.
+    pub(crate) fn fallback_hop_limit(&self) -> u32 {
+        self.state.lock().fallbacks.as_ref().map(|p| p.models.len() as u32).unwrap_or(0)
+    }
+
+    /// One failed call on the active model. True when the next call should use another model.
+    pub(crate) fn note_model_failure(&self, timeout: bool) -> bool {
+        self.note_model_failure_at(timeout, None)
+    }
+
+    fn note_model_failure_at(&self, timeout: bool, threshold: Option<u32>) -> bool {
+        let now = now_ms().max(0) as u64;
+        let switched = {
+            let mut state = self.state.lock();
+            let Some(policy) = state.fallbacks.clone().filter(|p| !p.models.is_empty()) else {
+                return false;
+            };
+            let cooldown_ms = policy.cooldown_secs.saturating_mul(1000);
+            let threshold = threshold.unwrap_or(policy.threshold);
+            state.failover.observe_failure(timeout, now, threshold, cooldown_ms)
+        };
+        self.persist_failover();
+        if let Some(sw) = switched {
+            self.emit_failover(&sw);
+            self.emit_settings();
+            return true;
+        }
+        false
+    }
+
+    /// A call that produced a reply. The streak on this model starts over; other cooldowns stay.
+    pub(crate) fn note_model_success(&self) {
+        let reset = self.state.lock().failover.observe_success();
+        if reset {
+            self.persist_failover();
+        }
+    }
+
+    fn persist_failover(&self) {
+        let (fallbacks, health) = {
+            let state = self.state.lock();
+            (state.fallbacks.clone(), state.failover.snapshot())
+        };
+        self.record(EntryKind::Settings {
+            model: None,
+            thinking: None,
+            permission_mode: None,
+            fallbacks,
+            failover: Some(health),
+        });
+    }
+
+    fn emit_failover(&self, sw: &crate::failover::Switch) {
+        let (from_model, to_model, to_thinking) = {
+            let state = self.state.lock();
+            let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
+            let from = slots.get(sw.from).map(|s| s.model.clone()).unwrap_or_default();
+            let to = slots.get(sw.to).cloned();
+            (from, to.as_ref().map(|s| s.model.clone()).unwrap_or_default(), to.map(|s| s.thinking).unwrap_or_default())
+        };
+        let kind = match sw.kind {
+            FailoverKind::Recover => "recover",
+            FailoverKind::Failover => "failover",
+        };
+        tracing::info!(
+            session = %self.id,
+            from = %from_model,
+            to = %to_model,
+            failures = sw.failures,
+            timeout = sw.timeout,
+            "{kind}"
+        );
+        self.emit(EventMsg::ModelFailover {
+            from_model,
+            to_model,
+            to_thinking,
+            failures: sw.failures,
+            cooldown_until_ms: sw.cooldown_until_ms,
+            timeout: sw.timeout,
+            kind: sw.kind,
+        });
     }
 
     /// Takes effect immediately when idle, otherwise at the next turn boundary.
@@ -1020,6 +1202,8 @@ impl Session {
             model: None,
             thinking: None,
             permission_mode: Some(mode),
+            fallbacks: None,
+            failover: None,
         });
         self.emit_settings();
         if mode == PermissionMode::BypassPermissions && previous != mode {
@@ -1123,6 +1307,8 @@ impl Session {
                 model: None,
                 thinking: None,
                 permission_mode: Some(mode),
+                fallbacks: None,
+                failover: None,
             });
             self.emit_settings();
         }

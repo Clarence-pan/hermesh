@@ -438,6 +438,11 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
       }));
     case "warning":
       return place(rows, row({ id: `err:${sessionId}:${seq}`, seq, ts, type: "error", sessionId, summary: oneLine(event.message) || "warning", body: event.message }));
+    case "model_failover": {
+      const summary = event.kind === "recover" ? `recover ${event.from_model} → ${event.to_model}` : `failover ${event.from_model} → ${event.to_model}`;
+      const body = [`failures=${event.failures}`, event.timeout ? "timeout" : "", event.cooldown_until_ms ? `cooldown_until_ms=${event.cooldown_until_ms}` : ""].filter(Boolean).join(" ");
+      return place(rows, row({ id: `failover:${sessionId}:${seq}`, seq, ts, type: "task", sessionId, summary, body }));
+    }
     case "approval_requested":
       return place(rows, row({
         id: `approval:${sessionId}:${event.call_id}`,
@@ -512,6 +517,9 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
     case "input_withdrawn":
     case "message_started":
     case "queue_changed":
+    case "routine_ended":
+    case "routine_event":
+    case "routine_started":
     case "session_closed":
     case "session_rewound":
     case "session_started":

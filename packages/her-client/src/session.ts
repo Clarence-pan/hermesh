@@ -422,6 +422,16 @@ function step(v: SessionView, e: Event): SessionView {
       return { ...endTask(v, { type: "task_end", task_id: e.task_id, outcome: "interrupted", usage: e.usage, ts: e.ts }), returned: e.returned_input, queued: [] };
     case "settings_changed": {
       const info = settings(v.info, e.model, e.thinking, e.permission_mode, e.context_window);
+      // 没带 fallbacks 的事件（例如只改权限）保留原策略。没带 active_model 表示已经回到主模型。
+      if (e.fallbacks != null) info.fallbacks = e.fallbacks;
+      if (e.active_model) {
+        info.active_model = e.active_model;
+        if (e.active_thinking != null) info.active_thinking = e.active_thinking;
+        else delete info.active_thinking;
+      } else {
+        delete info.active_model;
+        delete info.active_thinking;
+      }
       // Out of bypass-permissions, its warning no longer holds.
       const notices = info.permission_mode === "bypass-permissions" ? v.notices : v.notices.filter((n) => n.code !== "bypass_permissions");
       return { ...v, info, notices: notices.length === v.notices.length ? v.notices : notices };

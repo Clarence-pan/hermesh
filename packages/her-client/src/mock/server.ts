@@ -1526,6 +1526,20 @@ export class MockServer {
               : fallback;
         return this.emit(s, { type: "settings_changed", model: op.model, thinking, permission_mode: s.view.info.permission_mode, context_window: contextWindow(op.model) });
       }
+      case "set_fallbacks": {
+        const models = op.models.filter((m) => m.model.trim()).slice(0, 8).map((m) => ({ model: m.model.trim(), thinking: m.thinking }));
+        const prev = s.view.info.fallbacks;
+        const threshold = op.threshold != null ? Math.min(100, Math.max(1, op.threshold)) : prev?.threshold ?? 3;
+        const cooldown = op.cooldown_secs != null ? Math.min(7 * 24 * 3600, Math.max(60, op.cooldown_secs)) : prev?.cooldown_secs ?? 3600;
+        return this.emit(s, {
+          type: "settings_changed",
+          model: s.view.info.model,
+          thinking: s.view.info.thinking,
+          permission_mode: s.view.info.permission_mode,
+          context_window: s.view.info.context_window,
+          fallbacks: { models, threshold, cooldown_secs: cooldown },
+        });
+      }
       case "set_permission_mode": {
         const before = s.view.info.permission_mode;
         this.emit(s, { type: "settings_changed", model: s.view.info.model, thinking: s.view.info.thinking, permission_mode: op.mode, context_window: s.view.info.context_window });

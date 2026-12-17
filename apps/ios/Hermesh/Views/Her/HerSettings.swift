@@ -280,8 +280,11 @@ private struct HerPageBody: View {
     /// The model and, when it offers levels, how hard it thinks: "GPT-5.5 · High".
     private var modelLine: String {
         guard let s = chat.live else { return "" }
-        let title = chat.models.title(s.model)
-        return chat.models.thinkingLevels(s.model).isEmpty ? title : "\(title) · \(herThinkingName(s.thinking))"
+        // 降级之后显示正在回答的模型。
+        let model = s.activeModel ?? s.model
+        let thinking = s.activeModel == nil ? s.thinking : (s.activeThinking ?? s.thinking)
+        let title = chat.models.title(model)
+        return chat.models.thinkingLevels(model).isEmpty ? title : "\(title) · \(herThinkingName(thinking))"
     }
 
     private func go(_ r: Route) { model.path.append(r) }

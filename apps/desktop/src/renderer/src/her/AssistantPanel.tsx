@@ -156,7 +156,9 @@ export function AssistantPanel({ bot, view, files, onClose }: { bot: BotSummary;
 
 /** The model and, when it offers levels, how hard it thinks: "GPT-5.5 · High". */
 function modelLine(view: SessionView, models: ModelsListResult): string {
-  const { model, thinking } = view.info;
+  // 降级之后，设置页上显示正在回答的那个模型，而不是配置里的主模型。
+  const model = view.info.active_model || view.info.model;
+  const thinking = view.info.active_model ? (view.info.active_thinking ?? view.info.thinking) : view.info.thinking;
   if (!model) return "";
   const entry = models.models.find((m) => m.id === model);
   const title = modelTitle(model, models);

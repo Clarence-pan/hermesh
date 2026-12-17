@@ -90,6 +90,9 @@ struct BotFile {
     thinking: Option<ThinkingLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     permission_mode: Option<PermissionMode>,
+    /// Fallback models for the next conversation. None on bots saved before fallbacks existed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fallbacks: Option<her_protocol::ModelFallbacks>,
     /// The list's row, kept for when the conversation is not loaded.
     #[serde(default)]
     summary: Kept,
@@ -404,6 +407,13 @@ impl Registry {
                     bot.file.summary.last = Some(last(Speaker::Bot, her_core::bot::told_words(&user.text_content()), 0, None, event.ts));
                     bot.file.summary.unread += 1;
                     kept = true;
+                }
+                EventMsg::SettingsChanged { .. } => {
+                    let next = mirror.info().fallbacks.clone();
+                    if bot.file.fallbacks != next {
+                        bot.file.fallbacks = next;
+                        kept = true;
+                    }
                 }
                 EventMsg::ApprovalRequested { .. } => {
                     bot.file.summary.unread += 1;
@@ -825,6 +835,9 @@ impl Server {
             bot: Some(BotIdentity { id: id.to_string(), name, place }),
         };
         let kernel = her_core::Kernel::start(options, deps).await.map_err(|e| errors::from_kernel(e, "new"))?;
+        if let Some(policy) = self.bots().with_bot(id, |b| b.file.fallbacks.clone())? {
+            kernel.install_fallbacks(policy);
+        }
         let _ = conversation.set(kernel.session_id().to_string());
         if let Some(text) = self.0.routines.listing_of(id) {
             kernel.set_routines(text);
@@ -853,6 +866,7 @@ impl Server {
                 bot.file.model = Some(info.model);
                 bot.file.thinking = Some(info.thinking);
                 bot.file.permission_mode = Some(info.permission_mode);
+                bot.file.fallbacks = info.fallbacks.clone();
             }
             bot.file.summary = Kept::default();
             bot.file.session_id.take()
@@ -977,6 +991,7 @@ fn new_file(name: String, avatar: Avatar, default: bool) -> BotFile {
         model: None,
         thinking: None,
         permission_mode: None,
+        fallbacks: None,
         summary: Kept::default(),
     }
 }

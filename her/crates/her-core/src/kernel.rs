@@ -530,6 +530,8 @@ pub(crate) fn start_child(mut child: ChildLaunch) -> Result<Kernel, KernelError>
         model: Some(model_ref.clone()),
         thinking: Some(child.thinking),
         permission_mode: Some(child.permission_mode),
+        fallbacks: None,
+        failover: None,
     });
     // The task brief comes next: from it on, the log is on disk while the agent works, not only
     // once its task ends.
@@ -791,6 +793,8 @@ impl Kernel {
             model: Some(model_ref.clone()),
             thinking: Some(thinking),
             permission_mode: Some(opts.permission_mode),
+            fallbacks: None,
+            failover: None,
         });
         // A session that closes without doing anything needs no forced flush of these.
         session.writer.settle();
@@ -846,6 +850,8 @@ impl Kernel {
         let mut title = None;
         let mut archived = false;
         let mut skills = Vec::new();
+        let mut restored_fallbacks = None;
+        let mut restored_health = None;
         for entry in history.in_order() {
             match &entry.kind {
                 EntryKind::Title { title: t } => title = Some(t.clone()),
@@ -854,10 +860,18 @@ impl Kernel {
                     model,
                     thinking: t,
                     permission_mode: a,
+                    fallbacks: fb,
+                    failover: health,
                 } => {
                     model_ref = model.clone().or(model_ref);
                     thinking = t.or(thinking);
                     permission_mode = a.or(permission_mode);
+                    if fb.is_some() {
+                        restored_fallbacks = fb.clone();
+                    }
+                    if health.is_some() {
+                        restored_health = health.clone();
+                    }
                 }
                 EntryKind::Task { task_id, .. } => {
                     if let Some(n) = task_id.strip_prefix('t').and_then(|n| n.parse::<u32>().ok()) {
@@ -969,6 +983,11 @@ impl Kernel {
             thinking,
             permission_mode,
         );
+        state.fallbacks = restored_fallbacks;
+        if let Some(health) = restored_health {
+            let len = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref()).len();
+            state.failover.restore(health, len);
+        }
         state.base_prompt = system_prompt;
         state.mcp_section = mcp_section.clone();
         state.skills = Arc::from(skills);
@@ -1046,6 +1065,8 @@ impl Kernel {
                 model: Some(model_ref.clone()),
                 thinking: Some(thinking),
                 permission_mode: Some(permission_mode),
+                fallbacks: None,
+                failover: None,
             });
         }
         session.emit(EventMsg::SessionStarted {
@@ -1259,6 +1280,13 @@ impl Kernel {
         self.session.upgrade().map(|session| crate::files::FileScope { env: session.env.clone(), locks: session.locks.clone() })
     }
 
+    /// The fallback policy for a session that is just starting, before any client op.
+    pub fn install_fallbacks(&self, policy: her_protocol::ModelFallbacks) {
+        if let Some(session) = self.session.upgrade() {
+            session.set_fallbacks(policy.models, Some(policy.threshold), Some(policy.cooldown_secs));
+        }
+    }
+
     /// Current settings. After the session closed, only the id and the file are meaningful.
     pub fn info(&self) -> SessionInfo {
         let mut info = SessionInfo {
@@ -1271,6 +1299,9 @@ impl Kernel {
             context_window: 0,
             title: None,
             archived: false,
+            fallbacks: None,
+            active_model: None,
+            active_thinking: None,
         };
         if let Some(session) = self.session.upgrade() {
             info.cwd = session.env.cwd().to_path_buf();
@@ -1281,6 +1312,14 @@ impl Kernel {
             info.context_window = u64::from(state.model.context_window);
             info.title = state.title.clone();
             info.archived = state.archived;
+            info.fallbacks = state.fallbacks.clone();
+            if state.failover.active != 0 {
+                let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
+                if let Some(slot) = state.failover.choice(&slots) {
+                    info.active_model = Some(slot.model.clone());
+                    info.active_thinking = Some(slot.thinking);
+                }
+            }
         }
         info
     }
@@ -1411,6 +1450,7 @@ async fn submission_loop(
                     Op::Approval { call_id, decision } => session.resolve_approval(&call_id, decision),
                     Op::AgentApproval { agent, call_id, decision } => session.answer_agent(&agent, &call_id, decision),
                     Op::SetModel { model, thinking } => session.set_model(&model, thinking),
+                    Op::SetFallbacks { models, threshold, cooldown_secs } => session.set_fallbacks(models, threshold, cooldown_secs),
                     Op::SetPermissionMode { mode } => session.set_permission_mode(mode),
                     Op::SetTitle { title } => session.set_title(&title),
                     Op::SetArchived { archived } => session.set_archived(archived),

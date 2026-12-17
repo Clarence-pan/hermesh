@@ -326,6 +326,7 @@ impl AcpEncoder {
                 thinking,
                 permission_mode,
                 context_window,
+                ..
             } => {
                 if let Some(info) = &mut state.info {
                     info.model = model.clone();
