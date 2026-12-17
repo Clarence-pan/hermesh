@@ -971,6 +971,22 @@ export type ClientCapabilities = {
   coalesce?: boolean;
 };
 
+/**
+ * Whether scripts may call tools, which models may see `run_code`, and the call budget.
+ *
+ * The master switch defaults off and no model is pre-selected. The per-run timeout is the bash timeout (default and max); it is filled in when settings are sent so the UI can show it.
+ */
+export type CodeMode = {
+  enabled: boolean;
+  max_calls: number;
+  /** `provider/model` ids allowed to see `run_code`. Empty means none. */
+  models?: string[];
+  /** Bash maximum timeout, in seconds. Display only. */
+  timeout_max_secs: number;
+  /** Bash default timeout, in seconds. Display only; the client does not choose it. */
+  timeout_secs: number;
+};
+
 /** Columns `first..=last` (1-based) are `width` pixels wide, or hidden. */
 export type ColumnWidth = {
   first: number;
@@ -2695,18 +2711,23 @@ export type Event = {
   category: ToolCategory;
   locations?: Location[];
   name: string;
+  /** Set when `run_code` made this call. The chat keeps a single script row; the log tab shows the inner call under that script. */
+  parent_call_id?: string | null;
   /** One-line description for display, e.g. the command or `read <path>`. */
   title: string;
   type: "tool_started";
 } | {
   call_id: string;
+  parent_call_id?: string | null;
   type: "tool_running";
 } | {
   call_id: string;
+  parent_call_id?: string | null;
   text: string;
   type: "tool_progress";
 } | {
   call_id: string;
+  parent_call_id?: string | null;
   /** Shared with the history; the JSON is the plain message. */
   result: ToolResultMessage;
   type: "tool_completed";
@@ -2716,6 +2737,8 @@ export type Event = {
   name: string;
   /** The call works in the user's own browser, with their real sign-ins, rather than the built-in one (connectors-entry-design §3.4): clients say so. */
   own_browser?: boolean;
+  /** Set when the call was made from inside `run_code`. */
+  parent_call_id?: string | null;
   /** Site permissions that `approve_for_session` may keep; its `grant` picks one, the first by default. */
   proposed_grants?: SiteGrant[];
   /** Mode that `approve_for_session` switches the session to. With none of this, `proposed_rule` and `proposed_grants`, approving for the session approves this call only. */
@@ -2728,6 +2751,7 @@ export type Event = {
 } | {
   call_id: string;
   decision: ApprovalDecision;
+  parent_call_id?: string | null;
   type: "approval_resolved";
 } | {
   reason: CompactionReason;
@@ -2789,6 +2813,8 @@ export type Event = {
   /** The model the next call uses, when failover has moved off `model`. */
   active_model?: string | null;
   active_thinking?: ThinkingLevel | null;
+  /** Present when this change sets code mode. Absent leaves the client's copy. */
+  code?: CodeMode | null;
   context_window: number;
   /** Present when this change sets the fallback policy. Absent leaves the client's copy. */
   fallbacks?: ModelFallbacks | null;
@@ -3988,6 +4014,11 @@ export type Op = {
   threshold?: number | null;
   type: "set_fallbacks";
 } | {
+  enabled: boolean;
+  max_calls: number;
+  models: string[];
+  type: "set_code_mode";
+} | {
   mode: PermissionMode;
   type: "set_permission_mode";
 } | {
@@ -4604,6 +4635,8 @@ export type SessionInfo = {
   active_model?: string | null;
   active_thinking?: ThinkingLevel | null;
   archived: boolean;
+  /** Code mode for this session. Absent on sessions saved before it existed: off, no models. */
+  code?: CodeMode | null;
   context_window: number;
   cwd: string;
   /** Fallback models and the failover policy. Absent on sessions saved before fallbacks existed: primary only, threshold 3, cooldown one hour. */

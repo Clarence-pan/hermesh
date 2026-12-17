@@ -14,6 +14,8 @@ data class LogRow(
     val summary: String,
     val body: String,
     val live: Boolean = false,
+    /** 脚本里的调用挂在这条 run_code 下面。聊天转录不收这些行。 */
+    val parentCallId: String? = null,
 )
 
 data class LogBook(
@@ -178,8 +180,38 @@ private fun applyToolResult(message: JSON, sessionId: String, messageId: String,
             sessionId = sessionId,
             summary = prev?.summary ?: message["tool_name"].string ?: callId,
             body = mergeText(prev?.body ?: "", textOf(message["content"])),
+            parentCallId = prev?.parentCallId,
         ),
     )
+    expandScriptCalls(message["details"], sessionId, callId, message["ts"].number ?: prev?.ts ?: 0.0, rows)
+}
+
+/** run_code 的 details.script_calls。重开日志页时从这里展开子行。 */
+private fun expandScriptCalls(details: JSON, sessionId: String, parent: String, ts: Double, rows: MutableList<LogRow>) {
+    for (call in details["script_calls"].array ?: emptyList()) {
+        val child = call["call_id"].string ?: continue
+        if (child.isEmpty()) continue
+        val id = "tool:$sessionId:$child"
+        val had = rows.find { it.id == id }
+        rows.upsert(
+            LogRow(
+                id = id,
+                seq = had?.seq ?: 0,
+                ts = had?.ts ?: ts,
+                type = "tool",
+                sessionId = sessionId,
+                summary = had?.summary ?: call["name"].string ?: child,
+                body = mergeText(had?.body ?: "", call["output"].string ?: ""),
+                parentCallId = parent,
+            ),
+        )
+    }
+}
+
+private fun parentId(event: JSON, prev: LogRow?): String? {
+    val id = event["parent_call_id"].string
+    if (!id.isNullOrEmpty()) return id
+    return prev?.parentCallId
 }
 
 private fun applyMessage(message: JSON, sessionId: String, messageId: String, rows: MutableList<LogRow>) {
@@ -361,26 +393,29 @@ private fun project(event: JSON, sessionId: String, seq: Int, ts: Double, rows: 
         }
         "tool_started" -> {
             val callId = event["call_id"].string ?: ""
-            rows.upsert(LogRow(id = "tool:$sessionId:$callId", seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = event["title"].string ?: event["name"].string ?: callId, body = pretty(event["args"]), live = true))
+            val id = "tool:$sessionId:$callId"
+            val prev = rows.find { it.id == id }
+            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = event["title"].string ?: event["name"].string ?: callId, body = pretty(event["args"]), live = true, parentCallId = parentId(event, prev)))
         }
         "tool_running" -> {
             val callId = event["call_id"].string ?: ""
             val id = "tool:$sessionId:$callId"
             val prev = rows.find { it.id == id }
-            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = prev?.summary ?: callId, body = prev?.body ?: "", live = true))
+            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = prev?.summary ?: callId, body = prev?.body ?: "", live = true, parentCallId = parentId(event, prev)))
         }
         "tool_progress" -> {
             val callId = event["call_id"].string ?: ""
             val id = "prog:$sessionId:$callId"
             val prev = rows.find { it.id == id }
             val body = clip((prev?.body ?: "") + (event["text"].string ?: ""), PROGRESS_CAP)
-            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "progress", sessionId = sessionId, summary = oneLine(body).ifEmpty { "…" }, body = body, live = true))
+            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "progress", sessionId = sessionId, summary = oneLine(body).ifEmpty { "…" }, body = body, live = true, parentCallId = parentId(event, prev)))
         }
         "tool_completed" -> {
             val callId = event["call_id"].string ?: ""
             val id = "tool:$sessionId:$callId"
             val prev = rows.find { it.id == id }
-            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = prev?.summary ?: event["result"]["tool_name"].string ?: callId, body = mergeText(prev?.body ?: "", textOf(event["result"]["content"]))))
+            rows.upsert(LogRow(id = id, seq = seq, ts = ts, type = "tool", sessionId = sessionId, summary = prev?.summary ?: event["result"]["tool_name"].string ?: callId, body = mergeText(prev?.body ?: "", textOf(event["result"]["content"])), parentCallId = parentId(event, prev)))
+            if (event["parent_call_id"].string.isNullOrEmpty()) expandScriptCalls(event["result"]["details"], sessionId, callId, ts, rows)
         }
         "task_started" -> rows.upsert(LogRow(id = "task:$sessionId:${event["task_id"].string.orEmpty()}:started", seq = seq, ts = ts, type = "task", sessionId = sessionId, summary = "started", body = ""))
         "turn_started" -> {

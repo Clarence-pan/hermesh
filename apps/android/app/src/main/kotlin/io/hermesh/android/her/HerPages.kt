@@ -459,6 +459,57 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
                     send(next)
                 }
             }
+            val calls = s.codeMaxCalls.coerceIn(1, 1000)
+            val chosen = s.codeModels
+            fun sendCode(enabled: Boolean = s.codeEnabled, maxCalls: Int = calls, models: List<String> = chosen) {
+                scope.launch {
+                    chat.op(JSON.obj(
+                        "type" to "set_code_mode",
+                        "enabled" to JSON.Bool(enabled),
+                        "max_calls" to maxCalls.coerceIn(1, 1000),
+                        "models" to models,
+                    ))
+                }
+            }
+            section(
+                "code",
+                L("Code mode"),
+                L("A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model."),
+            ) {
+                ListRow(onClick = { sendCode(enabled = !s.codeEnabled) }, id = "her-code-enabled") {
+                    T(L("Let a script call tools"), Modifier.weight(1f), style = Type.body)
+                    Switch(s.codeEnabled)
+                }
+                val presets = (listOf(1, 5, 10, 20, 50, 100, 200, 500, 1000) + calls).distinct().sorted()
+                PickerRow(L("Max tool calls"), presets.map { it to it.toString() }, calls, id = "her-code-max-calls") { n ->
+                    sendCode(maxCalls = n)
+                }
+                if (calls > 100) {
+                    ListRow { T(L("More than 100 calls in one script is hard to review. The hard limit is 1000."), style = Type.footnote, color = p.orange) }
+                }
+                ListRow {
+                    T(L("Each run times out at %llds by default, and at most %llds, the same as bash.", s.codeTimeoutSecs, s.codeTimeoutMaxSecs), style = Type.footnote, color = p.secondaryLabel)
+                }
+                val menu = chat.models.menu(s.model)
+                val extra = chosen.filter { id -> menu.none { it.id == id } }
+                for (m in menu) {
+                    val on = m.id in chosen
+                    ListRow(onClick = { sendCode(models = if (on) chosen.filter { it != m.id } else chosen + m.id) }, id = "her-code-model-${m.id}") {
+                        Column(Modifier.weight(1f)) {
+                            T(m.name, style = Type.body)
+                            T(m.id, style = Type.footnote.monospaced, color = p.secondaryLabel)
+                        }
+                        Switch(on)
+                    }
+                }
+                for (id in extra) {
+                    val on = id in chosen
+                    ListRow(onClick = { sendCode(models = if (on) chosen.filter { it != id } else chosen + id) }, id = "her-code-model-$id") {
+                        T(chat.models.title(id), Modifier.weight(1f), style = Type.body)
+                        Switch(on)
+                    }
+                }
+            }
         }
         val pr = providers
         val f = failed

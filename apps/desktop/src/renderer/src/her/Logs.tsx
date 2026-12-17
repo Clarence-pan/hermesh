@@ -235,7 +235,7 @@ export function LogsTab() {
 
 function LogLine({ row, typeLabel, expanded, picked, onToggle, onPick }: { row: LogRow; typeLabel: string; expanded: boolean; picked: boolean; onToggle: () => void; onPick: () => void }) {
   return (
-    <div className={`hp-log-row${row.live ? " live" : ""}`}>
+    <div className={`hp-log-row${row.live ? " live" : ""}${row.parentCallId ? " nested" : ""}`} data-testid={row.parentCallId ? "her-log-nested" : undefined}>
       <input type="checkbox" checked={picked} aria-label={row.summary} onChange={onPick} />
       <button type="button" className="hp-log-main" aria-expanded={expanded} onClick={onToggle}>
         <span className="hp-log-meta">

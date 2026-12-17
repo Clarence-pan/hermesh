@@ -58,6 +58,13 @@ data class HerSession(
     /** The model answering now, when failover has left the primary. Null means the primary. */
     var activeModel: String? = null,
     var activeThinking: String? = null,
+    /** 代码编排总闸。默认关，没有模型被预勾。 */
+    var codeEnabled: Boolean = false,
+    var codeMaxCalls: Int = 10,
+    var codeModels: List<String> = emptyList(),
+    /** 展示用，和 bash 的默认/上限相同。客户端不改这两项。 */
+    var codeTimeoutSecs: Int = 120,
+    var codeTimeoutMaxSecs: Int = 600,
 ) {
     /** The conversation after an event, as a new value. */
     fun applied(e: JSON): HerSession = copy().also { it.apply(e) }
@@ -108,6 +115,7 @@ data class HerSession(
                         failoverThreshold = e["fallbacks"]["threshold"].int ?: 3
                         failoverCooldownSecs = e["fallbacks"]["cooldown_secs"].int ?: 3600
                     }
+                    readCode(e["code"])
                     activeModel = e["active_model"].text
                     activeThinking = e["active_thinking"].string
                 }
@@ -135,6 +143,8 @@ data class HerSession(
                 agents = agents.filter { it.id !in removed }
             }
             "tool_started" -> {
+                // 脚本里的调用只进日志，不进聊天。
+                if (!e["parent_call_id"].string.isNullOrEmpty()) return
                 val tool = HerLiveTool(callID, e["name"].string ?: "", e["category"].string ?: "other", e["title"].string ?: "", HerLiveTool.Phase.PENDING)
                 updateLive { l -> l.copy(retryAt = null, tools = l.tools.filter { it.callID != callID } + tool) }
                 descriptions = descriptions + (callID to HerToolDescription(tool.category, tool.title))
@@ -148,8 +158,12 @@ data class HerSession(
                 val refused = (e["decision"]["type"].string ?: "") in setOf("deny", "abort")
                 setPhase(callID, if (refused) HerLiveTool.Phase.DENIED else HerLiveTool.Phase.PENDING)
             }
-            "tool_running" -> setPhase(callID, HerLiveTool.Phase.RUNNING)
+            "tool_running" -> {
+                if (!e["parent_call_id"].string.isNullOrEmpty()) return
+                setPhase(callID, HerLiveTool.Phase.RUNNING)
+            }
             "tool_completed" -> {
+                if (!e["parent_call_id"].string.isNullOrEmpty()) return
                 entries = entries + HerEntry.Result(HerResult.of(callID, e["result"]))
                 updateLive { l -> l.copy(tools = l.tools.filter { it.callID != callID }) }
             }
@@ -194,6 +208,16 @@ data class HerSession(
         }
     }
 
+    /** settings_changed 或快照里带了 code 才覆盖。缺省保留当前值。 */
+    private fun readCode(code: JSON) {
+        if (code.isNull) return
+        codeEnabled = code["enabled"].bool ?: false
+        codeMaxCalls = code["max_calls"].int ?: 10
+        codeModels = code["models"].array?.mapNotNull { it.string } ?: emptyList()
+        code["timeout_secs"].int?.takeIf { it > 0 }?.let { codeTimeoutSecs = it }
+        code["timeout_max_secs"].int?.takeIf { it > 0 }?.let { codeTimeoutMaxSecs = it }
+    }
+
     private fun setPhase(callID: String, phase: HerLiveTool.Phase) {
         updateLive { l -> l.copy(tools = l.tools.map { if (it.callID == callID) it.copy(phase = phase) else it }) }
     }
@@ -217,6 +241,7 @@ data class HerSession(
                     v.failoverThreshold = s["session"]["fallbacks"]["threshold"].int ?: 3
                     v.failoverCooldownSecs = s["session"]["fallbacks"]["cooldown_secs"].int ?: 3600
                 }
+                v.readCode(s["session"]["code"])
                 v.activeModel = s["session"]["active_model"].text
                 v.activeThinking = s["session"]["active_thinking"].string
                 v.agents = (s["agents"].array ?: emptyList()).mapNotNull { a ->

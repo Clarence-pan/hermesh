@@ -14,6 +14,7 @@ members = [
     "crates/her-mcp",
     "crates/her-browser",
     "crates/her-browser-repl",
+    "crates/her-code",
     "crates/her-desktop",
     "crates/her-docs",
     "crates/her-sheet",
@@ -43,6 +44,7 @@ her-mock = { path = "crates/her-mock" }
 her-mcp = { path = "crates/her-mcp" }
 her-browser = { path = "crates/her-browser" }
 her-browser-repl = { path = "crates/her-browser-repl" }
+her-code = { path = "crates/her-code" }
 her-desktop = { path = "crates/her-desktop" }
 her-docs = { path = "crates/her-docs" }
 her-sheet = { path = "crates/her-sheet" }

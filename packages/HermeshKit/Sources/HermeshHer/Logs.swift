@@ -13,8 +13,10 @@ public struct LogRow: Equatable, Sendable, Identifiable {
     public var summary: String
     public var body: String
     public var live: Bool
+    /// 脚本里的调用挂在这条 run_code 下面。聊天转录不收这些行。
+    public var parentCallId: String?
 
-    public init(id: String, seq: Int = 0, ts: Double = 0, type: String, sessionId: String, summary: String, body: String, live: Bool = false) {
+    public init(id: String, seq: Int = 0, ts: Double = 0, type: String, sessionId: String, summary: String, body: String, live: Bool = false, parentCallId: String? = nil) {
         self.id = id
         self.seq = seq
         self.ts = ts
@@ -23,6 +25,7 @@ public struct LogRow: Equatable, Sendable, Identifiable {
         self.summary = summary
         self.body = body
         self.live = live
+        self.parentCallId = parentCallId
     }
 }
 
@@ -200,8 +203,30 @@ private func applyToolResult(_ message: JSON, _ sessionId: String, _ messageId: 
     upsert(&rows, LogRow(
         id: id, ts: message["ts"].number ?? prev?.ts ?? 0, type: "tool", sessionId: sessionId,
         summary: prev?.summary ?? message["tool_name"].string ?? callId,
-        body: mergeText(prev?.body ?? "", textOf(message["content"])), live: false
+        body: mergeText(prev?.body ?? "", textOf(message["content"])), live: false,
+        parentCallId: prev?.parentCallId
     ))
+    expandScriptCalls(message["details"], sessionId, callId, message["ts"].number ?? prev?.ts ?? 0, &rows)
+}
+
+/// run_code 的 details.script_calls。重开日志页时从这里展开子行。
+private func expandScriptCalls(_ details: JSON, _ sessionId: String, _ parent: String, _ ts: Double, _ rows: inout [LogRow]) {
+    for call in details["script_calls"].array ?? [] {
+        guard let child = call["call_id"].string, !child.isEmpty else { continue }
+        let id = "tool:\(sessionId):\(child)"
+        let had = rows.first { $0.id == id }
+        upsert(&rows, LogRow(
+            id: id, seq: had?.seq ?? 0, ts: had?.ts ?? ts, type: "tool", sessionId: sessionId,
+            summary: had?.summary ?? call["name"].string ?? child,
+            body: mergeText(had?.body ?? "", call["output"].string ?? ""),
+            live: false, parentCallId: parent
+        ))
+    }
+}
+
+private func parentId(_ event: JSON, _ prev: LogRow?) -> String? {
+    if let id = event["parent_call_id"].string, !id.isEmpty { return id }
+    return prev?.parentCallId
 }
 
 private func applyMessage(_ message: JSON, _ sessionId: String, _ messageId: String, _ rows: inout [LogRow]) {
@@ -352,18 +377,20 @@ private func project(_ event: JSON, sessionId: String, seq: Int, ts: Double, _ r
         }
     case "tool_started":
         let callId = event["call_id"].string ?? ""
-        upsert(&rows, LogRow(id: "tool:\(sessionId):\(callId)", seq: seq, ts: ts, type: "tool", sessionId: sessionId, summary: event["title"].string ?? event["name"].string ?? callId, body: pretty(event["args"]), live: true))
+        let id = "tool:\(sessionId):\(callId)"
+        let prev = rows.first { $0.id == id }
+        upsert(&rows, LogRow(id: id, seq: seq, ts: ts, type: "tool", sessionId: sessionId, summary: event["title"].string ?? event["name"].string ?? callId, body: pretty(event["args"]), live: true, parentCallId: parentId(event, prev)))
     case "tool_running":
         let callId = event["call_id"].string ?? ""
         let id = "tool:\(sessionId):\(callId)"
         let prev = rows.first { $0.id == id }
-        upsert(&rows, LogRow(id: id, seq: seq, ts: ts, type: "tool", sessionId: sessionId, summary: prev?.summary ?? callId, body: prev?.body ?? "", live: true))
+        upsert(&rows, LogRow(id: id, seq: seq, ts: ts, type: "tool", sessionId: sessionId, summary: prev?.summary ?? callId, body: prev?.body ?? "", live: true, parentCallId: parentId(event, prev)))
     case "tool_progress":
         let callId = event["call_id"].string ?? ""
         let id = "prog:\(sessionId):\(callId)"
         let prev = rows.first { $0.id == id }
         let body = clip((prev?.body ?? "") + (event["text"].string ?? ""), progressCap)
-        upsert(&rows, LogRow(id: id, seq: seq, ts: ts, type: "progress", sessionId: sessionId, summary: oneLine(body).isEmpty ? "…" : oneLine(body), body: body, live: true))
+        upsert(&rows, LogRow(id: id, seq: seq, ts: ts, type: "progress", sessionId: sessionId, summary: oneLine(body).isEmpty ? "…" : oneLine(body), body: body, live: true, parentCallId: parentId(event, prev)))
     case "tool_completed":
         let callId = event["call_id"].string ?? ""
         let id = "tool:\(sessionId):\(callId)"
@@ -371,8 +398,12 @@ private func project(_ event: JSON, sessionId: String, seq: Int, ts: Double, _ r
         upsert(&rows, LogRow(
             id: id, seq: seq, ts: ts, type: "tool", sessionId: sessionId,
             summary: prev?.summary ?? event["result"]["tool_name"].string ?? callId,
-            body: mergeText(prev?.body ?? "", textOf(event["result"]["content"])), live: false
+            body: mergeText(prev?.body ?? "", textOf(event["result"]["content"])), live: false,
+            parentCallId: parentId(event, prev)
         ))
+        if event["parent_call_id"].string?.isEmpty != false {
+            expandScriptCalls(event["result"]["details"], sessionId, callId, ts, &rows)
+        }
     case "task_started":
         upsert(&rows, LogRow(id: "task:\(sessionId):\(event["task_id"].string ?? ""):started", seq: seq, ts: ts, type: "task", sessionId: sessionId, summary: "started", body: ""))
     case "turn_started":

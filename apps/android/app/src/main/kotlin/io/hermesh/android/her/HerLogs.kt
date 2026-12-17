@@ -92,7 +92,8 @@ fun HerLogs(chat: HerChat) {
         ) {
             if (rows.isEmpty()) T(L("Nothing in the log yet."), style = Type.footnote, color = p.secondaryLabel)
             for (row in rows) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(start = if (row.parentCallId != null) 18.dp else 0.dp, top = 6.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    if (row.parentCallId != null) T("↳", style = Type.caption, color = p.secondaryLabel)
                     Sym(if (row.id in picked) "checkmark.circle" else "circle", 16.dp, color = if (row.id in picked) p.accent else p.tertiaryLabel, modifier = Modifier.tap(label = row.summary) {
                         picked = if (row.id in picked) picked - row.id else picked + row.id
                     })

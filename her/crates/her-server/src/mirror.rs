@@ -225,6 +225,7 @@ impl SessionMirror {
                 fallbacks,
                 active_model,
                 active_thinking,
+                code,
             } => {
                 self.info.model = model.clone();
                 self.info.thinking = *thinking;
@@ -237,6 +238,9 @@ impl SessionMirror {
                 }
                 self.info.active_model.clone_from(active_model);
                 self.info.active_thinking = *active_thinking;
+                if let Some(code) = code {
+                    self.info.code = Some(code.clone());
+                }
             }
             EventMsg::TaskStarted { task_id, .. } => {
                 self.active = Some(ActiveTask {
@@ -305,8 +309,12 @@ impl SessionMirror {
                 args,
                 category,
                 title,
+                parent_call_id,
                 ..
             } => {
+                if parent_call_id.is_some() {
+                    return;
+                }
                 if let Some(task) = &mut self.active {
                     task.tools.push(ToolState {
                         call_id: call_id.clone(),
@@ -319,18 +327,22 @@ impl SessionMirror {
                     });
                 }
             }
-            EventMsg::ToolRunning { call_id } => {
+            EventMsg::ToolRunning { call_id, .. } => {
                 if let Some(tool) = self.tool_mut(call_id) {
                     tool.running = true;
                 }
             }
-            EventMsg::ToolProgress { call_id, text } => {
+            EventMsg::ToolProgress { call_id, text, .. } => {
                 if let Some(tool) = self.tool_mut(call_id) {
                     tool.progress_tail.push_str(text);
                     keep_tail(&mut tool.progress_tail, PROGRESS_TAIL);
                 }
             }
-            EventMsg::ToolCompleted { call_id, result } => {
+            EventMsg::ToolCompleted { call_id, result, parent_call_id, .. } => {
+                if parent_call_id.is_some() {
+                    // 脚本里的调用只进日志，不进对话记录。
+                    return;
+                }
                 self.cards.extend(card_shown(result));
                 self.transcript.push(TranscriptItem::ToolResult {
                     call_id: call_id.clone(),
@@ -351,6 +363,7 @@ impl SessionMirror {
                 proposed_mode,
                 proposed_grants,
                 own_browser,
+                ..
             } => {
                 if let Some(task) = &mut self.active {
                     task.approvals.push(PendingApproval {
@@ -693,6 +706,7 @@ mod tests {
             fallbacks: None,
             active_model: None,
             active_thinking: None,
+            code: None,
         }
     }
 
@@ -1087,6 +1101,7 @@ mod tests {
                 category: ToolCategory::Execute,
                 title: "ls".into(),
                 locations: Vec::new(),
+                parent_call_id: None,
             },
         ));
         m.apply(&ev(
@@ -1101,6 +1116,7 @@ mod tests {
                 proposed_mode: None,
                 proposed_grants: Vec::new(),
                 own_browser: false,
+                parent_call_id: None,
             },
         ));
         let snap = m.snapshot(None);
@@ -1176,6 +1192,7 @@ mod tests {
                     proposed_mode: None,
                     proposed_grants: Vec::new(),
                     own_browser: false,
+                    parent_call_id: None,
                 },
             ),
         ));
@@ -1195,6 +1212,7 @@ mod tests {
                 EventMsg::ApprovalResolved {
                     call_id: "c1".into(),
                     decision: her_protocol::ApprovalDecision::Approve,
+                    parent_call_id: None,
                 },
             ),
         ));
@@ -1229,6 +1247,7 @@ mod tests {
                 proposed_mode: None,
                 proposed_grants: Vec::new(),
                 own_browser: false,
+                parent_call_id: None,
             },
         ));
         assert_eq!(m.state(), SessionState::AwaitingApproval);

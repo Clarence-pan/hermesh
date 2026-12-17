@@ -316,6 +316,7 @@ mod tests {
             permission_mode: None,
             fallbacks: None,
             failover: None,
+            code: None,
         })
     }
 

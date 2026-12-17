@@ -14,6 +14,7 @@ mod browser_progress;
 mod browser_repl;
 mod budget;
 pub mod cards;
+mod code_mode;
 pub mod commands;
 mod compaction;
 pub mod config;

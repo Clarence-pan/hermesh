@@ -381,6 +381,8 @@ function step(v: SessionView, e: Event): SessionView {
       // The reply streamed so far belonged to the failed attempt.
       return withLive(v, (live) => ({ ...live, streaming: undefined, retry: { attempt: e.attempt, delay_ms: e.delay_ms, error: e.error, at: e.ts } }));
     case "tool_started": {
+      // 脚本里的调用只进日志，不进聊天里的进行中工具。
+      if (e.parent_call_id) return v;
       const d: ToolDescription = { category: e.category, title: e.title, locations: e.locations };
       const tool: LiveTool = { call_id: e.call_id, name: e.name, category: e.category, title: e.title, args: argsOf(e.args), locations: e.locations, phase: "pending", progress: "" };
       const next = { ...v, descriptions: { ...v.descriptions, [e.call_id]: d } };
@@ -397,10 +399,13 @@ function step(v: SessionView, e: Event): SessionView {
       return withTool(next, e.call_id, (t) => ({ ...t, phase: refused ? "denied" : "pending" }));
     }
     case "tool_running":
+      if (e.parent_call_id) return v;
       return withTool(v, e.call_id, (t) => ({ ...t, phase: "running" }));
     case "tool_progress":
+      if (e.parent_call_id) return v;
       return withTool(v, e.call_id, (t) => ({ ...t, progress: (t.progress + e.text).slice(-progressTail) }));
     case "tool_completed": {
+      if (e.parent_call_id) return v;
       const entries = [...v.entries, { type: "tool_result" as const, call_id: e.call_id, result: e.result }];
       return withLive({ ...v, entries }, (live) => ({ ...live, tools: live.tools.filter((t) => t.call_id !== e.call_id) }));
     }
@@ -424,6 +429,7 @@ function step(v: SessionView, e: Event): SessionView {
       const info = settings(v.info, e.model, e.thinking, e.permission_mode, e.context_window);
       // 没带 fallbacks 的事件（例如只改权限）保留原策略。没带 active_model 表示已经回到主模型。
       if (e.fallbacks != null) info.fallbacks = e.fallbacks;
+      if (e.code != null) info.code = e.code;
       if (e.active_model) {
         info.active_model = e.active_model;
         if (e.active_thinking != null) info.active_thinking = e.active_thinking;

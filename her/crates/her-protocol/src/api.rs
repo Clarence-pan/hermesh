@@ -1559,6 +1559,9 @@ pub struct SessionInfo {
     pub active_model: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub active_thinking: Option<ThinkingLevel>,
+    /// Code mode for this session. Absent on sessions saved before it existed: off, no models.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<crate::CodeMode>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
     #[serde(default)]

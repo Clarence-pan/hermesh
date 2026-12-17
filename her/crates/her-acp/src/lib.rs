@@ -222,7 +222,7 @@ impl AcpProtocol {
                 let session = snapshot.session.session_id.as_str();
                 let mut items = vec![Outgoing::Control(Box::new(Control::Opened {
                     session: session.into(),
-                    info: snapshot.session.clone(),
+                    info: Box::new(snapshot.session.clone()),
                 }))];
                 if replay {
                     items.extend(

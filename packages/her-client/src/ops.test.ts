@@ -28,5 +28,6 @@ test("every generated client op is an Op variant in the schema, including set_fa
   const generated = generatedOps();
   assert.deepEqual(generated, schema);
   assert.ok(schema.includes("set_fallbacks"));
+  assert.ok(schema.includes("set_code_mode"));
   assert.equal(new Set(schema).size, schema.length);
 });

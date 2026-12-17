@@ -1850,6 +1850,7 @@ mod tests {
                     category: Default::default(),
                     title: String::new(),
                     locations: Vec::new(),
+                    parent_call_id: None,
                 },
             }
         };

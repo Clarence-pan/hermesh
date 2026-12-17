@@ -210,6 +210,33 @@ test("fallback policy sticks across a permission change, and a missing active mo
   assert.equal(kept.info.fallbacks?.models?.[0]?.model, "anthropic/claude");
   assert.equal(kept.info.active_model, undefined);
   assert.equal(kept.info.permission_mode, "accept-edits");
+  const coded = applyEvents(kept, [{
+    seq: 3,
+    ts: 1003,
+    type: "settings_changed",
+    model: "p/m",
+    thinking: "off",
+    permission_mode: "accept-edits",
+    context_window: 1000,
+    code: { enabled: true, max_calls: 10, models: ["p/m"], timeout_secs: 120, timeout_max_secs: 600 },
+  }]);
+  assert.equal(coded.info.code?.enabled, true);
+  assert.deepEqual(coded.info.code?.models, ["p/m"]);
+  const still = applyEvents(coded, [{ seq: 4, ts: 1004, type: "settings_changed", model: "p/m", thinking: "off", permission_mode: "manual", context_window: 1000 }]);
+  assert.equal(still.info.code?.enabled, true);
+});
+
+test("a tool call inside run_code stays out of the chat transcript", () => {
+  const started = play([{ type: "tool_started", call_id: "c:1", name: "read", args: { path: "a" }, category: "read", title: "read a", parent_call_id: "c" }]);
+  assert.equal(started.live, null);
+  assert.equal(started.entries.length, 0);
+  const done = play([{
+    type: "tool_completed",
+    call_id: "c:1",
+    parent_call_id: "c",
+    result: { call_id: "c:1", tool_name: "read", content: [{ type: "text", text: "SECRET" }], is_error: false, ts: 1 },
+  }]);
+  assert.equal(done.entries.length, 0);
 });
 
 test("a call through call_tool is told as the tool it runs", () => {

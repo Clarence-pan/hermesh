@@ -82,7 +82,7 @@ pub(crate) async fn execute_batch(
         {
             call.arguments = tool.prepare_arguments(call.arguments.to_value()).into();
         }
-        session.emit(started(session, &call, tool.as_deref()));
+        session.emit(started(session, &call, tool.as_deref(), None));
         if task.turn().is_cancelled() {
             prepared.push(Prepared::Done(immediate(session, &call, NOT_EXECUTED)));
             continue;
@@ -166,7 +166,7 @@ pub(crate) async fn execute_batch(
                     grants: proposed_grants,
                     own_browser,
                 };
-                match request_approval(session, task, &call, tool.as_ref(), &authorities, perms, summary, reason, proposal).await {
+                match request_approval(session, task, &call, tool.as_ref(), &authorities, perms, summary, reason, proposal, None).await {
                     Approval::Granted { user_approved } => {
                         runs_before = true;
                         prepared.push(Prepared::Run {
@@ -222,14 +222,14 @@ pub(crate) fn reject_all(session: &Session, calls: &[ToolCall], text: &str) -> V
         .iter()
         .map(|call| {
             let tool = session.tool(&session.tools(), &call.name);
-            session.emit(started(session, call, tool.as_deref()));
+            session.emit(started(session, call, tool.as_deref(), None));
             immediate(session, call, text)
         })
         .collect()
 }
 
 /// The tool_started event, with the tool's own description of the call.
-fn started(session: &Session, call: &ToolCall, tool: Option<&dyn Tool>) -> EventMsg {
+fn started(session: &Session, call: &ToolCall, tool: Option<&dyn Tool>, parent: Option<String>) -> EventMsg {
     let description = match tool {
         Some(tool) => tool.describe(&call.arguments.to_value(), session.env.as_ref()),
         None => ToolDescription::named(&call.name),
@@ -254,11 +254,12 @@ fn started(session: &Session, call: &ToolCall, tool: Option<&dyn Tool>) -> Event
             .into_iter()
             .map(|(path, line)| Location { path, line })
             .collect(),
+        parent_call_id: parent,
     }
 }
 
 async fn authorities(session: &Session, task: &TaskCtx, tool: &dyn Tool, call: &ToolCall) -> Result<Vec<Authority>, ToolError> {
-    let ctx = tool_ctx(session, task, call, Arc::from([]), None);
+    let ctx = tool_ctx(session, task, call, Arc::from([]), None, None);
     until_cancelled(task, tool.authorities(&call.arguments.to_value(), &ctx)).await
 }
 
@@ -340,6 +341,7 @@ async fn request_approval(
     summary: String,
     reason: Option<String>,
     proposal: Proposal,
+    parent: Option<String>,
 ) -> Approval {
     if !session.interactive_approvals {
         session.emit(EventMsg::ApprovalRefused {
@@ -365,6 +367,7 @@ async fn request_approval(
         proposed_mode: proposal.mode,
         proposed_grants: proposal.grants.clone(),
         own_browser: proposal.own_browser,
+        parent_call_id: parent.clone(),
     });
     let (decision, user_approved) = loop {
         tokio::select! {
@@ -404,6 +407,7 @@ async fn request_approval(
     session.emit(EventMsg::ApprovalResolved {
         call_id: call.id.clone(),
         decision: decision.clone(),
+        parent_call_id: parent,
     });
     match decision {
         ApprovalDecision::Approve => Approval::Granted { user_approved },
@@ -436,6 +440,15 @@ async fn request_approval(
 }
 
 fn immediate(session: &Session, call: &ToolCall, text: &str) -> Arc<ToolResultMessage> {
+    immediate_parent(session, call, text, None)
+}
+
+fn immediate_parent(
+    session: &Session,
+    call: &ToolCall,
+    text: &str,
+    parent: Option<String>,
+) -> Arc<ToolResultMessage> {
     let result = Arc::new(ToolResultMessage {
         call_id: call.id.clone(),
         tool_name: call.name.clone(),
@@ -448,6 +461,7 @@ fn immediate(session: &Session, call: &ToolCall, text: &str) -> Arc<ToolResultMe
     session.emit(EventMsg::ToolCompleted {
         call_id: call.id.clone(),
         result: result.clone(),
+        parent_call_id: parent,
     });
     result
 }
@@ -460,6 +474,28 @@ async fn run_tool(
     authorities: Arc<[Authority]>,
     user_approved: bool,
 ) -> Arc<ToolResultMessage> {
+    // 脚本自己拿写锁，并在等人审批前放开。这里不能再套一层 tool_gate。
+    if call.name == crate::code_mode::NAME {
+        return crate::code_mode::execute(session, task, call).await;
+    }
+    finish_tool(session, task, tool, call, authorities, user_approved, None, true).await
+}
+
+/// `take_gate` is false when `run_code` already holds the write lock for this call.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "the batch path plus the script's parent id and whether this call may take tool_gate"
+)]
+async fn finish_tool(
+    session: &Arc<Session>,
+    task: &TaskCtx,
+    tool: Arc<dyn Tool>,
+    call: ToolCall,
+    authorities: Arc<[Authority]>,
+    user_approved: bool,
+    parent: Option<String>,
+    take_gate: bool,
+) -> Arc<ToolResultMessage> {
     let started = Instant::now();
     let _slot = session.tool_slots.acquire().await.ok();
     session.follow_main();
@@ -470,19 +506,30 @@ async fn run_tool(
         && her_tools::sandbox::is_supported()
         && !crate::approval::runs_unsandboxed_in_auto(&call, &view))
     .then(|| Arc::new(crate::protected::auto_sandbox(&view)));
-    let ctx = tool_ctx(session, task, &call, authorities, sandbox);
+    let ctx = tool_ctx(session, task, &call, authorities, sandbox, parent.clone());
     let limits = ctx.limits.clone();
-    let running = || session.emit(EventMsg::ToolRunning { call_id: call.id.clone() });
-    let result = match tool.kind_for(&call.arguments.to_value()) {
-        ToolKind::ReadOnly => {
-            let _guard = session.tool_gate.read().await;
-            running();
-            execute(tool.as_ref(), &call, ctx, task).await
-        }
-        ToolKind::Mutating => {
-            let _guard = session.tool_gate.write().await;
-            running();
-            execute(tool.as_ref(), &call, ctx, task).await
+    let parent_running = parent.clone();
+    let running = || {
+        session.emit(EventMsg::ToolRunning {
+            call_id: call.id.clone(),
+            parent_call_id: parent_running.clone(),
+        })
+    };
+    let result = if !take_gate {
+        running();
+        execute(tool.as_ref(), &call, ctx, task).await
+    } else {
+        match tool.kind_for(&call.arguments.to_value()) {
+            ToolKind::ReadOnly => {
+                let _guard = session.tool_gate.read().await;
+                running();
+                execute(tool.as_ref(), &call, ctx, task).await
+            }
+            ToolKind::Mutating => {
+                let _guard = session.tool_gate.write().await;
+                running();
+                execute(tool.as_ref(), &call, ctx, task).await
+            }
         }
     };
     let mut output = match result {
@@ -525,6 +572,7 @@ async fn run_tool(
     session.emit(EventMsg::ToolCompleted {
         call_id: call.id.clone(),
         result: result.clone(),
+        parent_call_id: parent,
     });
     result
 }
@@ -535,6 +583,7 @@ fn tool_ctx(
     call: &ToolCall,
     authorities: Arc<[Authority]>,
     sandbox: Option<Arc<her_tools::ExecSandbox>>,
+    parent: Option<String>,
 ) -> ToolCtx {
     let (model, _) = session.current_model();
     let emitter = session.emitter.clone();
@@ -550,6 +599,7 @@ fn tool_ctx(
             emitter.emit(EventMsg::ToolProgress {
                 call_id: progress_id.clone(),
                 text: text.to_string(),
+                parent_call_id: parent.clone(),
             })
         }),
         cancel: task.turn().child_token(),
@@ -563,7 +613,7 @@ fn tool_ctx(
 
 /// The tool's own check of a call that is about to be put to the user.
 async fn check(session: &Session, task: &TaskCtx, tool: &dyn Tool, call: &ToolCall) -> Result<(), ToolError> {
-    let ctx = tool_ctx(session, task, call, Arc::from([]), None);
+    let ctx = tool_ctx(session, task, call, Arc::from([]), None, None);
     until_cancelled(task, tool.check(&call.arguments.to_value(), &ctx)).await
 }
 
@@ -573,6 +623,126 @@ async fn execute(tool: &dyn Tool, call: &ToolCall, ctx: ToolCtx, task: &TaskCtx)
     }
     crate::task::check_budget()?;
     until_cancelled(task, tool.execute(call.arguments.to_value(), ctx)).await
+}
+
+/// 脚本执行期间握着的写锁。等人审批之前必须放开，否则会话里别的工具过不来，
+/// 而且 tokio 的 RwLock 不能重入。
+pub(crate) struct GateSlot<'a> {
+    gate: &'a tokio::sync::RwLock<()>,
+    guard: tokio::sync::Mutex<Option<tokio::sync::RwLockWriteGuard<'a, ()>>>,
+}
+
+impl<'a> GateSlot<'a> {
+    pub(crate) fn new(gate: &'a tokio::sync::RwLock<()>) -> Self {
+        Self { gate, guard: tokio::sync::Mutex::new(None) }
+    }
+
+    pub(crate) async fn acquire(&self) {
+        let mut guard = self.guard.lock().await;
+        if guard.is_none() {
+            *guard = Some(self.gate.write().await);
+        }
+    }
+
+    pub(crate) async fn release(&self) {
+        self.guard.lock().await.take();
+    }
+}
+
+/// 脚本里的一次工具调用。不记入对话历史（结果只回到脚本），事件带 parent_call_id。
+pub(crate) async fn run_nested(
+    session: &Arc<Session>,
+    task: &TaskCtx,
+    mut call: ToolCall,
+    parent_id: &str,
+    slot: &GateSlot<'_>,
+) -> Arc<ToolResultMessage> {
+    let parent = Some(parent_id.to_string());
+    let tools = session.tools();
+    let tool = session.tool(&tools, &call.name);
+    if let Some(tool) = &tool
+        && call.arguments_error.is_none()
+    {
+        call.arguments = tool.prepare_arguments(call.arguments.to_value()).into();
+    }
+    session.emit(started(session, &call, tool.as_deref(), parent.clone()));
+    let fail = |text: String| immediate_parent(session, &call, &text, parent.clone());
+    if task.turn().is_cancelled() {
+        return fail(NOT_EXECUTED.to_string());
+    }
+    if crate::task::check_budget().is_err() {
+        return fail(crate::task::RESERVED.to_string());
+    }
+    let Some(tool) = tool else {
+        let text = format!(
+            "Unknown tool '{}'. Available tools: {}.",
+            call.name,
+            tools.names().join(", ")
+        );
+        return fail(text);
+    };
+    if let Some(problem) = &call.arguments_error {
+        return fail(format!("Invalid arguments: {problem}"));
+    }
+    let authorities: Arc<[Authority]> = match authorities(session, task, tool.as_ref(), &call).await {
+        Ok(authorities) => authorities.into(),
+        Err(ToolError::Cancelled) => return fail(NOT_EXECUTED.to_string()),
+        Err(err) => return fail(err.to_string()),
+    };
+    let judged = tokio::select! {
+        _ = budget_expired() => return fail(crate::task::RESERVED.to_string()),
+        verdict = judge(session, task, &call, tool.as_ref(), &authorities) => verdict,
+    };
+    let Some((verdict, _asking, perms)) = judged else {
+        return fail(NOT_EXECUTED.to_string());
+    };
+    let user_approved = match verdict {
+        Gate::Allow => false,
+        Gate::Deny(reason) => return fail(format!("Tool call denied: {reason}")),
+        Gate::Ask { summary, reason, proposed_rule, proposed_mode, proposed_grants, own_browser } => {
+            if let Err(err) = check(session, task, tool.as_ref(), &call).await {
+                let text = match err {
+                    ToolError::Cancelled => NOT_EXECUTED.to_string(),
+                    err => err.to_string(),
+                };
+                return fail(text);
+            }
+            let proposal = Proposal { rule: proposed_rule, mode: proposed_mode, grants: proposed_grants, own_browser };
+            // 等人的时候不能握着写锁。
+            slot.release().await;
+            let approval = request_approval(
+                session, task, &call, tool.as_ref(), &authorities, perms, summary, reason, proposal, parent.clone(),
+            )
+            .await;
+            slot.acquire().await;
+            match approval {
+                Approval::Granted { user_approved } => user_approved,
+                Approval::Denied(_) if crate::task::check_budget().is_err() => {
+                    return fail(crate::task::RESERVED.to_string());
+                }
+                Approval::Denied(feedback) => {
+                    let mut text = "The user denied this tool call.".to_string();
+                    if let Some(feedback) = feedback.filter(|f| !f.trim().is_empty()) {
+                        text.push_str(&format!(" Feedback: {feedback}"));
+                    }
+                    return fail(text);
+                }
+                Approval::NoApprover(reason) => {
+                    let base = if session.sub_agent { SUB_AGENT_NO_APPROVER } else { NO_APPROVER };
+                    let text = match reason {
+                        Some(reason) => format!("{base} Why it needs approval: {reason}"),
+                        None => base.to_string(),
+                    };
+                    return fail(text);
+                }
+                Approval::Aborted => {
+                    task.cancel.cancel();
+                    return fail(NOT_EXECUTED.to_string());
+                }
+            }
+        }
+    };
+    finish_tool(session, task, tool, call, authorities, user_approved, parent, false).await
 }
 
 /// Waits for a tool, but not forever once the turn is cancelled (the task interrupted, or

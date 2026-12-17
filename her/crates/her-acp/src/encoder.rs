@@ -38,7 +38,7 @@ use crate::out::ToolContent;
 /// Instructions from the reader, kept in queue order with the events.
 pub(crate) enum Control {
     /// A session became visible to this connection.
-    Opened { session: Arc<str>, info: SessionInfo },
+    Opened { session: Arc<str>, info: Box<SessionInfo> },
     /// A `session/prompt` that is answered when the task ends.
     Prompt { session: Arc<str>, id: Id },
 }
@@ -218,6 +218,7 @@ impl AcpEncoder {
                 category,
                 title,
                 locations,
+                ..
             } => {
                 out.push(out::update(
                     sid,
@@ -251,10 +252,10 @@ impl AcpEncoder {
                     },
                 );
             }
-            EventMsg::ToolRunning { call_id } => {
+            EventMsg::ToolRunning { call_id, .. } => {
                 out.push(out::update(sid, ToolCallUpdateOut::status(call_id, "in_progress")));
             }
-            EventMsg::ToolProgress { call_id, text } => {
+            EventMsg::ToolProgress { call_id, text, .. } => {
                 let interval = self.settings.progress_interval;
                 let max = self.settings.progress_tail_bytes;
                 let progress = state.progress.entry(call_id.clone()).or_default();
@@ -274,7 +275,7 @@ impl AcpEncoder {
                     ));
                 }
             }
-            EventMsg::ToolCompleted { call_id, result } => {
+            EventMsg::ToolCompleted { call_id, result, .. } => {
                 state.progress.remove(call_id);
                 let tool = state.tools.remove(call_id);
                 let text = result.text_content();
@@ -561,7 +562,7 @@ impl Encoder for AcpEncoder {
                 match *control {
                     Control::Opened { session, info } => {
                         let state = self.sessions.entry(session).or_insert_with(|| SessionState::new(None));
-                        state.info = Some(info);
+                        state.info = Some(*info);
                     }
                     Control::Prompt { session, id } => {
                         let state = self.sessions.entry(session).or_insert_with(|| SessionState::new(None));
