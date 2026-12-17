@@ -4437,7 +4437,15 @@ type Session struct {
 	// The last turn whose end the owner has seen, on any of their devices
 	// (MarkSessionsSeen, docs/notifications.md §4). Sent to the owner's
 	// devices only; 0 when they saw none since this is kept.
-	SeenTurns     uint32 `protobuf:"varint,49,opt,name=seen_turns,json=seenTurns,proto3" json:"seen_turns,omitempty"`
+	SeenTurns uint32 `protobuf:"varint,49,opt,name=seen_turns,json=seenTurns,proto3" json:"seen_turns,omitempty"`
+	// OS process id of the ACP agent child this conversation's machine is
+	// running, so it can be stopped with kill when the in-app stop does not.
+	// 0 when none is running (idle with no child, exited, or a driver that
+	// does not spawn one). Optional: older clients and servers ignore it.
+	AgentPid int32 `protobuf:"varint,50,opt,name=agent_pid,json=agentPid,proto3" json:"agent_pid,omitempty"`
+	// Hostname of the machine that owns agent_pid. Empty when agent_pid is 0.
+	// A pid alone is ambiguous across machines.
+	AgentHost     string `protobuf:"bytes,51,opt,name=agent_host,json=agentHost,proto3" json:"agent_host,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -4806,6 +4814,20 @@ func (x *Session) GetSeenTurns() uint32 {
 		return x.SeenTurns
 	}
 	return 0
+}
+
+func (x *Session) GetAgentPid() int32 {
+	if x != nil {
+		return x.AgentPid
+	}
+	return 0
+}
+
+func (x *Session) GetAgentHost() string {
+	if x != nil {
+		return x.AgentHost
+	}
+	return ""
 }
 
 // Where a conversation of Her's is when it is a place on a chat channel (docs/her-channels.md):
@@ -16686,7 +16708,7 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	" \x01(\x0e2$.hermesh.session.v1.PullRequestStateR\aprState\x12\x19\n" +
 	"\brepo_url\x18\v \x01(\tR\arepoUrl\x12\x19\n" +
 	"\bpr_title\x18\f \x01(\tR\aprTitle\x12=\n" +
-	"\amembers\x18\r \x03(\v2#.hermesh.session.v1.MemberGitStatusR\amembers\"\xa2\x12\n" +
+	"\amembers\x18\r \x03(\v2#.hermesh.session.v1.MemberGitStatusR\amembers\"\xde\x12\n" +
 	"\aSession\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x01 \x01(\tR\tsessionId\x12\x1d\n" +
@@ -16749,7 +16771,10 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x11pending_proposals\x18/ \x01(\rR\x10pendingProposals\x128\n" +
 	"\x18pending_proposal_authors\x180 \x03(\tR\x16pendingProposalAuthors\x12\x1d\n" +
 	"\n" +
-	"seen_turns\x181 \x01(\rR\tseenTurnsJ\x04\b\x05\x10\x06R\x06preset\"\x9d\x01\n" +
+	"seen_turns\x181 \x01(\rR\tseenTurns\x12\x1b\n" +
+	"\tagent_pid\x182 \x01(\x05R\bagentPid\x12\x1d\n" +
+	"\n" +
+	"agent_host\x183 \x01(\tR\tagentHostJ\x04\b\x05\x10\x06R\x06preset\"\x9d\x01\n" +
 	"\tHerSource\x12\x18\n" +
 	"\achannel\x18\x01 \x01(\tR\achannel\x12\x1d\n" +
 	"\n" +

@@ -785,7 +785,6 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	sessCtx, sessCancel := context.WithCancel(leaseCtx)
 	s := &session{
 		drv:           p.drv,
-		proc:          proc,
 		prov:          p,
 		bin:           cmd.bin,
 		args:          acpArgs,
@@ -802,6 +801,9 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 		sessionCancel: sessCancel,
 		turnCtx:       sessCtx,
 	}
+	// 对话用的 ACP 子进程只在这里拉起（登录、列模型、标题、导入都是短命探测，不挂到会话上）。
+	// 启动重试会停掉上一次的进程，这里记下的是最终活下来的那个。
+	s.trackAgentProc(proc)
 	s.alive.Store(true)
 	go s.readLoop()
 
@@ -1426,11 +1428,13 @@ type session struct {
 	replaying           atomic.Bool
 	events              chan runtime.Event
 	alive               atomic.Bool
-	nextID              atomic.Int64
-	itemSeq             atomic.Uint64
-	closeOnce           sync.Once
-	sessionCtx          context.Context
-	sessionCancel       context.CancelFunc
+	// agentPID 是当前 ACP 子进程的 pid。进程退出后清零，换进程时改成新的。
+	agentPID      atomic.Int32
+	nextID        atomic.Int64
+	itemSeq       atomic.Uint64
+	closeOnce     sync.Once
+	sessionCtx    context.Context
+	sessionCancel context.CancelFunc
 
 	emitMu       sync.RWMutex
 	eventsClosed bool
@@ -1950,6 +1954,38 @@ func (s *session) flushAssistantSegment() {
 
 func (s *session) Events() <-chan runtime.Event { return s.events }
 func (s *session) Alive() bool                  { return s.alive.Load() }
+
+// trackAgentProc 记下当前 ACP 子进程。再次调用（换进程）会改成新 pid。
+func (s *session) trackAgentProc(p *runtime.Proc) {
+	s.proc = p
+	pid := 0
+	if p != nil {
+		pid = p.Pgid()
+	}
+	if pid <= 0 || int(int32(pid)) != pid {
+		s.agentPID.Store(0)
+		return
+	}
+	s.agentPID.Store(int32(pid))
+}
+
+// AgentPID 返回当前 ACP 子进程的 pid；进程已退出则为 0。
+func (s *session) AgentPID() int {
+	if s == nil {
+		return 0
+	}
+	return int(s.agentPID.Load())
+}
+
+// AgentExited 在当前子进程退出后关闭。调用时取的是当时的进程，之后换进程不影响这次等待。
+func (s *session) AgentExited() <-chan struct{} {
+	if s == nil || s.proc == nil {
+		ch := make(chan struct{})
+		close(ch)
+		return ch
+	}
+	return s.proc.Done()
+}
 
 func (s *session) writeJSON(v any) error {
 	b, err := json.Marshal(v)
@@ -4488,6 +4524,8 @@ func (s *session) closeEvents() {
 
 func (s *session) readLoop() {
 	defer func() {
+		// 子进程的输出结束，说明它已经退出。pid 清掉，避免界面还指着一个已经没了的进程。
+		s.agentPID.Store(0)
 		s.alive.Store(false)
 		s.closeEvents()
 	}()

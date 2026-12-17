@@ -142,6 +142,23 @@ export function Inspector({
               )}
             </li>
           )}
+          {s.agentPid > 0 && (
+            <li>
+              <Icon name="terminal" />
+              <button
+                className="insp-pick"
+                title={t("inspector.copyPid")}
+                data-testid="inspector-agent-pid"
+                onClick={() => copy(st, String(s.agentPid))}
+              >
+                <span>
+                  {s.agentHost !== ""
+                    ? t("inspector.agentPidOnHost", { pid: s.agentPid, host: s.agentHost })
+                    : t("inspector.agentPid", { pid: s.agentPid })}
+                </span>
+              </button>
+            </li>
+          )}
         </ul>
         {menu && <PopMenu label={t(`inspector.${menu.of}Menu`)} items={items} anchor={menu.anchor} keyboard={menu.keyboard} onClose={() => setMenu(undefined)} />}
       </aside>

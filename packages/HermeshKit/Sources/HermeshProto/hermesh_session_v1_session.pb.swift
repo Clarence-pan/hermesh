@@ -2849,6 +2849,22 @@ public nonisolated struct Hermesh_Session_V1_Session: @unchecked Sendable {
     set {_uniqueStorage()._seenTurns = newValue}
   }
 
+  /// OS process id of the ACP agent child this conversation's machine is
+  /// running, so it can be stopped with kill when the in-app stop does not.
+  /// 0 when none is running (idle with no child, exited, or a driver that
+  /// does not spawn one). Optional: older clients and servers ignore it.
+  public var agentPid: Int32 {
+    get {_storage._agentPid}
+    set {_uniqueStorage()._agentPid = newValue}
+  }
+
+  /// Hostname of the machine that owns agent_pid. Empty when agent_pid is 0.
+  /// A pid alone is ambiguous across machines.
+  public var agentHost: String {
+    get {_storage._agentHost}
+    set {_uniqueStorage()._agentHost = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -9407,7 +9423,7 @@ nonisolated extension Hermesh_Session_V1_GitStatus: SwiftProtobuf.Message, Swift
 
 nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Session"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}machine_id\0\u{3}project_id\0\u{1}agent\0\u{2}\u{2}status\0\u{3}created_by\0\u{1}progress\0\u{3}provider_session_ref\0\u{3}created_at\0\u{3}updated_at\0\u{1}error\0\u{1}branch\0\u{1}workspace\0\u{1}result\0\u{1}title\0\u{3}created_as\0\u{1}model\0\u{1}effort\0\u{3}title_renamed\0\u{3}model_selection\0\u{3}runtime_mode\0\u{3}effective_runtime_mode\0\u{3}max_runtime_mode\0\u{3}interaction_mode\0\u{3}workspace_strategy\0\u{3}active_provider_session_id\0\u{1}actor\0\u{1}lineage\0\u{3}queue_held\0\u{3}queued_run_count\0\u{3}active_run_id\0\u{3}pending_request_id\0\u{3}context_usage\0\u{1}pinned\0\u{3}offline_queued\0\u{3}archived_at\0\u{3}active_background_count\0\u{3}active_daemon_count\0\u{3}title_locale\0\u{3}title_generating\0\u{3}title_state\0\u{3}title_seq\0\u{3}git_status\0\u{3}imported_from\0\u{3}her_source\0\u{3}pending_proposals\0\u{3}pending_proposal_authors\0\u{3}seen_turns\0\u{b}preset\0\u{c}\u{5}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}machine_id\0\u{3}project_id\0\u{1}agent\0\u{2}\u{2}status\0\u{3}created_by\0\u{1}progress\0\u{3}provider_session_ref\0\u{3}created_at\0\u{3}updated_at\0\u{1}error\0\u{1}branch\0\u{1}workspace\0\u{1}result\0\u{1}title\0\u{3}created_as\0\u{1}model\0\u{1}effort\0\u{3}title_renamed\0\u{3}model_selection\0\u{3}runtime_mode\0\u{3}effective_runtime_mode\0\u{3}max_runtime_mode\0\u{3}interaction_mode\0\u{3}workspace_strategy\0\u{3}active_provider_session_id\0\u{1}actor\0\u{1}lineage\0\u{3}queue_held\0\u{3}queued_run_count\0\u{3}active_run_id\0\u{3}pending_request_id\0\u{3}context_usage\0\u{1}pinned\0\u{3}offline_queued\0\u{3}archived_at\0\u{3}active_background_count\0\u{3}active_daemon_count\0\u{3}title_locale\0\u{3}title_generating\0\u{3}title_state\0\u{3}title_seq\0\u{3}git_status\0\u{3}imported_from\0\u{3}her_source\0\u{3}pending_proposals\0\u{3}pending_proposal_authors\0\u{3}seen_turns\0\u{3}agent_pid\0\u{3}agent_host\0\u{b}preset\0\u{c}\u{5}\u{1}")
 
   fileprivate class _StorageClass {
     var _sessionID: String = String()
@@ -9458,6 +9474,8 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
     var _pendingProposals: UInt32 = 0
     var _pendingProposalAuthors: [String] = []
     var _seenTurns: UInt32 = 0
+    var _agentPid: Int32 = 0
+    var _agentHost: String = String()
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -9516,6 +9534,8 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
       _pendingProposals = source._pendingProposals
       _pendingProposalAuthors = source._pendingProposalAuthors
       _seenTurns = source._seenTurns
+      _agentPid = source._agentPid
+      _agentHost = source._agentHost
     }
   }
 
@@ -9582,6 +9602,8 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
         case 47: try { try decoder.decodeSingularUInt32Field(value: &_storage._pendingProposals) }()
         case 48: try { try decoder.decodeRepeatedStringField(value: &_storage._pendingProposalAuthors) }()
         case 49: try { try decoder.decodeSingularUInt32Field(value: &_storage._seenTurns) }()
+        case 50: try { try decoder.decodeSingularInt32Field(value: &_storage._agentPid) }()
+        case 51: try { try decoder.decodeSingularStringField(value: &_storage._agentHost) }()
         default: break
         }
       }
@@ -9738,6 +9760,12 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
       if _storage._seenTurns != 0 {
         try visitor.visitSingularUInt32Field(value: _storage._seenTurns, fieldNumber: 49)
       }
+      if _storage._agentPid != 0 {
+        try visitor.visitSingularInt32Field(value: _storage._agentPid, fieldNumber: 50)
+      }
+      if !_storage._agentHost.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._agentHost, fieldNumber: 51)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -9795,6 +9823,8 @@ nonisolated extension Hermesh_Session_V1_Session: SwiftProtobuf.Message, SwiftPr
         if _storage._pendingProposals != rhs_storage._pendingProposals {return false}
         if _storage._pendingProposalAuthors != rhs_storage._pendingProposalAuthors {return false}
         if _storage._seenTurns != rhs_storage._seenTurns {return false}
+        if _storage._agentPid != rhs_storage._agentPid {return false}
+        if _storage._agentHost != rhs_storage._agentHost {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -273,6 +273,15 @@ type Session interface {
 	Close() error
 }
 
+// AgentProcess is a live session whose agent is an OS child process Hermesh
+// spawned (the ACP driver). Other drivers leave it unimplemented, and the
+// conversation then carries no pid. AgentPID is 0 once that child has exited.
+// AgentExited is closed when the child has exited.
+type AgentProcess interface {
+	AgentPID() int
+	AgentExited() <-chan struct{}
+}
+
 // Titler is implemented by a live Session that can update its conversation
 // title in the provider's native app while running (e.g. Codex).
 type Titler interface {
