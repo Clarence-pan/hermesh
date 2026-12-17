@@ -10,6 +10,7 @@ import type { Machine } from "@hermesh/proto/local";
 import type { Session } from "@hermesh/proto/session";
 import { agoText } from "@hermesh/core";
 import { Mark } from "@hermesh/ui";
+import { noteHerBuild } from "../skew";
 import { errorText, useNow, useStore, type ProgressTaskRef } from "../store";
 import type { SendOp } from "./Approval";
 import { AssistantPanel } from "./AssistantPanel";
@@ -88,6 +89,9 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   const st = useStore();
   const { show, set } = st;
   const env = useEnvironment(machine);
+  useEffect(() => {
+    noteHerBuild(machine.her?.version);
+  }, [machine.her?.version]);
   const kept = useKept(machine.machineId);
   const allWaiting = useWaiting(machine);
   // A task's conversation is Her's once she has made it: until then nothing opens, and never her main one.

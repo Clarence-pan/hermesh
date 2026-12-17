@@ -341,7 +341,9 @@
     "text": "Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again."
   },
   "herTooOld": {
-    "text": "Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again."
+    "text": "Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again.",
+    "detail": "Running Her {{version}} · {{commit}}. This app {{app}} ({{appCommit}}) needs {{needs}}.",
+    "unknown": "unknown (before {{since}})"
   },
   "signing": {
     "declined": "Nothing was signed: the request was declined, or not confirmed, in the signer.",

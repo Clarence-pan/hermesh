@@ -39,14 +39,49 @@ public struct HerRPCError: LocalizedError, Equatable, Sendable {
     /// The her process still running there was built before this operation existed.
     public static let herTooOldText = String(localized: "Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again.", bundle: .module)
 
+    /// 这条提示对应的协议能力。旧构建不认识它。
+    public static let herCapability = "set_fallbacks"
+
     /// serde 的 unknown variant，且期望列表是会话操作（以 prompt 开头）。别的参数错误仍原文展示。
     public static func herOpUnknown(_ message: String) -> Bool {
         message.contains("unknown variant `") && message.contains("expected one of `prompt`")
     }
 
+    /// 从 `0.2.0+abc` 拆出版本和提交。没有 `+` 是旧 her：只有版本，提交未知。
+    public static func splitHerBuild(_ raw: String) -> (version: String, commit: String) {
+        let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let plus = text.firstIndex(of: "+") else { return (text, "") }
+        return (String(text[..<plus]), String(text[text.index(after: plus)...]))
+    }
+
+    /// 空的版本或提交写成「未知（早于 set_fallbacks）」。应用自己没有提交号时用破折号，不说它早于这项能力。
+    public static func herTooOldMessage(raw: String, appVersion: String, appCommit: String) -> String {
+        let parts = splitHerBuild(raw)
+        let line = String(localized: "Running Her %@ · %@. This app %@ (%@) needs set_fallbacks.", bundle: .module)
+        let app = appCommit.trimmingCharacters(in: .whitespacesAndNewlines)
+        let detail = String(format: line, herUnknown(parts.version), herUnknown(parts.commit), herUnknown(appVersion), app.isEmpty ? "—" : app)
+        return herTooOldText + " " + detail
+    }
+
+    /// 设置页底部常驻的一行：正在跑的 Her 版本和提交。
+    public static func herBuildLine(_ raw: String) -> String {
+        let parts = splitHerBuild(raw)
+        let line = String(localized: "Her %@ · %@", bundle: .module)
+        return String(format: line, herUnknown(parts.version), herUnknown(parts.commit))
+    }
+
+    private static func herUnknown(_ value: String) -> String {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+        return String(format: String(localized: "unknown (before %@)", bundle: .module), herCapability)
+    }
+
     private static func shown(kind: String, message: String) -> String {
         if kind == "method_not_found" { return needsUpdateText }
-        if kind == "invalid_params", herOpUnknown(message) { return herTooOldText }
+        if kind == "invalid_params", herOpUnknown(message) {
+            let note = HerBuildNote.current()
+            return herTooOldMessage(raw: note.raw, appVersion: note.app, appCommit: note.commit)
+        }
         return message
     }
 
@@ -54,6 +89,28 @@ public struct HerRPCError: LocalizedError, Equatable, Sendable {
 
     /// The connection ended before the answer came.
     public static let disconnected = HerRPCError(code: -32099, message: "disconnected from her", data: ["kind": "disconnected"])
+}
+
+/// 客户端记住的、正在跑的 her 报上来的版本串，以及本应用的版本。错误文案在出错时读它，不必再向旧 her 多要一次。
+public enum HerBuildNote: Sendable {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var raw = ""
+    nonisolated(unsafe) private static var appVersion = ""
+    nonisolated(unsafe) private static var appCommit = ""
+
+    public static func remember(raw: String, appVersion: String, appCommit: String = "") {
+        lock.lock()
+        defer { lock.unlock() }
+        self.raw = raw
+        self.appVersion = appVersion
+        self.appCommit = appCommit
+    }
+
+    static func current() -> (raw: String, app: String, commit: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (raw, appVersion, appCommit)
+    }
 }
 
 /// What a connection's stream carries: its opening, with what each setup request returned, then her's notifications.

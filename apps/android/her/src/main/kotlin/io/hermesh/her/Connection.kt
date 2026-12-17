@@ -48,12 +48,58 @@ class HerRPCError(val code: Int, message: String, val data: JSON = JSON.Null) : 
         val herTooOldText: String
             get() = L("Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again.")
 
+        /** 这条提示对应的协议能力。旧构建不认识它。 */
+        const val HER_CAPABILITY = "set_fallbacks"
+
+        @Volatile private var notedRaw = ""
+        @Volatile private var notedAppVersion = ""
+        @Volatile private var notedAppCommit = ""
+
+        /** 记住这台机器上正在跑的 her 报上来的版本串，以及本应用的版本。出错时读它。 */
+        fun note(raw: String, appVersion: String, appCommit: String = "") {
+            notedRaw = raw.trim()
+            notedAppVersion = appVersion.trim()
+            notedAppCommit = appCommit.trim()
+        }
+
         /** serde 的 unknown variant，且期望列表是会话操作（以 prompt 开头）。别的参数错误仍原文展示。 */
         fun herOpUnknown(message: String) = message.contains("unknown variant `") && message.contains("expected one of `prompt`")
 
+        /** 从 `0.2.0+abc` 拆出版本和提交。没有 `+` 是旧 her：只有版本，提交未知。 */
+        fun splitHerBuild(raw: String): Pair<String, String> {
+            val text = raw.trim()
+            val plus = text.indexOf('+')
+            if (text.isEmpty()) return "" to ""
+            if (plus < 0) return text to ""
+            return text.substring(0, plus) to text.substring(plus + 1)
+        }
+
+        /** 空的版本或提交写成「未知（早于 set_fallbacks）」。应用自己没有提交号时用破折号。 */
+        fun herTooOldMessage(raw: String, appVersion: String, appCommit: String): String {
+            val (version, commit) = splitHerBuild(raw)
+            val app = appCommit.trim().ifEmpty { "—" }
+            val detail = L(
+                "Running Her %@ · %@. This app %@ (%@) needs set_fallbacks.",
+                unknown(version), unknown(commit), unknown(appVersion), app,
+            )
+            return "$herTooOldText $detail"
+        }
+
+        /** 设置页底部常驻的一行。 */
+        fun herBuildLine(raw: String): String {
+            val (version, commit) = splitHerBuild(raw)
+            return L("Her %@ · %@", unknown(version), unknown(commit))
+        }
+
+        private fun unknown(value: String): String {
+            val trimmed = value.trim()
+            if (trimmed.isNotEmpty()) return trimmed
+            return L("unknown (before %@)", HER_CAPABILITY)
+        }
+
         private fun shown(kind: String, message: String) = when {
             kind == "method_not_found" -> needsUpdateText
-            kind == "invalid_params" && herOpUnknown(message) -> herTooOldText
+            kind == "invalid_params" && herOpUnknown(message) -> herTooOldMessage(notedRaw, notedAppVersion, notedAppCommit)
             else -> message
         }
 

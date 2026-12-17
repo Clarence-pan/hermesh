@@ -249,3 +249,18 @@ func TestOpenConcurrentSetup(t *testing.T) {
 		t.Fatalf("Responses = %v", opened.Responses)
 	}
 }
+
+func TestHerBuildVersion(t *testing.T) {
+	if got := herBuildVersion("9.9", ""); got != "9.9" {
+		t.Fatalf("plain version %q", got)
+	}
+	if got := herBuildVersion("0.2.0", "abc123def456"); got != "0.2.0+abc123def456" {
+		t.Fatalf("joined %q", got)
+	}
+	if got := herBuildVersion("0.2.0+abc123def456", "abc123def456"); got != "0.2.0+abc123def456" {
+		t.Fatalf("doubled %q", got)
+	}
+	if got := herBuildVersion("", "abc123def456"); got != "abc123def456" {
+		t.Fatalf("commit only %q", got)
+	}
+}

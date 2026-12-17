@@ -29,7 +29,7 @@ import { useFirstRunDone, useProgress } from "./firstrun/progress";
 import { notNow, setNotNow, startPage } from "./start";
 import { useWorld } from "./useWorld";
 import { i18n } from "../../shared/i18n";
-import { herBinaryTooOld, needsUpdate, signingErrorKey, workspaceKeptError } from "./skew";
+import { describeHerBuild, desktopCommit, herBinaryTooOld, needsUpdate, notedHerBuild, signingErrorKey, workspaceKeptError } from "./skew";
 import { noteRelay } from "./connection";
 import { useReportSeen } from "./useReportSeen";
 import { syncKnownPrsFromSessions } from "./session/githubRefs";
@@ -228,9 +228,22 @@ export function useStoreRef(): { readonly current: Store } {
   return ref;
 }
 
+function herTooOldText(): string {
+  const id = describeHerBuild(notedHerBuild(), window.hermesh?.version ?? "", desktopCommit());
+  const unknown = i18n.t("common:herTooOld.unknown", { since: id.since });
+  const show = (value: string) => value || unknown;
+  return `${i18n.t("common:herTooOld.text")} ${i18n.t("common:herTooOld.detail", {
+    version: show(id.version),
+    commit: show(id.commit),
+    app: show(id.app),
+    appCommit: id.appCommit,
+    needs: id.needs,
+  })}`;
+}
+
 export function errorText(e: unknown): string {
   if (needsUpdate(e)) return i18n.t("common:needsUpdate.text");
-  if (herBinaryTooOld(e)) return i18n.t("common:herTooOld.text");
+  if (herBinaryTooOld(e)) return herTooOldText();
   const signKey = signingErrorKey(e);
   if (signKey) return i18n.t(`common:signing.${signKey}`);
   // A Connect error's message starts with its code ("[permission_denied] …"); people see the words only.

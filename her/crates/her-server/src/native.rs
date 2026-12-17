@@ -345,7 +345,16 @@ impl NativeProtocol {
                         protocol_version: PROTOCOL_VERSION,
                         server_info: PeerInfo {
                             name: "her".into(),
-                            version: Some(env!("CARGO_PKG_VERSION").into()),
+                            // 版本号后面带提交号：旧的 hermeshd 只转发这一段，客户端也能从中拆出构建标识。
+                            version: Some(crate::build_id::reported_version()),
+                            commit: {
+                                let commit = crate::build_id::git_commit();
+                                if commit.is_empty() {
+                                    None
+                                } else {
+                                    Some(commit.to_string())
+                                }
+                            },
                         },
                         capabilities: ServerCapabilities {
                             max_frame_bytes: server.settings().max_frame_bytes as u64,

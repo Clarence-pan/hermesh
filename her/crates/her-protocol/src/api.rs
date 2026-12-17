@@ -1171,6 +1171,10 @@ pub struct PeerInfo {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    // 这次构建的 git 提交。旧构建没有这个字段；版本号本身也可能跨构建不变。
+    /// Git commit of this build, when it was compiled from a checkout. Absent on older builds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

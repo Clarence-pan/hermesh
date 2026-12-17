@@ -2,9 +2,20 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "electron-vite";
 import type { Plugin } from "vite";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+
+// 桌面自己的提交号，和 her 的分开。取不到就留空，界面用破折号，不把它说成「早于某项能力」。
+function gitCommit(): string {
+  try {
+    const hash = execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { cwd: import.meta.dirname, encoding: "utf8" }).trim();
+    return /^[0-9a-f]{7,40}$/.test(hash) ? hash : "";
+  } catch {
+    return "";
+  }
+}
 
 // HERMESH_DESKTOP_OUT builds somewhere other than out/ (tests building side by side).
 const out = process.env.HERMESH_DESKTOP_OUT || path.join(import.meta.dirname, "out");
@@ -56,6 +67,7 @@ export default defineConfig({
     // One React: @hermesh/ui's own node_modules may link another copy (the
     // hermesh-cloud workspace installs the package too).
     resolve: { dedupe: ["react", "react-dom"] },
+    define: { __HERMESH_COMMIT__: JSON.stringify(gitCommit()) },
     build: { outDir: path.join(out, "renderer") },
   },
 });

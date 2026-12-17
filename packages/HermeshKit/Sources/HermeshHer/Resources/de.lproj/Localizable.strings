@@ -2,6 +2,9 @@
 
 "Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again." = "Auf diesem Computer läuft eine ältere Version von Hermesh, die diese Funktion noch nicht unterstützt. Aktualisiere Hermesh dort und versuche es erneut.";
 "Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again." = "Her auf diesem Computer ist noch ein älterer Build und kennt das noch nicht. Aktualisiere Hermesh falls nötig, starte Her neu und versuche es erneut.";
+"Running Her %@ · %@. This app %@ (%@) needs set_fallbacks." = "Laufende Her %@ · %@. Diese App %@ (%@) benötigt set_fallbacks.";
+"unknown (before %@)" = "unbekannt (vor %@)";
+"Her %@ · %@" = "Her %@ · %@";
 "Delegate a sample task" = "Beispielaufgabe delegieren";
 "Simulate a failure" = "Fehler simulieren";
 "Retry sample task" = "Beispielaufgabe wiederholen";

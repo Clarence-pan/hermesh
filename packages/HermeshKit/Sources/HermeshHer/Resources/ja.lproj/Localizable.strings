@@ -3,6 +3,9 @@
 /* A machine's her older than this app lacks what was asked (docs/version-skew.md) */
 "Hermesh on that computer is older and doesn’t have this yet. Update Hermesh there, then try again." = "そのコンピュータのHermeshはバージョンが古いため、この機能にまだ対応していません。Hermeshをアップデートしてからもう一度お試しください。";
 "Her on that computer is still an older build and doesn’t know this yet. Update Hermesh if needed, then restart Her and try again." = "このコンピュータの Her はまだ古いビルドで、この操作を知りません。必要なら Hermesh をアップデートし、Her を再起動してからもう一度お試しください。";
+"Running Her %@ · %@. This app %@ (%@) needs set_fallbacks." = "実行中の Her %@ · %@。このアプリ %@（%@）は set_fallbacks が必要です。";
+"unknown (before %@)" = "不明（%@ より前）";
+"Her %@ · %@" = "Her %@ · %@";
 
 // Public review demo.
 "Delegate a sample task" = "サンプルタスクを委任";

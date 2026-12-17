@@ -1214,7 +1214,7 @@ html[data-platform=win] .pal{border-radius:10px}
 .req-t .mono{color:var(--l1)}
 .req-n{font-size:11px;color:var(--l3);flex:none;padding-top:2px;font-variant-numeric:tabular-nums}
 .req-acts{display:flex;justify-content:flex-end;gap:8px}
-.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--menu);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:0 0 0 .5px var(--menu-bd),0 10px 30px rgba(0,0,0,.2);border-radius:999px;padding:8px 10px 8px 16px;display:flex;align-items:center;gap:12px;font-size:var(--fs-text);z-index:60;animation:pop2 .25s cubic-bezier(.2,0,0,1);white-space:nowrap}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--menu);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:0 0 0 .5px var(--menu-bd),0 10px 30px rgba(0,0,0,.2);border-radius:18px;padding:8px 16px;display:flex;align-items:center;gap:12px;font-size:var(--fs-text);z-index:60;animation:pop2 .25s cubic-bezier(.2,0,0,1);white-space:normal;text-align:left;max-width:min(640px,calc(100% - 48px));line-height:1.45}
 @keyframes pop2{from{opacity:0;transform:translate(-50%,8px)}}
 .toast .ic{color:var(--green)}
 /* sheets */

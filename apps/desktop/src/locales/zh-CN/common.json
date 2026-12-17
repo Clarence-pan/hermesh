@@ -322,7 +322,9 @@
     "text": "那台电脑上的 Hermesh 版本较旧，还没有这项功能。在那台电脑上更新 Hermesh 后再试。"
   },
   "herTooOld": {
-    "text": "这台电脑上的 Her 还是旧版本，还不认识这项操作。如尚未更新，请先更新 Hermesh，然后重启 Her 再试。"
+    "text": "这台电脑上的 Her 还是旧版本，还不认识这项操作。如尚未更新，请先更新 Hermesh，然后重启 Her 再试。",
+    "detail": "正在运行的 Her {{version}} · {{commit}}。本应用 {{app}}（{{appCommit}}）需要 {{needs}}。",
+    "unknown": "未知（早于 {{since}}）"
   },
   "signing": {
     "declined": "没有签名：请求在签名器里被拒绝了，或者没有完成确认。",
