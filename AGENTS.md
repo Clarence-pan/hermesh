@@ -22,7 +22,7 @@ Hermesh self-update checks, downloads, and installs are off by default.
 
 ## Auto-approval design
 
-`docs/design/hermeshd-auto-approval-jev.md` is research only (2026-12-17). It does not enable a classifier. Approval behavior stays `policy.EvaluateTool` until a later change says otherwise. Do not treat Jev, shadow mode, or the hard-rule list in that doc as shipped.
+`docs/design/hermeshd-auto-approval-jev.md` is research only (revised 2026-12-18). It does not enable a classifier. Approval behavior stays `policy.EvaluateTool` until a later change says otherwise. Do not treat Jev, the session summary, shadow mode, or the hard-rule list in that doc as shipped.
 
 ## Upstream
 

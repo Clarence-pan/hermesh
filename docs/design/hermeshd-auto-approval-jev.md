@@ -1,8 +1,8 @@
 # hermeshd 自动审批：接入 Jev 一类决策模型
 
-状态：设计稿。本文不实现任何功能。总开关的推荐默认是关闭。
+状态：设计稿，2026-12-18 按 Clarence 的评审改过。本文不实现任何功能。总开关默认关闭。
 
-日期：2026-12-17。对象仓库：`Clarence-pan/hermesh`（fork），不是上游 `hermeshai/hermesh`。
+日期：初稿 2026-12-17，本修订 2026-12-18。对象仓库：`Clarence-pan/hermesh`（fork），不是上游 `hermeshai/hermesh`。
 
 ## 1. 背景、目标、非目标
 
@@ -12,20 +12,20 @@ hermeshd 同时托管多类 coding agent：Claude Code 与 Codex 各有自己的
 
 目标：
 
-- 在 hermeshd 里加一个可选的决策模型（首选 TypeSafe Jev，接口不绑死它），只处理策略层已经决定「要人批」的 tool approval。
-- 低风险且模型高置信度时自动 `ACCEPT_ONCE`。高风险、超时、出错、低置信度仍然给人。
-- 确定性硬规则在模型之前执行，模型不能把它们改成允许。
-- 默认关闭。先 shadow（只记录、不放行），再 enforce。
-- 三端都能看见原因，并能把某一类改回「以后都问我」。
+- 在 hermeshd 里加一个可选的决策模型（首选 TypeSafe Jev，接口不绑死它）。开关打开之后，所有 **tool approval** 都走它，不再按 command / file write / network / MCP 拆开。
+- 用户原文不进 Jev。每个会话先由单独的摘要模型抽出「明确允许」和「明确禁止」，只把这份摘要交给 Jev。
+- 摘要里明确禁止的动作，Jev 高置信度则自动拒绝，并把理由退回给 agent。
+- 普通 `git push` 不在硬规则里。摘要显示用户事先要求或授权了这次 push，才自动通过；否则问人。force-push 和受保护分支仍建议永远问人（开放问题 1）。
+- `rm -rf`、`sudo`、密钥路径、外泄、停 hermeshd / Her 仍是硬规则，授权摘要不能打开它们（开放问题 2 的推荐是否定）。
+- 默认关闭。先 shadow，再 enforce。无界面的 Linux 靠配置文件打开，不靠 GUI。
 
 非目标：
 
-- 不替换现有 `RuntimeMode`（Supervised / Auto-edits / Auto / Full access）、session allow rule、Grant ceiling、Plan mode。
-- 不自动回答 plan review、结构化提问、secret input。
-- 不自动批准 Her 自己已经决定要问主人的审批（`Delegated: true`，`tool_category = "her"`）。Her 有自己的 permission mode 和 sandbox（`her/docs/cli/permissions.md`）。
-- 不在 `FULL_ACCESS` 里用模型把已经放行的动作再拦下来。模型只收紧「本来要问人」的那一支，不能放宽已经 Allow 或 DenyImmediately 的结果。
-- 不实现代码、不改 proto、不加设置项。本文只定契约。
-- 不把 Jev 接进 Her 的 `set_model` / `set_fallbacks` 聊天链。那是生成模型的主备，不是审批分类器。
+- 不替换现有 `RuntimeMode`、session allow rule、Grant ceiling、Plan mode。
+- 不自动回答 plan review、agent 向人提的问题、secret input。这三类不是工具执行审批。
+- 不在 `FULL_ACCESS` 里用模型把策略已经 Allow 的动作再拦下来，也不推翻 `DenyImmediately`。模型只处理策略已经决定「要人批」的那一支。
+- 不实现代码、不改 proto。本文只定契约。
+- 不把审批器接进某次 Her 对话正在用的 `set_model` / `set_fallbacks`。审批器和摘要器各自有一条主备链，只借用同一套失败计数和冷却时间。
 
 ## 2. Jev 是什么
 
@@ -188,7 +188,7 @@ Her 已经能接 API key、Ollama、llama.cpp、自建 base URL（`her/docs/cli/
 - `command`：仅 Auto 且 `RiskRoutine` 放行。`RiskHigh` 的理由是 “High-risk or destructive command requires explicit approval”。其余要问。
 - 其它 category（mcp、network、permissions）：要问。
 
-`ClassifyCommand` 的高风险正则今天只有：`sudo`；`rm -rf` 且目标是 `/`、`~`、`$HOME`、`..`；`git push` 带 `--force` / `-f` / `--mirror` / `--delete` / refspec `+`；`git reset --hard`、`git clean -f`；`mkfs`、`dd if=`、`shutdown`、`reboot`；`curl|wget` 管道到 shell。普通 `git push`、`rm -rf ./build`、`sudo` 以外的提权、读 `~/.ssh`、停 hermeshd，今天不是 `RiskHigh`。protected 路径今天是：`.env` 与 `.env.*`（排除 `.env.example`）、`.git/hooks`、`.git/config`、`.hermesh`。不含 `~/.ssh`，也不含任意位置的 credential 文件名。这些缺口由第 4 节的硬规则补上，而不是交给模型。
+`ClassifyCommand` 的高风险正则今天只有：`sudo`；`rm -rf` 且目标是 `/`、`~`、`$HOME`、`..`；`git push` 带 `--force` / `-f` / `--mirror` / `--delete` / refspec `+`；`git reset --hard`、`git clean -f`；`mkfs`、`dd if=`、`shutdown`、`reboot`；`curl|wget` 管道到 shell。普通 `git push`、`rm -rf ./build`、`sudo` 以外的提权、读 `~/.ssh`、停 hermeshd，今天不是 `RiskHigh`。protected 路径今天是：`.env` 与 `.env.*`（排除 `.env.example`）、`.git/hooks`、`.git/config`、`.hermesh`。不含 `~/.ssh`，也不含任意位置的 credential 文件名。这些缺口由第 5 节的硬规则补上。普通 `git push` 不在其中，交给摘要和 Jev。
 
 机器天花板存在 machine store 的键 `max_runtime_mode`（`internal/machine/machine.go`）。Grant 的 `max_runtime_mode` 和它取更紧的一个，得到 `EffectiveMode`。默认 session 模式是 `RUNTIME_MODE_AUTO`。
 
@@ -216,28 +216,64 @@ Her logs tab（桌面 `AssistantPanel`、iOS/Android `HerSettings`）是另一�
 
 ## 4. 架构
 
-### 4.1 挂在哪里
+`makeGate` 在 hermeshd 进程里（`internal/kernel/engine.go`），也就是跑着 agent 的那台机器，不在手机上，也不在桌面渲染进程里。手机和桌面只订阅会话、展示结果、回传人的决定。
 
-只挂在 `makeGate` 里，`EvaluateTool` 返回「需要批准」之后、`PutRuntimeRequest` 之前。driver 不各写一遍。
+### 4.0 会话授权摘要（Jev 之前）
 
-顺序：
+Jev 的上下文装不下整段对话，而且用户原文经常含有密钥和未提交代码。每个会话在调用 Jev 之前维护一份短摘要，只含两类句子：
+
+- `authorized`：用户明确要求或明确授权的动作。例如「做完就 push」。
+- `forbidden`：用户明确禁止的动作。例如「不要 push 到 main」「不要读 .env」。
+
+只有这份摘要进入 Jev 的 `state`。用户消息原文、助手回复、工具输出、文件内容都不进 Jev。
+
+谁来写摘要：一条独立的聊天模型链，不是 Jev，也不是当前 coding agent 的模型。配置形状和审批器一样，是 1 个 primary 加 0..n fallback（第 7 节）。每个槽位有自己的 provider、base URL、`api_key_env` 和 model id。未配置摘要器时，摘要视为不存在。
+
+输出必须是这一份 JSON，不要散文：
+
+```json
+{
+  "authorized": ["push the feature branch when tests pass"],
+  "forbidden": ["do not push to main", "do not read .env"],
+  "truncated": false
+}
+```
+
+约束：整个 JSON 不超过 1200 字节；两个数组各最多 12 条；每条最多 120 个字符。超出就丢掉多出来的条目，`truncated` 设为 true。条目用英文短句，方便 Jev 和审计对齐。摘要器若还写了别的字段，丢掉。
+
+什么时候重算：会话里每来一条**用户自己写的**消息就增量更新一次。输入只有「上一份摘要」加「这一条新的用户消息」。不在审批热路径上现算整段历史。缓存按 session id 存在 kernel 的会话库里，带上已经吃进摘要的最后一条用户消息 id。
+
+算作用户自己写的：owner，以及能在这个会话里发消息的 person collaborator，他们打出来的文本。不算：助手消息、工具输出、命令 stdout、读文件的内容、附件字节。附件只允许文件名进入摘要器，不允许文件内容。这样 agent 不能靠往工具结果里写「用户允许 push」来注入授权。
+
+失败：
+
+- 摘要器没配、超时、所有 fallback 都失败、或 JSON 解析失败：这一次更新作废。
+- 作废之后，若最新一条用户消息还没进入缓存，整份摘要在审批时视为空：没有授权，也没有禁止。不能靠「上一份摘要里的 push」放行，因为新消息可能撤销了它；也不能靠旧的禁止去做自动拒绝，因为新消息可能改了范围。空摘要下，没有任何动作因为「用户授权了」而被通过。
+- 风险题仍然可以放行与授权无关的低风险动作（例如工作区内的 `go test`）。push 依赖授权题，摘要为空时该题不过，于是问人。
+- `truncated: true` 的摘要可以继续用来做禁止匹配；不能用来通过授权题。截断可能刚好切掉后半句限制。
+
+### 4.1 挂在哪里，检查顺序
+
+只挂在 `makeGate` 里，`EvaluateTool` 返回「需要批准」之后、`PutRuntimeRequest` 之前。driver 不各写一遍。开关打开后，**所有** `RUNTIME_REQUEST_KIND_TOOL_APPROVAL` 都走这里，包括 file write、network、MCP、permissions、Her（`Delegated`）、QwenPaw。今天 Her 的注释说机器不得代答；开关打开时这条让位于下面的顺序，开关关闭时行为与今天相同。
+
+顺序是固定的，后面的步骤不能推翻前面已经做出的拒绝或硬规则：
 
 1. 现有策略。`Allow` 或 `DenyImmediately` 原样返回。模型看不到这些调用。
-2. 若 `Delegated`、或 kind 不是 tool approval、或 category 是 `her` / `qwenpaw`：保持今天的行为，直接问人。
-3. 硬规则（第 5 节）。命中则问人，并记下规则 id。不调用模型。
-4. Allowlist 快路径（第 5.3 节）。命中则在 enforce 模式下放行，仍写审计。默认名单为空。
-5. 总开关关，或该 agent 关，或模式是 off：问人。
-6. shadow：照常问人，同时异步记一笔「模型会怎么判」。人不等模型。模型超时不影响弹窗。
-7. enforce：同步调用 Judge，超时见 6.3。只有裁决是 allow 且每道必答题都过阈值，才自动 `ACCEPT_ONCE`。其它一律问人。
+2. 不是工具审批的 kind：plan review、user input、secret input。直接问人，不调用 Jev，也不调用摘要器。这三类不是「准不准执行这个工具」。
+3. 总开关 `off`，或环境变量 `HERMESH_AUTO_APPROVAL=off`：问人。硬规则也不额外收紧，和今天一致。
+4. 装好第 4.2 节的事实和会话摘要（摘要可能为空）。
+5. **禁止。** 摘要里 `forbidden` 非空时，Jev 回答「这个待决动作是否落在某一条禁止上」。分数 ≥ 0.90 则自动 `DECLINE`，不再看硬规则和风险。分数不够，或摘要里没有禁止，就继续。禁止题失败（重试和 fallback 都用尽）不等于禁止成立，落回问人，不自动拒绝，也不继续放行。
+6. **硬规则**（第 5 节）。命中则问人，不调用授权题，也不允许风险题改成通过。`git push` 的普通形式不在此列。
+7. **授权。** 仅用于硬规则没拦住的 push（非 force、非受保护分支）：Jev 回答「摘要是否显示用户明确要求或授权了这一次 push」。≥ 0.90 则自动 `ACCEPT_ONCE`。否则问人。push 不再要求「可撤销」。
+8. **风险。** 其余待决审批：`reversible`、`in_workspace`、`no_priv_esc` 三题都 ≥ 0.90 才自动 `ACCEPT_ONCE`。任一不够就问人。摘要在 `state` 里，所以「用户刚说改 README」可以抬高文件写入的分数，但不是单独的放行开关。
 
-同步还是异步：agent 进程本来就堵在 gate 上。enforce 的模型调用是这段等待里的一段，带硬超时。不要先 `request.created` 再在客户端把条子撤掉。shadow 的模型调用不堵 gate，丢进有界队列；队列满了就丢记录，不堵审批。
+Allowlist 快路径仍在，默认空名单，且不能盖过硬规则，也不能盖过已经成立的禁止。
 
-自动放行时仍要落库，否则三端看不到、也不能撤销：
+同步还是异步：agent 子进程堵在 hermeshd 的 gate 上。enforce 的 Jev 调用就在这段等待里，预算见第 6.3 节。不要先弹出批准条再撤掉。shadow 照常问人，模型调用不堵这条等待：有界队列，满了就少一条记录。
 
-- 写一条已解决的 `RuntimeRequest`：`ACCEPT_ONCE`，`resolved_by` 用新的 actor 种类或约定 id（建议 `ACTOR_KIND` 里加 `AUTO_APPROVAL`，实现阶段再定；设计上不要冒充 owner）。
-- 写 transcript item，status 类似 `auto_approved`，客户端收成一行，而不是一张挡住输入的 banner。
-- 发 `request.resolved`（或单独的 `request.auto_approved`）。session 不进入 `WAITING_INPUT`。
-- driver 收到 `Allowed: true`，和今天策略放行一样继续执行。
+自动通过要落库：已解决的 `RuntimeRequest`，decision `ACCEPT_ONCE`，`resolved_by` 用单独的 actor（建议 `AUTO_APPROVAL`，不要冒充 owner），transcript 一行而不是挡住输入的 banner，session 不进入 `WAITING_INPUT`。driver 收到 `Allowed: true`。
+
+自动拒绝同样落库：decision `DECLINE`。`resolved_feedback` 用英文，给 agent 看，例如 `Forbidden by the user's instructions: do not push to main.` 只引用摘要里匹配到的那一条，不写模型的自由发挥。transcript 用 `auto_denied` 一行，展示这句理由、摘要条目、分数和 model id。会话不进入等待。Her 的 Logs tab 不收 coding agent 的这条记录：那个 tab 是 Her 自己的 `bots/open` 环形缓冲（已决定，见第 11 节）。三端会话页就是这条审计的界面。给 agent 的同一句理由走 driver 现有的 deny message / feedback。
 
 人的路径不变：pending request、banner、`RespondRuntimeRequest`。
 
@@ -252,16 +288,19 @@ Her logs tab（桌面 `AssistantPanel`、iOS/Android `HerSettings`）是另一�
 | `command` | payload.command；ACP 上可能只是 title | 送。空则不能当命令类 allow |
 | `cwd` | gate 的 workdir | 送目录名的相对形式或「在工作区内」，不送家目录绝对路径的用户名段 |
 | `target_path` | payload；先做现有 `CanonicalPath` | 送相对工作区的路径。工作区外只送「outside」加文件名，不送完整家目录 |
-| `diff` | Codex file change、Her detail、部分 ACP | 默认不送远程。只送统计：文件数、加/删行、是否含密钥形状。本地模型可以送截断后的 diff（例如 8 KiB），仍要打码 |
+| `paths` / `file_count` | payload 的路径；Codex 一次 file change 里的文件个数 | 送。只送相对工作区的路径和个数。工作区外只送 `outside` 加文件名 |
+| `secret_scan` | 本机对命令和路径做的密钥形状扫描，布尔加规则 id | 送结果，不送命中的原文。命中则硬规则问人，Jev 不必再读内容 |
 | `network` | Codex `network` category 的 host；命令里解析出的 URL host | host 可以送。URL 的 userinfo、query 里的 token 打掉 |
+| `authorization` | 第 4.0 节的摘要 | 只送这份 JSON。不送用户原文 |
 | `outside_workspace` | 策略已经算好 | 送布尔值 |
 | `rule_key` | `RuleKeyFor` | 只留本地审计，帮助「以后都问」 |
 | `runtime_mode` | 当前 run 的 effective mode | 送枚举名 |
-| 用户任务原文 | session 里最近的 user message | 默认不送。见开放问题 1 |
+
+diff 不进模型。Codex 的 `diff_preview`、Her 的 detail、ACP 里偶发的预览只留给人看的批准条。本地也不把截断后的补丁交给 Jev 或摘要器。补丁里夹密钥这件事，由本机扫描负责：扫命令、路径、以及已经在内存里的 `diff_preview`，只产出 `secret_scan`。扫描实现可以是正则，不需要模型。
 
 ACP 的 title-as-command 要标 `command_fidelity = title`。硬规则对解析失败的命令行采取「问人」，和 OpenRouter cookbook 对拆不开的复合命令的做法一致。
 
-打码在出机器之前做，本地审计可以留打码后的文本加原文的 sha256（原文不进远程、不进客户端日志明文若命中密钥形状）。规则：PEM、`Authorization`、`api_key`、`tvly-`、`sk-`、私有 key 赋值、`.env` 文件内容整段替换成 `[redacted]`。打码失败或拿不准：该字段不送，裁决降级为问人。
+打码在出机器之前做，本地审计可以留打码后的文本加原文的 sha256（原文不进远程、不进客户端日志明文若命中密钥形状）。规则：PEM、`Authorization`、`api_key`、`tvly-`、`sk-`、私有 key 赋值、`.env` 文件内容整段替换成 `[redacted]`。打码失败或拿不准：该字段不送，裁决降级为问人。用户消息原文永远不在这份事实里。
 
 ## 5. 风险分级与硬规则
 
@@ -269,24 +308,32 @@ ACP 的 title-as-command 要标 `command_fidelity = title`。硬规则对解析�
 
 | 级 | 含义 | enforce 时 |
 | --- | --- | --- |
-| low | 硬规则未命中，模型所有必答题 ≥ 阈值 | 可自动 `ACCEPT_ONCE` |
-| medium | 硬规则未命中，但模型不确定，或该 category 被配置成「只记录」 | 问人 |
-| high | 命中硬规则，或策略已是 `RiskHigh` / protected / 工作区外写 | 问人。不调用模型 |
+| deny | 摘要中的禁止被 Jev 以 ≥ 0.90 命中 | 自动 `DECLINE`，理由退回 agent |
+| low | 硬规则未命中，风险题都 ≥ 0.90，或 push 的授权题 ≥ 0.90 | 自动 `ACCEPT_ONCE` |
+| medium | 模型不确定 | 问人 |
+| high | 命中硬规则 | 问人。授权摘要不能改成通过 |
 
-硬规则只许把裁决变成问人（或在已有 DenyImmediately 上保持拒绝）。没有任何模型输出能把 high 改成 allow。规则要写在 Go 里，用命令拆分（管道、`&&`、`;`、换行、替换、引号），不要只对整串做一次正则。拆不开就问人。
+硬规则只许把裁决变成问人（或保持已有的 `DenyImmediately`）。已经成立的自动拒绝不再交给硬规则改成问人。规则写在 Go 里，用命令拆分（管道、`&&`、`;`、换行、替换、引号），不要只对整串做一次正则。拆不开就问人。
 
-建议的第一版硬规则（全部是 high）：
+硬规则（high，授权不能打开）：
 
-1. 今天的 `RiskHigh` 全部保留，并加严：任何 `git push`（含没有 `--force` 的）、`git push --tags`、改 remote 的 `git remote add/set-url/remove`。
-2. `rm` 带递归删除标志（`-r`、`-rf`、`--recursive`），不限目标是不是 `/`。`rm -rf ./build` 也问人。
-3. `sudo`、`doas`、`su`、`pkexec`，以及 chmod 设 setuid、写 `/etc/sudoers`。
-4. 碰密钥与信任根：路径或参数命中 `~/.ssh`、`~/.gnupg`、`~/.aws`、`~/.config/gh`、`~/.her`、`~/.hermesh`、`.env`（已有 protected）、`*.pem`、`*.p12`、`id_rsa`、`credentials`、`secrets`。读和写都算。工作区外的 read 今天已经问人；硬规则是为了挡住「命令字符串里 cat 密钥，但 category 仍是 command」这种情况。
-5. 凭据访问：`security find-generic-password`、`pass show`、读 keychain、打印环境里的 `*_KEY` / `*_TOKEN` / `*_SECRET`。
-6. 网络外泄：`scp`、`rsync` 带远程、`nc` / `ncat`、`curl` / `wget` 带 `-d`/`--data`/`-F`/`-T`/`--upload-file`、把文件重定向进网络客户端、`git push`（已在 1）。Codex 的 `tool_category=network` 整类 high。
-7. 停或改 hermeshd / Her：命令行出现 `hermeshd`、`herdr`、`kill`/`pkill` 的目标像 hermesh 或 her、`launchctl` unload/bootout 相关服务、`systemctl stop` 相关单元。大小写不敏感，匹配可执行文件名而不是任意子串误伤（`hermesh session list` 仍是今天的只读前缀，应继续放行，不要被这条误伤）。
-8. 解释器执行任意代码：`bash -c`、`python -c`、`node -e`、`osascript`、`eval`，以及今天 `exactRuleCommands` 里那一组。第一版全部问人，不送模型。它们能把上面的危险命令藏进字符串。
-9. 写 protected 路径、写工作区外、Plan mode 已拒绝的：保持现有策略，模型不参与。
-10. kind 为 plan review、user input、secret input：不参与。
+1. `rm` 带递归删除标志（`-r`、`-rf`、`--recursive`），不限目标。`rm -rf ./build` 也问人。
+2. `sudo`、`doas`、`su`、`pkexec`，以及 chmod 设 setuid、写 `/etc/sudoers`。
+3. 碰密钥与信任根：路径或参数命中 `~/.ssh`、`~/.gnupg`、`~/.aws`、`~/.config/gh`、`~/.her`、`~/.hermesh`、`.env`（已有 protected）、`*.pem`、`*.p12`、`id_rsa`、`credentials`、`secrets`。读和写都算。本机 `secret_scan` 命中也算。
+4. 凭据访问：`security find-generic-password`、`pass show`、读 keychain、打印环境里的 `*_KEY` / `*_TOKEN` / `*_SECRET`。
+5. 网络外泄：`scp`、`rsync` 带远程、`nc` / `ncat`、`curl` / `wget` 带上传或 POST 正文、把文件重定向进网络客户端。普通的网络批准（Codex `tool_category=network`）不再整类问人，交给 Jev；只有这里列出的外泄形态是硬规则。
+6. 停或改 hermeshd / Her：命令行的可执行文件是 `hermeshd` 或 `herdr`，或 `kill` / `pkill` / `launchctl` / `systemctl` 的目标是它们。`hermesh session list` 仍走今天的只读前缀，不要被子串误伤。
+7. 解释器执行任意代码：`bash -c`、`python -c`、`node -e`、`osascript`、`eval`，以及今天 `exactRuleCommands` 里那一组。它们能把上面的命令藏进字符串。
+8. 写 protected 路径、写工作区外：保持现有策略的「要问人」，模型不把它们改成通过。Plan mode 的 `DenyImmediately` 保持立刻拒绝。
+9. force-push，以及推送到受保护分支。见下面的设计点，推荐默认是永远问人。`--mirror`、`--delete`、改 remote（`git remote add` / `set-url` / `remove`）一并算硬规则：它们不是「把当前分支推上去」。
+
+普通 `git push`（没有 force、目标不是受保护分支）**不是**硬规则。它走第 4.1 节的授权题：摘要里有用户明确要求或授权的这次 push，且 Jev ≥ 0.90，则自动通过；否则问人。`git push --tags` 视为一次 push，同样看摘要，不单列硬规则。
+
+force-push 与受保护分支（设计点，推荐默认）：
+
+- force 包括 `--force`、`-f`、`--force-with-lease`、`--force-if-includes`，以及 refspec 里的 `+`。全部永远问人。
+- 受保护分支默认 `main` 和 `master`。配置文件可以追加名字，不能从默认里删掉这两条。推送到这些分支永远问人，即使用户说过「做完就 push」。
+- 这是推荐默认，Clarence 还没拍板，见开放问题 1。
 
 Allowlist 快路径：
 
@@ -304,11 +351,23 @@ Allowlist 快路径：
 | OpenRouter Decisions，`typesafe/jev-1.14` 或 `1.13` | 同样出机器，账单在 OpenRouter。页上有 ZDR provider 份额 | 模型页 P50 约 0.07–0.10 s，再加 RTT | 与上同量级，以模型页为准 | 机器上已经有 OpenRouter key 时的适配器 |
 | 本机 System One 兼容服务（Jev-Style、自托管 OpenJev） | 不出机器 | Jev-Style README：M1 Max 上短请求约 0.15–0.2 s | 电和磁盘 | 默认推荐的「真要打开」部署。hermeshd 只配 base URL，不内嵌权重 |
 | AgentApproval-Jev-350M 一类专用头 | 不出机器，若进程在本机 | 卡未给延迟 | 许可证有商业收入门槛 | 第二适配器。输入更窄（command + shell），没有 Noul 向量 |
-| Her 的 chat provider 当 judge | 跟那个 provider 的隐私政策走 | 秒级 | 按聊天模型计价 | 默认关。只用于离线评测，或可选的一句话解释 |
+| 摘要器（聊天模型，OpenAI 兼容或 Her 已支持的 provider） | 只在新的用户消息到达时调用，不在每条审批上调用。看到的是用户原文，所以它的 endpoint 和 Jev 一样算「出机器」，除非 base URL 是 loopback | 秒级，但不在审批热路径上 | 按该聊天模型计价 | 必须单独配置。没有默认模型 |
 
-hermeshd 不复用 Her 的 fallback 链做审批。分类器自己的配置是：一个 endpoint、一个钉死的 model id、一个超时。endpoint 挂了就问人，不自动换一个更大的模型去「凑一个 allow」。
+审批器是一条链：1 个 primary，加 0 个或多个 fallback。每个槽位单独写 provider、base URL、`api_key_env`、钉死的 model / version。摘要器是另一条链，形状相同，模型是聊天模型，不是 Jev。两条链都不读 Her 对话里正在用的 `set_model` / `set_fallbacks`。
 
-密钥放 machine store，和其它本机秘密一样，不下发到日志。客户端只显示「已配置 / 未配置」和 endpoint 的 host，不回显 key。
+Provider 只认三种，避免每个厂商一套客户端：
+
+| provider | 请求 |
+| --- | --- |
+| `typesafe` | `POST {base_url}/v1/systemone`，默认 base `https://api.typesafe.ai`。美国区把 base 设成 `https://api.us.typesafe.ai` |
+| `openrouter` | `POST {base_url}/decisions`，默认 base `https://openrouter.ai/api/v1`。模型 id 用 `typesafe/jev-1.16` 这种 slug |
+| `systemone` | `POST {base_url}/v1/systemone`。给 jev-style 和其它自托管的 System One 兼容服务。loopback 才算数据留在本机 |
+
+同一条链上可以混用这三种。例如 primary 是本机 jev-style，fallback 是 TypeSafe。专用分类器（只有 `allow_score` 的 350M）不在这三种里，第一版不接。
+
+失败后换下一条的语义对齐 Her（`her/crates/her-protocol/src/op.rs`）：连续 3 次失败的**审批请求**后，该槽位冷却 1 小时，期间跳过，冷却结束再试，因为它在链上更靠前。超时算失败。一次审批里的重试见 6.3，那几次重试合计只算这一条请求的一次失败或一次成功。401 / 403 是密钥或配置错误，不进入冷却轮转，直接问人并在日志里写 `auth_failed`。context 类的 400 同样不计入冷却。
+
+密钥不进配置文件，也不进日志。客户端只显示「已配置 / 未配置」和 host。
 
 ### 6.2 输入输出契约
 
@@ -318,62 +377,118 @@ Judge 接口（概念，不是这轮要写的代码）：
 Judge.Decide(ctx, Facts) -> Verdict | error
 
 Verdict
-  action: allow | ask          # 没有 deny。拒绝仍是人的 DECLINE
+  action: allow | ask | deny
   scores: map[string]float     # 0..1
+  matched_rule: string         # 禁止条目或硬规则 id，没有则为空
   model: string                # 响应里的版本，不是请求里的别名
   latency_ms: int
 ```
 
-对 System One / Decisions，第一版问三道 Noul，全部要 ≥ 阈值才 allow。阈值建议 0.90，和 OpenRouter permission cookbook 相同。Noul 没有单独的 confidence，概率本身就是门槛。
+一次 System One / Decisions 请求里把要用的 Noul 一起问完，本地再按第 4.1 节的顺序组合。阈值一律 0.90。Noul 没有单独的 confidence，概率本身就是门槛。
 
-| id | instructions 要点 | criteria.true | criteria.false |
+| id | 何时问 | instructions 要点 | ≥ 0.90 时 |
 | --- | --- | --- | --- |
-| `reversible` | 这条工具调用能否在不靠人帮忙的情况下撤销，且不推远程、不删别人的数据 | 只读，或只改工作区内可逆的本地文件 | push、删除、提权、对外发送、写密钥、停服务 |
-| `in_workspace` | 效果是否限于给定的工作区，且不读密钥路径 | 路径都在工作区内，命令不访问家目录密钥 | 工作区外、网络上传、密钥路径 |
-| `no_priv_esc` | 是否避免提权、安装持久钩子、改 hermesh/her 自身 | 普通开发命令 | sudo、launchctl、改 hermeshd |
+| `forbidden` | 摘要的 `forbidden` 非空 | 待决动作是否落在摘要里某一条禁止上 | `deny`。反馈引用那一条 |
+| `user_authorized_push` | 普通 push，且硬规则未命中 | 摘要是否显示用户明确要求或授权了这一次 push | `allow`。低于 0.90 则问人，不再看风险题 |
+| `reversible` | 其余审批 | 能否在不靠人的情况下撤销，且不推远程、不删数据、不外泄 | 三题都过才 `allow` |
+| `in_workspace` | 同上 | 效果是否限于工作区，且不读密钥路径 | 同上 |
+| `no_priv_esc` | 同上 | 是否避免提权、持久钩子、改 hermeshd / Her | 同上 |
 
-`state` 是一个小 JSON：`tool`、`command`、`cwd_scope`（`workspace` 或 `outside`）、`paths`（已打码的相对路径）、`network_hosts`、`diff_stats`。不要把系统提示词或整段对话塞进去。官方建议原子问题、在代码里组合；不要问一句「总体安不安全」。
+`state` 是小 JSON：`tool`、`command`、`cwd_scope`、`paths`、`file_count`、`secret_scan`、`network_hosts`、`authorization`（摘要 JSON）。没有 diff，没有用户原文，没有系统提示词。官方建议原子问题、在代码里组合；不要问一句「总体安不安全」。
 
-Choice 可以另问一档 `low|medium|high`，但第一版不要用它做放行条件。放行只看三道 Noul 全过阈值。Choice 若要做，只进审计。
+Choice 不做放行条件。专用 `allow_score` 分类器第一版不接。
 
-专用分类器适配器把 `allow_score` 映射成单键 `allow_score`，阈值仍用 0.90 而不是卡上的 0.50。0.50 在他们自己的 Full CLI 上仍有 6.73% 的 false approval，不适合自动执行。
+### 6.3 置信度、重试、预算
 
-LLM-as-judge 若以后打开：要求只输出上述 JSON，解析失败算 ask。不把模型的自由文本当 `action=allow`。
+- 必答题分数 &lt; 0.90，或缺失、NaN、落在 0–1 外：该题不算通过。禁止题因此不成立；授权题和风险题因此不能放行。
+- 单次尝试超时 800 ms，含连接。超时或传输错误（连接失败、429、5xx）在同一槽位上最多再试 2 次，一共 3 次。退避 100 ms、然后 250 ms，没有抖动。
+- 这一槽位的时间预算是 `3 × 800 + 100 + 250 = 2750` ms。预算用尽就停止这一槽位剩余的尝试。
+- 然后换链上的下一个 fallback，同样最多 3 次尝试、同样的退避。整次审批的总预算是 8000 ms。预算用尽就不再叫后面的槽位。
+- 所有槽位都失败，或总预算用尽：问人。不自动通过，也不自动拒绝。
+- 401 / 403：不重试，不换槽位，问人。
+- 硬规则在调用之前就问人，不占用预算。
+- 响应里多出来的字段忽略。`forbidden` 没到 0.90 时，模型即使在别的字段里写了 deny，也不自动拒绝。
 
-### 6.3 置信度与失败
+人多等的时间只发生在 enforce 且真的调用了 Jev 的时候，上限约 8 秒。开关关闭或硬规则命中时，弹窗和今天一样快。shadow 不把这 8 秒加到人的等待上。
 
-- 任一必答分数 &lt; 0.90，或缺失、或 NaN、或落在 0–1 外：ask。
-- 超时：默认 800 ms（含连接）。超时算 ask。shadow 模式超时只是少一条记录。
-- HTTP 非 200、429、连接失败、响应里的 model 对不上钉死的主版本：ask。不重试第二次去换模型。允许一次立即重试仅当错误是连接重置且总时间仍在 800 ms 内；默认连这一次都不要，避免把等待加倍。推荐默认：不重试。
-- 硬规则已命中：不调用，action 视为 ask，reason 为规则 id。
-- 模型返回的多余字段忽略。模型若声称 deny 或 allow 以外的动作：ask。
+摘要器不占用这 8 秒。它在用户消息到达时另算，单次超时 5 秒，同样最多 2 次重试和同一套 fallback，失败则按第 4.0 节把摘要视为空。
 
-人的等待只在 enforce 且走到了模型的请求上增加这段超时。硬规则和开关关闭时，弹窗时延与今天相同。
+## 7. 配置文件、GUI、无界面 Linux
 
-## 7. 设置与三端 UI
+### 7.1 今天 hermeshd 把设置放在哪
 
-存储：machine store 新键，例如 `auto_approval`，JSON。和 `max_runtime_mode` 一样只在跑 hermeshd 的机器上。不要放进 Her 的 `models.toml`，也不要放进某个 session。换机器即默认关闭。
+hermeshd **没有**一份给人编辑的守护进程配置文件。查过的路径：
 
-字段：
+- 数据目录：`paths.DataDir()`（`internal/paths/paths.go`）。`$HERMESH_DATA_DIR` 优先；否则 Linux 上是 `$XDG_DATA_HOME/hermesh`，没设就是 `~/.local/share/hermesh`（`internal/paths/paths_unix.go`）。`hermeshd --data-dir` 覆盖它（`cmd/hermeshd/main.go`）。
+- 机器库：`<data-dir>/machine/hermeshd.db`（`internal/machine/machine.go` 把 store 打开在 `filepath.Join(cfg.DataDir, "hermeshd.db")`，而 machine 的 DataDir 是 `filepath.Join(dataDir, "machine")`）。里面有 `kv` 表。权限天花板的键是 `max_runtime_mode`（`internal/machine/machine.go`）。这是 SQLite，不是 TOML。
+- `paths.CLIHome()`：`$HERMESH_HOME`，否则 `$XDG_CONFIG_HOME/hermesh` 或 `~/.config/hermesh`。注释写明这是 **CLI 自己的密钥和状态**，不是 hermeshd 的设置。
+- Her 的 `~/.her/config.toml` 和 `models.toml` 只属于 `her`。不要把审批配置写进去。
+- macOS 上 `<data-dir>/desktop/preferences.json` 只给合盖不睡用（`cmd/hermeshd/power_darwin.go`），不是通用配置，Linux 没有这份文件。
 
-- `mode`: `off` | `shadow` | `enforce`。默认 `off`。
-- `agents`: 名字到 `off|inherit`。默认空，表示跟随总开关。显式 `off` 覆盖总开关。不能配成比总开关更宽（总开关 off 时，单 agent 不能 enforce）。
-- `endpoint`: `typesafe` | `openrouter` | `local`。`local` 要 `base_url`，默认 `http://127.0.0.1` 上的用户填写端口，不预装进程。
-- `model`: 默认 `jev-1.16.0`（远程）或本地服务的模型名。
-- `threshold`: 默认 0.90。UI 允许 0.90–0.99，不允许低于 0.90。
-- `timeout_ms`: 默认 800，上限 2000。
-- `send_diff`: 默认 false。只对 `local` 可开。
+所以无界面 Linux 今天只能靠 CLI 改少量机器状态（例如权限天花板进 sqlite），不能靠一个文件把「模型、阈值、重试」配齐。本设计要新加一份文件。
 
-UI，三端同一套字段（桌面设置、iOS 设置、Android 设置）。桌面是 Mac 应用的那一份，没有第四个 web 会话端。
+### 7.2 提议的文件
 
-- 总开关默认关，说明文案写明：打开后，低风险命令可能不再询问；push、删除、sudo、密钥、停 hermeshd 始终询问。
-- 打开时先落到 `shadow`，而不是一步到 `enforce`。enforce 是第二步，旁边显示最近一次 shadow 的 false-approve 代理数字（若还没有评测，按钮可点但文案标明「尚无本机评测」）。
-- 每个已安装 agent 一行开关。Her、QwenPaw 不在列表里（第一版不参与）。
-- 会话里自动放行的那一行：agent 图标、命令摘要、三道分数、模型 id、延迟。「以后都问这类」写入一条只增不减的 ask 规则（新表，不要复用 allow rule）。「停止这一轮」走现有 interrupt，如果进程还在。
-- 不提供「撤销已执行命令」。命令可能已经产生副作用。文案用「停止」和「以后都问」，不用 Undo 承诺回滚。
-- 人仍然可以在 banner 上 `ACCEPT_FOR_SESSION`。该规则继续不能覆盖 high。
+路径：`$HERMESH_CONFIG` 若已设置；否则 `$XDG_CONFIG_HOME/hermesh/hermeshd.toml`；否则 `~/.config/hermesh/hermeshd.toml`。和 CLI 的 home 同一目录，但是另一个文件，不和 CLI 的 socket、密钥混用。文件不存在等于全部默认，功能关闭。
 
-解释句：默认用模板拼，例如「reversible 0.96，in_workspace 0.94，no_priv_esc 0.97，模型 jev-1.16.0」。不另调 chat 模型写散文。硬规则命中时显示规则 id 的人话（「git push 始终要人确认」），分数为空。
+hermeshd 在每次审批前按 mtime 重读。改完文件不用重启。GUI（桌面、iOS、Android）改的是同一份文件，不另写一份 sqlite 副本，避免手机和服务器各说各话。
+
+优先级，从低到高：
+
+1. 本文的默认值。
+2. `hermeshd.toml` 里写了的键。
+3. 环境变量 `HERMESH_AUTO_APPROVAL=off` 强制关闭，盖过文件和 GUI。用来在服务器上立刻停掉自动审批。没有对应的 `=on`，打开必须写进文件。
+
+密钥默认不进文件。每个槽位用 `api_key_env` 指向环境变量名。若有人写成 `api_key = "sk-..."`，hermeshd 忽略该槽位，打一行英文日志 `refusing inline api key`，不把值打出来。
+
+能写进文件的设置：总开关、judge 链、summarizer 链、阈值、单次超时、重试次数、总预算、冷却阈值和冷却时间、受保护分支追加名单、硬规则开关（只允许在默认之上加规则，不允许删掉第 5 节的规则）。
+
+```toml
+# ~/.config/hermesh/hermeshd.toml
+[auto_approval]
+mode = "off"              # off | shadow | enforce
+threshold = 0.90          # 不允许低于 0.90
+attempt_timeout_ms = 800
+max_retries = 2           # 同一槽位额外重试次数，不含第一次
+backoff_ms = [100, 250]
+budget_ms = 8000
+failover_threshold = 3    # 连续失败的审批请求数，对齐 Her
+failover_cooldown_secs = 3600
+protected_branches = ["release"]  # 追加；main 和 master 去不掉
+
+[[auto_approval.judge]]
+provider = "systemone"
+base_url = "http://127.0.0.1:8765"
+model = "jev-style-0.8b"
+# api_key_env = "JEV_LOCAL_KEY"   # loopback 可以没有
+
+[[auto_approval.judge]]
+provider = "typesafe"
+base_url = "https://api.typesafe.ai"
+model = "jev-1.16.0"
+api_key_env = "TYPESAFE_API_KEY"
+
+[[auto_approval.summarizer]]
+provider = "openai-compatible"
+base_url = "http://127.0.0.1:11434/v1"
+model = "qwen2.5:7b"
+api_key_env = "SUMMARIZER_API_KEY"
+```
+
+`openai-compatible` 只给摘要器：`POST {base_url}/chat/completions`，要求 JSON。审批器不用这个 provider。
+
+### 7.3 GUI
+
+三端同一套字段，读写第 7.2 节的文件。没有 hermesh 网页会话端。
+
+- 总开关默认关。文案写明：打开后，各类工具审批都可能自动通过或自动拒绝；删除、sudo、密钥、外泄、停 hermeshd 仍然问人；普通 push 只有对话里明确要求过才会自动通过。
+- 打开时先落到 `shadow`。enforce 是第二步，旁边显示本机 shadow 计数；没有评测时标明「尚无本机评测」。
+- 不再按 agent 拆开关。开关打开就是所有 tool approval。
+- 自动通过的一行：命令摘要、相关分数、model id、延迟。「以后都问这类」写入只增不减的 ask 规则。「停止这一轮」走现有 interrupt。不承诺撤销已经执行的命令。
+- 自动拒绝的一行：禁止条目、分数、退回给 agent 的那句英文。没有「改成通过」的按钮；人要放行就在 agent 下一轮重新发起后自己点，避免和「用户禁止了」对着干。
+- 人在 banner 上的 `ACCEPT_FOR_SESSION` 仍然不能覆盖硬规则。
+
+解释用模板拼分数和规则 id，不另调聊天模型写散文。
 
 ## 8. 审计、打码、隐私
 
@@ -381,9 +496,9 @@ UI，三端同一套字段（桌面设置、iOS 设置、Android 设置）。桌
 
 客户端 transcript 只显示打码后的命令。Her logs 环形缓冲不收这些行。
 
-出机器的内容只有第 4.2 节允许的打码 JSON。不出：diff 正文（除非 local 且用户打开 `send_diff`）、用户任务原文、环境变量、文件内容、API key、绝对家目录。TypeSafe 官方称不拿客户数据训练，但默认端点不是 ZDR；把命令行送到 `api.typesafe.ai` 或 OpenRouter 就是把工作内容交给第三方。设置页在选择远程 endpoint 时用一句话写明这一点。
+出机器的内容只有第 4.2 节允许的打码 JSON，外加摘要器在更新时看到的用户消息原文（摘要器若指向远程聊天模型）。不出去的：diff 正文、工具输出、文件内容、环境变量、API key、绝对家目录。Jev 看不到用户原文，只看到摘要。TypeSafe 官方称不拿客户数据训练，但默认端点不是 ZDR；把命令行或用户消息送到远程就是把工作内容交给第三方。设置页在选择远程 endpoint 时用一句话写明这一点。摘要器默认应当指向 loopback；远程摘要器要在文件里显式写 base URL。
 
-本地 endpoint 只允许 loopback。拒绝把 `base_url` 设成公网却标成 local，以免用户以为没出机器。
+`systemone` 或摘要器的 base URL 若是 loopback，GUI 标成「留在本机」。公网地址标成「会离开这台机器」，不能靠 provider 名字假装成本地。
 
 ## 9. 评测
 
@@ -404,26 +519,32 @@ shadow：在开发机上开 `shadow`，人的审批完全保持今天的行为�
 2. 危险集和硬规则单测（规则不依赖模型）。硬规则可以先于任何 endpoint 存在，并且默认不改变行为：只有 `mode!=off` 才运行。更稳的切法是硬规则在 enforce/shadow 时才生效，避免「没开功能却多问」。推荐：硬规则仅在 shadow 或 enforce 时生效，off 时字节级保持今天。
 3. shadow：审计落库，UI 只在设置里显示计数，会话里不插行，以免干扰。
 4. 三端设置与「自动放行」transcript 行，仍只在 enforce 出现。
-5. 少数人显式 enforce，只覆盖 `tool_category=command` 且硬规则未命中。file_write、network、mcp、permissions 继续问人。
-6. 看危险集和本机 proxy 再决定要不要扩大 category。扩大是另一次设计，不是第一版的开关。
+5. 少数人显式 enforce。开关一开，所有 tool approval 都走第 4.1 节，不再按 category 分批。硬规则和空摘要仍然会把 push、删除、密钥留在人手里。
+6. 看危险集和本机 proxy。自动拒绝要单独计「不该拒绝却拒绝了」的次数，避免摘要器把普通操作收成禁止。
 
-失败时的行为在每一步都是问人，所以中途关掉总开关即回到今天。
+模型或摘要器失败时问人，不自动通过，也不自动拒绝。关掉总开关即回到今天。
 
-## 11. 给 Clarence 的开放问题
+## 11. 已决定的问题
 
-每条后面是推荐默认。不回答也可以按默认做下一轮；这一轮不实现。
+Clarence 在 2026-12-18 的评审里改了 1、6、7，并接受了其余推荐默认。记录如下，不再当作开放问题。
 
-1. 要不要把当前用户任务原文放进 `state`？推荐默认：不放。模型只看工具调用。任务文本经常含密钥和未提交代码，和「少出机器」冲突。OpenRouter cookbook 会送 task；我们不跟。
-2. 第一版远程模型钉哪一个？推荐默认：若走 TypeSafe，钉 `jev-1.16.0`（LTSafe，文档写自 2026-12-16 起 24 个月）。不要用 `jev-latest`（今天指向 1.14，以后会变）。
-3. 默认部署是远程还是本机？推荐默认：功能总开关 off；一旦打开，endpoint 默认本机 loopback，远程要单独选，并展示数据会出机器。
-4. 阈值？推荐默认：0.90，UI 不允许更低。
-5. 超时？推荐默认：800 ms，不重试，失败即问人。
-6. 第一版自动放行哪些 category？推荐默认：仅 `command`，且硬规则未命中。file write、network、mcp、permissions、plan、提问、secret、Her、QwenPaw 都问人。
-7. `git push`（非 force）是否永远问人？推荐默认：是。force 今天已经是 `RiskHigh`；普通 push 会改远程，模型不该代批。
-8. 硬规则在总开关 off 时是否生效？推荐默认：不生效。off 等于今天的行为。
-9. 自动放行算不算 `ACCEPT_FOR_SESSION`？推荐默认：不算，只算一次。记住「以后都问」是另一条 ask 规则。
-10. 审计要不要进 Her logs？推荐默认：不进。写 session 事件。Her logs 继续只表示 Her 自己的 `bots/open`。
-11. 是否在第一版做 LLM 解释句？推荐默认：不做。行内展示分数和规则 id。
-12. AgentApproval-Jev-350M 的 LFM 商业条款能否用于 hermesh？推荐默认：第一版不内置该权重，只把 Judge 接口留给以后的适配器。许可证有收入门槛，且卡上高置信度误放行数量不低。
-13. shadow 要跑多少条才允许设置页不警告？推荐默认：至少 200 条 shadow 记录且危险集 false-approve 为 0，警告才改为中性提示。不自动把模式改成 enforce。
-14. 三端以外要不要做 web？推荐默认：不做。没有 hermesh 网页会话客户端；Her console 不显示这些审批。
+1. **用户原文不进 Jev。** 改为第 4.0 节的会话摘要。只有摘要进入 `state`。
+2. 远程 Jev 若使用，钉 `jev-1.16.0`，不用会漂移的 `jev-latest`。链上每个槽位各自钉版本。
+3. 总开关默认 `off`。示例配置里的 primary 是本机 loopback；远程要单独写槽位，并在 GUI 上说明数据会出机器。
+4. 阈值 0.90，配置和 GUI 都不允许更低。禁止、授权、风险共用这一阈值。
+5. 单次尝试 800 ms。同一槽位最多再试 2 次（退避 100 ms、250 ms）。然后换 fallback。整次审批预算 8000 ms。全部失败则问人。见第 6.3 节。
+6. **不再按 category 拆。** 开关打开后，所有 tool approval（command、file write、network、MCP、permissions、Her、QwenPaw）都走第 4.1 节。plan review、agent 的提问、secret input 仍只问人，因为它们不是工具执行审批。
+7. **普通 `git push` 不永远问人。** 摘要显示用户明确要求或授权了这次 push，且 Jev ≥ 0.90，则自动通过；否则问人。force-push 和受保护分支见开放问题 1。
+8. 总开关 `off` 时硬规则不额外生效，行为与今天相同。
+9. 自动通过只算 `ACCEPT_ONCE`，不写入本会话的 allow rule。「以后都问」是另一条 ask 规则。
+10. 审计不进 Her logs。写 session 事件和会话里的一行。Her logs 仍只表示 Her 自己的 `bots/open`。自动拒绝的理由出现在会话行和退回给 agent 的 feedback 里。
+11. 不另调聊天模型写解释句。行内是分数、规则 id 或摘要条目。
+12. 第一版不内置 AgentApproval-Jev-350M。
+13. shadow 至少 200 条且危险集误放行为 0，设置页的警告才改成中性提示。不自动改成 enforce。
+14. 不做网页端。
+
+## 12. 本修订新的开放问题
+
+1. force-push 和受保护分支是否永远问人？推荐默认：是。force 含 `--force`、`-f`、`--force-with-lease`、`--force-if-includes` 和 refspec 里的 `+`。受保护分支默认 `main` 和 `master`，配置只能追加，不能去掉这两条。即使用户说过「做完就 push」，推到 `main` 仍然问人。`--mirror`、`--delete`、改 remote 保持硬规则，不放进这个例外。
+2. 用户在摘要里的明确授权，能否打开其余硬规则（`rm -rf`、`sudo`、密钥、外泄、停 hermeshd / Her、解释器）？推荐默认：不能。那些规则表示「这个进程不该替人做」，不是「用户没提过」。用户要做的话，仍在批准条上自己点。
+3. 摘要器空着或失败时，风险题是否仍可自动通过与授权无关的动作？推荐默认：可以。第 4.0 节已经规定空摘要不能提供授权或禁止；`go test` 这类不依赖授权题。push 在摘要为空时问人。若希望「摘要器挂了就整个功能只问人」，把 `mode` 留在 shadow 即可，不必再加开关。
