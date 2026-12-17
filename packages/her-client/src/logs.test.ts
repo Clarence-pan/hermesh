@@ -172,3 +172,43 @@ test("export keeps full arguments and carries the warning", () => {
   assert.match(text, /secret-token/);
   assert.doesNotMatch(text, /\*\*\*/);
 });
+
+test("inner tool calls nest under run_code and replay from details", () => {
+  let book = seedLog(snap({ last_seq: 0, transcript: { items: [] } }));
+  book = applyLogEvent(book, ev(1, { type: "tool_started", call_id: "c", name: "run_code", title: "run_code", category: "read", args: { code: "return 1" } }));
+  book = applyLogEvent(book, ev(2, { type: "tool_started", call_id: "c:1", name: "read", title: "read secret.txt", category: "read", args: { path: "secret.txt" }, parent_call_id: "c" }));
+  book = applyLogEvent(book, ev(3, {
+    type: "tool_completed",
+    call_id: "c",
+    result: {
+      call_id: "c",
+      tool_name: "run_code",
+      content: [{ type: "text", text: "chars=3" }],
+      is_error: false,
+      ts: 3,
+      details: { script_calls: [{ call_id: "c:1", name: "read", ok: true, ms: 4, output: "abc" }] },
+    },
+  }));
+  const inner = book.rows.find((r) => r.id === "tool:s:c:1");
+  assert.equal(inner?.parentCallId, "c");
+  assert.equal(inner?.summary, "read secret.txt");
+  assert.match(inner?.body ?? "", /abc/);
+  const seeded = seedLog(snap({
+    last_seq: 1,
+    transcript: {
+      items: [{
+        type: "tool_result",
+        call_id: "c",
+        result: {
+          call_id: "c",
+          tool_name: "run_code",
+          content: [{ type: "text", text: "chars=3" }],
+          is_error: false,
+          ts: 3,
+          details: { script_calls: [{ call_id: "c:1", name: "read", ok: true, ms: 4, output: "abc" }] },
+        },
+      }],
+    },
+  }));
+  assert.equal(seeded.rows.find((r) => r.id === "tool:s:c:1")?.parentCallId, "c");
+});

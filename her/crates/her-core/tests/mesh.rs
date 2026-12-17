@@ -235,7 +235,7 @@ fn result_of(events: &[Event], id: &str) -> (String, bool) {
     events
         .iter()
         .find_map(|e| match &e.msg {
-            EventMsg::ToolCompleted { call_id, result } if call_id == id => Some((result.text_content(), result.is_error)),
+            EventMsg::ToolCompleted { call_id, result, .. } if call_id == id => Some((result.text_content(), result.is_error)),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no result of {id}"))
@@ -244,7 +244,7 @@ fn result_of(events: &[Event], id: &str) -> (String, bool) {
 /// The details of the call `id`'s result among `events`.
 fn details_of(events: &[Event], id: &str) -> Option<Value> {
     events.iter().find_map(|e| match &e.msg {
-        EventMsg::ToolCompleted { call_id, result } if call_id == id => Some(result.details.as_ref().map(|d| serde_json::from_str(d.as_str()).unwrap())),
+        EventMsg::ToolCompleted { call_id, result, .. } if call_id == id => Some(result.details.as_ref().map(|d| serde_json::from_str(d.as_str()).unwrap())),
         _ => None,
     })?
 }

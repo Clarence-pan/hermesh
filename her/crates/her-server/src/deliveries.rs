@@ -616,7 +616,7 @@ impl Deliveries {
     /// An event of a bot's loaded conversation: a `send_to_user` call that sent files is
     /// recorded once it completed, when the files were found to be there (bot-design §3.12).
     pub(crate) fn on_event(self: &Arc<Self>, bot: &str, event: &Event, mirror: &SessionMirror) {
-        let EventMsg::ToolCompleted { call_id, result } = &event.msg else {
+        let EventMsg::ToolCompleted { call_id, result, .. } = &event.msg else {
             return;
         };
         if result.tool_name != her_core::bot::SEND_TO_USER || result.is_error {

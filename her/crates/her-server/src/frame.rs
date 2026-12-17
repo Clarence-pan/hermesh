@@ -244,9 +244,10 @@ fn build(first: &EventFrame, text: String, seq: u64, ts: her_llm::Timestamp) -> 
                 other => other.clone(),
             },
         },
-        EventMsg::ToolProgress { call_id, .. } => EventMsg::ToolProgress {
+        EventMsg::ToolProgress { call_id, parent_call_id, .. } => EventMsg::ToolProgress {
             call_id: call_id.clone(),
             text,
+            parent_call_id: parent_call_id.clone(),
         },
         other => other.clone(),
     };

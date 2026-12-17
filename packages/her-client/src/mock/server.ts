@@ -265,6 +265,7 @@ export class MockServer {
       permission_mode,
       context_window: contextWindow(model),
       archived: false,
+      code: { enabled: false, max_calls: 10, models: [], timeout_secs: 120, timeout_max_secs: 600 },
     };
     const view = fromSnapshot({ session: info, last_seq: 0, transcript: { items: [] }, usage: { per_model: {} } });
     const summary: SessionSummary = {
@@ -1525,6 +1526,18 @@ export class MockServer {
               ? s.view.info.thinking
               : fallback;
         return this.emit(s, { type: "settings_changed", model: op.model, thinking, permission_mode: s.view.info.permission_mode, context_window: contextWindow(op.model) });
+      }
+      case "set_code_mode": {
+        const maxCalls = Math.min(1000, Math.max(1, Math.round(op.max_calls)));
+        const models = [...new Set(op.models.map((m) => m.trim()).filter(Boolean))].slice(0, 32);
+        return this.emit(s, {
+          type: "settings_changed",
+          model: s.view.info.model,
+          thinking: s.view.info.thinking,
+          permission_mode: s.view.info.permission_mode,
+          context_window: s.view.info.context_window,
+          code: { enabled: op.enabled, max_calls: maxCalls, models, timeout_secs: 120, timeout_max_secs: 600 },
+        });
       }
       case "set_fallbacks": {
         const models = op.models.filter((m) => m.model.trim()).slice(0, 8).map((m) => ({ model: m.model.trim(), thinking: m.thinking }));

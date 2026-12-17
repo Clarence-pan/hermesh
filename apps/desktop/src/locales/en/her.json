@@ -404,7 +404,14 @@
     "sameProvider": "Same provider as another model. A different provider is more likely to help.",
     "active": "Now answering with {{model}}",
     "fallbackN": "Fallback {{n}}",
-    "maxFallbacks": "Eight fallbacks is the limit"
+    "maxFallbacks": "Eight fallbacks is the limit",
+    "code": "Code mode",
+    "codeEnabled": "Let a script call tools",
+    "codeCalls": "Max tool calls",
+    "codeCallsWarn": "More than 100 calls in one script is hard to review. The hard limit is 1000.",
+    "codeTimeout": "Each run times out at {{timeout}}s by default, and at most {{max}}s, the same as bash.",
+    "codeModels": "Models that may use it",
+    "codeNote": "A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model."
   },
   "sheet": {
     "avatar": "Avatar",

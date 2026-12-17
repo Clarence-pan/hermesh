@@ -162,6 +162,7 @@ private struct HerModelList: View {
                     }
                 }
                 fallbackSection(s)
+                codeSection(s)
             }
             if herAnswers(machine.her, "chatgpt/status") == false {
                 Section { Text(APIError.needsUpdateText).foregroundStyle(.secondary) }
@@ -316,6 +317,67 @@ private struct HerModelList: View {
             }
         } footer: {
             Text("Tried in this order after the primary. A different provider is more likely to be up when the primary is not.")
+        }
+    }
+
+    /// 代码编排。总闸默认关，模型要逐个勾，超时只展示。
+    @ViewBuilder private func codeSection(_ s: HerSession) -> some View {
+        let menu = chat.models.menu(current: s.model)
+        let extra = s.codeModels.filter { id in !menu.contains { $0.id == id } }
+        Section {
+            Toggle("Let a script call tools", isOn: Binding(get: { s.codeEnabled }, set: { on in
+                sendCode(s, enabled: on)
+            }))
+            .accessibilityIdentifier("her-code-enabled")
+            Stepper(value: Binding(get: { s.codeMaxCalls }, set: { n in
+                sendCode(s, maxCalls: min(1000, max(1, n)))
+            }), in: 1...1000) {
+                Text("Max tool calls")
+            }
+            .accessibilityIdentifier("her-code-max-calls")
+            if s.codeMaxCalls > 100 {
+                Text("More than 100 calls in one script is hard to review. The hard limit is 1000.")
+                    .font(.footnote)
+                    .foregroundStyle(.orange)
+                    .accessibilityIdentifier("her-code-calls-warn")
+            }
+            ForEach(menu, id: \.id) { m in
+                Toggle(m.name, isOn: Binding(get: { s.codeModels.contains(m.id) }, set: { _ in
+                    sendCode(s, models: toggleCodeModel(s, m.id))
+                }))
+                .accessibilityIdentifier("her-code-model-\(m.id)")
+            }
+            ForEach(extra, id: \.self) { id in
+                Toggle(chat.models.title(id), isOn: Binding(get: { s.codeModels.contains(id) }, set: { _ in
+                    sendCode(s, models: toggleCodeModel(s, id))
+                }))
+                .accessibilityIdentifier("her-code-model-\(id)")
+            }
+            Text("Each run times out at \(s.codeTimeoutSecs)s by default, and at most \(s.codeTimeoutMaxSecs)s, the same as bash.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } header: {
+            Text("Code mode")
+        } footer: {
+            Text("A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model.")
+        }
+    }
+
+    private func toggleCodeModel(_ s: HerSession, _ id: String) -> [String] {
+        s.codeModels.contains(id) ? s.codeModels.filter { $0 != id } : s.codeModels + [id]
+    }
+
+    private func sendCode(_ s: HerSession, enabled: Bool? = nil, maxCalls: Int? = nil, models: [String]? = nil) {
+        let on = enabled ?? s.codeEnabled
+        let calls = min(1000, max(1, maxCalls ?? s.codeMaxCalls))
+        let ids = models ?? s.codeModels
+        Task {
+            await chat.op([
+                "type": "set_code_mode",
+                "enabled": .bool(on),
+                "max_calls": .number(Double(calls)),
+                "models": .array(ids.map { .string($0) }),
+            ])
         }
     }
 

@@ -139,6 +139,9 @@ pub enum EntryKind {
         /// Set when failover health changed. Absent leaves the previous snapshot.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         failover: Option<crate::failover::FailoverSnapshot>,
+        /// Set when this line changes code mode. Absent leaves the previous policy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<her_protocol::CodeMode>,
     },
     /// A checkpoint: the context continues from `retained` and `summary` instead of the
     /// messages before this entry, which stay in the log.
@@ -391,6 +394,7 @@ mod tests {
                 permission_mode: Some(PermissionMode::BypassPermissions),
                 fallbacks: None,
                 failover: None,
+                code: None,
             }
         );
         let json = serde_json::to_string(&settings).unwrap();

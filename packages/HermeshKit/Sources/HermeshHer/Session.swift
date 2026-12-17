@@ -72,6 +72,13 @@ public struct HerSession: Equatable, Sendable {
     /// The model answering now, when failover has left the primary. Nil means the primary.
     public var activeModel: String?
     public var activeThinking: String?
+    /// 代码编排总闸。默认关，没有模型被预勾。
+    public var codeEnabled: Bool = false
+    public var codeMaxCalls: Int = 10
+    public var codeModels: [String] = []
+    /// 展示用，和 bash 的默认/上限相同。客户端不改这两项。
+    public var codeTimeoutSecs: Int = 120
+    public var codeTimeoutMaxSecs: Int = 600
 
     /// The conversation a snapshot (her's SessionSnapshot) describes.
     public init?(snapshot s: JSON) {
@@ -87,6 +94,7 @@ public struct HerSession: Equatable, Sendable {
         }
         activeModel = s["session"]["active_model"].text
         activeThinking = s["session"]["active_thinking"].string
+        readCode(s["session"]["code"])
         agents = (s["agents"].array ?? []).compactMap { a in
             guard let agentID = a["agent_id"].string else { return nil }
             return HerAgent(id: agentID, name: a["name"].string ?? "", description: a["description"].string ?? "",
@@ -167,6 +175,7 @@ public struct HerSession: Equatable, Sendable {
                 }
                 activeModel = e["active_model"].text
                 activeThinking = e["active_thinking"].string
+                readCode(e["code"])
             }
         case "task_started":
             failure = nil
@@ -194,6 +203,8 @@ public struct HerSession: Equatable, Sendable {
             let removed = Set((e["removed_agents"].array ?? []).compactMap(\.string))
             agents.removeAll { removed.contains($0.id) }
         case "tool_started":
+            // 脚本里的调用只进日志，不进聊天。
+            if let parent = e["parent_call_id"].string, !parent.isEmpty { return }
             live?.retryAt = nil
             let tool = HerLiveTool(callID: callID, name: e["name"].string ?? "", category: e["category"].string ?? "other", title: e["title"].string ?? "", phase: .pending)
             live?.tools.removeAll { $0.callID == callID }
@@ -210,8 +221,10 @@ public struct HerSession: Equatable, Sendable {
             let refused = ["deny", "abort"].contains(e["decision"]["type"].string ?? "")
             setPhase(callID, refused ? .denied : .pending)
         case "tool_running":
+            if let parent = e["parent_call_id"].string, !parent.isEmpty { return }
             setPhase(callID, .running)
         case "tool_completed":
+            if let parent = e["parent_call_id"].string, !parent.isEmpty { return }
             entries.append(.result(HerResult(callID: callID, e["result"])))
             live?.tools.removeAll { $0.callID == callID }
         case "task_completed":
@@ -247,6 +260,16 @@ public struct HerSession: Equatable, Sendable {
         default:
             break // a newer her's event, or one the conversation does not show
         }
+    }
+
+    /// settings_changed 或快照里带了 code 才覆盖。缺省保留当前值。
+    private mutating func readCode(_ code: JSON) {
+        guard !code.isNull else { return }
+        codeEnabled = code["enabled"].bool ?? false
+        codeMaxCalls = code["max_calls"].int ?? 10
+        codeModels = (code["models"].array ?? []).compactMap(\.string)
+        if let secs = code["timeout_secs"].int, secs > 0 { codeTimeoutSecs = secs }
+        if let secs = code["timeout_max_secs"].int, secs > 0 { codeTimeoutMaxSecs = secs }
     }
 
     private mutating func setPhase(_ callID: String, _ phase: HerLiveTool.Phase) {

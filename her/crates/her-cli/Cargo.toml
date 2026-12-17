@@ -34,6 +34,7 @@ futures.workspace = true
 her-acp.workspace = true
 her-browser.workspace = true
 her-browser-repl.workspace = true
+her-code.workspace = true
 her-docs.workspace = true
 her-core.workspace = true
 her-llm.workspace = true

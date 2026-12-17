@@ -4750,6 +4750,43 @@
       },
       "type": "object"
     },
+    "CodeMode": {
+      "description": "Whether scripts may call tools, which models may see `run_code`, and the call budget.\n\nThe master switch defaults off and no model is pre-selected. The per-run timeout is the bash timeout (default and max); it is filled in when settings are sent so the UI can show it.",
+      "properties": {
+        "enabled": {
+          "default": false,
+          "type": "boolean"
+        },
+        "max_calls": {
+          "default": 10,
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "models": {
+          "description": "`provider/model` ids allowed to see `run_code`. Empty means none.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "timeout_max_secs": {
+          "default": 0,
+          "description": "Bash maximum timeout, in seconds. Display only.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "timeout_secs": {
+          "default": 0,
+          "description": "Bash default timeout, in seconds. Display only; the client does not choose it.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
     "ColumnWidth": {
       "description": "Columns `first..=last` (1-based) are `width` pixels wide, or hidden.",
       "properties": {
@@ -11960,6 +11997,13 @@
             "name": {
               "type": "string"
             },
+            "parent_call_id": {
+              "description": "Set when `run_code` made this call. The chat keeps a single script row; the log tab shows the inner call under that script.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "title": {
               "default": "",
               "description": "One-line description for display, e.g. the command or `read <path>`.",
@@ -11986,6 +12030,12 @@
             "call_id": {
               "type": "string"
             },
+            "parent_call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "type": {
               "enum": [
                 "tool_running"
@@ -12003,6 +12053,12 @@
           "properties": {
             "call_id": {
               "type": "string"
+            },
+            "parent_call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "text": {
               "type": "string"
@@ -12025,6 +12081,12 @@
           "properties": {
             "call_id": {
               "type": "string"
+            },
+            "parent_call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "result": {
               "$ref": "#/definitions/ToolResultMessage",
@@ -12056,6 +12118,13 @@
             "own_browser": {
               "description": "The call works in the user's own browser, with their real sign-ins, rather than the built-in one (connectors-entry-design §3.4): clients say so.",
               "type": "boolean"
+            },
+            "parent_call_id": {
+              "description": "Set when the call was made from inside `run_code`.",
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "proposed_grants": {
               "description": "Site permissions that `approve_for_session` may keep; its `grant` picks one, the first by default.",
@@ -12118,6 +12187,12 @@
             },
             "decision": {
               "$ref": "#/definitions/ApprovalDecision"
+            },
+            "parent_call_id": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "type": {
               "enum": [
@@ -12446,6 +12521,17 @@
                   "type": "null"
                 }
               ]
+            },
+            "code": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/CodeMode"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Present when this change sets code mode. Absent leaves the client's copy."
             },
             "context_window": {
               "default": 0,
@@ -17336,6 +17422,38 @@
           "type": "object"
         },
         {
+          "description": "Turns code mode on or off for this session, and which models may see `run_code`. An older `her` rejects the variant; clients show the existing \"update Her\" message.",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "max_calls": {
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "models": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "type": {
+              "enum": [
+                "set_code_mode"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "enabled",
+            "max_calls",
+            "models",
+            "type"
+          ],
+          "type": "object"
+        },
+        {
           "properties": {
             "mode": {
               "$ref": "#/definitions/PermissionMode"
@@ -19889,6 +20007,17 @@
         "archived": {
           "default": false,
           "type": "boolean"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/CodeMode"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Code mode for this session. Absent on sessions saved before it existed: off, no models."
         },
         "context_window": {
           "format": "uint64",

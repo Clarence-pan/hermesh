@@ -108,19 +108,29 @@ pub enum EventMsg {
         title: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         locations: Vec<Location>,
+        /// Set when `run_code` made this call. The chat keeps a single script row; the log
+        /// tab shows the inner call under that script.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     /// The call passed preflight and approval and is now executing.
     ToolRunning {
         call_id: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     ToolProgress {
         call_id: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     ToolCompleted {
         call_id: String,
         /// Shared with the history; the JSON is the plain message.
         result: Arc<ToolResultMessage>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     ApprovalRequested {
         call_id: String,
@@ -145,10 +155,15 @@ pub enum EventMsg {
         /// the built-in one (connectors-entry-design §3.4): clients say so.
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         own_browser: bool,
+        /// Set when the call was made from inside `run_code`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     ApprovalResolved {
         call_id: String,
         decision: ApprovalDecision,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        parent_call_id: Option<String>,
     },
     CompactionStarted {
         reason: CompactionReason,
@@ -234,6 +249,9 @@ pub enum EventMsg {
         active_model: Option<String>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         active_thinking: Option<ThinkingLevel>,
+        /// Present when this change sets code mode. Absent leaves the client's copy.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        code: Option<crate::CodeMode>,
     },
     /// The model used for calls changed because of failover or because a cooldown ended.
     ModelFailover {

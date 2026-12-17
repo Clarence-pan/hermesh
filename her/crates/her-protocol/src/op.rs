@@ -92,6 +92,13 @@ pub enum Op {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         cooldown_secs: Option<u64>,
     },
+    /// Turns code mode on or off for this session, and which models may see `run_code`.
+    /// An older `her` rejects the variant; clients show the existing "update Her" message.
+    SetCodeMode {
+        enabled: bool,
+        max_calls: u32,
+        models: Vec<String>,
+    },
     #[serde(alias = "set_approval_mode")]
     SetPermissionMode {
         mode: PermissionMode,
@@ -165,6 +172,72 @@ pub struct ModelFallbacks {
     /// Seconds the skipped model stays out, then it is tried again from the front of the chain.
     #[serde(default = "default_failover_cooldown_secs")]
     pub cooldown_secs: u64,
+}
+
+/// Default tool calls one `run_code` script may make.
+pub const CODE_MAX_CALLS_DEFAULT: u32 = 10;
+/// The settings screen warns above this. The script still runs.
+pub const CODE_MAX_CALLS_WARN: u32 = 100;
+/// Hard cap. Larger values from the client are clamped.
+pub const CODE_MAX_CALLS_HARD: u32 = 1000;
+
+fn default_code_max_calls() -> u32 {
+    CODE_MAX_CALLS_DEFAULT
+}
+
+/// Whether scripts may call tools, which models may see `run_code`, and the call budget.
+///
+/// The master switch defaults off and no model is pre-selected. The per-run timeout is the
+/// bash timeout (default and max); it is filled in when settings are sent so the UI can show it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct CodeMode {
+    #[serde(default)]
+    pub enabled: bool,
+    #[serde(default = "default_code_max_calls")]
+    pub max_calls: u32,
+    /// `provider/model` ids allowed to see `run_code`. Empty means none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub models: Vec<String>,
+    /// Bash default timeout, in seconds. Display only; the client does not choose it.
+    #[serde(default)]
+    pub timeout_secs: u64,
+    /// Bash maximum timeout, in seconds. Display only.
+    #[serde(default)]
+    pub timeout_max_secs: u64,
+}
+
+impl Default for CodeMode {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            max_calls: CODE_MAX_CALLS_DEFAULT,
+            models: Vec::new(),
+            timeout_secs: 0,
+            timeout_max_secs: 0,
+        }
+    }
+}
+
+impl CodeMode {
+    /// Clamps the call budget and drops blank or repeated model ids. Order is kept.
+    pub fn normalized(mut self) -> Self {
+        self.max_calls = self.max_calls.clamp(1, CODE_MAX_CALLS_HARD);
+        let mut kept = Vec::new();
+        for model in std::mem::take(&mut self.models) {
+            let model = model.trim().to_string();
+            if model.is_empty() || kept.iter().any(|have: &String| have == &model) || kept.len() >= 32 {
+                continue;
+            }
+            kept.push(model);
+        }
+        self.models = kept;
+        self
+    }
+
+    /// The active model may see `run_code`.
+    pub fn offers(&self, model: &str) -> bool {
+        self.enabled && self.models.iter().any(|id| id == model)
+    }
 }
 
 impl Default for ModelFallbacks {

@@ -331,6 +331,12 @@ enum Command {
         #[command(subcommand)]
         action: Option<SkillsAction>,
     },
+    /// Isolated JavaScript worker for run_code. Not a user command.
+    #[command(hide = true)]
+    Code {
+        #[command(subcommand)]
+        command: CodeCommand,
+    },
     /// Set up the browser the agent uses
     Browser {
         #[command(subcommand)]
@@ -387,6 +393,12 @@ enum Command {
 #[command(defer = true)]
 enum ConnectorCommand {
     Serve { id: String, #[arg(long)] home: PathBuf },
+}
+
+#[derive(Subcommand)]
+enum CodeCommand {
+    /// QuickJS process used by run_code.
+    Worker,
 }
 
 #[derive(Subcommand)]
@@ -1000,6 +1012,10 @@ async fn run(overrides: &[String], command: Command) -> anyhow::Result<u8> {
             her_browser_repl::run_stdio_worker().await?;
             Ok(0)
         }
+        Command::Code { command: CodeCommand::Worker } => {
+            her_code::run_stdio_worker().await?;
+            Ok(0)
+        }
         Command::Browser {
             command: BrowserCommand::Extension { command },
         } => match command {
@@ -1287,6 +1303,7 @@ fn main() -> ExitCode {
             | Command::Browser {
                 command: BrowserCommand::NativeHost { .. } | BrowserCommand::ReplWorker
             }
+            | Command::Code { command: CodeCommand::Worker }
     ) {
         // SAFETY: still before any thread is started.
         unsafe {

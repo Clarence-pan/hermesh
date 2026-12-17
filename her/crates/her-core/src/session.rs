@@ -156,6 +156,8 @@ pub(crate) struct SessionState {
     pub(crate) fallbacks: Option<ModelFallbacks>,
     /// Which model the next call uses, and how many times each has failed.
     pub(crate) failover: crate::failover::FailoverState,
+    /// Code mode. Off, with no model selected, until the owner turns it on.
+    pub(crate) code: her_protocol::CodeMode,
 }
 
 /// What a sub-agent told the user, not yet in the history. The user has it: `id` is the message's
@@ -220,6 +222,7 @@ impl SessionState {
             prompt_template: None,
             fallbacks: None,
             failover: crate::failover::FailoverState::new(1),
+            code: her_protocol::CodeMode::default(),
         }
     }
 
@@ -880,10 +883,15 @@ impl Session {
             let branch = state.history.branch();
             (state.system_prompt.to_string(), context::branch_messages(&branch))
         };
+        let mut tools = self.tools().specs();
+        // 没打开，或者当前模型不在名单里，就不给 run_code。降级到未勾选的模型时也是这样。
+        if !self.offers_run_code() {
+            tools.retain(|spec| spec.name != crate::code_mode::NAME);
+        }
         let mut ctx = Context {
             system,
             messages: context::normalize(messages),
-            tools: self.tools().specs(),
+            tools,
         };
         for hook in &self.hooks {
             hook.transform_context(&mut ctx);
@@ -959,7 +967,7 @@ impl Session {
     }
 
     pub(crate) fn emit_settings(&self) {
-        let (model, thinking, permission_mode, context_window, fallbacks, active_model, active_thinking) = {
+        let (model, thinking, permission_mode, context_window, fallbacks, active_model, active_thinking, code) = {
             let state = self.state.lock();
             let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
             let active = state.failover.choice(&slots);
@@ -972,6 +980,7 @@ impl Session {
                 state.fallbacks.clone(),
                 (!on_primary).then(|| active.map(|s| s.model.clone())).flatten(),
                 (!on_primary).then(|| active.map(|s| s.thinking)).flatten(),
+                Some(self.code_for_client(&state.code)),
             )
         };
         self.emit(EventMsg::SettingsChanged {
@@ -982,6 +991,7 @@ impl Session {
             fallbacks,
             active_model,
             active_thinking,
+            code,
         });
     }
 
@@ -1001,6 +1011,7 @@ impl Session {
             permission_mode: None,
             fallbacks,
             failover: Some(health),
+            code: None,
         });
         self.emit_settings();
     }
@@ -1032,8 +1043,43 @@ impl Session {
             permission_mode: None,
             fallbacks: Some(policy),
             failover: Some(health),
+            code: None,
         });
         self.emit_settings();
+    }
+
+    /// The active model may call `run_code`. A fallback that was not opted in may not.
+    pub(crate) fn offers_run_code(&self) -> bool {
+        let (model, _) = self.current_model();
+        self.state.lock().code.offers(&model.reference())
+    }
+
+    pub(crate) fn set_code_mode(&self, enabled: bool, max_calls: u32, models: Vec<String>) {
+        let code = self.code_for_client(&her_protocol::CodeMode {
+            enabled,
+            max_calls,
+            models,
+            timeout_secs: 0,
+            timeout_max_secs: 0,
+        });
+        self.state.lock().code = code.clone();
+        self.record(EntryKind::Settings {
+            model: None,
+            thinking: None,
+            permission_mode: None,
+            fallbacks: None,
+            failover: None,
+            code: Some(code),
+        });
+        self.emit_settings();
+    }
+
+    /// Timeouts shown in settings always come from bash, not from what the client sent.
+    pub(crate) fn code_for_client(&self, code: &her_protocol::CodeMode) -> her_protocol::CodeMode {
+        let mut code = code.clone().normalized();
+        code.timeout_secs = self.config.bash_default_timeout.as_secs();
+        code.timeout_max_secs = self.config.bash_max_timeout.as_secs();
+        code
     }
 
     /// Move back onto an earlier model whose cooldown has ended, and skip a slot that cannot
@@ -1113,6 +1159,7 @@ impl Session {
             permission_mode: None,
             fallbacks,
             failover: Some(health),
+            code: None,
         });
     }
 
@@ -1204,6 +1251,7 @@ impl Session {
             permission_mode: Some(mode),
             fallbacks: None,
             failover: None,
+            code: None,
         });
         self.emit_settings();
         if mode == PermissionMode::BypassPermissions && previous != mode {
@@ -1309,6 +1357,7 @@ impl Session {
                 permission_mode: Some(mode),
                 fallbacks: None,
                 failover: None,
+                code: None,
             });
             self.emit_settings();
         }

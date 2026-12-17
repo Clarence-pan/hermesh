@@ -38,6 +38,8 @@ export type LogRow = {
   summary: string;
   body: string;
   live: boolean;
+  /** 脚本里的调用挂在这条 run_code 下面。聊天转录不收这些行。 */
+  parentCallId?: string;
 };
 
 export type LogBook = {
@@ -77,6 +79,30 @@ function pretty(v: unknown): string {
 
 function textOf(content: UserContent[] | undefined): string {
   return (content ?? []).flatMap((c) => (c.type === "text" && c.text ? [c.text] : [])).join("\n");
+}
+
+/** 事件上的 parent_call_id；空的不当成父调用。已有行的父 id 留着。 */
+function nest(parent: string | null | undefined, prev?: LogRow): string | undefined {
+  if (parent && parent.length > 0) return parent;
+  return prev?.parentCallId;
+}
+
+type ScriptCall = { call_id?: string; name?: string; output?: string };
+
+/** run_code 结果 details.script_calls。重开日志页时从这里展开子行。 */
+function scriptCalls(details: unknown): ScriptCall[] {
+  let value = details;
+  if (typeof value === "string") {
+    try {
+      value = JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+  const calls = (value as { script_calls?: unknown }).script_calls;
+  if (!Array.isArray(calls)) return [];
+  return calls.filter((c): c is ScriptCall => !!c && typeof c === "object");
 }
 
 function mergeText(body: string, extra: string, cap = BODY_CAP): string {
@@ -136,20 +162,43 @@ function toolFromCall(sessionId: string, id: string, name: string, args: unknown
 function applyToolResult(
   rows: LogRow[],
   sessionId: string,
-  result: { call_id: string; content: UserContent[]; tool_name: string; ts: number },
+  result: { call_id: string; content: UserContent[]; tool_name: string; ts: number; details?: unknown },
 ): LogRow[] {
   const text = textOf(result.content);
   const id = `tool:${sessionId}:${result.call_id}`;
   const prev = rows.find((r) => r.id === id);
-  return upsert(rows, row({
+  let next = upsert(rows, row({
     id,
     ts: result.ts,
     type: "tool",
     sessionId,
     summary: prev?.summary || result.tool_name,
     body: mergeText(prev?.body ?? "", text),
+    parentCallId: prev?.parentCallId,
     live: false,
   }));
+  return expandScriptCalls(next, sessionId, result.call_id, result.ts, result.details);
+}
+
+function expandScriptCalls(rows: LogRow[], sessionId: string, parent: string, ts: number, details: unknown): LogRow[] {
+  let next = rows;
+  for (const call of scriptCalls(details)) {
+    if (!call.call_id) continue;
+    const child = `tool:${sessionId}:${call.call_id}`;
+    const had = next.find((r) => r.id === child);
+    next = upsert(next, row({
+      id: child,
+      seq: had?.seq,
+      ts,
+      type: "tool",
+      sessionId,
+      summary: had?.summary || call.name || call.call_id,
+      body: had?.body ? mergeText(had.body, call.output || "") : call.output || "",
+      parentCallId: parent,
+      live: false,
+    }));
+  }
+  return next;
 }
 
 function applyMessage(rows: LogRow[], sessionId: string, messageId: string, message: Message): LogRow[] {
@@ -380,28 +429,29 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
       );
     case "tool_started": {
       const id = `tool:${sessionId}:${event.call_id}`;
+      const prev = rows.find((r) => r.id === id);
       return place(rows, row({
-        id, seq, ts, type: "tool", sessionId, summary: event.title || event.name, body: pretty(event.args), live: true,
+        id, seq, ts, type: "tool", sessionId, summary: event.title || event.name, body: pretty(event.args), parentCallId: nest(event.parent_call_id, prev), live: true,
       }));
     }
     case "tool_running": {
       const id = `tool:${sessionId}:${event.call_id}`;
       const prev = rows.find((r) => r.id === id);
       return place(rows, row({
-        id, seq, ts, type: "tool", sessionId, summary: prev?.summary || event.call_id, body: prev?.body ?? "", live: true,
+        id, seq, ts, type: "tool", sessionId, summary: prev?.summary || event.call_id, body: prev?.body ?? "", parentCallId: nest(event.parent_call_id, prev), live: true,
       }));
     }
     case "tool_progress": {
       const id = `prog:${sessionId}:${event.call_id}`;
       const prev = rows.find((r) => r.id === id);
       const body = clip((prev?.body ?? "") + event.text, PROGRESS_CAP);
-      return place(rows, row({ id, seq, ts, type: "progress", sessionId, summary: oneLine(body) || "…", body, live: true }));
+      return place(rows, row({ id, seq, ts, type: "progress", sessionId, summary: oneLine(body) || "…", body, parentCallId: nest(event.parent_call_id, prev), live: true }));
     }
     case "tool_completed": {
       const id = `tool:${sessionId}:${event.call_id}`;
       const prev = rows.find((r) => r.id === id);
       const text = textOf(event.result.content);
-      return place(rows, row({
+      let next = place(rows, row({
         id,
         seq,
         ts,
@@ -409,8 +459,11 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
         sessionId,
         summary: prev?.summary || event.result.tool_name,
         body: mergeText(prev?.body ?? "", text),
+        parentCallId: nest(event.parent_call_id, prev),
         live: false,
       }));
+      if (!event.parent_call_id) next = expandScriptCalls(next, sessionId, event.call_id, ts, event.result.details);
+      return next;
     }
     case "task_started":
       return place(rows, row({ id: `task:${sessionId}:${event.task_id}:started`, seq, ts, type: "task", sessionId, summary: "started", body: "" }));
@@ -449,6 +502,7 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
         seq, ts, type: "approval", sessionId,
         summary: oneLine(event.summary) || event.name,
         body: [event.summary, event.reason, pretty(event.args)].filter(Boolean).join("\n"),
+        parentCallId: nest(event.parent_call_id),
         live: true,
       }));
     case "approval_resolved":
@@ -457,6 +511,7 @@ function project(rows: LogRow[], sessionId: string, event: Event, seq: number, t
         seq, ts, type: "approval", sessionId,
         summary: oneLine(pretty(event.decision)) || "resolved",
         body: pretty(event.decision),
+        parentCallId: nest(event.parent_call_id, rows.find((r) => r.id === `approval:${sessionId}:${event.call_id}`)),
         live: false,
       }));
     case "approval_refused":

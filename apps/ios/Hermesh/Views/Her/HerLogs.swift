@@ -109,6 +109,7 @@ struct HerLogs: View {
 
     private func rowView(_ row: LogRow) -> some View {
         HStack(alignment: .top, spacing: 8) {
+            if row.parentCallId != nil { Spacer().frame(width: 12) }
             Button {
                 if picked.contains(row.id) { picked.remove(row.id) } else { picked.insert(row.id) }
             } label: {

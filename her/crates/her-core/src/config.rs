@@ -27,6 +27,7 @@ pub struct ConfigFile {
     pub bot_prompt_file: Option<PathBuf>,
     pub instructions: Option<InstructionsFile>,
     pub tools: Option<ToolsFile>,
+    pub code: Option<CodeFile>,
     pub compaction: Option<CompactionFile>,
     pub llm: Option<LlmFile>,
     pub permissions: Option<PermissionsFile>,
@@ -503,6 +504,14 @@ pub struct ToolsFile {
     pub limits: Option<LimitsFile>,
 }
 
+/// `[code]`: programmatic tool calls. Off unless a person turns it on.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct CodeFile {
+    pub enabled: Option<bool>,
+    pub max_calls: Option<u32>,
+    pub models: Option<Vec<String>>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct BashFile {
     pub default_timeout_secs: Option<u64>,
@@ -608,6 +617,8 @@ pub struct Config {
     pub update_check: bool,
     pub bash_default_timeout: Duration,
     pub bash_max_timeout: Duration,
+    /// Code mode seeds new sessions. The master switch is off and no model is selected.
+    pub code: her_protocol::CodeMode,
     pub bash_shell: Option<String>,
     pub pass_provider_keys: bool,
     pub limits: OutputLimits,
@@ -634,6 +645,17 @@ pub struct Config {
     pub models_network: bool,
     /// The configured servers by name, names filled in; not yet validated.
     pub mcp_servers: Vec<McpServerConfig>,
+}
+
+fn code_from_file(file: CodeFile, timeout_max_secs: u64, timeout_secs: u64) -> her_protocol::CodeMode {
+    her_protocol::CodeMode {
+        enabled: file.enabled.unwrap_or(false),
+        max_calls: file.max_calls.unwrap_or(her_protocol::CODE_MAX_CALLS_DEFAULT),
+        models: file.models.unwrap_or_default(),
+        timeout_secs,
+        timeout_max_secs,
+    }
+    .normalized()
 }
 
 impl Default for Config {
@@ -694,6 +716,7 @@ impl Config {
             limits.max_saved_bytes = v.max(1024);
         }
         let bash_max = Duration::from_secs(bash.max_timeout_secs.unwrap_or(600).max(1));
+        let bash_default = Duration::from_secs(bash.default_timeout_secs.unwrap_or(120).max(1)).min(bash_max);
         Ok(Self {
             model: file.model,
             thinking: file.thinking.unwrap_or_default(),
@@ -713,8 +736,9 @@ impl Config {
             enabled_tools: tools
                 .enabled
                 .unwrap_or_else(|| her_tools::DEFAULT_TOOLS.iter().map(|s| s.to_string()).collect()),
-            bash_default_timeout: Duration::from_secs(bash.default_timeout_secs.unwrap_or(120).max(1)).min(bash_max),
+            bash_default_timeout: bash_default,
             bash_max_timeout: bash_max,
+            code: code_from_file(file.code.unwrap_or_default(), bash_max.as_secs(), bash_default.as_secs()),
             bash_shell: bash.shell,
             pass_provider_keys: bash.pass_provider_keys.unwrap_or(false),
             limits,

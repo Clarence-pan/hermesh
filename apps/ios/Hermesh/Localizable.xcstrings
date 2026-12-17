@@ -82047,6 +82047,54 @@
         }
       }
     },
+    "Code mode": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "代码编排" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "コード実行" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "코드 실행" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Code-Modus" } }
+      }
+    },
+    "Let a script call tools": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "允许脚本调用工具" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スクリプトからツールを呼ぶ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스크립트에서 도구 호출" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Werkzeuge aus einem Skript aufrufen" } }
+      }
+    },
+    "Max tool calls": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单次最多调用次数" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "1回の最大呼び出し数" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "한 번에 최대 호출 수" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Maximale Aufrufe" } }
+      }
+    },
+    "More than 100 calls in one script is hard to review. The hard limit is 1000.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "一次脚本超过 100 次调用很难核对。硬上限是 1000。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "1つのスクリプトで100回を超える呼び出しは確認しにくいです。上限は1000です。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스크립트 한 번이 100회를 넘으면 검토하기 어렵습니다. 상한은 1000입니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Mehr als 100 Aufrufe in einem Skript sind schwer zu prüfen. Die harte Grenze ist 1000." } }
+      }
+    },
+    "Each run times out at %llds by default, and at most %llds, the same as bash.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单次默认 %lld 秒超时，最长 %lld 秒，与 bash 相同。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "1回の既定のタイムアウトは %lld 秒、最長 %lld 秒です。bash と同じです。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "한 번의 기본 제한 시간은 %lld초, 최대 %lld초이며 bash와 같습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Ein Lauf läuft nach %llds ab, höchstens nach %llds, wie bei bash." } }
+      }
+    },
+    "A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "脚本可以调用工具。聊天里只显示一条 run_code，里面的每次调用在日志页。不勾选任何模型之前，不会出现这个工具。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スクリプトはツールを呼べます。チャットには run_code が1行だけ出ます。中の呼び出しはログに出ます。モデルを選ぶまで、このツールは出ません。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스크립트가 도구를 호출할 수 있습니다. 채팅에는 run_code 한 줄만 보이고, 안의 호출은 로그에 나옵니다. 모델을 고르기 전에는 이 도구가 나오지 않습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Ein Skript kann Werkzeuge aufrufen. Der Chat zeigt eine run_code-Zeile; jeder Aufruf darin steht im Protokoll. Solange kein Modell ausgewählt ist, gibt es das Werkzeug nicht." } }
+      }
+    },
     "Fallback models": {
       "localizations": {
         "zh-Hans": {

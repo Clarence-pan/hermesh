@@ -404,7 +404,14 @@
     "sameProvider": "Gleicher Anbieter wie ein anderes Modell. Ein anderer Anbieter hilft eher.",
     "active": "Antwortet gerade mit {{model}}",
     "fallbackN": "Ausweichmodell {{n}}",
-    "maxFallbacks": "Höchstens acht Ausweichmodelle"
+    "maxFallbacks": "Höchstens acht Ausweichmodelle",
+    "code": "Code-Modus",
+    "codeEnabled": "Werkzeuge aus einem Skript aufrufen",
+    "codeCalls": "Maximale Aufrufe",
+    "codeCallsWarn": "Mehr als 100 Aufrufe in einem Skript sind schwer zu prüfen. Die harte Grenze ist 1000.",
+    "codeTimeout": "Ein Lauf läuft nach {{timeout}}s ab, höchstens nach {{max}}s, wie bei bash.",
+    "codeModels": "Modelle, die ihn nutzen dürfen",
+    "codeNote": "Ein Skript kann Werkzeuge aufrufen. Der Chat zeigt eine run_code-Zeile; jeder Aufruf darin steht im Protokoll. Solange kein Modell ausgewählt ist, gibt es das Werkzeug nicht."
   },
   "sheet": {
     "avatar": "Avatar",

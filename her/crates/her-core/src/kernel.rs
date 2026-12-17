@@ -246,7 +246,7 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
         starting.groups.extend(mesh.groups());
     }
     let deferred: crate::deferred::DeferredCell = Arc::new(Mutex::new(Arc::new(starting)));
-    let base_tools = mcp::base_tools(&launch.deps.tools, launch.mcp.as_ref(), &deferred, &shown);
+    let base_tools = crate::code_mode::with_run_code(mcp::base_tools(&launch.deps.tools, launch.mcp.as_ref(), &deferred, &shown));
     let skill_roots =
         crate::protected::skill_locations(&launch.config.skills, &launch.home, launch.deps.env.cwd());
     let tool_state = Arc::new(her_tools::SessionState::default());
@@ -301,7 +301,7 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
         id: launch.id.clone(),
         llm: launch.deps.llm,
         tools: Mutex::new(base_tools.clone()),
-        core_tools: launch.deps.tools.clone(),
+        core_tools: crate::code_mode::with_run_code(launch.deps.tools.clone()),
         base_tools: Mutex::new(base_tools),
         // The first request after a start or a resume brings the prompt up to the tools.
         system_applied: AtomicU64::new(u64::MAX),
@@ -497,6 +497,7 @@ pub(crate) fn start_child(mut child: ChildLaunch) -> Result<Kernel, KernelError>
     );
     state.session_rules = child.session_rules;
     state.site_grants = child.site_grants;
+    state.code = child.config.code.clone();
     state.base_prompt = child.base_prompt;
     state.mcp_section = child.mcp_section;
     state.skills = child.skills.clone();
@@ -532,6 +533,7 @@ pub(crate) fn start_child(mut child: ChildLaunch) -> Result<Kernel, KernelError>
         permission_mode: Some(child.permission_mode),
         fallbacks: None,
         failover: None,
+        code: None,
     });
     // The task brief comes next: from it on, the log is on disk while the agent works, not only
     // once its task ends.
@@ -747,6 +749,7 @@ impl Kernel {
             thinking,
             opts.permission_mode,
         );
+        state.code = opts.config.code.clone();
         state.base_prompt = system_prompt.into();
         state.mcp_section = mcp_section;
         state.skills = Arc::from(skills);
@@ -795,6 +798,7 @@ impl Kernel {
             permission_mode: Some(opts.permission_mode),
             fallbacks: None,
             failover: None,
+            code: None,
         });
         // A session that closes without doing anything needs no forced flush of these.
         session.writer.settle();
@@ -852,6 +856,7 @@ impl Kernel {
         let mut skills = Vec::new();
         let mut restored_fallbacks = None;
         let mut restored_health = None;
+        let mut restored_code = None;
         for entry in history.in_order() {
             match &entry.kind {
                 EntryKind::Title { title: t } => title = Some(t.clone()),
@@ -862,6 +867,7 @@ impl Kernel {
                     permission_mode: a,
                     fallbacks: fb,
                     failover: health,
+                    code,
                 } => {
                     model_ref = model.clone().or(model_ref);
                     thinking = t.or(thinking);
@@ -871,6 +877,9 @@ impl Kernel {
                     }
                     if health.is_some() {
                         restored_health = health.clone();
+                    }
+                    if code.is_some() {
+                        restored_code = code.clone();
                     }
                 }
                 EntryKind::Task { task_id, .. } => {
@@ -984,6 +993,7 @@ impl Kernel {
             permission_mode,
         );
         state.fallbacks = restored_fallbacks;
+        state.code = restored_code.unwrap_or_else(|| opts.config.code.clone());
         if let Some(health) = restored_health {
             let len = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref()).len();
             state.failover.restore(health, len);
@@ -1067,6 +1077,7 @@ impl Kernel {
                 permission_mode: Some(permission_mode),
                 fallbacks: None,
                 failover: None,
+                code: None,
             });
         }
         session.emit(EventMsg::SessionStarted {
@@ -1302,6 +1313,7 @@ impl Kernel {
             fallbacks: None,
             active_model: None,
             active_thinking: None,
+            code: None,
         };
         if let Some(session) = self.session.upgrade() {
             info.cwd = session.env.cwd().to_path_buf();
@@ -1313,6 +1325,7 @@ impl Kernel {
             info.title = state.title.clone();
             info.archived = state.archived;
             info.fallbacks = state.fallbacks.clone();
+            info.code = Some(session.code_for_client(&state.code));
             if state.failover.active != 0 {
                 let slots = crate::failover::chain(&state.model.reference(), state.thinking, state.fallbacks.as_ref());
                 if let Some(slot) = state.failover.choice(&slots) {
@@ -1451,6 +1464,7 @@ async fn submission_loop(
                     Op::AgentApproval { agent, call_id, decision } => session.answer_agent(&agent, &call_id, decision),
                     Op::SetModel { model, thinking } => session.set_model(&model, thinking),
                     Op::SetFallbacks { models, threshold, cooldown_secs } => session.set_fallbacks(models, threshold, cooldown_secs),
+                    Op::SetCodeMode { enabled, max_calls, models } => session.set_code_mode(enabled, max_calls, models),
                     Op::SetPermissionMode { mode } => session.set_permission_mode(mode),
                     Op::SetTitle { title } => session.set_title(&title),
                     Op::SetArchived { archived } => session.set_archived(archived),
