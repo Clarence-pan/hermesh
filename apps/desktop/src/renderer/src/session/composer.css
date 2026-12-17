@@ -227,6 +227,13 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-mpanel .mi .val .th-badge-new{display:inline-block;font-size:10.5px;line-height:15px;padding:0 5px;border-radius:5px;background:var(--accent-bg);color:var(--accent-t)}
 .model-pin{display:inline-flex;margin-left:6px;opacity:.4}
 .model-pin.on{opacity:1;color:var(--accent)}
+/* 已固定行：左侧图标槽与勾选列同宽（缺图标时名字仍对齐），勾选紧挨右侧图钉。 */
+.th-pin-logo{width:14px;height:14px;flex:none;display:inline-flex;align-items:center;justify-content:center;overflow:hidden}
+.th-mcheck{width:14px;height:14px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--accent-t)}
+.th-mpanel .mi:has(.th-pin-logo)>span:not(.ck):not(.val):not(.th-pin-logo){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.th-mpanel .mi:has(.th-pin-logo) .val{flex:none}
+.th-mpanel .mi .val:has(.th-mcheck){display:inline-flex;align-items:center;gap:6px}
+.th-mcheck+.model-pin{margin-left:0}
 /* How hard it thinks, at the panel's top: its levels side by side on a sunken track, the chosen one on a plate that
    slides to it (Composer.tsx Effort). */
 .th-effort{padding:10px 10px 11px;border-bottom:.5px solid var(--sep)}

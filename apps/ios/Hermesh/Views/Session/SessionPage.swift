@@ -4397,7 +4397,7 @@ private struct ModelSheet: View {
                         if !pinRows.isEmpty {
                             Section {
                                 ForEach(pinRows.map { PinnedModelHit(provider: $0.provider, model: $0.model) }) { hit in
-                                    row(hit.provider, hit.model)
+                                    row(hit.provider, hit.model, markAgent: true)
                                 }
                             } header: {
                                 Text("Pinned")
@@ -4456,7 +4456,7 @@ private struct ModelSheet: View {
         }
     }
 
-    private func row(_ p: Hermesh_Session_V1_ProviderInstance, _ m: Hermesh_Session_V1_ModelCatalogEntry) -> some View {
+    private func row(_ p: Hermesh_Session_V1_ProviderInstance, _ m: Hermesh_Session_V1_ModelCatalogEntry, markAgent: Bool = false) -> some View {
         let pinned = pins.contains { $0.instanceID == p.instanceID && $0.model == m.slug }
         return HStack {
         Button {
@@ -4475,6 +4475,11 @@ private struct ModelSheet: View {
             dismiss()
         } label: {
             HStack {
+                if markAgent {
+                    // 与分组标题同一枚代理图标。没有图时仍是同宽的首字母块，名字对齐。
+                    AgentLogo(id: p.instanceID, size: 16)
+                        .frame(width: 16, height: 16)
+                }
                 Text(m.name)
                 if p.instanceID == herAgent && m.isDefault {
                     Text("Default").font(.caption2).foregroundStyle(.secondary)

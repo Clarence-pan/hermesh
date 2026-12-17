@@ -248,9 +248,13 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
         if (left.isEmpty()) null else inst to left
     }
     @Composable
-    fun modelLine(inst: ProviderInstance, m: ModelCatalogEntry) {
+    fun modelLine(inst: ProviderInstance, m: ModelCatalogEntry, markAgent: Boolean = false) {
         val pinned = pinKey(inst.instanceId, m.slug) in pinnedKeys
         ListRow(onClick = { pick(inst, m) }, id = "model-${m.slug}") {
+            if (markAgent) {
+                // 与分组标题同一枚代理图标。没有图时 AgentLogo 仍占 16dp，名字对齐。
+                Box(Modifier.size(16.dp), contentAlignment = Alignment.Center) { AgentLogo(inst.instanceId, 16.dp) }
+            }
             T(m.name, style = Type.body)
             if (inst.instanceId == HER_AGENT && m.isDefault) T(L("Default"), style = Type.caption2, color = p.secondaryLabel)
             else if (m.badge.isNotEmpty()) T(L("New"), style = Type.caption2, color = p.accent)
@@ -288,7 +292,7 @@ fun ColumnScope.ModelSheet(st: SessionPageState, dismiss: () -> Unit) {
         }
         if (pinRows.isNotEmpty()) item("pinned") {
             HeaderSection(header = { T(L("Pinned"), Modifier.testTag("picker-pinned")) }) {
-                for ((inst, m) in pinRows) modelLine(inst, m)
+                for ((inst, m) in pinRows) modelLine(inst, m, markAgent = true)
             }
         }
         for ((inst, models) in rest) item("provider-${inst.instanceId}") {

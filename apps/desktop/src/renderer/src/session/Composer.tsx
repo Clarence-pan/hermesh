@@ -386,7 +386,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
 }
 
 /** A menu row: a check, its words (and a line under them), a value at its right. */
-function Item({ checked, label, desc, value, title, disabled, testId, icon, onClick }: {
+function Item({ checked, label, desc, value, title, disabled, testId, icon, leadingCheck = true, onClick }: {
   checked?: boolean;
   label: ReactNode;
   desc?: string;
@@ -395,6 +395,8 @@ function Item({ checked, label, desc, value, title, disabled, testId, icon, onCl
   disabled?: boolean;
   testId?: string;
   icon?: ReactNode;
+  /** 勾选画在左侧。已固定的模型行关掉它，把勾选放到右侧图钉旁边。 */
+  leadingCheck?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -409,7 +411,7 @@ function Item({ checked, label, desc, value, title, disabled, testId, icon, onCl
       onMouseMove={(e) => e.currentTarget.focus()}
       onClick={onClick}
     >
-      {checked !== undefined && <span className="ck">{checked && <Icon name="check" className="sm" />}</span>}
+      {checked !== undefined && leadingCheck && <span className="ck">{checked && <Icon name="check" className="sm" />}</span>}
       {icon}
       {desc ? (
         <span className="two">
@@ -1102,19 +1104,32 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   const rest = groups
     .map((g) => ({ ...g, models: g.models.filter((m) => !pinnedKeys.has(pinKey(g.inst.instanceId, m.slug))) }))
     .filter((g) => g.models.length > 0);
-  const modelRow = (inst: ProviderInstance, m: ProviderInstance["models"][number]) => {
+  const modelRow = (inst: ProviderInstance, m: ProviderInstance["models"][number], pinnedSection = false) => {
     const pinned = pinnedKeys.has(pinKey(inst.instanceId, m.slug));
+    const selected = sel.instanceId === inst.instanceId && sel.model === m.slug;
     const badge = inst.instanceId === "her" && m.isDefault
       ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
       : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined;
     return (
       <Item
         key={`${inst.instanceId}/${m.slug}`}
-        checked={sel.instanceId === inst.instanceId && sel.model === m.slug}
+        checked={selected}
+        // 已固定：左侧换成所属代理的图标（与分组标题同一枚），勾选改到图钉左边。
+        leadingCheck={!pinnedSection}
+        icon={pinnedSection ? (
+          <span className="th-pin-logo">
+            <AgentLogo agent={inst.instanceId} size={14} />
+          </span>
+        ) : undefined}
         label={m.name}
         value={(
           <>
             {badge}
+            {pinnedSection && selected && (
+              <span className="th-mcheck" aria-hidden="true">
+                <Icon name="check" className="sm" />
+              </span>
+            )}
             <span
               role="button"
               aria-pressed={pinned}
@@ -1169,7 +1184,7 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
             {pinRows.length > 0 && (
               <div role="group" aria-label={t("picker.pinned")} data-testid="picker-pinned">
                 <div className="mgh th-mgh">{t("picker.pinned")}</div>
-                {pinRows.map(({ inst, model }) => modelRow(inst, model))}
+                {pinRows.map(({ inst, model }) => modelRow(inst, model, true))}
               </div>
             )}
             {rest.map((g) => (
