@@ -54,6 +54,8 @@ type Config struct {
 	// a prompt), before it goes: a conversation that is a session is followed again, so that its turn
 	// is seen (docs/her-conversations.md §5.3).
 	Prompting func(session string)
+	// Routine 把正在跑的定时任务反映成一条会话（边栏能打开并跟上进度）。
+	Routine func(RoutineNote)
 }
 
 // Host keeps one her running while Her is on.
@@ -74,6 +76,10 @@ type Host struct {
 	off      bool               // turned off (Off), so what her was doing ends with errOff
 	envDirty bool               // proxy/env changed while busy; restart once idle
 	conns    map[string]*conn   // the connections Open streams and console event streams hold
+
+	followCancel context.CancelFunc
+	followGen    uint64
+	routineLive  map[string]liveRoutine // her 的 run id → 正在跑的定时任务
 }
 
 const (
@@ -357,6 +363,7 @@ func (h *Host) watch(ctx context.Context, mon *conn, p *rt.Proc) error {
 	if initDefaultID != "" && h.cfg.OnDefaultBotChanged != nil {
 		go h.cfg.OnDefaultBotChanged(initDefaultID, initDefaultRaw)
 	}
+	h.noteRoutines(ctx)
 	models := make(chan struct{}, 1)
 	models <- struct{}{}
 	go h.followModels(ctx, mon, snap, models)
@@ -423,6 +430,7 @@ func (h *Host) watch(ctx context.Context, mon *conn, p *rt.Proc) error {
 							go h.cfg.OnDefaultBotChanged(changedDefID, changedDefRaw)
 						}
 					}
+					h.noteRoutines(ctx)
 				}
 			case "models/changed":
 				select {

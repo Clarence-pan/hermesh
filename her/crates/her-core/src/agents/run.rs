@@ -1,6 +1,7 @@
 //! A routine's run (docs/kernel/routine-design.md §2.1): a session like a sub-agent's that the
-//! tree does not list. It writes nothing to the main session's log and sends it no events; what
-//! it has to say arrives as one mail, and whoever started it gets how it went.
+//! tree does not list. It writes nothing to the main session's log. While it works it tells
+//! clients with `routine_started` / `routine_event` / `routine_ended` (the log stays unchanged);
+//! what it has to say still arrives as one mail, and whoever started it gets how it went.
 
 use her_llm::UserContent;
 use her_protocol::AgentRef;
@@ -21,6 +22,7 @@ use super::AgentTree;
 use super::Mail;
 use super::Report;
 use super::driver::Round;
+use super::followed;
 use super::mail;
 use crate::kernel;
 use crate::kernel::Kernel;
@@ -74,11 +76,23 @@ fn unstarted(status: AgentStatus, error: Option<ErrorInfo>) -> Report {
     report
 }
 
+fn outcome_label(outcome: RoutineOutcome) -> &'static str {
+    match outcome {
+        RoutineOutcome::Reported => "reported",
+        RoutineOutcome::Quiet => "quiet",
+        RoutineOutcome::Failed => "failed",
+        RoutineOutcome::Interrupted => "interrupted",
+        RoutineOutcome::Skipped => "skipped",
+    }
+}
+
 impl AgentTree {
     /// Starts a run in the background; the receiver gets how it went, after any mail it sent.
-    pub(crate) fn start_run(self: &Arc<Self>, run: RoutineRun) -> Result<oneshot::Receiver<RunOutcome>, String> {
+    /// `session` on the watch gets the run's session id as soon as that session exists.
+    pub(crate) fn start_run(self: &Arc<Self>, run: RoutineRun) -> Result<crate::routine::RunWatch, String> {
         let stop = CancellationToken::new();
         let (done, outcome) = oneshot::channel();
+        let (session_tx, session_rx) = oneshot::channel();
         let mut state = self.state.lock();
         if state.closing {
             return Err("the session is closing".into());
@@ -87,14 +101,14 @@ impl AgentTree {
         let driver = tokio::spawn({
             let (tree, stop, id) = (self.clone(), stop.clone(), id.clone());
             async move {
-                let (report, log) = tree.carry_out(&run, &stop).await;
+                let (report, log) = tree.carry_out(&run, &stop, session_tx).await;
                 let outcome = tree.conclude(&run, report, log);
                 tree.state.lock().runs.retain(|active| active.id != id);
                 let _ = done.send(outcome);
             }
         });
         state.runs.push(ActiveRun { id, stop, internal: None, driver: Some(driver) });
-        Ok(outcome)
+        Ok(crate::routine::RunWatch { outcome, session: session_rx })
     }
 
     /// Stops a run. False when no run of that id is under way.
@@ -126,26 +140,41 @@ impl AgentTree {
         Ok((kernel, brief(&bot, run)))
     }
 
-    /// Runs it to its end and closes its session. The main session stays out of it: held only
-    /// for the start, so that it can close meanwhile.
-    async fn carry_out(&self, run: &RoutineRun, stop: &CancellationToken) -> (Report, Option<PathBuf>) {
+    /// Runs it to its end and closes its session. The main session stays out of its log: held
+    /// only for the start, so that it can close meanwhile. Clients hear the session id and the
+    /// events worth following, on the main session, without those events being recorded there.
+    async fn carry_out(&self, run: &RoutineRun, stop: &CancellationToken, session_tx: oneshot::Sender<Option<String>>) -> (Report, Option<PathBuf>) {
         // A session just loaded is still connecting. A sub-agent's tool list starts from the
         // connectors as they are, and its main session has always waited for them by then.
         if let Some(mcp) = &self.deps.mcp {
             let failed = mcp.settle(stop).await;
             if stop.is_cancelled() {
+                let _ = session_tx.send(None);
                 return (unstarted(AgentStatus::Interrupted, None), None);
             }
             if !failed.is_empty() {
+                let _ = session_tx.send(None);
                 return (unstarted(AgentStatus::Failed, Some(crate::mcp::required_error(&failed))), None);
             }
         }
         let started = self.root().map_err(|err| err.to_string()).and_then(|root| self.start_run_session(&root, run));
         let (mut kernel, brief) = match started {
             Ok(started) => started,
-            Err(message) => return (unstarted(AgentStatus::Failed, Some(ErrorInfo::new("run_not_started", message))), None),
+            Err(message) => {
+                let _ = session_tx.send(None);
+                return (unstarted(AgentStatus::Failed, Some(ErrorInfo::new("run_not_started", message))), None);
+            }
         };
+        let session_id = kernel.session_id().to_string();
         let log = kernel.session_file().to_path_buf();
+        // 会话一存在就告诉外面：边栏不用等到跑完才知道这是哪一次。
+        let _ = session_tx.send(Some(session_id.clone()));
+        self.emit(EventMsg::RoutineStarted {
+            run_id: run.id.clone(),
+            routine_id: run.routine_id.clone(),
+            name: run.name.clone(),
+            session_id,
+        });
         if let Some(active) = self.state.lock().runs.iter_mut().find(|active| active.id == run.id) {
             active.internal = Some(kernel.internal.clone());
         }
@@ -166,6 +195,9 @@ impl AgentTree {
                 event = kernel.next_event() => {
                     let Some(event) = event else { break };
                     round.note(&event.msg);
+                    if followed(&event.msg) {
+                        self.emit(EventMsg::RoutineEvent { run_id: run.id.clone(), event: Box::new(event.clone()) });
+                    }
                     match event.msg {
                         EventMsg::Idle => {
                             finished = true;
@@ -194,19 +226,29 @@ impl AgentTree {
     /// time in a while (routine-design §2.2).
     fn conclude(&self, run: &RoutineRun, report: Report, log: Option<PathBuf>) -> RunOutcome {
         let usage = report.usage.clone();
-        let ended = |outcome, note, report| RunOutcome { outcome, note, report, log: log.clone(), usage: usage.clone() };
-        match report.status {
-            AgentStatus::Interrupted => return ended(RoutineOutcome::Interrupted, None, None),
-            AgentStatus::Failed => {}
+        let make = |outcome, note, body| RunOutcome { outcome, note, report: body, log: log.clone(), usage: usage.clone() };
+        let outcome = match report.status {
+            AgentStatus::Interrupted => make(RoutineOutcome::Interrupted, None, None),
+            AgentStatus::Failed => {
+                let body = self.send_report(run, &report, run.report_failure);
+                make(RoutineOutcome::Failed, None, Some(body))
+            }
             _ => {
                 if let Some(note) = report.reply.as_deref().and_then(quiet_note) {
-                    return ended(RoutineOutcome::Quiet, Some(note), None);
+                    make(RoutineOutcome::Quiet, Some(note), None)
+                } else {
+                    let body = self.send_report(run, &report, true);
+                    make(RoutineOutcome::Reported, None, Some(body))
                 }
             }
-        }
-        let failed = report.status == AgentStatus::Failed;
-        let body = self.send_report(run, &report, !failed || run.report_failure);
-        ended(if failed { RoutineOutcome::Failed } else { RoutineOutcome::Reported }, None, Some(body))
+        };
+        // 跑完也发一条，边栏把这一行从进行中改成结束，会话还留着。
+        self.emit(EventMsg::RoutineEnded {
+            run_id: run.id.clone(),
+            outcome: outcome_label(outcome.outcome).to_string(),
+            summary: outcome.note.clone().or(outcome.report.clone()),
+        });
+        outcome
     }
 
     /// The report as kept: cut like a tool result. Sends it to the main session when `send`.

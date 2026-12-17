@@ -299,6 +299,27 @@ pub enum EventMsg {
         agent_id: String,
         event: Box<Event>,
     },
+    /// A scheduled task (a routine run) opened its own session. The conversation log is not
+    /// written; clients that list sessions can show the run from this.
+    RoutineStarted {
+        run_id: String,
+        routine_id: String,
+        name: String,
+        session_id: String,
+    },
+    /// One event from that run, so a client can follow it while it works. Same selection as
+    /// `AgentEvent`: what changes the conversation, not deltas.
+    RoutineEvent {
+        run_id: String,
+        event: Box<Event>,
+    },
+    /// The run finished. `outcome` is `reported`, `quiet`, `failed`, `interrupted`, or `skipped`.
+    RoutineEnded {
+        run_id: String,
+        outcome: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        summary: Option<String>,
+    },
     /// A secure card's state changed (docs/her-secure-cards.md §3.5). `note` is her's words: why
     /// it waits for another try, or how it ended.
     CardChanged {

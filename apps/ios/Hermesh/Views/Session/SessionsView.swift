@@ -201,6 +201,12 @@ struct MenuSessionRow: View {
             if hasLeadingLogo && !logoInMetadata {
                 SessionLogo(session: session, size: logoSize, paused: paused)
                     .frame(width: logoSize, height: isChild ? 20 : 22)
+            } else if session.isRoutineSession {
+                Image(systemName: "clock")
+                    .font(.system(size: isChild ? 14 : 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: logoSize, height: isChild ? 20 : 22)
+                    .accessibilityLabel("Scheduled task")
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {

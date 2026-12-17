@@ -8,6 +8,7 @@ import {
   herChildren,
   herParentOf,
   isHerConversation,
+  isRoutineSession,
   isTreeArchivable,
   searchSessions,
   sessionFilter,
@@ -44,6 +45,11 @@ describe("Her's conversations", () => {
     expect(isHerConversation(sub)).toBe(false);
     expect(herParentOf(sent("t", "h", SessionStatus.IDLE))).toBe("h");
     expect(herParentOf(sub)).toBeUndefined();
+    const routine = session("rt", SessionStatus.RUNNING, { title: "早报" });
+    routine.lineage = create(SessionLineageSchema, { relationship: "routine" });
+    expect(isRoutineSession(routine)).toBe(true);
+    expect(isHerConversation(routine)).toBe(false);
+    expect(herParentOf(routine)).toBeUndefined();
   });
 
   test("nested by status: the work goes with its conversation, which is placed by all of it", () => {

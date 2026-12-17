@@ -250,6 +250,11 @@ export function isHerConversation(s: Session): boolean {
   return s.agent === HER_AGENT || s.modelSelection?.instanceId === HER_AGENT;
 }
 
+/** 定时任务的一次运行：边栏里的普通会话，用时钟标记，结束后也留着。 */
+export function isRoutineSession(s: { lineage?: { relationship?: string } | null } | null | undefined): boolean {
+  return s?.lineage?.relationship === "routine";
+}
+
 /**
  * A conversation of Her's that is a place on a chat channel: a group, or someone's direct chat with her bot
  * (docs/her-channels.md §4.6). Its title is the place's, it never counts as unread, and it asks the owner only for

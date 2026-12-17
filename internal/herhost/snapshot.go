@@ -39,7 +39,11 @@ type bot struct {
 
 // routine is what the snapshot keeps of her's RoutineSummary.
 type routine struct {
-	Running bool `json:"running"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Running    bool   `json:"running"`
+	RunID      string `json:"run_id"`
+	RunSession string `json:"run_session"`
 }
 
 type snapshot struct {

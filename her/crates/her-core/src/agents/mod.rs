@@ -1147,7 +1147,7 @@ fn status_event(id: &str, name: &str, status: AgentStatus, report: Option<&Repor
 }
 
 /// What a client following a sub-agent needs of its events: what changes its conversation.
-fn followed(msg: &EventMsg) -> bool {
+pub(super) fn followed(msg: &EventMsg) -> bool {
     matches!(
         msg,
         EventMsg::TaskStarted { .. }

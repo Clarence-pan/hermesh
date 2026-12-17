@@ -68,7 +68,6 @@ use crate::prompt::PromptProfile;
 use crate::routine::RoutineHost;
 use crate::routine::RoutineLink;
 use crate::routine::RoutineRun;
-use crate::routine::RunOutcome;
 use crate::session::Internal;
 use crate::session::BotNames;
 use crate::session::Session;
@@ -1148,7 +1147,7 @@ impl Kernel {
 
     /// Starts a routine's run in the background (routine-design §2.1): the receiver gets how it
     /// went. It needs sub-agents to be on, as it is built like one.
-    pub fn start_run(&self, run: RoutineRun) -> Result<oneshot::Receiver<RunOutcome>, String> {
+    pub fn start_run(&self, run: RoutineRun) -> Result<crate::routine::RunWatch, String> {
         let session = self.session.upgrade().ok_or("the session is closed")?;
         let tree = session.agents.as_ref().ok_or("sub-agents are turned off in the configuration, and a routine runs as one")?;
         tree.start_run(run)

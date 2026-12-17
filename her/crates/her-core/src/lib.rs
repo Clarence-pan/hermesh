@@ -78,6 +78,7 @@ pub use kernel::StartOptions;
 pub use kernel::TaskEnd;
 pub use kernel::TaskResult;
 pub use paths::HerHome;
+pub use routine::RunWatch;
 pub use runtime::Workspace;
 pub use session::MAX_TITLE_CHARS;
 pub use system::SystemSettings;
