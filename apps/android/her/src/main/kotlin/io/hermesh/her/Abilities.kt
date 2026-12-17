@@ -188,9 +188,9 @@ data class HerSearch(val enabled: Boolean, val current: String?, val sources: Li
 }
 
 /** web_search/test: whether a search worked, with how many results in how long, or why not. */
-data class HerSearchTest(val ok: Boolean, val count: Int, val seconds: Double, val error: String?) {
+data class HerSearchTest(val ok: Boolean, val count: Int, val seconds: Double, val error: String?, val detail: String? = null) {
     companion object {
-        fun of(j: JSON) = HerSearchTest(j["ok"].bool ?: false, j["count"].int ?: 0, (j["elapsed_ms"].number ?: 0.0) / 1000, j["error"].text)
+        fun of(j: JSON) = HerSearchTest(j["ok"].bool ?: false, j["count"].int ?: 0, (j["elapsed_ms"].number ?: 0.0) / 1000, j["error"].text, j["detail"].text)
     }
 }
 

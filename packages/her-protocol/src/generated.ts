@@ -5477,9 +5477,11 @@ export type WebSearchTestParams = {
   source: string;
 };
 
-/** How one real search went. */
+/** How one real search went. `detail` is a short clip of the service's own error, when there is one. */
 export type WebSearchTestResult = {
   count: number;
+  /** Empty when the search worked. Shown next to the error kind on the settings page. */
+  detail?: string | null;
   elapsed_ms: number;
   error?: WebSearchErrorKind | null;
   ok: boolean;

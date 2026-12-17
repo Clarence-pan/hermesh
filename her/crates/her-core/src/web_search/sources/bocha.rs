@@ -123,7 +123,7 @@ mod tests {
 
     #[test]
     fn its_own_code_is_understood() {
-        assert_eq!(parse(&json!({"code": 401, "msg": "Invalid API KEY"})).unwrap_err(), SearchError::Auth);
+        assert_eq!(parse(&json!({"code": 401, "msg": "Invalid API KEY"})).unwrap_err(), SearchError::Auth("HTTP 401: Invalid API KEY".into()));
         assert_eq!(parse(&json!({"code": "403", "message": "You do not have enough money"})).unwrap_err(), SearchError::Quota);
         assert_eq!(parse(&json!({"code": 429, "msg": "too many"})).unwrap_err(), SearchError::RateLimited);
         assert!(matches!(parse(&json!({"hello": "world"})), Err(SearchError::BadResponse(_))));
