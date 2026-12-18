@@ -99,7 +99,16 @@ func readIndex(b []byte) ([]file, bool) {
 		}
 		off += 8 + int(binary.BigEndian.Uint32(b[off+4:]))
 	}
-	return out, off == len(b)-sha1.Size
+	if off != len(b)-sha1.Size {
+		return nil, false
+	}
+	// 截断的索引有时会对齐到“条目结束 + 20 字节”的位置。核对末尾 SHA-1，
+	// 才不会把截断内容当成一份完整索引。
+	sum := sha1.Sum(b[:off])
+	if !bytes.Equal(sum[:], b[off:]) {
+		return nil, false
+	}
+	return out, true
 }
 
 // parseFiles reads what `git ls-files -s -z` says, for an index readIndex
