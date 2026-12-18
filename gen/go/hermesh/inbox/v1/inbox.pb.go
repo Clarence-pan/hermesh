@@ -400,6 +400,188 @@ func (x *SignedMessage) GetSender() *v11.Contact {
 	return nil
 }
 
+// MessageCopyAttachment is one file on a copied task message. Content
+// larger than 4 KiB is not stored: trusted devices still see the name,
+// size, and type, and content_omitted says the bytes were left out.
+type MessageCopyAttachment struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Filename  string                 `protobuf:"bytes,1,opt,name=filename,proto3" json:"filename,omitempty"`
+	SizeBytes uint64                 `protobuf:"varint,2,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// MIME type when the sender knew one; otherwise empty.
+	ContentType string `protobuf:"bytes,3,opt,name=content_type,json=contentType,proto3" json:"content_type,omitempty"`
+	// Present only when size_bytes is at most 4096 and the copy is not
+	// summary-only. Never the bytes of a larger file.
+	Content []byte `protobuf:"bytes,4,opt,name=content,proto3" json:"content,omitempty"`
+	// True when content was omitted because the file exceeded 4 KiB, or
+	// because the copy was reduced to a summary.
+	ContentOmitted bool `protobuf:"varint,5,opt,name=content_omitted,json=contentOmitted,proto3" json:"content_omitted,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
+}
+
+func (x *MessageCopyAttachment) Reset() {
+	*x = MessageCopyAttachment{}
+	mi := &file_hermesh_inbox_v1_inbox_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageCopyAttachment) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageCopyAttachment) ProtoMessage() {}
+
+func (x *MessageCopyAttachment) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_inbox_v1_inbox_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageCopyAttachment.ProtoReflect.Descriptor instead.
+func (*MessageCopyAttachment) Descriptor() ([]byte, []int) {
+	return file_hermesh_inbox_v1_inbox_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *MessageCopyAttachment) GetFilename() string {
+	if x != nil {
+		return x.Filename
+	}
+	return ""
+}
+
+func (x *MessageCopyAttachment) GetSizeBytes() uint64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *MessageCopyAttachment) GetContentType() string {
+	if x != nil {
+		return x.ContentType
+	}
+	return ""
+}
+
+func (x *MessageCopyAttachment) GetContent() []byte {
+	if x != nil {
+		return x.Content
+	}
+	return nil
+}
+
+func (x *MessageCopyAttachment) GetContentOmitted() bool {
+	if x != nil {
+		return x.ContentOmitted
+	}
+	return false
+}
+
+// MessageCopyPayload is the plaintext inside a MessageCopyEnvelope.
+// message may be shorter than the signed original when text_truncated or
+// summary_only is set; the signature is over the original.
+type MessageCopyPayload struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Message *Message               `protobuf:"bytes,1,opt,name=message,proto3" json:"message,omitempty"`
+	// The sender's signature over the original Message.
+	SignedMessage *v11.Signed              `protobuf:"bytes,2,opt,name=signed_message,json=signedMessage,proto3" json:"signed_message,omitempty"`
+	TargetInbox   string                   `protobuf:"bytes,3,opt,name=target_inbox,json=targetInbox,proto3" json:"target_inbox,omitempty"`
+	TargetSession string                   `protobuf:"bytes,4,opt,name=target_session,json=targetSession,proto3" json:"target_session,omitempty"`
+	Attachments   []*MessageCopyAttachment `protobuf:"bytes,5,rep,name=attachments,proto3" json:"attachments,omitempty"`
+	// Quota pressure: subject and a short prefix only, no attachment bytes.
+	SummaryOnly bool `protobuf:"varint,6,opt,name=summary_only,json=summaryOnly,proto3" json:"summary_only,omitempty"`
+	// message.text was cut to stay within the 256 KiB copy ceiling.
+	TextTruncated bool `protobuf:"varint,7,opt,name=text_truncated,json=textTruncated,proto3" json:"text_truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageCopyPayload) Reset() {
+	*x = MessageCopyPayload{}
+	mi := &file_hermesh_inbox_v1_inbox_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageCopyPayload) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageCopyPayload) ProtoMessage() {}
+
+func (x *MessageCopyPayload) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_inbox_v1_inbox_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageCopyPayload.ProtoReflect.Descriptor instead.
+func (*MessageCopyPayload) Descriptor() ([]byte, []int) {
+	return file_hermesh_inbox_v1_inbox_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *MessageCopyPayload) GetMessage() *Message {
+	if x != nil {
+		return x.Message
+	}
+	return nil
+}
+
+func (x *MessageCopyPayload) GetSignedMessage() *v11.Signed {
+	if x != nil {
+		return x.SignedMessage
+	}
+	return nil
+}
+
+func (x *MessageCopyPayload) GetTargetInbox() string {
+	if x != nil {
+		return x.TargetInbox
+	}
+	return ""
+}
+
+func (x *MessageCopyPayload) GetTargetSession() string {
+	if x != nil {
+		return x.TargetSession
+	}
+	return ""
+}
+
+func (x *MessageCopyPayload) GetAttachments() []*MessageCopyAttachment {
+	if x != nil {
+		return x.Attachments
+	}
+	return nil
+}
+
+func (x *MessageCopyPayload) GetSummaryOnly() bool {
+	if x != nil {
+		return x.SummaryOnly
+	}
+	return false
+}
+
+func (x *MessageCopyPayload) GetTextTruncated() bool {
+	if x != nil {
+		return x.TextTruncated
+	}
+	return false
+}
+
 var File_hermesh_inbox_v1_inbox_proto protoreflect.FileDescriptor
 
 const file_hermesh_inbox_v1_inbox_proto_rawDesc = "" +
@@ -438,7 +620,22 @@ const file_hermesh_inbox_v1_inbox_proto_rawDesc = "" +
 	"\rchanged_files\x18\x0f \x03(\tR\fchangedFiles\"|\n" +
 	"\rSignedMessage\x125\n" +
 	"\amessage\x18\x01 \x01(\v2\x1b.hermesh.identity.v1.SignedR\amessage\x124\n" +
-	"\x06sender\x18\x02 \x01(\v2\x1c.hermesh.identity.v1.ContactR\x06senderB\xc2\x01\n" +
+	"\x06sender\x18\x02 \x01(\v2\x1c.hermesh.identity.v1.ContactR\x06sender\"\xb8\x01\n" +
+	"\x15MessageCopyAttachment\x12\x1a\n" +
+	"\bfilename\x18\x01 \x01(\tR\bfilename\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x02 \x01(\x04R\tsizeBytes\x12!\n" +
+	"\fcontent_type\x18\x03 \x01(\tR\vcontentType\x12\x18\n" +
+	"\acontent\x18\x04 \x01(\fR\acontent\x12'\n" +
+	"\x0fcontent_omitted\x18\x05 \x01(\bR\x0econtentOmitted\"\xec\x02\n" +
+	"\x12MessageCopyPayload\x123\n" +
+	"\amessage\x18\x01 \x01(\v2\x19.hermesh.inbox.v1.MessageR\amessage\x12B\n" +
+	"\x0esigned_message\x18\x02 \x01(\v2\x1b.hermesh.identity.v1.SignedR\rsignedMessage\x12!\n" +
+	"\ftarget_inbox\x18\x03 \x01(\tR\vtargetInbox\x12%\n" +
+	"\x0etarget_session\x18\x04 \x01(\tR\rtargetSession\x12I\n" +
+	"\vattachments\x18\x05 \x03(\v2'.hermesh.inbox.v1.MessageCopyAttachmentR\vattachments\x12!\n" +
+	"\fsummary_only\x18\x06 \x01(\bR\vsummaryOnly\x12%\n" +
+	"\x0etext_truncated\x18\a \x01(\bR\rtextTruncatedB\xc2\x01\n" +
 	"\x14com.hermesh.inbox.v1B\n" +
 	"InboxProtoP\x01Z<github.com/hermeshai/hermesh/gen/go/hermesh/inbox/v1;inboxv1\xa2\x02\x03HIX\xaa\x02\x10Hermesh.Inbox.V1\xca\x02\x10Hermesh\\Inbox\\V1\xe2\x02\x1cHermesh\\Inbox\\V1\\GPBMetadata\xea\x02\x12Hermesh::Inbox::V1b\x06proto3"
 
@@ -454,34 +651,39 @@ func file_hermesh_inbox_v1_inbox_proto_rawDescGZIP() []byte {
 	return file_hermesh_inbox_v1_inbox_proto_rawDescData
 }
 
-var file_hermesh_inbox_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_hermesh_inbox_v1_inbox_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
 var file_hermesh_inbox_v1_inbox_proto_goTypes = []any{
 	(*Address)(nil),               // 0: hermesh.inbox.v1.Address
 	(*Message)(nil),               // 1: hermesh.inbox.v1.Message
 	(*SessionNews)(nil),           // 2: hermesh.inbox.v1.SessionNews
 	(*SignedMessage)(nil),         // 3: hermesh.inbox.v1.SignedMessage
-	(*timestamppb.Timestamp)(nil), // 4: google.protobuf.Timestamp
-	(*v1.DiffStat)(nil),           // 5: hermesh.session.v1.DiffStat
-	(*v1.Question)(nil),           // 6: hermesh.session.v1.Question
-	(v1.FailureKind)(0),           // 7: hermesh.session.v1.FailureKind
-	(*v11.Signed)(nil),            // 8: hermesh.identity.v1.Signed
-	(*v11.Contact)(nil),           // 9: hermesh.identity.v1.Contact
+	(*MessageCopyAttachment)(nil), // 4: hermesh.inbox.v1.MessageCopyAttachment
+	(*MessageCopyPayload)(nil),    // 5: hermesh.inbox.v1.MessageCopyPayload
+	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
+	(*v1.DiffStat)(nil),           // 7: hermesh.session.v1.DiffStat
+	(*v1.Question)(nil),           // 8: hermesh.session.v1.Question
+	(v1.FailureKind)(0),           // 9: hermesh.session.v1.FailureKind
+	(*v11.Signed)(nil),            // 10: hermesh.identity.v1.Signed
+	(*v11.Contact)(nil),           // 11: hermesh.identity.v1.Contact
 }
 var file_hermesh_inbox_v1_inbox_proto_depIdxs = []int32{
-	0, // 0: hermesh.inbox.v1.Message.from:type_name -> hermesh.inbox.v1.Address
-	0, // 1: hermesh.inbox.v1.Message.to:type_name -> hermesh.inbox.v1.Address
-	4, // 2: hermesh.inbox.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
-	2, // 3: hermesh.inbox.v1.Message.session_news:type_name -> hermesh.inbox.v1.SessionNews
-	5, // 4: hermesh.inbox.v1.SessionNews.diff_stat:type_name -> hermesh.session.v1.DiffStat
-	6, // 5: hermesh.inbox.v1.SessionNews.question:type_name -> hermesh.session.v1.Question
-	7, // 6: hermesh.inbox.v1.SessionNews.failure:type_name -> hermesh.session.v1.FailureKind
-	8, // 7: hermesh.inbox.v1.SignedMessage.message:type_name -> hermesh.identity.v1.Signed
-	9, // 8: hermesh.inbox.v1.SignedMessage.sender:type_name -> hermesh.identity.v1.Contact
-	9, // [9:9] is the sub-list for method output_type
-	9, // [9:9] is the sub-list for method input_type
-	9, // [9:9] is the sub-list for extension type_name
-	9, // [9:9] is the sub-list for extension extendee
-	0, // [0:9] is the sub-list for field type_name
+	0,  // 0: hermesh.inbox.v1.Message.from:type_name -> hermesh.inbox.v1.Address
+	0,  // 1: hermesh.inbox.v1.Message.to:type_name -> hermesh.inbox.v1.Address
+	6,  // 2: hermesh.inbox.v1.Message.sent_at:type_name -> google.protobuf.Timestamp
+	2,  // 3: hermesh.inbox.v1.Message.session_news:type_name -> hermesh.inbox.v1.SessionNews
+	7,  // 4: hermesh.inbox.v1.SessionNews.diff_stat:type_name -> hermesh.session.v1.DiffStat
+	8,  // 5: hermesh.inbox.v1.SessionNews.question:type_name -> hermesh.session.v1.Question
+	9,  // 6: hermesh.inbox.v1.SessionNews.failure:type_name -> hermesh.session.v1.FailureKind
+	10, // 7: hermesh.inbox.v1.SignedMessage.message:type_name -> hermesh.identity.v1.Signed
+	11, // 8: hermesh.inbox.v1.SignedMessage.sender:type_name -> hermesh.identity.v1.Contact
+	1,  // 9: hermesh.inbox.v1.MessageCopyPayload.message:type_name -> hermesh.inbox.v1.Message
+	10, // 10: hermesh.inbox.v1.MessageCopyPayload.signed_message:type_name -> hermesh.identity.v1.Signed
+	4,  // 11: hermesh.inbox.v1.MessageCopyPayload.attachments:type_name -> hermesh.inbox.v1.MessageCopyAttachment
+	12, // [12:12] is the sub-list for method output_type
+	12, // [12:12] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_hermesh_inbox_v1_inbox_proto_init() }
@@ -495,7 +697,7 @@ func file_hermesh_inbox_v1_inbox_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hermesh_inbox_v1_inbox_proto_rawDesc), len(file_hermesh_inbox_v1_inbox_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   4,
+			NumMessages:   6,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

@@ -1653,80 +1653,107 @@ public nonisolated struct Hermesh_Relay_V1_WatchOwnerRequest: Sendable {
 /// Each list whole, in the first message and whenever it changed (unset: as
 /// before). Pairing requests expire by their expires_at; none is sent for
 /// that.
-public nonisolated struct Hermesh_Relay_V1_OwnerUpdate: Sendable {
+public nonisolated struct Hermesh_Relay_V1_OwnerUpdate: @unchecked Sendable {
   // SwiftProtobuf.Message conformance is added in an extension below. See the
   // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
   // methods supported on all messages.
 
   public var machines: Hermesh_Relay_V1_ListMachinesResponse {
-    get {_machines ?? Hermesh_Relay_V1_ListMachinesResponse()}
-    set {_machines = newValue}
+    get {_storage._machines ?? Hermesh_Relay_V1_ListMachinesResponse()}
+    set {_uniqueStorage()._machines = newValue}
   }
   /// Returns true if `machines` has been explicitly set.
-  public var hasMachines: Bool {self._machines != nil}
+  public var hasMachines: Bool {_storage._machines != nil}
   /// Clears the value of `machines`. Subsequent reads from it will return its default value.
-  public mutating func clearMachines() {self._machines = nil}
+  public mutating func clearMachines() {_uniqueStorage()._machines = nil}
 
   public var clients: Hermesh_Relay_V1_ListClientsResponse {
-    get {_clients ?? Hermesh_Relay_V1_ListClientsResponse()}
-    set {_clients = newValue}
+    get {_storage._clients ?? Hermesh_Relay_V1_ListClientsResponse()}
+    set {_uniqueStorage()._clients = newValue}
   }
   /// Returns true if `clients` has been explicitly set.
-  public var hasClients: Bool {self._clients != nil}
+  public var hasClients: Bool {_storage._clients != nil}
   /// Clears the value of `clients`. Subsequent reads from it will return its default value.
-  public mutating func clearClients() {self._clients = nil}
+  public mutating func clearClients() {_uniqueStorage()._clients = nil}
 
   public var pairings: Hermesh_Relay_V1_ListPairingRequestsResponse {
-    get {_pairings ?? Hermesh_Relay_V1_ListPairingRequestsResponse()}
-    set {_pairings = newValue}
+    get {_storage._pairings ?? Hermesh_Relay_V1_ListPairingRequestsResponse()}
+    set {_uniqueStorage()._pairings = newValue}
   }
   /// Returns true if `pairings` has been explicitly set.
-  public var hasPairings: Bool {self._pairings != nil}
+  public var hasPairings: Bool {_storage._pairings != nil}
   /// Clears the value of `pairings`. Subsequent reads from it will return its default value.
-  public mutating func clearPairings() {self._pairings = nil}
+  public mutating func clearPairings() {_uniqueStorage()._pairings = nil}
 
   /// Streams with newly appended encrypted deltas in the delta mailbox.
-  public var deltaStreams: [String] = []
+  public var deltaStreams: [String] {
+    get {_storage._deltaStreams}
+    set {_uniqueStorage()._deltaStreams = newValue}
+  }
 
   /// Unset where the relay has no sharing.
   public var shares: Hermesh_Relay_V1_ListSharesResponse {
-    get {_shares ?? Hermesh_Relay_V1_ListSharesResponse()}
-    set {_shares = newValue}
+    get {_storage._shares ?? Hermesh_Relay_V1_ListSharesResponse()}
+    set {_uniqueStorage()._shares = newValue}
   }
   /// Returns true if `shares` has been explicitly set.
-  public var hasShares: Bool {self._shares != nil}
+  public var hasShares: Bool {_storage._shares != nil}
   /// Clears the value of `shares`. Subsequent reads from it will return its default value.
-  public mutating func clearShares() {self._shares = nil}
+  public mutating func clearShares() {_uniqueStorage()._shares = nil}
 
   public var sharedWithMe: Hermesh_Relay_V1_ListSharedWithMeResponse {
-    get {_sharedWithMe ?? Hermesh_Relay_V1_ListSharedWithMeResponse()}
-    set {_sharedWithMe = newValue}
+    get {_storage._sharedWithMe ?? Hermesh_Relay_V1_ListSharedWithMeResponse()}
+    set {_uniqueStorage()._sharedWithMe = newValue}
   }
   /// Returns true if `sharedWithMe` has been explicitly set.
-  public var hasSharedWithMe: Bool {self._sharedWithMe != nil}
+  public var hasSharedWithMe: Bool {_storage._sharedWithMe != nil}
   /// Clears the value of `sharedWithMe`. Subsequent reads from it will return its default value.
-  public mutating func clearSharedWithMe() {self._sharedWithMe = nil}
+  public mutating func clearSharedWithMe() {_uniqueStorage()._sharedWithMe = nil}
 
   /// Unset where the relay sends no notifications.
   public var activity: Hermesh_Relay_V1_Activity {
-    get {_activity ?? Hermesh_Relay_V1_Activity()}
-    set {_activity = newValue}
+    get {_storage._activity ?? Hermesh_Relay_V1_Activity()}
+    set {_uniqueStorage()._activity = newValue}
   }
   /// Returns true if `activity` has been explicitly set.
-  public var hasActivity: Bool {self._activity != nil}
+  public var hasActivity: Bool {_storage._activity != nil}
   /// Clears the value of `activity`. Subsequent reads from it will return its default value.
-  public mutating func clearActivity() {self._activity = nil}
+  public mutating func clearActivity() {_uniqueStorage()._activity = nil}
+
+  /// Set when the message-copy head moved. The body stays on PullMessageCopies.
+  public var messageCopies: Hermesh_Relay_V1_MessageCopyHeads {
+    get {_storage._messageCopies ?? Hermesh_Relay_V1_MessageCopyHeads()}
+    set {_uniqueStorage()._messageCopies = newValue}
+  }
+  /// Returns true if `messageCopies` has been explicitly set.
+  public var hasMessageCopies: Bool {_storage._messageCopies != nil}
+  /// Clears the value of `messageCopies`. Subsequent reads from it will return its default value.
+  public mutating func clearMessageCopies() {_uniqueStorage()._messageCopies = nil}
+
+  /// New state events since this watcher was last told, capped. A gap sets
+  /// message_events_reset so the device pulls instead of trusting this page.
+  public var messageEvents: [Hermesh_Relay_V1_MessageStateEvent] {
+    get {_storage._messageEvents}
+    set {_uniqueStorage()._messageEvents = newValue}
+  }
+
+  public var messageEventHead: UInt64 {
+    get {_storage._messageEventHead}
+    set {_uniqueStorage()._messageEventHead = newValue}
+  }
+
+  /// The event cursor is behind what this page can carry: pull from the
+  /// device's own cursor.
+  public var messageEventsReset: Bool {
+    get {_storage._messageEventsReset}
+    set {_uniqueStorage()._messageEventsReset = newValue}
+  }
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
-  fileprivate var _machines: Hermesh_Relay_V1_ListMachinesResponse? = nil
-  fileprivate var _clients: Hermesh_Relay_V1_ListClientsResponse? = nil
-  fileprivate var _pairings: Hermesh_Relay_V1_ListPairingRequestsResponse? = nil
-  fileprivate var _shares: Hermesh_Relay_V1_ListSharesResponse? = nil
-  fileprivate var _sharedWithMe: Hermesh_Relay_V1_ListSharedWithMeResponse? = nil
-  fileprivate var _activity: Hermesh_Relay_V1_Activity? = nil
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 /// Person is how the relay's operator knows another owner: by the account
@@ -3090,6 +3117,243 @@ public nonisolated struct Hermesh_Relay_V1_PullDeltasResponse: Sendable {
   public var deltas: [Hermesh_Relay_V1_DeltaRecord] = []
 
   public var hasMore_p: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Relay_V1_SyncTargetsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// AppendMessageCopyRequest carries the signed envelope and the credential
+/// that certifies its signer (a machine cert or a client grant).
+public nonisolated struct Hermesh_Relay_V1_AppendMessageCopyRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var envelope: Hermesh_Identity_V1_Signed {
+    get {_envelope ?? Hermesh_Identity_V1_Signed()}
+    set {_envelope = newValue}
+  }
+  /// Returns true if `envelope` has been explicitly set.
+  public var hasEnvelope: Bool {self._envelope != nil}
+  /// Clears the value of `envelope`. Subsequent reads from it will return its default value.
+  public mutating func clearEnvelope() {self._envelope = nil}
+
+  public var senderCredential: Hermesh_Identity_V1_Signed {
+    get {_senderCredential ?? Hermesh_Identity_V1_Signed()}
+    set {_senderCredential = newValue}
+  }
+  /// Returns true if `senderCredential` has been explicitly set.
+  public var hasSenderCredential: Bool {self._senderCredential != nil}
+  /// Clears the value of `senderCredential`. Subsequent reads from it will return its default value.
+  public mutating func clearSenderCredential() {self._senderCredential = nil}
+
+  /// 0 uses 30 days. The relay caps this at 30 days.
+  public var ttlSeconds: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _envelope: Hermesh_Identity_V1_Signed? = nil
+  fileprivate var _senderCredential: Hermesh_Identity_V1_Signed? = nil
+}
+
+public nonisolated struct Hermesh_Relay_V1_AppendMessageCopyResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Per-owner monotonic sequence. A repeat of the same message_id returns
+  /// the sequence already stored.
+  public var seq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// MessageCopyRecord is one stored copy. envelope is an opaque signed
+/// MessageCopyEnvelope; the relay does not open it.
+public nonisolated struct Hermesh_Relay_V1_MessageCopyRecord: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var seq: UInt64 {
+    get {_storage._seq}
+    set {_uniqueStorage()._seq = newValue}
+  }
+
+  public var messageID: String {
+    get {_storage._messageID}
+    set {_uniqueStorage()._messageID = newValue}
+  }
+
+  public var senderID: String {
+    get {_storage._senderID}
+    set {_uniqueStorage()._senderID = newValue}
+  }
+
+  public var targetInbox: String {
+    get {_storage._targetInbox}
+    set {_uniqueStorage()._targetInbox = newValue}
+  }
+
+  public var envelope: Hermesh_Identity_V1_Signed {
+    get {_storage._envelope ?? Hermesh_Identity_V1_Signed()}
+    set {_uniqueStorage()._envelope = newValue}
+  }
+  /// Returns true if `envelope` has been explicitly set.
+  public var hasEnvelope: Bool {_storage._envelope != nil}
+  /// Clears the value of `envelope`. Subsequent reads from it will return its default value.
+  public mutating func clearEnvelope() {_uniqueStorage()._envelope = nil}
+
+  public var senderCredential: Hermesh_Identity_V1_Signed {
+    get {_storage._senderCredential ?? Hermesh_Identity_V1_Signed()}
+    set {_uniqueStorage()._senderCredential = newValue}
+  }
+  /// Returns true if `senderCredential` has been explicitly set.
+  public var hasSenderCredential: Bool {_storage._senderCredential != nil}
+  /// Clears the value of `senderCredential`. Subsequent reads from it will return its default value.
+  public mutating func clearSenderCredential() {_uniqueStorage()._senderCredential = nil}
+
+  public var createdAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._createdAt = newValue}
+  }
+  /// Returns true if `createdAt` has been explicitly set.
+  public var hasCreatedAt: Bool {_storage._createdAt != nil}
+  /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
+  public mutating func clearCreatedAt() {_uniqueStorage()._createdAt = nil}
+
+  public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_storage._expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_uniqueStorage()._expiresAt = newValue}
+  }
+  /// Returns true if `expiresAt` has been explicitly set.
+  public var hasExpiresAt: Bool {_storage._expiresAt != nil}
+  /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
+  public mutating func clearExpiresAt() {_uniqueStorage()._expiresAt = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+public nonisolated struct Hermesh_Relay_V1_PullMessageCopiesRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var afterSeq: UInt64 = 0
+
+  /// Default 64, at most 256.
+  public var limit: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Relay_V1_PullMessageCopiesResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var copies: [Hermesh_Relay_V1_MessageCopyRecord] = []
+
+  public var hasMore_p: Bool = false
+
+  public var headSeq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// MessageStateEvent is relay metadata for one message: waiting, taken,
+/// handled, held, refused, or expired. seq is per owner and only moves forward.
+public nonisolated struct Hermesh_Relay_V1_MessageStateEvent: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var seq: UInt64 = 0
+
+  public var messageID: String = String()
+
+  public var inbox: String = String()
+
+  public var state: String = String()
+
+  public var at: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_at ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_at = newValue}
+  }
+  /// Returns true if `at` has been explicitly set.
+  public var hasAt: Bool {self._at != nil}
+  /// Clears the value of `at`. Subsequent reads from it will return its default value.
+  public mutating func clearAt() {self._at = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _at: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+public nonisolated struct Hermesh_Relay_V1_PullMessageStateEventsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var afterSeq: UInt64 = 0
+
+  /// Default 64, at most 256.
+  public var limit: UInt32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Relay_V1_PullMessageStateEventsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var events: [Hermesh_Relay_V1_MessageStateEvent] = []
+
+  public var hasMore_p: Bool = false
+
+  public var headSeq: UInt64 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// MessageCopyHeads is the high-water mark WatchOwner sends instead of the
+/// ciphertext.
+public nonisolated struct Hermesh_Relay_V1_MessageCopyHeads: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var headSeq: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
@@ -5804,63 +6068,139 @@ nonisolated extension Hermesh_Relay_V1_WatchOwnerRequest: SwiftProtobuf.Message,
 
 nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OwnerUpdate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}machines\0\u{1}clients\0\u{1}pairings\0\u{3}delta_streams\0\u{1}shares\0\u{3}shared_with_me\0\u{1}activity\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}machines\0\u{1}clients\0\u{1}pairings\0\u{3}delta_streams\0\u{1}shares\0\u{3}shared_with_me\0\u{1}activity\0\u{3}message_copies\0\u{3}message_events\0\u{3}message_event_head\0\u{3}message_events_reset\0")
+
+  fileprivate class _StorageClass {
+    var _machines: Hermesh_Relay_V1_ListMachinesResponse? = nil
+    var _clients: Hermesh_Relay_V1_ListClientsResponse? = nil
+    var _pairings: Hermesh_Relay_V1_ListPairingRequestsResponse? = nil
+    var _deltaStreams: [String] = []
+    var _shares: Hermesh_Relay_V1_ListSharesResponse? = nil
+    var _sharedWithMe: Hermesh_Relay_V1_ListSharedWithMeResponse? = nil
+    var _activity: Hermesh_Relay_V1_Activity? = nil
+    var _messageCopies: Hermesh_Relay_V1_MessageCopyHeads? = nil
+    var _messageEvents: [Hermesh_Relay_V1_MessageStateEvent] = []
+    var _messageEventHead: UInt64 = 0
+    var _messageEventsReset: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _machines = source._machines
+      _clients = source._clients
+      _pairings = source._pairings
+      _deltaStreams = source._deltaStreams
+      _shares = source._shares
+      _sharedWithMe = source._sharedWithMe
+      _activity = source._activity
+      _messageCopies = source._messageCopies
+      _messageEvents = source._messageEvents
+      _messageEventHead = source._messageEventHead
+      _messageEventsReset = source._messageEventsReset
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
-    while let fieldNumber = try decoder.nextFieldNumber() {
-      // The use of inline closures is to circumvent an issue where the compiler
-      // allocates stack space for every case branch when no optimizations are
-      // enabled. https://github.com/apple/swift-protobuf/issues/1034
-      switch fieldNumber {
-      case 1: try { try decoder.decodeSingularMessageField(value: &self._machines) }()
-      case 2: try { try decoder.decodeSingularMessageField(value: &self._clients) }()
-      case 3: try { try decoder.decodeSingularMessageField(value: &self._pairings) }()
-      case 4: try { try decoder.decodeRepeatedStringField(value: &self.deltaStreams) }()
-      case 5: try { try decoder.decodeSingularMessageField(value: &self._shares) }()
-      case 6: try { try decoder.decodeSingularMessageField(value: &self._sharedWithMe) }()
-      case 7: try { try decoder.decodeSingularMessageField(value: &self._activity) }()
-      default: break
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._machines) }()
+        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._clients) }()
+        case 3: try { try decoder.decodeSingularMessageField(value: &_storage._pairings) }()
+        case 4: try { try decoder.decodeRepeatedStringField(value: &_storage._deltaStreams) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._shares) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._sharedWithMe) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._activity) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._messageCopies) }()
+        case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._messageEvents) }()
+        case 10: try { try decoder.decodeSingularUInt64Field(value: &_storage._messageEventHead) }()
+        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._messageEventsReset) }()
+        default: break
+        }
       }
     }
   }
 
   public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
-    // The use of inline closures is to circumvent an issue where the compiler
-    // allocates stack space for every if/case branch local when no optimizations
-    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
-    // https://github.com/apple/swift-protobuf/issues/1182
-    try { if let v = self._machines {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
-    } }()
-    try { if let v = self._clients {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
-    } }()
-    try { if let v = self._pairings {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
-    } }()
-    if !self.deltaStreams.isEmpty {
-      try visitor.visitRepeatedStringField(value: self.deltaStreams, fieldNumber: 4)
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._machines {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      try { if let v = _storage._clients {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+      } }()
+      try { if let v = _storage._pairings {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+      } }()
+      if !_storage._deltaStreams.isEmpty {
+        try visitor.visitRepeatedStringField(value: _storage._deltaStreams, fieldNumber: 4)
+      }
+      try { if let v = _storage._shares {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      try { if let v = _storage._sharedWithMe {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      try { if let v = _storage._activity {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
+      try { if let v = _storage._messageCopies {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+      if !_storage._messageEvents.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._messageEvents, fieldNumber: 9)
+      }
+      if _storage._messageEventHead != 0 {
+        try visitor.visitSingularUInt64Field(value: _storage._messageEventHead, fieldNumber: 10)
+      }
+      if _storage._messageEventsReset != false {
+        try visitor.visitSingularBoolField(value: _storage._messageEventsReset, fieldNumber: 11)
+      }
     }
-    try { if let v = self._shares {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
-    } }()
-    try { if let v = self._sharedWithMe {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
-    } }()
-    try { if let v = self._activity {
-      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
-    } }()
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hermesh_Relay_V1_OwnerUpdate, rhs: Hermesh_Relay_V1_OwnerUpdate) -> Bool {
-    if lhs._machines != rhs._machines {return false}
-    if lhs._clients != rhs._clients {return false}
-    if lhs._pairings != rhs._pairings {return false}
-    if lhs.deltaStreams != rhs.deltaStreams {return false}
-    if lhs._shares != rhs._shares {return false}
-    if lhs._sharedWithMe != rhs._sharedWithMe {return false}
-    if lhs._activity != rhs._activity {return false}
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._machines != rhs_storage._machines {return false}
+        if _storage._clients != rhs_storage._clients {return false}
+        if _storage._pairings != rhs_storage._pairings {return false}
+        if _storage._deltaStreams != rhs_storage._deltaStreams {return false}
+        if _storage._shares != rhs_storage._shares {return false}
+        if _storage._sharedWithMe != rhs_storage._sharedWithMe {return false}
+        if _storage._activity != rhs_storage._activity {return false}
+        if _storage._messageCopies != rhs_storage._messageCopies {return false}
+        if _storage._messageEvents != rhs_storage._messageEvents {return false}
+        if _storage._messageEventHead != rhs_storage._messageEventHead {return false}
+        if _storage._messageEventsReset != rhs_storage._messageEventsReset {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -8300,6 +8640,452 @@ nonisolated extension Hermesh_Relay_V1_PullDeltasResponse: SwiftProtobuf.Message
   public static func ==(lhs: Hermesh_Relay_V1_PullDeltasResponse, rhs: Hermesh_Relay_V1_PullDeltasResponse) -> Bool {
     if lhs.deltas != rhs.deltas {return false}
     if lhs.hasMore_p != rhs.hasMore_p {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_SyncTargetsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SyncTargetsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_SyncTargetsRequest, rhs: Hermesh_Relay_V1_SyncTargetsRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_AppendMessageCopyRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AppendMessageCopyRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}envelope\0\u{3}sender_credential\0\u{3}ttl_seconds\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._envelope) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._senderCredential) }()
+      case 3: try { try decoder.decodeSingularUInt32Field(value: &self.ttlSeconds) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._envelope {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._senderCredential {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if self.ttlSeconds != 0 {
+      try visitor.visitSingularUInt32Field(value: self.ttlSeconds, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_AppendMessageCopyRequest, rhs: Hermesh_Relay_V1_AppendMessageCopyRequest) -> Bool {
+    if lhs._envelope != rhs._envelope {return false}
+    if lhs._senderCredential != rhs._senderCredential {return false}
+    if lhs.ttlSeconds != rhs.ttlSeconds {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_AppendMessageCopyResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".AppendMessageCopyResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_AppendMessageCopyResponse, rhs: Hermesh_Relay_V1_AppendMessageCopyResponse) -> Bool {
+    if lhs.seq != rhs.seq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_MessageCopyRecord: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageCopyRecord"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}message_id\0\u{3}sender_id\0\u{3}target_inbox\0\u{1}envelope\0\u{3}sender_credential\0\u{3}created_at\0\u{3}expires_at\0")
+
+  fileprivate class _StorageClass {
+    var _seq: UInt64 = 0
+    var _messageID: String = String()
+    var _senderID: String = String()
+    var _targetInbox: String = String()
+    var _envelope: Hermesh_Identity_V1_Signed? = nil
+    var _senderCredential: Hermesh_Identity_V1_Signed? = nil
+    var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+    var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _seq = source._seq
+      _messageID = source._messageID
+      _senderID = source._senderID
+      _targetInbox = source._targetInbox
+      _envelope = source._envelope
+      _senderCredential = source._senderCredential
+      _createdAt = source._createdAt
+      _expiresAt = source._expiresAt
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularUInt64Field(value: &_storage._seq) }()
+        case 2: try { try decoder.decodeSingularStringField(value: &_storage._messageID) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._senderID) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._targetInbox) }()
+        case 5: try { try decoder.decodeSingularMessageField(value: &_storage._envelope) }()
+        case 6: try { try decoder.decodeSingularMessageField(value: &_storage._senderCredential) }()
+        case 7: try { try decoder.decodeSingularMessageField(value: &_storage._createdAt) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._expiresAt) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      if _storage._seq != 0 {
+        try visitor.visitSingularUInt64Field(value: _storage._seq, fieldNumber: 1)
+      }
+      if !_storage._messageID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._messageID, fieldNumber: 2)
+      }
+      if !_storage._senderID.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._senderID, fieldNumber: 3)
+      }
+      if !_storage._targetInbox.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._targetInbox, fieldNumber: 4)
+      }
+      try { if let v = _storage._envelope {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+      } }()
+      try { if let v = _storage._senderCredential {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+      } }()
+      try { if let v = _storage._createdAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+      } }()
+      try { if let v = _storage._expiresAt {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+      } }()
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_MessageCopyRecord, rhs: Hermesh_Relay_V1_MessageCopyRecord) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._seq != rhs_storage._seq {return false}
+        if _storage._messageID != rhs_storage._messageID {return false}
+        if _storage._senderID != rhs_storage._senderID {return false}
+        if _storage._targetInbox != rhs_storage._targetInbox {return false}
+        if _storage._envelope != rhs_storage._envelope {return false}
+        if _storage._senderCredential != rhs_storage._senderCredential {return false}
+        if _storage._createdAt != rhs_storage._createdAt {return false}
+        if _storage._expiresAt != rhs_storage._expiresAt {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_PullMessageCopiesRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PullMessageCopiesRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}after_seq\0\u{1}limit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.afterSeq) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.limit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.afterSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.afterSeq, fieldNumber: 1)
+    }
+    if self.limit != 0 {
+      try visitor.visitSingularUInt32Field(value: self.limit, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_PullMessageCopiesRequest, rhs: Hermesh_Relay_V1_PullMessageCopiesRequest) -> Bool {
+    if lhs.afterSeq != rhs.afterSeq {return false}
+    if lhs.limit != rhs.limit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_PullMessageCopiesResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PullMessageCopiesResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}copies\0\u{3}has_more\0\u{3}head_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.copies) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.hasMore_p) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.headSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.copies.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.copies, fieldNumber: 1)
+    }
+    if self.hasMore_p != false {
+      try visitor.visitSingularBoolField(value: self.hasMore_p, fieldNumber: 2)
+    }
+    if self.headSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.headSeq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_PullMessageCopiesResponse, rhs: Hermesh_Relay_V1_PullMessageCopiesResponse) -> Bool {
+    if lhs.copies != rhs.copies {return false}
+    if lhs.hasMore_p != rhs.hasMore_p {return false}
+    if lhs.headSeq != rhs.headSeq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_MessageStateEvent: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageStateEvent"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}seq\0\u{3}message_id\0\u{1}inbox\0\u{1}state\0\u{1}at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.seq) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.inbox) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.state) }()
+      case 5: try { try decoder.decodeSingularMessageField(value: &self._at) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.seq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.seq, fieldNumber: 1)
+    }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 2)
+    }
+    if !self.inbox.isEmpty {
+      try visitor.visitSingularStringField(value: self.inbox, fieldNumber: 3)
+    }
+    if !self.state.isEmpty {
+      try visitor.visitSingularStringField(value: self.state, fieldNumber: 4)
+    }
+    try { if let v = self._at {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 5)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_MessageStateEvent, rhs: Hermesh_Relay_V1_MessageStateEvent) -> Bool {
+    if lhs.seq != rhs.seq {return false}
+    if lhs.messageID != rhs.messageID {return false}
+    if lhs.inbox != rhs.inbox {return false}
+    if lhs.state != rhs.state {return false}
+    if lhs._at != rhs._at {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_PullMessageStateEventsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PullMessageStateEventsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}after_seq\0\u{1}limit\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.afterSeq) }()
+      case 2: try { try decoder.decodeSingularUInt32Field(value: &self.limit) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.afterSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.afterSeq, fieldNumber: 1)
+    }
+    if self.limit != 0 {
+      try visitor.visitSingularUInt32Field(value: self.limit, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_PullMessageStateEventsRequest, rhs: Hermesh_Relay_V1_PullMessageStateEventsRequest) -> Bool {
+    if lhs.afterSeq != rhs.afterSeq {return false}
+    if lhs.limit != rhs.limit {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_PullMessageStateEventsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".PullMessageStateEventsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}events\0\u{3}has_more\0\u{3}head_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeRepeatedMessageField(value: &self.events) }()
+      case 2: try { try decoder.decodeSingularBoolField(value: &self.hasMore_p) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.headSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.events.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.events, fieldNumber: 1)
+    }
+    if self.hasMore_p != false {
+      try visitor.visitSingularBoolField(value: self.hasMore_p, fieldNumber: 2)
+    }
+    if self.headSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.headSeq, fieldNumber: 3)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_PullMessageStateEventsResponse, rhs: Hermesh_Relay_V1_PullMessageStateEventsResponse) -> Bool {
+    if lhs.events != rhs.events {return false}
+    if lhs.hasMore_p != rhs.hasMore_p {return false}
+    if lhs.headSeq != rhs.headSeq {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Relay_V1_MessageCopyHeads: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageCopyHeads"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}head_seq\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt64Field(value: &self.headSeq) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.headSeq != 0 {
+      try visitor.visitSingularUInt64Field(value: self.headSeq, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Relay_V1_MessageCopyHeads, rhs: Hermesh_Relay_V1_MessageCopyHeads) -> Bool {
+    if lhs.headSeq != rhs.headSeq {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

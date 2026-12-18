@@ -671,6 +671,32 @@ message DeltaEnvelope {
   google.protobuf.Timestamp created_at = 8;
 }
 
+// MessageCopyEnvelope is a sender-signed, end-to-end encrypted copy of one
+// task message. The relay stores it opaquely. The signature and the AES-GCM
+// AAD both bind owner_id, message_id, target_inbox, sender_id, and every
+// WrappedKey, so a relay cannot swap the ciphertext or drop a device's key.
+// Online deliverDirect never writes one of these: that path does not touch
+// the relay post office, so there is no relay copy and no relay state event.
+message MessageCopyEnvelope {
+  string owner_id = 1;
+  // Same id as inbox.v1.Message.message_id.
+  string message_id = 2;
+  // "machine" or "client".
+  string sender_kind = 3;
+  // m_… or c_…, the authenticated sender.
+  string sender_id = 4;
+  // Machine inbox the task was sent to.
+  string target_inbox = 5;
+  // 12-byte AES-256-GCM nonce.
+  bytes nonce = 6;
+  // AES-256-GCM ciphertext of the gzipped inbox.v1.MessageCopyPayload.
+  bytes ciphertext = 7;
+  // Per trusted device, one HPKE-wrapped DEK.
+  repeated WrappedKey keys = 8;
+  google.protobuf.Timestamp created_at = 9;
+  google.protobuf.Timestamp expires_at = 10;
+}
+
 // A setting: a new empty folder in a folder under the machine's home folder,
 // for a project (docs/thread-composer.md §4.3). git_init makes it a git
 // repository with one empty commit, so sessions can take worktrees of it.

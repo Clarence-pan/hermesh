@@ -510,6 +510,15 @@ func (c *clientControl) ListMachines(ctx context.Context, req *relayv1.ListMachi
 	return &relayv1.ListMachinesResponse{Machines: machines, RootChain: p.t.trust.RootChain()}, nil
 }
 
+func (c *clientControl) GetSyncTargets(ctx context.Context, _ *relayv1.SyncTargetsRequest) (*relayv1.SyncTargets, error) {
+	p := peerFrom(ctx)
+	list := &relayv1.SyncTargets{}
+	for _, st := range c.s.syncTargets(p.t) {
+		list.Targets = append(list.Targets, st)
+	}
+	return list, nil
+}
+
 func (c *clientControl) GetLatestGrant(ctx context.Context, _ *relayv1.GetLatestGrantRequest) (*relayv1.GetLatestGrantResponse, error) {
 	p := peerFrom(ctx)
 	g, err := c.s.store.GrantForClient(p.t.ownerID, p.subject.ID)
@@ -716,6 +725,8 @@ func (o *ownerControl) EraseOwner(ctx context.Context, req *relayv1.EraseOwnerRe
 	if err := es.EraseOwner(t.ownerID, order.EraseId, req.Order, t.trust.RootChain(), time.Now()); err != nil {
 		return nil, err
 	}
+	// 自建库的表已经删了。托管 relay 的抄送落在进程内时，这里一并清掉。
+	o.s.messageMem.forgetOwner(t.ownerID)
 	o.s.dropShares(t.ownerID)
 	o.s.erased(t.ownerID)
 	return &relayv1.EraseOwnerResponse{}, nil

@@ -499,6 +499,12 @@ func (r *replica) watchOwner(s *sources, answer chan struct{}, onFirst func()) (
 				_, _ = r.o.pullDeltas(ctx, ctl)
 			}()
 		}
+		// 抄送水位或状态事件变了就拉一页。事件可能比信封先到，本机先按 message_id 记着。
+		if u.GetMessageCopies() != nil || u.GetMessageEventHead() > 0 || u.GetMessageEventsReset() || len(u.GetMessageEvents()) > 0 {
+			go func() {
+				_, _ = r.o.pullMessageCopies(ctx, ctl)
+			}()
+		}
 		var clients []*localv1.Client
 		if u.Clients != nil {
 			clients = r.o.keepClients(r.o.clientsFrom(u.Clients))

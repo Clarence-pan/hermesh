@@ -67,6 +67,13 @@ suspend fun AppAPI.listSessions(limit: Int = 50, before: SessionCursor? = null):
 /** The owner's world, then each change (docs/state-sync.md): nothing is polled. */
 fun AppAPI.watch(): Flow<Local.WatchResponse> = stream("Watch", Local.WatchRequest.getDefaultInstance(), Local.WatchResponse.parser())
 
+/** Pending task copies, grouped by machine. waiting and taken both count. */
+suspend fun AppAPI.listMessageCopies(): Local.ListMessageCopiesResponse =
+    call("ListMessageCopies", Local.ListMessageCopiesRequest.getDefaultInstance(), Local.ListMessageCopiesResponse.parser())
+
+suspend fun AppAPI.getMessageCopy(id: String): Local.GetMessageCopyResponse =
+    call("GetMessageCopy", Local.GetMessageCopyRequest.newBuilder().setMessageId(id).build(), Local.GetMessageCopyResponse.parser())
+
 // Unified SessionService
 
 suspend fun AppAPI.listProviders(machineID: String, projectID: String = "", refresh: Boolean = false): ListProvidersResponse =

@@ -34,7 +34,44 @@ CREATE TABLE grants (
 	{Version: 5, Description: "create_her_deliveries", SQL: herDeliveriesMigrations},
 	{Version: 6, Description: "create_delta_cursors", SQL: deltaMigrations},
 	{Version: 7, Description: "create_session_caches_and_files", SQL: sessionStoreMigrations + "\n" + sessionFilesMigrations},
+	{Version: 8, Description: "create_message_copies", SQL: messageCopyMigrations},
 }
+
+// messageCopyMigrations 是本机解开后的任务抄送。密文只在 relay 上，这里存明文。
+// pending 表接住比抄送先到的状态事件，游标按 copy / event 分开推进。
+const messageCopyMigrations = `
+CREATE TABLE message_copies (
+  message_id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL,
+  inbox TEXT NOT NULL,
+  session TEXT NOT NULL DEFAULT '',
+  sender_id TEXT NOT NULL,
+  sender_kind TEXT NOT NULL DEFAULT '',
+  subject TEXT NOT NULL DEFAULT '',
+  text TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL DEFAULT '',
+  sent_at INTEGER NOT NULL DEFAULT 0,
+  state TEXT NOT NULL DEFAULT 'waiting',
+  state_seq INTEGER NOT NULL DEFAULT 0,
+  state_at INTEGER NOT NULL DEFAULT 0,
+  expires_at INTEGER NOT NULL DEFAULT 0,
+  summary_only INTEGER NOT NULL DEFAULT 0,
+  text_truncated INTEGER NOT NULL DEFAULT 0,
+  attachments TEXT NOT NULL DEFAULT '[]'
+);
+CREATE INDEX message_copies_inbox ON message_copies(inbox, sent_at DESC);
+CREATE TABLE message_copy_pending (
+  message_id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL,
+  inbox TEXT NOT NULL,
+  state TEXT NOT NULL,
+  at INTEGER NOT NULL
+);
+CREATE TABLE message_cc_cursor (
+  kind TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL
+);
+`
 
 type store struct {
 	db *sql.DB

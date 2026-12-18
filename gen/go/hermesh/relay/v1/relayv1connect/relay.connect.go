@@ -83,6 +83,9 @@ const (
 	// ClientControlServiceGetLatestGrantProcedure is the fully-qualified name of the
 	// ClientControlService's GetLatestGrant RPC.
 	ClientControlServiceGetLatestGrantProcedure = "/hermesh.relay.v1.ClientControlService/GetLatestGrant"
+	// ClientControlServiceGetSyncTargetsProcedure is the fully-qualified name of the
+	// ClientControlService's GetSyncTargets RPC.
+	ClientControlServiceGetSyncTargetsProcedure = "/hermesh.relay.v1.ClientControlService/GetSyncTargets"
 	// OwnerControlServiceGetPairingRequestProcedure is the fully-qualified name of the
 	// OwnerControlService's GetPairingRequest RPC.
 	OwnerControlServiceGetPairingRequestProcedure = "/hermesh.relay.v1.OwnerControlService/GetPairingRequest"
@@ -158,6 +161,12 @@ const (
 	// OwnerControlServicePullDeltasProcedure is the fully-qualified name of the OwnerControlService's
 	// PullDeltas RPC.
 	OwnerControlServicePullDeltasProcedure = "/hermesh.relay.v1.OwnerControlService/PullDeltas"
+	// OwnerControlServicePullMessageCopiesProcedure is the fully-qualified name of the
+	// OwnerControlService's PullMessageCopies RPC.
+	OwnerControlServicePullMessageCopiesProcedure = "/hermesh.relay.v1.OwnerControlService/PullMessageCopies"
+	// OwnerControlServicePullMessageStateEventsProcedure is the fully-qualified name of the
+	// OwnerControlService's PullMessageStateEvents RPC.
+	OwnerControlServicePullMessageStateEventsProcedure = "/hermesh.relay.v1.OwnerControlService/PullMessageStateEvents"
 	// OwnerControlServiceOfferShareProcedure is the fully-qualified name of the OwnerControlService's
 	// OfferShare RPC.
 	OwnerControlServiceOfferShareProcedure = "/hermesh.relay.v1.OwnerControlService/OfferShare"
@@ -204,6 +213,9 @@ const (
 	MessageServiceWatchProcedure = "/hermesh.relay.v1.MessageService/Watch"
 	// MessageServiceStatusProcedure is the fully-qualified name of the MessageService's Status RPC.
 	MessageServiceStatusProcedure = "/hermesh.relay.v1.MessageService/Status"
+	// MessageServiceAppendMessageCopyProcedure is the fully-qualified name of the MessageService's
+	// AppendMessageCopy RPC.
+	MessageServiceAppendMessageCopyProcedure = "/hermesh.relay.v1.MessageService/AppendMessageCopy"
 	// MessageServiceWakeLinkProcedure is the fully-qualified name of the MessageService's WakeLink RPC.
 	MessageServiceWakeLinkProcedure = "/hermesh.relay.v1.MessageService/WakeLink"
 )
@@ -653,6 +665,10 @@ type ClientControlServiceClient interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error)
 	ListMachines(context.Context, *v1.ListMachinesRequest) (*v1.ListMachinesResponse, error)
 	GetLatestGrant(context.Context, *v1.GetLatestGrantRequest) (*v1.GetLatestGrantResponse, error)
+	// Trusted devices' sync keys, the same list machines receive on
+	// WatchUpdates. The client checks each device cert and sync registration
+	// before it wraps a message-copy DEK.
+	GetSyncTargets(context.Context, *v1.SyncTargetsRequest) (*v1.SyncTargets, error)
 }
 
 // NewClientControlServiceClient constructs a client for the hermesh.relay.v1.ClientControlService
@@ -684,6 +700,12 @@ func NewClientControlServiceClient(httpClient connect.HTTPClient, baseURL string
 			connect.WithSchema(clientControlServiceMethods.ByName("GetLatestGrant")),
 			connect.WithClientOptions(opts...),
 		),
+		getSyncTargets: connect.NewClient[v1.SyncTargetsRequest, v1.SyncTargets](
+			httpClient,
+			baseURL+ClientControlServiceGetSyncTargetsProcedure,
+			connect.WithSchema(clientControlServiceMethods.ByName("GetSyncTargets")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -692,6 +714,7 @@ type clientControlServiceClient struct {
 	whoAmI         *connect.Client[v1.WhoAmIRequest, v1.WhoAmIResponse]
 	listMachines   *connect.Client[v1.ListMachinesRequest, v1.ListMachinesResponse]
 	getLatestGrant *connect.Client[v1.GetLatestGrantRequest, v1.GetLatestGrantResponse]
+	getSyncTargets *connect.Client[v1.SyncTargetsRequest, v1.SyncTargets]
 }
 
 // WhoAmI calls hermesh.relay.v1.ClientControlService.WhoAmI.
@@ -721,12 +744,25 @@ func (c *clientControlServiceClient) GetLatestGrant(ctx context.Context, req *v1
 	return nil, err
 }
 
+// GetSyncTargets calls hermesh.relay.v1.ClientControlService.GetSyncTargets.
+func (c *clientControlServiceClient) GetSyncTargets(ctx context.Context, req *v1.SyncTargetsRequest) (*v1.SyncTargets, error) {
+	response, err := c.getSyncTargets.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ClientControlServiceHandler is an implementation of the hermesh.relay.v1.ClientControlService
 // service.
 type ClientControlServiceHandler interface {
 	WhoAmI(context.Context, *v1.WhoAmIRequest) (*v1.WhoAmIResponse, error)
 	ListMachines(context.Context, *v1.ListMachinesRequest) (*v1.ListMachinesResponse, error)
 	GetLatestGrant(context.Context, *v1.GetLatestGrantRequest) (*v1.GetLatestGrantResponse, error)
+	// Trusted devices' sync keys, the same list machines receive on
+	// WatchUpdates. The client checks each device cert and sync registration
+	// before it wraps a message-copy DEK.
+	GetSyncTargets(context.Context, *v1.SyncTargetsRequest) (*v1.SyncTargets, error)
 }
 
 // NewClientControlServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -754,6 +790,12 @@ func NewClientControlServiceHandler(svc ClientControlServiceHandler, opts ...con
 		connect.WithSchema(clientControlServiceMethods.ByName("GetLatestGrant")),
 		connect.WithHandlerOptions(opts...),
 	)
+	clientControlServiceGetSyncTargetsHandler := connect.NewUnaryHandlerSimple(
+		ClientControlServiceGetSyncTargetsProcedure,
+		svc.GetSyncTargets,
+		connect.WithSchema(clientControlServiceMethods.ByName("GetSyncTargets")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.relay.v1.ClientControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ClientControlServiceWhoAmIProcedure:
@@ -762,6 +804,8 @@ func NewClientControlServiceHandler(svc ClientControlServiceHandler, opts ...con
 			clientControlServiceListMachinesHandler.ServeHTTP(w, r)
 		case ClientControlServiceGetLatestGrantProcedure:
 			clientControlServiceGetLatestGrantHandler.ServeHTTP(w, r)
+		case ClientControlServiceGetSyncTargetsProcedure:
+			clientControlServiceGetSyncTargetsHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -781,6 +825,10 @@ func (UnimplementedClientControlServiceHandler) ListMachines(context.Context, *v
 
 func (UnimplementedClientControlServiceHandler) GetLatestGrant(context.Context, *v1.GetLatestGrantRequest) (*v1.GetLatestGrantResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.ClientControlService.GetLatestGrant is not implemented"))
+}
+
+func (UnimplementedClientControlServiceHandler) GetSyncTargets(context.Context, *v1.SyncTargetsRequest) (*v1.SyncTargets, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.ClientControlService.GetSyncTargets is not implemented"))
 }
 
 // OwnerControlServiceClient is a client for the hermesh.relay.v1.OwnerControlService service.
@@ -850,6 +898,13 @@ type OwnerControlServiceClient interface {
 	// Pulls unseen encrypted deltas from the relay's delta mailbox without
 	// deleting them (each trusted device keeps its own read cursor).
 	PullDeltas(context.Context, *v1.PullDeltasRequest) (*v1.PullDeltasResponse, error)
+	// Pulls unseen message copies (one ciphertext, many wrapped keys).
+	// Each device keeps its own cursor. Entries not sealed for this device
+	// are still returned so the cursor can move past them.
+	PullMessageCopies(context.Context, *v1.PullMessageCopiesRequest) (*v1.PullMessageCopiesResponse, error)
+	// Relay-generated message state, oldest first after the cursor.
+	// Not encrypted: the same metadata MessageService.Status already exposes.
+	PullMessageStateEvents(context.Context, *v1.PullMessageStateEventsRequest) (*v1.PullMessageStateEventsResponse, error)
 	// Sharing a session with another person (docs/collaboration.md). All of
 	// it is unimplemented where GetInfoResponse.sharing is false.
 	//
@@ -1045,6 +1100,18 @@ func NewOwnerControlServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(ownerControlServiceMethods.ByName("PullDeltas")),
 			connect.WithClientOptions(opts...),
 		),
+		pullMessageCopies: connect.NewClient[v1.PullMessageCopiesRequest, v1.PullMessageCopiesResponse](
+			httpClient,
+			baseURL+OwnerControlServicePullMessageCopiesProcedure,
+			connect.WithSchema(ownerControlServiceMethods.ByName("PullMessageCopies")),
+			connect.WithClientOptions(opts...),
+		),
+		pullMessageStateEvents: connect.NewClient[v1.PullMessageStateEventsRequest, v1.PullMessageStateEventsResponse](
+			httpClient,
+			baseURL+OwnerControlServicePullMessageStateEventsProcedure,
+			connect.WithSchema(ownerControlServiceMethods.ByName("PullMessageStateEvents")),
+			connect.WithClientOptions(opts...),
+		),
 		offerShare: connect.NewClient[v1.OfferShareRequest, v1.OfferShareResponse](
 			httpClient,
 			baseURL+OwnerControlServiceOfferShareProcedure,
@@ -1110,41 +1177,43 @@ func NewOwnerControlServiceClient(httpClient connect.HTTPClient, baseURL string,
 
 // ownerControlServiceClient implements OwnerControlServiceClient.
 type ownerControlServiceClient struct {
-	getPairingRequest   *connect.Client[v1.GetPairingRequestRequest, v1.GetPairingRequestResponse]
-	listPairingRequests *connect.Client[v1.ListPairingRequestsRequest, v1.ListPairingRequestsResponse]
-	claimPairingRequest *connect.Client[v1.ClaimPairingRequestRequest, v1.ClaimPairingRequestResponse]
-	completePairing     *connect.Client[v1.CompletePairingRequest, v1.CompletePairingResponse]
-	listMachines        *connect.Client[v1.ListMachinesRequest, v1.ListMachinesResponse]
-	listClients         *connect.Client[v1.ListClientsRequest, v1.ListClientsResponse]
-	watchOwner          *connect.Client[v1.WatchOwnerRequest, v1.OwnerUpdate]
-	publishGrant        *connect.Client[v1.PublishGrantRequest, v1.PublishGrantResponse]
-	publishMachineCert  *connect.Client[v1.PublishMachineCertRequest, v1.PublishMachineCertResponse]
-	revoke              *connect.Client[v1.RevokeRequest, v1.RevokeResponse]
-	publishRootChain    *connect.Client[v1.PublishRootChainRequest, v1.PublishRootChainResponse]
-	eraseOwner          *connect.Client[v1.EraseOwnerRequest, v1.EraseOwnerResponse]
-	getAccount          *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
-	getMCP              *connect.Client[v1.GetMCPRequest, v1.GetMCPResponse]
-	registerPush        *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
-	reportActivity      *connect.Client[v1.ReportActivityRequest, v1.ReportActivityResponse]
-	publishCards        *connect.Client[v1.PublishCardsRequest, v1.PublishCardsResponse]
-	listWakes           *connect.Client[v1.ListWakesRequest, v1.ListWakesResponse]
-	setWake             *connect.Client[v1.SetWakeRequest, v1.SetWakeResponse]
-	checkWake           *connect.Client[v1.CheckWakeRequest, v1.CheckWakeResponse]
-	clearWake           *connect.Client[v1.ClearWakeRequest, v1.ClearWakeResponse]
-	openWakeLink        *connect.Client[v1.OpenWakeLinkRequest, v1.OpenWakeLinkResponse]
-	getScreenServers    *connect.Client[v1.GetScreenServersRequest, v1.GetScreenServersResponse]
-	registerSync        *connect.Client[v1.RegisterSyncRequest, v1.RegisterSyncResponse]
-	pullDeltas          *connect.Client[v1.PullDeltasRequest, v1.PullDeltasResponse]
-	offerShare          *connect.Client[v1.OfferShareRequest, v1.OfferShareResponse]
-	lookupShareOffer    *connect.Client[v1.LookupShareOfferRequest, v1.LookupShareOfferResponse]
-	requestShare        *connect.Client[v1.RequestShareRequest, v1.RequestShareResponse]
-	publishShare        *connect.Client[v1.PublishShareRequest, v1.PublishShareResponse]
-	declineShareRequest *connect.Client[v1.DeclineShareRequestRequest, v1.DeclineShareRequestResponse]
-	listShares          *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
-	listSharedWithMe    *connect.Client[v1.ListSharedWithMeRequest, v1.ListSharedWithMeResponse]
-	dropShare           *connect.Client[v1.DropShareRequest, v1.DropShareResponse]
-	inviteShareByEmail  *connect.Client[v1.InviteShareByEmailRequest, v1.InviteShareByEmailResponse]
-	setAccountName      *connect.Client[v1.SetAccountNameRequest, v1.SetAccountNameResponse]
+	getPairingRequest      *connect.Client[v1.GetPairingRequestRequest, v1.GetPairingRequestResponse]
+	listPairingRequests    *connect.Client[v1.ListPairingRequestsRequest, v1.ListPairingRequestsResponse]
+	claimPairingRequest    *connect.Client[v1.ClaimPairingRequestRequest, v1.ClaimPairingRequestResponse]
+	completePairing        *connect.Client[v1.CompletePairingRequest, v1.CompletePairingResponse]
+	listMachines           *connect.Client[v1.ListMachinesRequest, v1.ListMachinesResponse]
+	listClients            *connect.Client[v1.ListClientsRequest, v1.ListClientsResponse]
+	watchOwner             *connect.Client[v1.WatchOwnerRequest, v1.OwnerUpdate]
+	publishGrant           *connect.Client[v1.PublishGrantRequest, v1.PublishGrantResponse]
+	publishMachineCert     *connect.Client[v1.PublishMachineCertRequest, v1.PublishMachineCertResponse]
+	revoke                 *connect.Client[v1.RevokeRequest, v1.RevokeResponse]
+	publishRootChain       *connect.Client[v1.PublishRootChainRequest, v1.PublishRootChainResponse]
+	eraseOwner             *connect.Client[v1.EraseOwnerRequest, v1.EraseOwnerResponse]
+	getAccount             *connect.Client[v1.GetAccountRequest, v1.GetAccountResponse]
+	getMCP                 *connect.Client[v1.GetMCPRequest, v1.GetMCPResponse]
+	registerPush           *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
+	reportActivity         *connect.Client[v1.ReportActivityRequest, v1.ReportActivityResponse]
+	publishCards           *connect.Client[v1.PublishCardsRequest, v1.PublishCardsResponse]
+	listWakes              *connect.Client[v1.ListWakesRequest, v1.ListWakesResponse]
+	setWake                *connect.Client[v1.SetWakeRequest, v1.SetWakeResponse]
+	checkWake              *connect.Client[v1.CheckWakeRequest, v1.CheckWakeResponse]
+	clearWake              *connect.Client[v1.ClearWakeRequest, v1.ClearWakeResponse]
+	openWakeLink           *connect.Client[v1.OpenWakeLinkRequest, v1.OpenWakeLinkResponse]
+	getScreenServers       *connect.Client[v1.GetScreenServersRequest, v1.GetScreenServersResponse]
+	registerSync           *connect.Client[v1.RegisterSyncRequest, v1.RegisterSyncResponse]
+	pullDeltas             *connect.Client[v1.PullDeltasRequest, v1.PullDeltasResponse]
+	pullMessageCopies      *connect.Client[v1.PullMessageCopiesRequest, v1.PullMessageCopiesResponse]
+	pullMessageStateEvents *connect.Client[v1.PullMessageStateEventsRequest, v1.PullMessageStateEventsResponse]
+	offerShare             *connect.Client[v1.OfferShareRequest, v1.OfferShareResponse]
+	lookupShareOffer       *connect.Client[v1.LookupShareOfferRequest, v1.LookupShareOfferResponse]
+	requestShare           *connect.Client[v1.RequestShareRequest, v1.RequestShareResponse]
+	publishShare           *connect.Client[v1.PublishShareRequest, v1.PublishShareResponse]
+	declineShareRequest    *connect.Client[v1.DeclineShareRequestRequest, v1.DeclineShareRequestResponse]
+	listShares             *connect.Client[v1.ListSharesRequest, v1.ListSharesResponse]
+	listSharedWithMe       *connect.Client[v1.ListSharedWithMeRequest, v1.ListSharedWithMeResponse]
+	dropShare              *connect.Client[v1.DropShareRequest, v1.DropShareResponse]
+	inviteShareByEmail     *connect.Client[v1.InviteShareByEmailRequest, v1.InviteShareByEmailResponse]
+	setAccountName         *connect.Client[v1.SetAccountNameRequest, v1.SetAccountNameResponse]
 }
 
 // GetPairingRequest calls hermesh.relay.v1.OwnerControlService.GetPairingRequest.
@@ -1368,6 +1437,24 @@ func (c *ownerControlServiceClient) PullDeltas(ctx context.Context, req *v1.Pull
 	return nil, err
 }
 
+// PullMessageCopies calls hermesh.relay.v1.OwnerControlService.PullMessageCopies.
+func (c *ownerControlServiceClient) PullMessageCopies(ctx context.Context, req *v1.PullMessageCopiesRequest) (*v1.PullMessageCopiesResponse, error) {
+	response, err := c.pullMessageCopies.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// PullMessageStateEvents calls hermesh.relay.v1.OwnerControlService.PullMessageStateEvents.
+func (c *ownerControlServiceClient) PullMessageStateEvents(ctx context.Context, req *v1.PullMessageStateEventsRequest) (*v1.PullMessageStateEventsResponse, error) {
+	response, err := c.pullMessageStateEvents.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // OfferShare calls hermesh.relay.v1.OwnerControlService.OfferShare.
 func (c *ownerControlServiceClient) OfferShare(ctx context.Context, req *v1.OfferShareRequest) (*v1.OfferShareResponse, error) {
 	response, err := c.offerShare.CallUnary(ctx, connect.NewRequest(req))
@@ -1526,6 +1613,13 @@ type OwnerControlServiceHandler interface {
 	// Pulls unseen encrypted deltas from the relay's delta mailbox without
 	// deleting them (each trusted device keeps its own read cursor).
 	PullDeltas(context.Context, *v1.PullDeltasRequest) (*v1.PullDeltasResponse, error)
+	// Pulls unseen message copies (one ciphertext, many wrapped keys).
+	// Each device keeps its own cursor. Entries not sealed for this device
+	// are still returned so the cursor can move past them.
+	PullMessageCopies(context.Context, *v1.PullMessageCopiesRequest) (*v1.PullMessageCopiesResponse, error)
+	// Relay-generated message state, oldest first after the cursor.
+	// Not encrypted: the same metadata MessageService.Status already exposes.
+	PullMessageStateEvents(context.Context, *v1.PullMessageStateEventsRequest) (*v1.PullMessageStateEventsResponse, error)
 	// Sharing a session with another person (docs/collaboration.md). All of
 	// it is unimplemented where GetInfoResponse.sharing is false.
 	//
@@ -1717,6 +1811,18 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 		connect.WithSchema(ownerControlServiceMethods.ByName("PullDeltas")),
 		connect.WithHandlerOptions(opts...),
 	)
+	ownerControlServicePullMessageCopiesHandler := connect.NewUnaryHandlerSimple(
+		OwnerControlServicePullMessageCopiesProcedure,
+		svc.PullMessageCopies,
+		connect.WithSchema(ownerControlServiceMethods.ByName("PullMessageCopies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	ownerControlServicePullMessageStateEventsHandler := connect.NewUnaryHandlerSimple(
+		OwnerControlServicePullMessageStateEventsProcedure,
+		svc.PullMessageStateEvents,
+		connect.WithSchema(ownerControlServiceMethods.ByName("PullMessageStateEvents")),
+		connect.WithHandlerOptions(opts...),
+	)
 	ownerControlServiceOfferShareHandler := connect.NewUnaryHandlerSimple(
 		OwnerControlServiceOfferShareProcedure,
 		svc.OfferShare,
@@ -1829,6 +1935,10 @@ func NewOwnerControlServiceHandler(svc OwnerControlServiceHandler, opts ...conne
 			ownerControlServiceRegisterSyncHandler.ServeHTTP(w, r)
 		case OwnerControlServicePullDeltasProcedure:
 			ownerControlServicePullDeltasHandler.ServeHTTP(w, r)
+		case OwnerControlServicePullMessageCopiesProcedure:
+			ownerControlServicePullMessageCopiesHandler.ServeHTTP(w, r)
+		case OwnerControlServicePullMessageStateEventsProcedure:
+			ownerControlServicePullMessageStateEventsHandler.ServeHTTP(w, r)
 		case OwnerControlServiceOfferShareProcedure:
 			ownerControlServiceOfferShareHandler.ServeHTTP(w, r)
 		case OwnerControlServiceLookupShareOfferProcedure:
@@ -1958,6 +2068,14 @@ func (UnimplementedOwnerControlServiceHandler) PullDeltas(context.Context, *v1.P
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.PullDeltas is not implemented"))
 }
 
+func (UnimplementedOwnerControlServiceHandler) PullMessageCopies(context.Context, *v1.PullMessageCopiesRequest) (*v1.PullMessageCopiesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.PullMessageCopies is not implemented"))
+}
+
+func (UnimplementedOwnerControlServiceHandler) PullMessageStateEvents(context.Context, *v1.PullMessageStateEventsRequest) (*v1.PullMessageStateEventsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.PullMessageStateEvents is not implemented"))
+}
+
 func (UnimplementedOwnerControlServiceHandler) OfferShare(context.Context, *v1.OfferShareRequest) (*v1.OfferShareResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.OwnerControlService.OfferShare is not implemented"))
 }
@@ -2016,6 +2134,10 @@ type MessageServiceClient interface {
 	// What became of messages, by id (any of the owner's inboxes may ask:
 	// ids are random, so only their sender knows them).
 	Status(context.Context, *v1.MessageStatusRequest) (*v1.MessageStatusResponse, error)
+	// A zero-knowledge copy of a message this caller already sent, sealed to
+	// the owner's trusted devices. Best-effort: failure here does not undo
+	// Send. Idempotent on message_id. Older relays answer Unimplemented.
+	AppendMessageCopy(context.Context, *v1.AppendMessageCopyRequest) (*v1.AppendMessageCopyResponse, error)
 	// A one-time link for the owner to set up the caller's doorbell, under
 	// the caller's name (docs/agent-names.md §7.2). Served by the MCP gateway.
 	WakeLink(context.Context, *v1.WakeLinkRequest) (*v1.WakeLinkResponse, error)
@@ -2080,6 +2202,12 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(messageServiceMethods.ByName("Status")),
 			connect.WithClientOptions(opts...),
 		),
+		appendMessageCopy: connect.NewClient[v1.AppendMessageCopyRequest, v1.AppendMessageCopyResponse](
+			httpClient,
+			baseURL+MessageServiceAppendMessageCopyProcedure,
+			connect.WithSchema(messageServiceMethods.ByName("AppendMessageCopy")),
+			connect.WithClientOptions(opts...),
+		),
 		wakeLink: connect.NewClient[v1.WakeLinkRequest, v1.WakeLinkResponse](
 			httpClient,
 			baseURL+MessageServiceWakeLinkProcedure,
@@ -2091,15 +2219,16 @@ func NewMessageServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 
 // messageServiceClient implements MessageServiceClient.
 type messageServiceClient struct {
-	register *connect.Client[v1.RegisterInboxRequest, v1.RegisterInboxResponse]
-	contacts *connect.Client[v1.ContactsRequest, v1.ContactsResponse]
-	send     *connect.Client[v1.SendSealedRequest, v1.SendSealedResponse]
-	fetch    *connect.Client[v1.FetchMessagesRequest, v1.FetchMessagesResponse]
-	take     *connect.Client[v1.TakeMessagesRequest, v1.TakeMessagesResponse]
-	ack      *connect.Client[v1.AckMessagesRequest, v1.AckMessagesResponse]
-	watch    *connect.Client[v1.WatchInboxRequest, v1.WatchInboxResponse]
-	status   *connect.Client[v1.MessageStatusRequest, v1.MessageStatusResponse]
-	wakeLink *connect.Client[v1.WakeLinkRequest, v1.WakeLinkResponse]
+	register          *connect.Client[v1.RegisterInboxRequest, v1.RegisterInboxResponse]
+	contacts          *connect.Client[v1.ContactsRequest, v1.ContactsResponse]
+	send              *connect.Client[v1.SendSealedRequest, v1.SendSealedResponse]
+	fetch             *connect.Client[v1.FetchMessagesRequest, v1.FetchMessagesResponse]
+	take              *connect.Client[v1.TakeMessagesRequest, v1.TakeMessagesResponse]
+	ack               *connect.Client[v1.AckMessagesRequest, v1.AckMessagesResponse]
+	watch             *connect.Client[v1.WatchInboxRequest, v1.WatchInboxResponse]
+	status            *connect.Client[v1.MessageStatusRequest, v1.MessageStatusResponse]
+	appendMessageCopy *connect.Client[v1.AppendMessageCopyRequest, v1.AppendMessageCopyResponse]
+	wakeLink          *connect.Client[v1.WakeLinkRequest, v1.WakeLinkResponse]
 }
 
 // Register calls hermesh.relay.v1.MessageService.Register.
@@ -2170,6 +2299,15 @@ func (c *messageServiceClient) Status(ctx context.Context, req *v1.MessageStatus
 	return nil, err
 }
 
+// AppendMessageCopy calls hermesh.relay.v1.MessageService.AppendMessageCopy.
+func (c *messageServiceClient) AppendMessageCopy(ctx context.Context, req *v1.AppendMessageCopyRequest) (*v1.AppendMessageCopyResponse, error) {
+	response, err := c.appendMessageCopy.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // WakeLink calls hermesh.relay.v1.MessageService.WakeLink.
 func (c *messageServiceClient) WakeLink(ctx context.Context, req *v1.WakeLinkRequest) (*v1.WakeLinkResponse, error) {
 	response, err := c.wakeLink.CallUnary(ctx, connect.NewRequest(req))
@@ -2197,6 +2335,10 @@ type MessageServiceHandler interface {
 	// What became of messages, by id (any of the owner's inboxes may ask:
 	// ids are random, so only their sender knows them).
 	Status(context.Context, *v1.MessageStatusRequest) (*v1.MessageStatusResponse, error)
+	// A zero-knowledge copy of a message this caller already sent, sealed to
+	// the owner's trusted devices. Best-effort: failure here does not undo
+	// Send. Idempotent on message_id. Older relays answer Unimplemented.
+	AppendMessageCopy(context.Context, *v1.AppendMessageCopyRequest) (*v1.AppendMessageCopyResponse, error)
 	// A one-time link for the owner to set up the caller's doorbell, under
 	// the caller's name (docs/agent-names.md §7.2). Served by the MCP gateway.
 	WakeLink(context.Context, *v1.WakeLinkRequest) (*v1.WakeLinkResponse, error)
@@ -2257,6 +2399,12 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 		connect.WithSchema(messageServiceMethods.ByName("Status")),
 		connect.WithHandlerOptions(opts...),
 	)
+	messageServiceAppendMessageCopyHandler := connect.NewUnaryHandlerSimple(
+		MessageServiceAppendMessageCopyProcedure,
+		svc.AppendMessageCopy,
+		connect.WithSchema(messageServiceMethods.ByName("AppendMessageCopy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	messageServiceWakeLinkHandler := connect.NewUnaryHandlerSimple(
 		MessageServiceWakeLinkProcedure,
 		svc.WakeLink,
@@ -2281,6 +2429,8 @@ func NewMessageServiceHandler(svc MessageServiceHandler, opts ...connect.Handler
 			messageServiceWatchHandler.ServeHTTP(w, r)
 		case MessageServiceStatusProcedure:
 			messageServiceStatusHandler.ServeHTTP(w, r)
+		case MessageServiceAppendMessageCopyProcedure:
+			messageServiceAppendMessageCopyHandler.ServeHTTP(w, r)
 		case MessageServiceWakeLinkProcedure:
 			messageServiceWakeLinkHandler.ServeHTTP(w, r)
 		default:
@@ -2322,6 +2472,10 @@ func (UnimplementedMessageServiceHandler) Watch(context.Context, *v1.WatchInboxR
 
 func (UnimplementedMessageServiceHandler) Status(context.Context, *v1.MessageStatusRequest) (*v1.MessageStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.MessageService.Status is not implemented"))
+}
+
+func (UnimplementedMessageServiceHandler) AppendMessageCopy(context.Context, *v1.AppendMessageCopyRequest) (*v1.AppendMessageCopyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.relay.v1.MessageService.AppendMessageCopy is not implemented"))
 }
 
 func (UnimplementedMessageServiceHandler) WakeLink(context.Context, *v1.WakeLinkRequest) (*v1.WakeLinkResponse, error) {

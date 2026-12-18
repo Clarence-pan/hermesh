@@ -1956,6 +1956,66 @@ public nonisolated struct Hermesh_Identity_V1_DeltaEnvelope: Sendable {
   fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
 }
 
+/// MessageCopyEnvelope is a sender-signed, end-to-end encrypted copy of one
+/// task message. The relay stores it opaquely. The signature and the AES-GCM
+/// AAD both bind owner_id, message_id, target_inbox, sender_id, and every
+/// WrappedKey, so a relay cannot swap the ciphertext or drop a device's key.
+/// Online deliverDirect never writes one of these: that path does not touch
+/// the relay post office, so there is no relay copy and no relay state event.
+public nonisolated struct Hermesh_Identity_V1_MessageCopyEnvelope: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var ownerID: String = String()
+
+  /// Same id as inbox.v1.Message.message_id.
+  public var messageID: String = String()
+
+  /// "machine" or "client".
+  public var senderKind: String = String()
+
+  /// m_… or c_…, the authenticated sender.
+  public var senderID: String = String()
+
+  /// Machine inbox the task was sent to.
+  public var targetInbox: String = String()
+
+  /// 12-byte AES-256-GCM nonce.
+  public var nonce: Data = Data()
+
+  /// AES-256-GCM ciphertext of the gzipped inbox.v1.MessageCopyPayload.
+  public var ciphertext: Data = Data()
+
+  /// Per trusted device, one HPKE-wrapped DEK.
+  public var keys: [Hermesh_Identity_V1_WrappedKey] = []
+
+  public var createdAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_createdAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_createdAt = newValue}
+  }
+  /// Returns true if `createdAt` has been explicitly set.
+  public var hasCreatedAt: Bool {self._createdAt != nil}
+  /// Clears the value of `createdAt`. Subsequent reads from it will return its default value.
+  public mutating func clearCreatedAt() {self._createdAt = nil}
+
+  public var expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_expiresAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_expiresAt = newValue}
+  }
+  /// Returns true if `expiresAt` has been explicitly set.
+  public var hasExpiresAt: Bool {self._expiresAt != nil}
+  /// Clears the value of `expiresAt`. Subsequent reads from it will return its default value.
+  public mutating func clearExpiresAt() {self._expiresAt = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _createdAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _expiresAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
 /// A setting: a new empty folder in a folder under the machine's home folder,
 /// for a project (docs/thread-composer.md §4.3). git_init makes it a git
 /// repository with one empty commit, so sessions can take worktrees of it.
@@ -4487,6 +4547,85 @@ nonisolated extension Hermesh_Identity_V1_DeltaEnvelope: SwiftProtobuf.Message, 
     if lhs.ciphertext != rhs.ciphertext {return false}
     if lhs.keys != rhs.keys {return false}
     if lhs._createdAt != rhs._createdAt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Identity_V1_MessageCopyEnvelope: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageCopyEnvelope"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}owner_id\0\u{3}message_id\0\u{3}sender_kind\0\u{3}sender_id\0\u{3}target_inbox\0\u{1}nonce\0\u{1}ciphertext\0\u{1}keys\0\u{3}created_at\0\u{3}expires_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.ownerID) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.messageID) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.senderKind) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.senderID) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.targetInbox) }()
+      case 6: try { try decoder.decodeSingularBytesField(value: &self.nonce) }()
+      case 7: try { try decoder.decodeSingularBytesField(value: &self.ciphertext) }()
+      case 8: try { try decoder.decodeRepeatedMessageField(value: &self.keys) }()
+      case 9: try { try decoder.decodeSingularMessageField(value: &self._createdAt) }()
+      case 10: try { try decoder.decodeSingularMessageField(value: &self._expiresAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.ownerID.isEmpty {
+      try visitor.visitSingularStringField(value: self.ownerID, fieldNumber: 1)
+    }
+    if !self.messageID.isEmpty {
+      try visitor.visitSingularStringField(value: self.messageID, fieldNumber: 2)
+    }
+    if !self.senderKind.isEmpty {
+      try visitor.visitSingularStringField(value: self.senderKind, fieldNumber: 3)
+    }
+    if !self.senderID.isEmpty {
+      try visitor.visitSingularStringField(value: self.senderID, fieldNumber: 4)
+    }
+    if !self.targetInbox.isEmpty {
+      try visitor.visitSingularStringField(value: self.targetInbox, fieldNumber: 5)
+    }
+    if !self.nonce.isEmpty {
+      try visitor.visitSingularBytesField(value: self.nonce, fieldNumber: 6)
+    }
+    if !self.ciphertext.isEmpty {
+      try visitor.visitSingularBytesField(value: self.ciphertext, fieldNumber: 7)
+    }
+    if !self.keys.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.keys, fieldNumber: 8)
+    }
+    try { if let v = self._createdAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+    } }()
+    try { if let v = self._expiresAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 10)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Identity_V1_MessageCopyEnvelope, rhs: Hermesh_Identity_V1_MessageCopyEnvelope) -> Bool {
+    if lhs.ownerID != rhs.ownerID {return false}
+    if lhs.messageID != rhs.messageID {return false}
+    if lhs.senderKind != rhs.senderKind {return false}
+    if lhs.senderID != rhs.senderID {return false}
+    if lhs.targetInbox != rhs.targetInbox {return false}
+    if lhs.nonce != rhs.nonce {return false}
+    if lhs.ciphertext != rhs.ciphertext {return false}
+    if lhs.keys != rhs.keys {return false}
+    if lhs._createdAt != rhs._createdAt {return false}
+    if lhs._expiresAt != rhs._expiresAt {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

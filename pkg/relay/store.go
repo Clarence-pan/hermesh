@@ -118,6 +118,41 @@ CREATE TABLE delta_seqs (
   next_seq INTEGER NOT NULL
 );
 `},
+	{Version: 8, Description: "message_copies_and_sender", SQL: `
+ALTER TABLE messages ADD COLUMN sender_id TEXT NOT NULL DEFAULT '';
+CREATE TABLE message_copies (
+  owner_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  message_id TEXT NOT NULL,
+  sender_id TEXT NOT NULL,
+  target_inbox TEXT NOT NULL,
+  sender_kind TEXT NOT NULL,
+  envelope BLOB NOT NULL,
+  credential BLOB NOT NULL,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  nbytes INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, seq),
+  UNIQUE (owner_id, message_id)
+);
+CREATE INDEX message_copies_expires ON message_copies(expires_at);
+CREATE TABLE message_events (
+  owner_id TEXT NOT NULL,
+  seq INTEGER NOT NULL,
+  message_id TEXT NOT NULL,
+  inbox TEXT NOT NULL,
+  state TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, seq)
+);
+CREATE INDEX message_events_at ON message_events(at);
+CREATE TABLE message_cc_seq (
+  owner_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  next_seq INTEGER NOT NULL,
+  PRIMARY KEY (owner_id, kind)
+);
+`},
 }
 
 // Store is the Backend of a self-hosted relay: one owner, SQLite. It keeps
@@ -127,10 +162,11 @@ CREATE TABLE delta_seqs (
 type Store struct{ db *sql.DB }
 
 var (
-	_ Backend      = (*Store)(nil)
-	_ PushStore    = (*Store)(nil)
-	_ MessageStore = (*Store)(nil)
-	_ DeltaStore   = (*Store)(nil)
+	_ Backend          = (*Store)(nil)
+	_ PushStore        = (*Store)(nil)
+	_ MessageStore     = (*Store)(nil)
+	_ MessageCopyStore = (*Store)(nil)
+	_ DeltaStore       = (*Store)(nil)
 )
 
 func OpenStore(path string) (*Store, error) {
@@ -441,8 +477,8 @@ func (s *Store) DeletePushTarget(_, deviceKeyID string) error {
 // keep their order of arrival.
 
 func (s *Store) PutMessage(_ string, m Message) error {
-	_, err := s.db.Exec(`INSERT INTO messages (id, inbox, sealed, state, state_at, received_at, expires_at, ring) VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?)
-ON CONFLICT(id) DO NOTHING`, m.ID, m.Inbox, m.Sealed, m.ReceivedAt.UnixNano(), m.ReceivedAt.UnixNano(), m.ExpiresAt.UnixNano(), m.Ring)
+	_, err := s.db.Exec(`INSERT INTO messages (id, inbox, sealed, state, state_at, received_at, expires_at, ring, sender_id) VALUES (?, ?, ?, 'waiting', ?, ?, ?, ?, ?)
+ON CONFLICT(id) DO NOTHING`, m.ID, m.Inbox, m.Sealed, m.ReceivedAt.UnixNano(), m.ReceivedAt.UnixNano(), m.ExpiresAt.UnixNano(), m.Ring, m.SenderID)
 	return err
 }
 
@@ -465,22 +501,27 @@ func (s *Store) WaitingMessages(_, inbox string) ([]Message, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) SetMessageStates(_, inbox string, ids []string, state string, at time.Time) error {
+func (s *Store) SetMessageStates(_, inbox string, ids []string, state string, at time.Time) ([]string, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer tx.Rollback()
 	q := `UPDATE messages SET state = ?, state_at = ?, sealed = NULL WHERE id = ? AND inbox = ? AND sealed IS NOT NULL`
 	if state == "taken" {
 		q = `UPDATE messages SET state = ?, state_at = ? WHERE id = ? AND inbox = ? AND sealed IS NOT NULL`
 	}
+	var changed []string
 	for _, id := range ids {
-		if _, err := tx.Exec(q, state, at.UnixNano(), id, inbox); err != nil {
-			return err
+		res, err := tx.Exec(q, state, at.UnixNano(), id, inbox)
+		if err != nil {
+			return nil, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			changed = append(changed, id)
 		}
 	}
-	return tx.Commit()
+	return changed, tx.Commit()
 }
 
 func (s *Store) MessageStates(_ string, ids []string) (map[string]MessageState, error) {
@@ -500,24 +541,71 @@ func (s *Store) MessageStates(_ string, ids []string) (map[string]MessageState, 
 	return out, nil
 }
 
-func (s *Store) ExpireMessages(now time.Time) error {
-	if _, err := s.db.Exec(`UPDATE messages SET state = 'expired', state_at = ?, sealed = NULL WHERE sealed IS NOT NULL AND expires_at < ?`, now.UnixNano(), now.UnixNano()); err != nil {
-		return err
+func (s *Store) ExpireMessages(now time.Time) ([]MessageRef, error) {
+	owner, err := s.OwnerID()
+	if err != nil {
+		return nil, err
 	}
-	_, err := s.db.Exec(`DELETE FROM messages WHERE expires_at < ?`, now.Add(-MessageRetention).UnixNano())
-	return err
+	rows, err := s.db.Query(`SELECT id, inbox FROM messages WHERE sealed IS NOT NULL AND expires_at < ?`, now.UnixNano())
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var refs []MessageRef
+	for rows.Next() {
+		var id, inbox string
+		if err := rows.Scan(&id, &inbox); err != nil {
+			return nil, err
+		}
+		refs = append(refs, MessageRef{OwnerID: owner, ID: id, Inbox: inbox})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := s.db.Exec(`UPDATE messages SET state = 'expired', state_at = ?, sealed = NULL WHERE sealed IS NOT NULL AND expires_at < ?`, now.UnixNano(), now.UnixNano()); err != nil {
+		return nil, err
+	}
+	if _, err := s.db.Exec(`DELETE FROM messages WHERE expires_at < ?`, now.Add(-MessageRetention).UnixNano()); err != nil {
+		return nil, err
+	}
+	return refs, nil
 }
 
-func (s *Store) DropInbox(_, inbox string) error {
-	now := time.Now().UnixNano()
-	if _, err := s.db.Exec(`UPDATE messages SET state = 'expired', state_at = ?, sealed = NULL WHERE inbox = ? AND sealed IS NOT NULL`, now, inbox); err != nil {
-		return err
+func (s *Store) DropInbox(ownerID, inbox string) ([]MessageRef, error) {
+	now := time.Now()
+	rows, err := s.db.Query(`SELECT id FROM messages WHERE inbox = ? AND sealed IS NOT NULL`, inbox)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var refs []MessageRef
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		refs = append(refs, MessageRef{OwnerID: ownerID, ID: id, Inbox: inbox})
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if _, err := s.db.Exec(`UPDATE messages SET state = 'expired', state_at = ?, sealed = NULL WHERE inbox = ? AND sealed IS NOT NULL`, now.UnixNano(), inbox); err != nil {
+		return nil, err
 	}
 	if _, err := s.db.Exec(`DELETE FROM inbox_registrations WHERE inbox = ?`, inbox); err != nil {
-		return err
+		return nil, err
 	}
-	_, err := s.db.Exec(`DELETE FROM contact_cards WHERE client_id = ?`, inbox)
-	return err
+	_, err = s.db.Exec(`DELETE FROM contact_cards WHERE client_id = ?`, inbox)
+	return refs, err
+}
+
+func (s *Store) LookupMessage(_ string, id string) (MessageRecord, bool, error) {
+	var rec MessageRecord
+	err := s.db.QueryRow(`SELECT inbox, sender_id, state FROM messages WHERE id = ?`, id).Scan(&rec.Inbox, &rec.SenderID, &rec.State)
+	if errors.Is(err, sql.ErrNoRows) {
+		return MessageRecord{}, false, nil
+	}
+	return rec, err == nil, err
 }
 
 func (s *Store) PutRegistration(_, inbox string, reg *identityv1.Signed) error {
@@ -611,6 +699,7 @@ ON CONFLICT(owner_id) DO UPDATE SET erase_id=excluded.erase_id, erase_order=excl
 		`DELETE FROM machine_certs`, `DELETE FROM grants`, `DELETE FROM pairing`, `DELETE FROM push_targets`,
 		`DELETE FROM messages`, `DELETE FROM inbox_registrations`, `DELETE FROM contact_cards`, `DELETE FROM connection_log`,
 		`DELETE FROM sync_targets`, `DELETE FROM deltas`, `DELETE FROM delta_seqs`,
+		`DELETE FROM message_copies`, `DELETE FROM message_events`, `DELETE FROM message_cc_seq`,
 	} {
 		if _, err := tx.Exec(q); err != nil {
 			return err

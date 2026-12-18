@@ -8,6 +8,11 @@
 // For information on using the generated types, please see the documentation:
 //   https://github.com/apple/swift-protobuf/
 
+#if canImport(FoundationEssentials)
+import FoundationEssentials
+#else
+import Foundation
+#endif
 import SwiftProtobuf
 
 // If the compiler emits an error on this type, it is because this file
@@ -233,6 +238,95 @@ public nonisolated struct Hermesh_Inbox_V1_SignedMessage: Sendable {
 
   fileprivate var _message: Hermesh_Identity_V1_Signed? = nil
   fileprivate var _sender: Hermesh_Identity_V1_Contact? = nil
+}
+
+/// MessageCopyAttachment is one file on a copied task message. Content
+/// larger than 4 KiB is not stored: trusted devices still see the name,
+/// size, and type, and content_omitted says the bytes were left out.
+public nonisolated struct Hermesh_Inbox_V1_MessageCopyAttachment: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var filename: String = String()
+
+  public var sizeBytes: UInt64 = 0
+
+  /// MIME type when the sender knew one; otherwise empty.
+  public var contentType: String = String()
+
+  /// Present only when size_bytes is at most 4096 and the copy is not
+  /// summary-only. Never the bytes of a larger file.
+  public var content: Data = Data()
+
+  /// True when content was omitted because the file exceeded 4 KiB, or
+  /// because the copy was reduced to a summary.
+  public var contentOmitted: Bool = false
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// MessageCopyPayload is the plaintext inside a MessageCopyEnvelope.
+/// message may be shorter than the signed original when text_truncated or
+/// summary_only is set; the signature is over the original.
+public nonisolated struct Hermesh_Inbox_V1_MessageCopyPayload: @unchecked Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var message: Hermesh_Inbox_V1_Message {
+    get {_storage._message ?? Hermesh_Inbox_V1_Message()}
+    set {_uniqueStorage()._message = newValue}
+  }
+  /// Returns true if `message` has been explicitly set.
+  public var hasMessage: Bool {_storage._message != nil}
+  /// Clears the value of `message`. Subsequent reads from it will return its default value.
+  public mutating func clearMessage() {_uniqueStorage()._message = nil}
+
+  /// The sender's signature over the original Message.
+  public var signedMessage: Hermesh_Identity_V1_Signed {
+    get {_storage._signedMessage ?? Hermesh_Identity_V1_Signed()}
+    set {_uniqueStorage()._signedMessage = newValue}
+  }
+  /// Returns true if `signedMessage` has been explicitly set.
+  public var hasSignedMessage: Bool {_storage._signedMessage != nil}
+  /// Clears the value of `signedMessage`. Subsequent reads from it will return its default value.
+  public mutating func clearSignedMessage() {_uniqueStorage()._signedMessage = nil}
+
+  public var targetInbox: String {
+    get {_storage._targetInbox}
+    set {_uniqueStorage()._targetInbox = newValue}
+  }
+
+  public var targetSession: String {
+    get {_storage._targetSession}
+    set {_uniqueStorage()._targetSession = newValue}
+  }
+
+  public var attachments: [Hermesh_Inbox_V1_MessageCopyAttachment] {
+    get {_storage._attachments}
+    set {_uniqueStorage()._attachments = newValue}
+  }
+
+  /// Quota pressure: subject and a short prefix only, no attachment bytes.
+  public var summaryOnly: Bool {
+    get {_storage._summaryOnly}
+    set {_uniqueStorage()._summaryOnly = newValue}
+  }
+
+  /// message.text was cut to stay within the 256 KiB copy ceiling.
+  public var textTruncated: Bool {
+    get {_storage._textTruncated}
+    set {_uniqueStorage()._textTruncated = newValue}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _storage = _StorageClass.defaultInstance
 }
 
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
@@ -545,6 +639,168 @@ nonisolated extension Hermesh_Inbox_V1_SignedMessage: SwiftProtobuf.Message, Swi
   public static func ==(lhs: Hermesh_Inbox_V1_SignedMessage, rhs: Hermesh_Inbox_V1_SignedMessage) -> Bool {
     if lhs._message != rhs._message {return false}
     if lhs._sender != rhs._sender {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Inbox_V1_MessageCopyAttachment: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageCopyAttachment"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}filename\0\u{3}size_bytes\0\u{3}content_type\0\u{1}content\0\u{3}content_omitted\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.filename) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.sizeBytes) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.contentType) }()
+      case 4: try { try decoder.decodeSingularBytesField(value: &self.content) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.contentOmitted) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.filename.isEmpty {
+      try visitor.visitSingularStringField(value: self.filename, fieldNumber: 1)
+    }
+    if self.sizeBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.sizeBytes, fieldNumber: 2)
+    }
+    if !self.contentType.isEmpty {
+      try visitor.visitSingularStringField(value: self.contentType, fieldNumber: 3)
+    }
+    if !self.content.isEmpty {
+      try visitor.visitSingularBytesField(value: self.content, fieldNumber: 4)
+    }
+    if self.contentOmitted != false {
+      try visitor.visitSingularBoolField(value: self.contentOmitted, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Inbox_V1_MessageCopyAttachment, rhs: Hermesh_Inbox_V1_MessageCopyAttachment) -> Bool {
+    if lhs.filename != rhs.filename {return false}
+    if lhs.sizeBytes != rhs.sizeBytes {return false}
+    if lhs.contentType != rhs.contentType {return false}
+    if lhs.content != rhs.content {return false}
+    if lhs.contentOmitted != rhs.contentOmitted {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Inbox_V1_MessageCopyPayload: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".MessageCopyPayload"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}message\0\u{3}signed_message\0\u{3}target_inbox\0\u{3}target_session\0\u{1}attachments\0\u{3}summary_only\0\u{3}text_truncated\0")
+
+  fileprivate class _StorageClass {
+    var _message: Hermesh_Inbox_V1_Message? = nil
+    var _signedMessage: Hermesh_Identity_V1_Signed? = nil
+    var _targetInbox: String = String()
+    var _targetSession: String = String()
+    var _attachments: [Hermesh_Inbox_V1_MessageCopyAttachment] = []
+    var _summaryOnly: Bool = false
+    var _textTruncated: Bool = false
+
+      // This property is used as the initial default value for new instances of the type.
+      // The type itself is protecting the reference to its storage via CoW semantics.
+      // This will force a copy to be made of this reference when the first mutation occurs;
+      // hence, it is safe to mark this as `nonisolated(unsafe)`.
+      static nonisolated(unsafe) let defaultInstance = _StorageClass()
+
+    private init() {}
+
+    init(copying source: _StorageClass) {
+      _message = source._message
+      _signedMessage = source._signedMessage
+      _targetInbox = source._targetInbox
+      _targetSession = source._targetSession
+      _attachments = source._attachments
+      _summaryOnly = source._summaryOnly
+      _textTruncated = source._textTruncated
+    }
+  }
+
+  fileprivate mutating func _uniqueStorage() -> _StorageClass {
+    if !isKnownUniquelyReferenced(&_storage) {
+      _storage = _StorageClass(copying: _storage)
+    }
+    return _storage
+  }
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    _ = _uniqueStorage()
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      while let fieldNumber = try decoder.nextFieldNumber() {
+        // The use of inline closures is to circumvent an issue where the compiler
+        // allocates stack space for every case branch when no optimizations are
+        // enabled. https://github.com/apple/swift-protobuf/issues/1034
+        switch fieldNumber {
+        case 1: try { try decoder.decodeSingularMessageField(value: &_storage._message) }()
+        case 2: try { try decoder.decodeSingularMessageField(value: &_storage._signedMessage) }()
+        case 3: try { try decoder.decodeSingularStringField(value: &_storage._targetInbox) }()
+        case 4: try { try decoder.decodeSingularStringField(value: &_storage._targetSession) }()
+        case 5: try { try decoder.decodeRepeatedMessageField(value: &_storage._attachments) }()
+        case 6: try { try decoder.decodeSingularBoolField(value: &_storage._summaryOnly) }()
+        case 7: try { try decoder.decodeSingularBoolField(value: &_storage._textTruncated) }()
+        default: break
+        }
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try withExtendedLifetime(_storage) { (_storage: _StorageClass) in
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every if/case branch local when no optimizations
+      // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+      // https://github.com/apple/swift-protobuf/issues/1182
+      try { if let v = _storage._message {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+      } }()
+      try { if let v = _storage._signedMessage {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+      } }()
+      if !_storage._targetInbox.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._targetInbox, fieldNumber: 3)
+      }
+      if !_storage._targetSession.isEmpty {
+        try visitor.visitSingularStringField(value: _storage._targetSession, fieldNumber: 4)
+      }
+      if !_storage._attachments.isEmpty {
+        try visitor.visitRepeatedMessageField(value: _storage._attachments, fieldNumber: 5)
+      }
+      if _storage._summaryOnly != false {
+        try visitor.visitSingularBoolField(value: _storage._summaryOnly, fieldNumber: 6)
+      }
+      if _storage._textTruncated != false {
+        try visitor.visitSingularBoolField(value: _storage._textTruncated, fieldNumber: 7)
+      }
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Inbox_V1_MessageCopyPayload, rhs: Hermesh_Inbox_V1_MessageCopyPayload) -> Bool {
+    if lhs._storage !== rhs._storage {
+      let storagesAreEqual: Bool = withExtendedLifetime((lhs._storage, rhs._storage)) { (_args: (_StorageClass, _StorageClass)) in
+        let _storage = _args.0
+        let rhs_storage = _args.1
+        if _storage._message != rhs_storage._message {return false}
+        if _storage._signedMessage != rhs_storage._signedMessage {return false}
+        if _storage._targetInbox != rhs_storage._targetInbox {return false}
+        if _storage._targetSession != rhs_storage._targetSession {return false}
+        if _storage._attachments != rhs_storage._attachments {return false}
+        if _storage._summaryOnly != rhs_storage._summaryOnly {return false}
+        if _storage._textTruncated != rhs_storage._textTruncated {return false}
+        return true
+      }
+      if !storagesAreEqual {return false}
+    }
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
