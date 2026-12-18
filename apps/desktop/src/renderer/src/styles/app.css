@@ -29,6 +29,7 @@
   --menu:rgba(248,248,250,.80);--menu-solid:#f8f8fa;--menu-bd:rgba(0,0,0,.10);
   /* The owner's messages: the brand blue, white words, as on the iPhone. */
   --bub:var(--accent);--bub-fg:#fff;--msg:var(--l1);
+  --picon-fg:#fff;--picon-hair:rgba(0,0,0,.10);--picon-plate:#2b2c31;
   --glass:rgba(255,255,255,.72);--glass-sh:0 0 0 .5px rgba(0,0,0,.10),0 2px 8px rgba(0,0,0,.08);
   --bar-tint:rgba(255,255,255,.7);
   /* The box one writes in (her.css .cmp): the light along its top, its shadows at rest and while written in. */
@@ -94,6 +95,7 @@ html[data-light-style="soft"] :is(.srename,.crename){background:var(--field)}}
   --menu:rgba(44,44,48,.80);--menu-solid:#2c2c30;--menu-bd:rgba(255,255,255,.12);
   /* The owner's messages: the brand blue in the dark too (--accent turns brighter there). */
   --bub:var(--accent);--bub-fg:#fff;
+  --picon-fg:#fff;--picon-hair:rgba(255,255,255,.17);--picon-plate:#e9e9ee;
   /* The agent's words: near white, a step brighter than other text. */
   --msg:rgba(255,255,255,.95);
   --glass:rgba(60,60,66,.62);--glass-sh:0 0 0 .5px rgba(255,255,255,.10),0 2px 10px rgba(0,0,0,.3);

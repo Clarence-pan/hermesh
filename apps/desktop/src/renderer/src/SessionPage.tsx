@@ -134,7 +134,6 @@ import {
   clearBranchBase,
   clearPendingCheckoutBranch,
   forgetHer,
-  keepProjects,
   keepProviders,
   lastProjects,
   lastProviders,
@@ -405,12 +404,6 @@ export function SessionPage() {
   const [providersStale, setProvidersStale] = useState(false);
   const [maxCeiling, setMaxCeiling] = useState<RuntimeMode>(RuntimeMode.FULL_ACCESS);
 
-  // Each machine's projects as last read, for when it is offline (choices.ts); a machine that
-  // answers has its own, live.
-  useEffect(() => {
-    const answered = st.machines.filter((m) => (m.online || m.local) && st.projects.some((p) => p.machineId === m.machineId));
-    keepProjects(st.projects, answered.map((m) => m.machineId));
-  }, [st.projects, st.machines]);
   const projectsOn = (mid: string): { list: Project[]; stale: boolean } => {
     const live = st.projects.filter((p) => p.machineId === mid);
     const m = st.machines.find((x) => x.machineId === mid);

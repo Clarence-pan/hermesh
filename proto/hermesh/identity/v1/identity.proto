@@ -96,6 +96,10 @@ message PushRegistration {
   // come: "question", "failure", "turn_done".
   repeated string kinds = 6;
   google.protobuf.Timestamp issued_at = 7;
+  // The owner chose on this device, having read what it takes, that it stays
+  // quiet while they use another one, and so that their devices tell the
+  // relay whether they are in use (docs/notifications-presence.md).
+  bool only_in_use = 8;
 }
 
 enum PairingKind {

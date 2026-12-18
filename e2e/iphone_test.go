@@ -24,6 +24,8 @@ import (
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
+	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
+	"github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1/relayv1connect"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 	"github.com/hermeshai/hermesh/pkg/identity"
@@ -1133,6 +1135,7 @@ func newIPhoneControl(t *testing.T, w *ownerMac, sessions map[string]string) str
 		defer st.Close()
 		targets, _ := st.PushTargets("")
 		var kinds []string
+		onlyInUse := false
 		for _, target := range targets {
 			var registration identityv1.PushRegistration
 			if err := identity.Unverified(target.Registration, &registration); err != nil {
@@ -1140,8 +1143,31 @@ func newIPhoneControl(t *testing.T, w *ownerMac, sessions map[string]string) str
 				return
 			}
 			kinds = append(kinds, registration.Kinds...)
+			onlyInUse = onlyInUse || registration.OnlyInUse
 		}
-		reply(rw, map[string]any{"devices": len(targets), "kinds": kinds})
+		reply(rw, map[string]any{"devices": len(targets), "kinds": kinds, "onlyInUse": onlyInUse})
+	})
+	// A second Mac of the owner's, played here (testOnlyInUse): it says whether it is in use, and hears whether
+	// another device (the iPhone) is.
+	var mac relayv1connect.OwnerControlServiceClient
+	mux.HandleFunc("POST /mac-in-use", func(rw http.ResponseWriter, r *http.Request) {
+		if mac == nil {
+			_, mac = w.relayDevice(ctx, "mac")
+		}
+		res, err := mac.ReportActivity(r.Context(), &relayv1.ReportActivityRequest{InUse: r.URL.Query().Get("on") == "1"})
+		if err != nil {
+			http.Error(rw, err.Error(), 500)
+			return
+		}
+		reply(rw, map[string]bool{"other": res.GetActivity().GetInUseElsewhere()})
+	})
+	// One more turn that ends, for a notification.
+	mux.HandleFunc("POST /turn", func(rw http.ResponseWriter, _ *http.Request) {
+		if s, r := w.startSession(time.Minute, "--agent", "gemini", "--title", "构建", "--prompt", "say 构建完成", "--wait"); s.Status != "idle" {
+			http.Error(rw, fmt.Sprintf("%+v", r), 500)
+			return
+		}
+		reply(rw, map[string]string{})
 	})
 	// How many notifications reached the Simulator.
 	mux.HandleFunc("GET /pushed", func(rw http.ResponseWriter, _ *http.Request) {

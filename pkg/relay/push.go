@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"strings"
 	"sync"
 	"time"
 
@@ -46,6 +48,19 @@ type Push struct {
 // Pusher delivers notifications (APNs, or a spool directory in tests).
 type Pusher interface {
 	Push(ctx context.Context, p Push) error
+}
+
+// PushRefused is the push service's answer to a notification it will not
+// take however often it is sent.
+type PushRefused struct{ Status, Reason string }
+
+func (e PushRefused) Error() string { return "apns: " + e.Status + " " + e.Reason }
+
+// deadToken: no app answers to the token any more (it was deleted, or the
+// token was never one of this environment's). Other refusals may be about
+// the notification or this relay.
+func (e PushRefused) deadToken() bool {
+	return strings.HasPrefix(e.Status, "410") || strings.Contains(e.Reason, "BadDeviceToken")
 }
 
 // PushStore keeps push registrations across restarts. A Backend may
@@ -168,8 +183,7 @@ func (o *ownerControl) RegisterPush(ctx context.Context, req *relayv1.RegisterPu
 	if err != nil {
 		return nil, err
 	}
-	o.s.broadcastPushTargets(t)
-	o.s.publish(t.ownerID, Event{Kind: EventPush})
+	o.s.pushTargetsChanged(t)
 	return &relayv1.RegisterPushResponse{}, nil
 }
 
@@ -196,10 +210,14 @@ func (n *machineControl) Notify(ctx context.Context, req *relayv1.NotifyRequest)
 	targets := s.pushTargets(p.t)
 	for _, sn := range req.Notices {
 		pt := targets[sn.DeviceKeyId]
-		if pt == nil || len(sn.Sealed) == 0 || len(sn.Sealed) > 3000 || len(sn.Thread) > 64 {
+		if pt == nil || len(sn.Sealed) == 0 || len(sn.Sealed) > 3000 || len(sn.Thread) > 64 || len(sn.Kind) > 64 {
 			continue
 		}
-		s.deliver(p.t.ownerID, sn.DeviceKeyId, pt, sn.Sealed, sn.Kind, sn.Thread, sn.Seq)
+		reg := &identityv1.PushRegistration{}
+		identity.Unverified(pt.Registration, reg) // verified by pushTargets
+		if !s.hold(p.t.ownerID, reg, sn) {
+			s.deliver(p.t.ownerID, sn.DeviceKeyId, reg, sn.Sealed, sn.Kind, sn.Thread, sn.Seq)
+		}
 	}
 	return &relayv1.NotifyResponse{}, nil
 }
@@ -250,20 +268,69 @@ func (s *Server) pushNotice(t *tenant, notice *sessionv1.Notice, thread string) 
 		if err != nil {
 			continue
 		}
-		s.deliver(t.ownerID, key, pt, sealed, notice.Kind, thread, seq)
+		s.deliver(t.ownerID, key, reg, sealed, notice.Kind, thread, seq)
 	}
 }
 
-// deliver hands one sealed notice to the push service. What the person
-// sees before their phone opens it says nothing ("Hermesh: something needs
-// you"); the app's notification extension replaces it with the content.
-func (s *Server) deliver(ownerID, device string, pt *relayv1.PushTarget, sealed []byte, kind, thread string, seq uint64) {
+// deliver hands one sealed notice to the push service.
+func (s *Server) deliver(ownerID, device string, reg *identityv1.PushRegistration, sealed []byte, kind, thread string, seq uint64) {
 	thread = threadID(thread)
 	if !s.notices.send(ownerID, device, thread, seq, time.Now()) {
 		return
 	}
-	reg := &identityv1.PushRegistration{}
-	identity.Unverified(pt.Registration, reg)
+	p := noticePush(reg, sealed, kind, thread, seq, false)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if err := s.cfg.Pusher.Push(ctx, p); err != nil {
+			s.pushFailed(ownerID, device, reg, err)
+		}
+	}()
+}
+
+// pushFailed notes why a push to reg's device did not go out, and forgets
+// the registration once its token is dead: the app registers again whenever
+// it is opened.
+func (s *Server) pushFailed(ownerID, device string, reg *identityv1.PushRegistration, err error) {
+	s.log.Warn("push failed", "owner", ownerID, "err", err)
+	var refused PushRefused
+	if !errors.As(err, &refused) || !refused.deadToken() {
+		return
+	}
+	t, err := s.loadTenant(ownerID)
+	if err != nil || t == nil {
+		return
+	}
+	pt := s.pushTargets(t)[device]
+	if pt == nil {
+		return
+	}
+	now := &identityv1.PushRegistration{}
+	identity.Unverified(pt.Registration, now) // verified by pushTargets
+	if now.Token != reg.Token || now.Environment != reg.Environment {
+		return // it registered anew meanwhile
+	}
+	if err := s.pushStore().DeletePushTarget(ownerID, device); err != nil {
+		s.log.Warn("forgetting a dead push token", "owner", ownerID, "err", err)
+		return
+	}
+	s.pushTargetsChanged(t)
+}
+
+// pushTargetsChanged has the owner's machines and devices, and the other
+// nodes, hear of it.
+func (s *Server) pushTargetsChanged(t *tenant) {
+	s.broadcastPushTargets(t)
+	s.publish(t.ownerID, Event{Kind: EventPush})
+	s.consentChanged(t)
+}
+
+// noticePush is a sealed notice for the push service; thread is its
+// threadID. What the person sees before their phone opens it says nothing
+// ("Hermesh: something needs you"); the app's notification extension
+// replaces it with the content. quiet: it comes along with another one, and
+// makes no sound of its own.
+func noticePush(reg *identityv1.PushRegistration, sealed []byte, kind, thread string, seq uint64, quiet bool) Push {
 	// A question, a request to connect, or someone waiting for the owner to
 	// confirm a share also breaks through Focus as time-sensitive; Her says
 	// too much for that.
@@ -282,6 +349,8 @@ func (s *Server) deliver(ownerID, device string, pt *relayv1.PushTarget, sealed 
 	started := kind == "session_started"
 	if started {
 		aps["interruption-level"] = "passive"
+	}
+	if started || quiet {
 		delete(aps, "sound")
 	}
 	payload, _ := json.Marshal(map[string]any{
@@ -289,14 +358,7 @@ func (s *Server) deliver(ownerID, device string, pt *relayv1.PushTarget, sealed 
 		// t and s are what a later push names to take this one back (retract.go).
 		"hermesh": map[string]any{"n": base64.StdEncoding.EncodeToString(sealed), "k": kind, "t": thread, "s": seq},
 	})
-	p := Push{Token: reg.Token, Environment: reg.Environment, Payload: payload, Urgent: !started, Thread: thread}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := s.cfg.Pusher.Push(ctx, p); err != nil {
-			s.log.Warn("push failed", "owner", reg.OwnerId, "err", err)
-		}
-	}()
+	return Push{Token: reg.Token, Environment: reg.Environment, Payload: payload, Urgent: !started, Thread: thread}
 }
 
 // threadID is an opaque, stable name for a thread (the push service sees it).

@@ -121,6 +121,10 @@ func (a *APNs) Push(ctx context.Context, p Push) error {
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
 		body, _ := io.ReadAll(io.LimitReader(res.Body, 512))
+		// 403 is about this relay's own key or token, which may be put right.
+		if c := res.StatusCode; c >= 400 && c < 500 && c != http.StatusForbidden && c != http.StatusTooManyRequests {
+			return PushRefused{Status: res.Status, Reason: string(body)}
+		}
 		return fmt.Errorf("apns: %s %s", res.Status, body)
 	}
 	return nil

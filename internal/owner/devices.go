@@ -1070,6 +1070,7 @@ func (o *Owner) SignOut(ctx context.Context) error {
 	if err := o.RegisterPush(pctx, &localv1.RegisterPushRequest{}); err != nil {
 		o.log.Debug("signing out: notifications not stopped", "err", err)
 	}
+	o.act.stop(pctx)
 	cancel()
 	if err := o.st.set(kSignedOut, []byte("1")); err != nil {
 		return err
