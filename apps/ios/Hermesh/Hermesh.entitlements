@@ -14,7 +14,7 @@
 	<true/>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)io.hermesh.ios.shared</string>
+		<string>$(AppIdentifierPrefix)io.hermesh.ios.forked.shared</string>
 	</array>
 </dict>
 </plist>

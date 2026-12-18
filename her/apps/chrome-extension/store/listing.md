@@ -102,7 +102,7 @@ Design basis: `docs/her-server.md`. This is what to fill in when submitting, and
 
 | Asset | Spec | Status |
 |---|---|---|
-| Icon | 128×128 PNG | Ready: `icons/128.png`, the Mac app's icon (`apps/desktop/build/AppIcon.icon`, compiled by `actool`) |
+| Icon | 128×128 PNG | Ready: `icons/128.png`, the forked Mac app icon (`apps/desktop/scripts/forked-icon.mjs`, from `apps/desktop/build/AppIcon.icon`) |
 | Screenshots | 1280×800 or 640×400, at least 1 | To do: tabs in a tab group + the conversation in Hermesh's Her entry; "In use" in the console's Browser section |
 | Small promo tile | 440×280 | Optional |
 

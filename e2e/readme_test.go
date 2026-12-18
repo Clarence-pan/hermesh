@@ -87,7 +87,7 @@ func TestReadmeScreens(t *testing.T) {
 // screenshots from the result bundle to out as <name>.png.
 func readmeIPhone(t *testing.T, f desktopFixture, lang, device, derived, out string) func(test string) {
 	// A first run each time: no app set up already.
-	for _, id := range []string{"io.hermesh.ios", "io.hermesh.ios.uitests.xctrunner"} {
+	for _, id := range []string{"io.hermesh.ios.forked", "io.hermesh.ios.forked.uitests.xctrunner"} {
 		exec.Command("xcrun", "simctl", "uninstall", device, id).Run()
 	}
 	// The control serves the MCP address too, which the relay has with --mcp.

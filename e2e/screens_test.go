@@ -65,7 +65,7 @@ func TestScreens(t *testing.T) {
 // them from the result bundle to out as <name>.png.
 func iphoneScreens(t *testing.T, f desktopFixture, lang, device, derived, out string) {
 	// A first run each time: no app set up already.
-	for _, id := range []string{"io.hermesh.ios", "io.hermesh.ios.uitests.xctrunner"} {
+	for _, id := range []string{"io.hermesh.ios.forked", "io.hermesh.ios.forked.uitests.xctrunner"} {
 		exec.Command("xcrun", "simctl", "uninstall", device, id).Run()
 	}
 	var shown string

@@ -24,7 +24,8 @@ export function installSplash(gifPath) {
 
 /** The mark's picture at markSize, premultiplied RGBA floats (0 to 1), averaged down from 1024 px. */
 function markPicture() {
-  const src = readPNG(fs.readFileSync(path.join(desktop, "build/AppIcon.icon/Assets/mark.png")));
+  // 安装闪屏继续用没有 FORKED 字样的原始标记，避免小图上的文字糊成一条。
+  const src = readPNG(fs.readFileSync(path.join(desktop, "build/icon-source/mark.png")));
   const out = new Float64Array(markSize * markSize * 4);
   const step = src.width / markSize;
   for (let y = 0; y < markSize; y++) {
