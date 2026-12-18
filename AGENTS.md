@@ -28,3 +28,10 @@ Hermesh self-update checks, downloads, and installs are off by default.
 ## Upstream
 
 Fork `main` includes `hermeshai/hermesh` `main` through `087756d7` (#279, 2026-12-18). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker are already on fork main; keep them when merging upstream.
+
+## Fork identity
+
+This fork installs beside upstream Hermesh. Display names stay `Hermesh`. The desktop bundle id stays `com.hermesh.app`.
+
+- App icons carry a bottom `FORKED` banner. The pristine mark is `apps/desktop/build/icon-source/mark.png` (transparent, glyph still about 64% of the canvas). `node apps/desktop/scripts/forked-icon.mjs` redraws the desktop and iOS Icon Composer layers (`AppIcon.icon/Assets/mark.png`) and the Chrome extension icons. The mark is nudged up and not rescaled, so the Dock size matches upstream; the macOS highlight runs to the canvas edge and the system squircle clips it, while the iOS layer stays a full-bleed square with the line and word inside the squircle. Windows and Linux icons are drawn from the desktop layer at package time (`windows-icons.mjs`). The installer splash keeps the unbadged source mark.
+- iOS bundle id is `io.hermesh.ios.forked`. The notification extension is `io.hermesh.ios.forked.notifications`, UI tests are `io.hermesh.ios.forked.uitests`, and the shared keychain group is `io.hermesh.ios.forked.shared`. The URL scheme stays `hermesh`. The relay's default APNs topic is the new bundle id. OSLog signpost subsystem stays `io.hermesh.ios`.

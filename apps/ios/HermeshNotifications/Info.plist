@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>HermeshKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)io.hermesh.ios.shared</string>
+	<string>$(AppIdentifierPrefix)io.hermesh.ios.forked.shared</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionAttributes</key>

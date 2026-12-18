@@ -1,7 +1,8 @@
 // The Windows app's icons, drawn from the mark of the macOS icon
 // (build/AppIcon.icon, whose picture holds the mark at 64%) on the icon's
-// dark fill: a rounded square with a margin, as Windows 11 draws app icons. No image library:
-// PNGs are read and written with zlib, and scaled down by averaging.
+// dark fill: a rounded square with a margin, as Windows 11 draws app icons.
+// 分叉版的 FORKED 横幅已经画在这张 mark.png 上，由 forked-icon.mjs 从 icon-source 生成。
+// No image library: PNGs are read and written with zlib, and scaled down by averaging.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
