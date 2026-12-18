@@ -3,8 +3,10 @@ import { SessionStatus, type Session } from "@hermesh/proto/session";
 import { displayTitle, isActive, isInterruptible, needsAttention, pendingQuestion } from "@hermesh/core";
 import type { Command, MenuState } from "../../shared/bridge";
 import { i18n } from "../../shared/i18n";
+import { sidebarKeyAction } from "../../shared/keys";
 import { local } from "./api";
 import { layoutOf, setCard, setSidebar } from "./layout";
+import { platform } from "./platform";
 import { copySessionId, focusAnswer, interrupt } from "./session/actions";
 import { frontRequest } from "./RequestCards";
 import { panelOf } from "./session/files/panel";
@@ -14,11 +16,60 @@ import { useStore, type Store } from "./store";
 // The app menu's and the menu bar's commands (main/menu.ts, main/tray.ts,
 // notifications), and what the menus need to know about the window.
 // searchGrant: and searchMachine: are MainWindow's.
+
+/** 页面已经为这一下按键切过边栏。紧接着的菜单 command 丢掉，避免连切两次。菜单连点不受影响。 */
+let keyToggledAt = 0;
+/** 组字期间菜单若仍把边栏快捷键送来，在这段时间内不切换。 */
+let ignoreSidebarToggleUntil = 0;
+
+function noteSidebarChordDuringComposition() {
+  ignoreSidebarToggleUntil = performance.now() + 300;
+}
+
+function toggleSidebarFromKey(st: Store) {
+  keyToggledAt = performance.now();
+  setSidebar(st, layoutOf(st).sidebar === "hidden");
+}
+
+function toggleSidebarFromCommand(st: Store) {
+  const now = performance.now();
+  if (now < ignoreSidebarToggleUntil || now - keyToggledAt < 200) return;
+  setSidebar(st, layoutOf(st).sidebar === "hidden");
+}
+
 export function useCommands() {
   const st = useStore();
   const latest = useRef(st);
   latest.current = st;
   useEffect(() => window.hermesh?.onCommand((c) => run(latest.current, c)), []);
+  // ⌘B / Ctrl+B。contenteditable 会把这个键当成加粗，菜单加速键因此不会触发，所以页面自己切换。
+  // preventDefault 后菜单不应再切一次；若仍送来 command，200ms 内忽略。组字时不拦截、也不切换。
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const action = sidebarKeyAction(platform, {
+        key: e.key,
+        meta: e.metaKey,
+        control: e.ctrlKey,
+        alt: e.altKey,
+        shift: e.shiftKey,
+        type: "keyDown",
+        isComposing: e.isComposing || e.keyCode === 229,
+        isAutoRepeat: e.repeat,
+      });
+      if (action === "ignore" || action === "legacy") return;
+      if (action === "swallow") {
+        // 组字不 preventDefault，免得打断输入法。按住重复则拦住，避免菜单连切。
+        if (e.isComposing || e.keyCode === 229) noteSidebarChordDuringComposition();
+        else (e.preventDefault(), e.stopPropagation());
+        return;
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      toggleSidebarFromKey(latest.current);
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
 
   const s = selected(st);
   const state: MenuState = {
@@ -68,7 +119,7 @@ function run(st: Store, c: Command) {
       // Not while the side panel is open: the info card cannot show beside it.
       return s && !panelOf(s.sessionId).open && setCard(st, layoutOf(st).card === "hidden" || st.background);
     case "toggleSidebar":
-      return setSidebar(st, layoutOf(st).sidebar === "hidden");
+      return toggleSidebarFromCommand(st);
     case "newGrant":
     case "addMachine":
     case "addProject":

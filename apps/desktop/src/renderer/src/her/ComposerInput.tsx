@@ -91,11 +91,17 @@ function Value({ value, onChange, disabled }: { value: string; onChange: (v: str
         else $getRoot().selectEnd();
       });
     };
+    // 纯文本。浏览器把 Cmd/Ctrl+B 当成加粗；组字时页面不拦 keydown，这里只取消 formatBold。
+    const stopBold = (e: Event) => {
+      if (e instanceof InputEvent && e.inputType === "formatBold") e.preventDefault();
+    };
     const listen = editor.registerRootListener((root, was) => {
       was?.removeEventListener("pointerdown", down, true);
       was?.removeEventListener("focus", focus);
+      was?.removeEventListener("beforeinput", stopBold);
       root?.addEventListener("pointerdown", down, true);
       root?.addEventListener("focus", focus);
+      root?.addEventListener("beforeinput", stopBold);
     });
     return () => {
       enter();

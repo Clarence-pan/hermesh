@@ -2,7 +2,7 @@ import { app, BrowserWindow, dialog, Menu, shell, webContents, type MenuItemCons
 import type { Command } from "../shared/bridge";
 import { editContextItems, type EditContextAction } from "../shared/editMenu";
 import { i18n } from "../shared/i18n";
-import { keys, platformKeys } from "../shared/keys";
+import { keys, macSidebarLegacyAccelerator, platformKeys } from "../shared/keys";
 import { updatesEnabled } from "../shared/update";
 import { daemonControlAvailable, daemonListeners, daemonState, quitStoppingDaemon, startBackgroundService, stopBackgroundService } from "./daemon";
 import { command, currentMenuState, menuStateListeners } from "./ipc";
@@ -232,6 +232,10 @@ function template(): MenuItemConstructorOptions[] {
         item("toggleInspector", s?.inspector === false ? t("view.showInspector") : t("view.hideInspector"), "toggleInspector", !!s, { accelerator: platformKeys[platform.token].toggleInspector }),
         sep,
         item("toggleSidebar", st.sidebar ? t("view.hideSidebar") : t("view.showSidebar"), "toggleSidebar", main, { accelerator: platformKeys[platform.token].toggleSidebar }),
+        // macOS 仍认 ⌃⌘S。隐藏项不进视图菜单；加速键在隐藏时默认仍然生效。
+        ...(mac
+          ? [item("toggleSidebarLegacy", st.sidebar ? t("view.hideSidebar") : t("view.showSidebar"), "toggleSidebar", main, { accelerator: macSidebarLegacyAccelerator, visible: false })]
+          : []),
         { role: "togglefullscreen", label: t("view.fullScreen") },
       ],
     },
@@ -279,7 +283,10 @@ function showShortcuts() {
   const lines: string[] = [];
   for (const m of template()) {
     if (!Array.isArray(m.submenu)) continue;
-    for (const i of m.submenu) if (i.accelerator && i.label && i.registerAccelerator !== false) lines.push(`${keys(String(i.accelerator), platform.token)}\t${i.label}`);
+    for (const i of m.submenu) {
+      if (i.visible === false) continue;
+      if (i.accelerator && i.label && i.registerAccelerator !== false) lines.push(`${keys(String(i.accelerator), platform.token)}\t${i.label}`);
+    }
   }
   dialog.showMessageBox({ message: i18n.t("main:menu.help.shortcuts"), detail: lines.join("\n") });
 }
