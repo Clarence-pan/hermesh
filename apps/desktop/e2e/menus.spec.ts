@@ -7,7 +7,7 @@ import { cli, fixture, launch, onMac, snap, sessionList } from "./app";
 // the person uses them. Menu items are clicked through Electron's own menu
 // objects (the real items, with their real handlers).
 
-type Item = { label: string; sublabel: string; enabled: boolean; checked: boolean };
+type Item = { label: string; sublabel: string; enabled: boolean; checked: boolean; accelerator: string; visible: boolean };
 type Hook = {
   mainWindow(): BrowserWindow | undefined;
   tray(): { view: TrayView; open: boolean; badge: boolean; toggle(): void };
@@ -16,7 +16,7 @@ type Hook = {
 const menuItem = (app: ElectronApplication, id: string) =>
   app.evaluate(({ Menu }, id): Item | null => {
     const i = Menu.getApplicationMenu()?.getMenuItemById(id);
-    return i ? { label: i.label, sublabel: i.sublabel, enabled: i.enabled, checked: i.checked } : null;
+    return i ? { label: i.label, sublabel: i.sublabel, enabled: i.enabled, checked: i.checked, accelerator: i.accelerator ?? "", visible: i.visible } : null;
   }, id);
 
 const clickMenu = (app: ElectronApplication, id: string) =>
@@ -49,14 +49,36 @@ test("the app menu drives the main window", async () => {
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog", { name: "搜索任务" })).toHaveCount(0);
 
-  // 显示 → 隐藏边栏 / 显示边栏 (⌃⌘S)
+  // 显示 → 隐藏边栏 / 显示边栏（macOS ⌘B，仍认隐藏的 ⌃⌘S；Windows/Linux Ctrl+B）
+  const sidebarKey = onMac ? "Cmd+B" : "Ctrl+B";
+  await expect.poll(() => menuItem(app, "toggleSidebar")).toMatchObject({ accelerator: sidebarKey, visible: true });
+  if (onMac) await expect.poll(() => menuItem(app, "toggleSidebarLegacy")).toMatchObject({ accelerator: "Ctrl+Cmd+S", visible: false });
+  else expect(await menuItem(app, "toggleSidebarLegacy")).toBeNull();
+  await snap(page, "sidebar-shown");
   await clickMenu(app, "toggleSidebar");
   await expect(page.getByRole("button", { name: "显示边栏" })).toBeVisible();
-  await expect.poll(() => menuItem(app, "toggleSidebar")).toMatchObject({ label: "显示边栏" });
+  await expect.poll(() => menuItem(app, "toggleSidebar")).toMatchObject({ label: "显示边栏", accelerator: sidebarKey });
+  await snap(page, "sidebar-hidden");
   await expect(page.getByRole("complementary", { name: "边栏" })).toHaveCount(0);
   await clickMenu(app, "toggleSidebar");
   await expect(page.getByRole("button", { name: "隐藏边栏" })).toBeVisible();
   await expect.poll(() => menuItem(app, "toggleSidebar")).toMatchObject({ label: "隐藏边栏" });
+
+  // ⌘B / Ctrl+B 只切换一次，输入框里的字还在。contenteditable 本来会把这个键当成加粗，菜单加速键到不了。
+  await (await row("写 hello")).click();
+  const box = page.getByTestId("thread-composer-input");
+  await box.click();
+  await box.pressSequentially("ab");
+  await expect(box).toContainText("ab");
+  const toggleKey = onMac ? "Meta+b" : "Control+b";
+  await page.keyboard.press(toggleKey);
+  await expect(page.getByRole("button", { name: "显示边栏" })).toBeVisible();
+  await expect(box).toContainText("ab");
+  await page.keyboard.press(toggleKey);
+  await expect(page.getByRole("button", { name: "隐藏边栏" })).toBeVisible();
+  await expect(box).toContainText("ab");
+  await page.keyboard.press(onMac ? "Meta+a" : "Control+a");
+  await page.keyboard.press("Backspace");
 
   // A session waiting on a question: 回答问题 yes, 归档 no.
   await (await row("选颜色")).click();
