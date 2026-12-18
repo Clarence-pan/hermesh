@@ -70,6 +70,8 @@ type Owner struct {
 	// shr: the sessions shared with other people, and theirs with this
 	// owner (shares.go).
 	shr *sharing
+	// act: whether this device is in use, and what others are (activity.go).
+	act *activity
 	// iceServers are the relay's STUN and TURN servers, kept for Computer
 	// Control (screen.go).
 	iceServers screen.Servers
@@ -300,6 +302,7 @@ func openProfile(cfg Config, hub *signHub) (*Owner, error) {
 	}
 	o.rep = newReplica(o)
 	o.shr = newSharing(o)
+	o.act = newActivity(o)
 	return o, o.load()
 }
 

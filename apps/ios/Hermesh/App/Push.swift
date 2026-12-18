@@ -85,7 +85,7 @@ final class Push {
             else if prefs.herReplies { kinds.append("her_reply") }
             else if prefs.herRequests { kinds.append("her_request") }
             let ownerID = AppModel.shared.status.ownerID
-            let sig = "\(ownerID)|\(token)|\(Self.environment)|\(pubKey.base64EncodedString())|\(kinds.joined(separator: ","))"
+            let sig = "\(ownerID)|\(token)|\(Self.environment)|\(pubKey.base64EncodedString())|\(kinds.joined(separator: ","))|\(prefs.onlyInUse)"
             if !force, sig == lastSignature, let last = lastRegisteredAt, Date().timeIntervalSince(last) < 600 {
                 return
             }
@@ -94,6 +94,7 @@ final class Push {
             r.environment = Self.environment
             r.noticePublicKey = pubKey
             r.kinds = kinds
+            r.onlyInUse = prefs.onlyInUse
             let _: Hermesh_Local_V1_RegisterPushResponse = try await api.call("RegisterPush", r, timeout: 20)
             lastSignature = sig
             lastRegisteredAt = Date()

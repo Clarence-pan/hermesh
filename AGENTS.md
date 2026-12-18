@@ -26,4 +26,4 @@ Hermesh self-update checks, downloads, and installs are off by default.
 
 ## Upstream
 
-Fork `main` includes `hermeshai/hermesh` `main` through `f80b5069` (#276, 2026-12-16). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker stay on their own branches until those PRs land.
+Fork `main` includes `hermeshai/hermesh` `main` through `087756d7` (#279, 2026-12-18). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker are already on fork main; keep them when merging upstream.

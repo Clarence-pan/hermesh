@@ -12,6 +12,7 @@ import { RequestCards } from "./RequestCards";
 import { StarPromptCard } from "./StarPrompt";
 import { ScreenPanel, openRemoteDesktop } from "./screen/ScreenPanel";
 import { SearchPalette } from "./Search";
+import { keepProjects } from "./session/choices";
 import { SessionPage } from "./SessionPage";
 import { ImageLightboxHost } from "./session/files/ImageLightbox";
 import { SheetHost } from "./Sheets";
@@ -96,6 +97,12 @@ export function MainWindow() {
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [set]);
+  // Each machine's projects as last read, for when it is offline (choices.ts); a machine that
+  // answers has its own, live.
+  useEffect(() => {
+    const answered = st.machines.filter((m) => (m.online || m.local) && st.projects.some((p) => p.machineId === m.machineId));
+    keepProjects(st.projects, answered.map((m) => m.machineId));
+  }, [st.projects, st.machines]);
   const { sidebar } = layoutOf(st);
   const mainRef = useRef<HTMLDivElement>(null);
   const liveWidthRef = useRef<number | null>(null);

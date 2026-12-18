@@ -106,3 +106,32 @@ func TestCleanNoticeTextAndSessionNotices(t *testing.T) {
 		t.Fatalf("plain text altered: %q", got)
 	}
 }
+
+// Only a device whose owner chose that it stays quiet while another one is
+// in use has the relay told whether a notice asks for something or tells of
+// a result; and what must come at once says nothing of it.
+func TestNoticeAlert(t *testing.T) {
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kinds := map[string]bool{"question": true, "turn_done": true, "her": true}
+	n := &Machine{}
+	n.notices.targets = []pushTarget{{keyID: "quiet", key: key.PublicKey().Bytes(), kinds: kinds, onlyInUse: true}, {keyID: "plain", key: key.PublicKey().Bytes(), kinds: kinds}}
+	for _, c := range []struct {
+		nt   *sessionv1.Notice
+		want string
+	}{
+		{&sessionv1.Notice{Kind: "question"}, "question"},
+		{&sessionv1.Notice{Kind: "turn_done"}, "turn_done"},
+		{&sessionv1.Notice{Kind: "her", HerKind: "message"}, "her_reply"},
+		{&sessionv1.Notice{Kind: "her", HerKind: "approval"}, "her_request"},
+		{&sessionv1.Notice{Kind: "machine_updated"}, ""},
+	} {
+		n.notify(c.nt, "t", func() {})
+		w := n.notices.waiting["t"].sealed
+		if len(w) != 2 || w[0].Alert != c.want || w[1].Alert != "" {
+			t.Errorf("%s %s: %v; want %q for the first alone", c.nt.Kind, c.nt.HerKind, w, c.want)
+		}
+	}
+}
