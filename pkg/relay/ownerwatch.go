@@ -150,6 +150,20 @@ func (s *Server) ownerUpdate(t *tenant, device string, sent *relayv1.OwnerUpdate
 	if a := s.activity(t, device); a != nil && !proto.Equal(a, sent.Activity) {
 		sent.Activity, u.Activity = a, a
 	}
+	// 抄送水位和状态事件只推序号（以及一小页事件）。正文由设备按游标来拉。
+	now := time.Now()
+	if head, err := s.copyStore().CopyHead(t.ownerID, now); err == nil && head != sent.GetMessageCopies().GetHeadSeq() {
+		h := &relayv1.MessageCopyHeads{HeadSeq: head}
+		sent.MessageCopies, u.MessageCopies = h, h
+	}
+	if events, head, reset, err := s.copyStore().EventsAfter(t.ownerID, sent.MessageEventHead, watchEventBatch, now); err == nil && (head != sent.MessageEventHead || reset) {
+		u.MessageEventHead = head
+		u.MessageEventsReset = reset
+		if !reset {
+			u.MessageEvents = stateEventsProto(events)
+		}
+		sent.MessageEventHead = head
+	}
 	var changedStreams []string
 	if *sentHeads == nil {
 		*sentHeads = map[string]uint64{}
@@ -169,7 +183,7 @@ func (s *Server) ownerUpdate(t *tenant, device string, sent *relayv1.OwnerUpdate
 	}
 	slices.Sort(changedStreams)
 	u.DeltaStreams = changedStreams
-	if u.Machines == nil && u.Clients == nil && u.Pairings == nil && u.Shares == nil && u.SharedWithMe == nil && u.Activity == nil && len(u.DeltaStreams) == 0 {
+	if u.Machines == nil && u.Clients == nil && u.Pairings == nil && u.Shares == nil && u.SharedWithMe == nil && u.Activity == nil && len(u.DeltaStreams) == 0 && u.MessageCopies == nil && u.MessageEventHead == 0 && !u.MessageEventsReset {
 		return nil, nil
 	}
 	return u, nil

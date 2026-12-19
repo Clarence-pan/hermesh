@@ -1,6 +1,8 @@
 package io.hermesh.android.main
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,6 +37,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import io.hermesh.android.AppPrefs
@@ -214,6 +217,7 @@ private fun Live(
         PageLoader(L("Reading your machines…"))
         return
     }
+    PendingCopies()
     if (model.isDemo) Demo()
     if (list.isNotEmpty()) NeedsDeck(list, team, step, front, setFront)
     Box(Modifier.padding(horizontal = 16.dp)) {
@@ -229,6 +233,80 @@ private fun Live(
         RunningTiles(team.running, paused = !awake)
         Finished(team)
         if (team.running.isEmpty() && team.finished.isEmpty() && team.waiting.isEmpty() && team.failed.isEmpty() && model.machines.isNotEmpty()) First()
+    }
+}
+
+/** Pending tasks copied to this device, grouped by machine. Hidden when nothing is waiting or taken. */
+@Composable
+private fun PendingCopies() {
+    val model = LocalModel.current
+    val groups = model.messageCopies
+    if (groups.isEmpty()) return
+    var open by remember { mutableStateOf<String?>(null) }
+    Column(Modifier.padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        T(L("Pending tasks"), style = Type.title3.weight(FontWeight.SemiBold))
+        for (g in groups) {
+            val name = model.machines.firstOrNull { it.machineId == g.machineId }?.machineName?.takeIf { it.isNotEmpty() } ?: g.machineId
+            Column(Modifier.fillMaxWidth().clip(Rounded).background(colors.secondaryFill).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    T(name, Modifier.weight(1f), style = Type.headline)
+                    T("${g.pendingCount}", style = Type.caption, color = colors.secondaryLabel)
+                }
+                for (item in g.latestList) {
+                    if (!item.pending) continue
+                    Column(
+                        Modifier.fillMaxWidth().tap(id = "copy-${item.messageId}") { open = item.messageId }.padding(vertical = 4.dp),
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            T(item.subject.ifEmpty { item.summary }, Modifier.weight(1f), style = Type.subheadline, maxLines = 1)
+                            T(if (item.state == "taken") L("In progress") else L("Waiting"), style = Type.caption, color = if (item.state == "taken") colors.orange else colors.secondaryLabel)
+                        }
+                        if (item.summary.isNotEmpty() && item.subject.isNotEmpty()) T(item.summary, style = Type.caption, color = colors.secondaryLabel, maxLines = 2)
+                        if (item.summaryOnly || item.textTruncated) T(L("Summary only"), style = Type.caption2, color = colors.orange)
+                    }
+                }
+            }
+        }
+    }
+    open?.let { id -> CopyDetail(id) { open = null } }
+}
+
+@Composable
+private fun CopyDetail(id: String, onClose: () -> Unit) {
+    val model = LocalModel.current
+    var detail by remember { mutableStateOf<hermesh.local.v1.Local.GetMessageCopyResponse?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    LaunchedEffect(id) {
+        detail = runCatching { model.api?.getMessageCopy(id) }.getOrNull()
+        failed = detail == null
+    }
+    Dialog(onDismissRequest = onClose) {
+        Column(
+            Modifier.fillMaxWidth().clip(Rounded).background(colors.background).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val s = detail?.summary
+            val title = when {
+                s == null -> L("Pending task")
+                s.subject.isNotEmpty() -> s.subject
+                else -> s.summary.ifEmpty { L("Pending task") }
+            }
+            T(title, style = Type.headline)
+            T(if (s?.state == "taken") L("In progress") else L("Waiting"), style = Type.caption, color = colors.secondaryLabel)
+            if (s?.summaryOnly == true || s?.textTruncated == true) T(L("Summary only"), style = Type.caption, color = colors.orange)
+            when {
+                failed -> T(L("Couldn't open this task"), style = Type.body, color = colors.secondaryLabel)
+                detail == null -> T(L("Opening…"), style = Type.body, color = colors.secondaryLabel)
+                else -> {
+                    T(detail?.text.orEmpty(), style = Type.body)
+                    for (a in detail?.attachmentsList.orEmpty()) {
+                        val note = if (a.contentOmitted) L("content omitted, over 4 KiB") else a.contentType
+                        T("${a.filename} · ${a.sizeBytes} bytes · $note", style = Type.caption, color = colors.secondaryLabel)
+                    }
+                }
+            }
+            T(L("Close"), Modifier.tap(id = "copy-close", onClick = onClose).padding(vertical = 8.dp), style = Type.body, color = colors.accent)
+        }
     }
 }
 

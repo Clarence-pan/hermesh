@@ -748,6 +748,8 @@ class DemoService {
             }
             "ListPairingRequests" -> return Local.ListPairingRequestsResponse.newBuilder().addAllPairings(pairings).build().toByteArray()
             "ListSessions" -> return Local.ListSessionsResponse.newBuilder().addAllSessions(sessions).build().toByteArray()
+            "ListMessageCopies" -> return demoMessageCopies()
+            "GetMessageCopy" -> return demoMessageCopy(Local.GetMessageCopyRequest.parseFrom(data).messageId)
             "RefreshGitStatus" -> {
                 val req = RefreshGitStatusRequest.parseFrom(data)
                 val wanted = req.sessionIdsList.toSet()
@@ -1586,6 +1588,49 @@ class DemoService {
         projections[newID] = proj.setSession(built).build()
         publish()
         return newID
+    }
+
+    // 概览上的待办抄送。taken 是进行中，不是完成。超过 4 KiB 的附件只有元数据。
+    private fun demoMessageCopies(): ByteArray {
+        val group = Local.MachineMessageCopies.newBuilder()
+            .setMachineId("demo-mac")
+            .setPendingCount(2)
+            .addLatest(demoSummary("msg_demo_waiting", "waiting", "Ship the patch", "Ship the patch", false))
+            .addLatest(demoSummary("msg_demo_taken", "taken", "Rotate the token", "Rotate the token", true))
+            .build()
+        return Local.ListMessageCopiesResponse.newBuilder().addMachines(group).build().toByteArray()
+    }
+
+    private fun demoSummary(id: String, state: String, subject: String, summary: String, summaryOnly: Boolean): Local.MessageCopySummary =
+        Local.MessageCopySummary.newBuilder()
+            .setMessageId(id).setInbox("demo-mac").setSession("s_demo").setSenderId("demo-client")
+            .setSubject(subject).setSummary(summary).setState(state).setPending(true)
+            .setSummaryOnly(summaryOnly).setAttachmentCount(1)
+            .setSentAt(ts(Instant.now().minusSeconds(120))).setStateAt(ts(Instant.now().minusSeconds(30)))
+            .build()
+
+    private fun demoMessageCopy(id: String): ByteArray {
+        val taken = id == "msg_demo_taken"
+        val summary = if (taken) {
+            demoSummary(id, "taken", "Rotate the token", "Rotate the token", true)
+        } else {
+            demoSummary(id, "waiting", "Ship the patch", "Ship the patch", false)
+        }
+        val b = Local.GetMessageCopyResponse.newBuilder().setSummary(summary)
+        if (taken) {
+            b.setText("Rotate the token")
+            b.addAttachments(
+                Local.MessageCopyAttachmentView.newBuilder()
+                    .setFilename("trace.log").setSizeBytes(8192).setContentType("text/plain").setContentOmitted(true),
+            )
+        } else {
+            b.setText("Ship the patch\nThen watch the logs.")
+            b.addAttachments(
+                Local.MessageCopyAttachmentView.newBuilder()
+                    .setFilename("note.txt").setSizeBytes(4).setContentType("text/plain").setContent(ByteString.copyFromUtf8("note")),
+            )
+        }
+        return b.build().toByteArray()
     }
 
     companion object {

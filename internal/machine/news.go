@@ -21,6 +21,7 @@ import (
 	"github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1/relayv1connect"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/kernel"
+	"github.com/hermeshai/hermesh/internal/messagecc"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/transport"
@@ -347,7 +348,17 @@ func (n *Machine) sendMessage(m *inboxv1.Message) error {
 		sm.Ring = &ring
 	}
 	_, err = ms.Send(ctx, &relayv1.SendSealedRequest{Message: sm})
-	return err
+	if err != nil {
+		return err
+	}
+	// 抄送只覆盖发给机器 inbox 的任务（含会话）。发给 agent 的不抄。
+	// 失败或旧 relay 未实现都不能让这条消息发送失败。
+	// 在线 deliverDirect 不经过邮局，因此没有 relay 抄送和状态事件。
+	n.deltas.mu.Lock()
+	targets := append([]identity.SyncRecipient(nil), n.deltas.targets...)
+	n.deltas.mu.Unlock()
+	messagecc.Post(ctx, ms, n.currentKey(), n.OwnerID(), "machine", n.MachineID(), cert, m, signed, nil, targets)
+	return nil
 }
 
 // newsText says what a news message says, for a model to read.

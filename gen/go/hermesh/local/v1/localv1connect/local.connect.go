@@ -313,6 +313,12 @@ const (
 	// LocalServiceSetAccountNameProcedure is the fully-qualified name of the LocalService's
 	// SetAccountName RPC.
 	LocalServiceSetAccountNameProcedure = "/hermesh.local.v1.LocalService/SetAccountName"
+	// LocalServiceListMessageCopiesProcedure is the fully-qualified name of the LocalService's
+	// ListMessageCopies RPC.
+	LocalServiceListMessageCopiesProcedure = "/hermesh.local.v1.LocalService/ListMessageCopies"
+	// LocalServiceGetMessageCopyProcedure is the fully-qualified name of the LocalService's
+	// GetMessageCopy RPC.
+	LocalServiceGetMessageCopyProcedure = "/hermesh.local.v1.LocalService/GetMessageCopy"
 )
 
 // LocalServiceClient is a client for the hermesh.local.v1.LocalService service.
@@ -560,6 +566,11 @@ type LocalServiceClient interface {
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
 	// SetAccountName changes the name others see this account by.
 	SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error)
+	// Task messages copied to this trusted device, grouped by machine.
+	// Pending is waiting plus taken. Watch bumps message_copy_version;
+	// the text of one message is GetMessageCopy.
+	ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error)
+	GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error)
 }
 
 // NewLocalServiceClient constructs a client for the hermesh.local.v1.LocalService service. By
@@ -1173,6 +1184,18 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("SetAccountName")),
 			connect.WithClientOptions(opts...),
 		),
+		listMessageCopies: connect.NewClient[v1.ListMessageCopiesRequest, v1.ListMessageCopiesResponse](
+			httpClient,
+			baseURL+LocalServiceListMessageCopiesProcedure,
+			connect.WithSchema(localServiceMethods.ByName("ListMessageCopies")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageCopy: connect.NewClient[v1.GetMessageCopyRequest, v1.GetMessageCopyResponse](
+			httpClient,
+			baseURL+LocalServiceGetMessageCopyProcedure,
+			connect.WithSchema(localServiceMethods.ByName("GetMessageCopy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1278,6 +1301,8 @@ type localServiceClient struct {
 	acceptShareInvite        *connect.Client[v1.AcceptShareInviteRequest, v1.AcceptShareInviteResponse]
 	dropShare                *connect.Client[v1.DropShareRequest, v1.DropShareResponse]
 	setAccountName           *connect.Client[v1.SetAccountNameRequest, v1.SetAccountNameResponse]
+	listMessageCopies        *connect.Client[v1.ListMessageCopiesRequest, v1.ListMessageCopiesResponse]
+	getMessageCopy           *connect.Client[v1.GetMessageCopyRequest, v1.GetMessageCopyResponse]
 }
 
 // GetStatus calls hermesh.local.v1.LocalService.GetStatus.
@@ -2160,6 +2185,24 @@ func (c *localServiceClient) SetAccountName(ctx context.Context, req *v1.SetAcco
 	return nil, err
 }
 
+// ListMessageCopies calls hermesh.local.v1.LocalService.ListMessageCopies.
+func (c *localServiceClient) ListMessageCopies(ctx context.Context, req *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error) {
+	response, err := c.listMessageCopies.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// GetMessageCopy calls hermesh.local.v1.LocalService.GetMessageCopy.
+func (c *localServiceClient) GetMessageCopy(ctx context.Context, req *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error) {
+	response, err := c.getMessageCopy.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // LocalServiceHandler is an implementation of the hermesh.local.v1.LocalService service.
 type LocalServiceHandler interface {
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
@@ -2405,6 +2448,11 @@ type LocalServiceHandler interface {
 	DropShare(context.Context, *v1.DropShareRequest) (*v1.DropShareResponse, error)
 	// SetAccountName changes the name others see this account by.
 	SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error)
+	// Task messages copied to this trusted device, grouped by machine.
+	// Pending is waiting plus taken. Watch bumps message_copy_version;
+	// the text of one message is GetMessageCopy.
+	ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error)
+	GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error)
 }
 
 // NewLocalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -3014,6 +3062,18 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("SetAccountName")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceListMessageCopiesHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceListMessageCopiesProcedure,
+		svc.ListMessageCopies,
+		connect.WithSchema(localServiceMethods.ByName("ListMessageCopies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceGetMessageCopyHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceGetMessageCopyProcedure,
+		svc.GetMessageCopy,
+		connect.WithSchema(localServiceMethods.ByName("GetMessageCopy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.local.v1.LocalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LocalServiceGetStatusProcedure:
@@ -3216,6 +3276,10 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceDropShareHandler.ServeHTTP(w, r)
 		case LocalServiceSetAccountNameProcedure:
 			localServiceSetAccountNameHandler.ServeHTTP(w, r)
+		case LocalServiceListMessageCopiesProcedure:
+			localServiceListMessageCopiesHandler.ServeHTTP(w, r)
+		case LocalServiceGetMessageCopyProcedure:
+			localServiceGetMessageCopyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -3623,4 +3687,12 @@ func (UnimplementedLocalServiceHandler) DropShare(context.Context, *v1.DropShare
 
 func (UnimplementedLocalServiceHandler) SetAccountName(context.Context, *v1.SetAccountNameRequest) (*v1.SetAccountNameResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.SetAccountName is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.ListMessageCopies is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.GetMessageCopy is not implemented"))
 }

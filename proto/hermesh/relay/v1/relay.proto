@@ -348,6 +348,10 @@ service ClientControlService {
   rpc WhoAmI(WhoAmIRequest) returns (WhoAmIResponse);
   rpc ListMachines(ListMachinesRequest) returns (ListMachinesResponse);
   rpc GetLatestGrant(GetLatestGrantRequest) returns (GetLatestGrantResponse);
+  // Trusted devices' sync keys, the same list machines receive on
+  // WatchUpdates. The client checks each device cert and sync registration
+  // before it wraps a message-copy DEK.
+  rpc GetSyncTargets(SyncTargetsRequest) returns (SyncTargets);
 }
 
 message WhoAmIRequest {}
@@ -443,6 +447,13 @@ service OwnerControlService {
   // Pulls unseen encrypted deltas from the relay's delta mailbox without
   // deleting them (each trusted device keeps its own read cursor).
   rpc PullDeltas(PullDeltasRequest) returns (PullDeltasResponse);
+  // Pulls unseen message copies (one ciphertext, many wrapped keys).
+  // Each device keeps its own cursor. Entries not sealed for this device
+  // are still returned so the cursor can move past them.
+  rpc PullMessageCopies(PullMessageCopiesRequest) returns (PullMessageCopiesResponse);
+  // Relay-generated message state, oldest first after the cursor.
+  // Not encrypted: the same metadata MessageService.Status already exposes.
+  rpc PullMessageStateEvents(PullMessageStateEventsRequest) returns (PullMessageStateEventsResponse);
 
   // Sharing a session with another person (docs/collaboration.md). All of
   // it is unimplemented where GetInfoResponse.sharing is false.
@@ -669,6 +680,15 @@ message OwnerUpdate {
   ListSharedWithMeResponse shared_with_me = 6;
   // Unset where the relay sends no notifications.
   Activity activity = 7;
+  // Set when the message-copy head moved. The body stays on PullMessageCopies.
+  MessageCopyHeads message_copies = 8;
+  // New state events since this watcher was last told, capped. A gap sets
+  // message_events_reset so the device pulls instead of trusting this page.
+  repeated MessageStateEvent message_events = 9;
+  uint64 message_event_head = 10;
+  // The event cursor is behind what this page can carry: pull from the
+  // device's own cursor.
+  bool message_events_reset = 11;
 }
 
 // Person is how the relay's operator knows another owner: by the account
@@ -906,6 +926,10 @@ service MessageService {
   // What became of messages, by id (any of the owner's inboxes may ask:
   // ids are random, so only their sender knows them).
   rpc Status(MessageStatusRequest) returns (MessageStatusResponse);
+  // A zero-knowledge copy of a message this caller already sent, sealed to
+  // the owner's trusted devices. Best-effort: failure here does not undo
+  // Send. Idempotent on message_id. Older relays answer Unimplemented.
+  rpc AppendMessageCopy(AppendMessageCopyRequest) returns (AppendMessageCopyResponse);
   // A one-time link for the owner to set up the caller's doorbell, under
   // the caller's name (docs/agent-names.md §7.2). Served by the MCP gateway.
   rpc WakeLink(WakeLinkRequest) returns (WakeLinkResponse);
@@ -1077,4 +1101,74 @@ message DeltaRecord {
 message PullDeltasResponse {
   repeated DeltaRecord deltas = 1;
   bool has_more = 2;
+}
+
+message SyncTargetsRequest {}
+
+// AppendMessageCopyRequest carries the signed envelope and the credential
+// that certifies its signer (a machine cert or a client grant).
+message AppendMessageCopyRequest {
+  hermesh.identity.v1.Signed envelope = 1;
+  hermesh.identity.v1.Signed sender_credential = 2;
+  // 0 uses 30 days. The relay caps this at 30 days.
+  uint32 ttl_seconds = 3;
+}
+
+message AppendMessageCopyResponse {
+  // Per-owner monotonic sequence. A repeat of the same message_id returns
+  // the sequence already stored.
+  uint64 seq = 1;
+}
+
+// MessageCopyRecord is one stored copy. envelope is an opaque signed
+// MessageCopyEnvelope; the relay does not open it.
+message MessageCopyRecord {
+  uint64 seq = 1;
+  string message_id = 2;
+  string sender_id = 3;
+  string target_inbox = 4;
+  hermesh.identity.v1.Signed envelope = 5;
+  hermesh.identity.v1.Signed sender_credential = 6;
+  google.protobuf.Timestamp created_at = 7;
+  google.protobuf.Timestamp expires_at = 8;
+}
+
+message PullMessageCopiesRequest {
+  uint64 after_seq = 1;
+  // Default 64, at most 256.
+  uint32 limit = 2;
+}
+
+message PullMessageCopiesResponse {
+  repeated MessageCopyRecord copies = 1;
+  bool has_more = 2;
+  uint64 head_seq = 3;
+}
+
+// MessageStateEvent is relay metadata for one message: waiting, taken,
+// handled, held, refused, or expired. seq is per owner and only moves forward.
+message MessageStateEvent {
+  uint64 seq = 1;
+  string message_id = 2;
+  string inbox = 3;
+  string state = 4;
+  google.protobuf.Timestamp at = 5;
+}
+
+message PullMessageStateEventsRequest {
+  uint64 after_seq = 1;
+  // Default 64, at most 256.
+  uint32 limit = 2;
+}
+
+message PullMessageStateEventsResponse {
+  repeated MessageStateEvent events = 1;
+  bool has_more = 2;
+  uint64 head_seq = 3;
+}
+
+// MessageCopyHeads is the high-water mark WatchOwner sends instead of the
+// ciphertext.
+message MessageCopyHeads {
+  uint64 head_seq = 1;
 }

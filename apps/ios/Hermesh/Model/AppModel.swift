@@ -567,6 +567,9 @@ final class AppModel {
     @ObservationIgnored private var workTask: Task<Void, Never>?
     @ObservationIgnored private var workVersion: UInt64 = 0
     @ObservationIgnored private var herKeptVersion: UInt64 = 0
+    @ObservationIgnored private var messageCopyVersion: UInt64 = 0
+    /// Pending task copies grouped by machine. Empty when nothing is waiting or taken.
+    var messageCopies: [Hermesh_Local_V1_MachineMessageCopies] = []
     /// True only after the background grace window expires and active streams/core are paused.
     var isBackgroundPaused = false
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -1387,6 +1390,11 @@ final class AppModel {
             herKeptVersion = r.herKeptVersion
             her.reloadKept()
         }
+        let copiesChanged = r.messageCopyVersion != 0 && r.messageCopyVersion != messageCopyVersion
+        if r.messageCopyVersion != 0 { messageCopyVersion = r.messageCopyVersion }
+        if r.reset || copiesChanged {
+            Task { await loadMessageCopies() }
+        }
         deletedSessionIDs.forEach(conversations.forget)
         deletedSessionIDs.forEach(drafts.forget(sessionID:))
         deletedSessionIDs.forEach(sessionFiles.forget)
@@ -1400,6 +1408,14 @@ final class AppModel {
             if root == .her && path.isEmpty && machines.isEmpty { root = .overview }
             if !isDemo && root == .overview && path.isEmpty && machines.contains(where: \.her.enabled) { root = .her }
         }
+    }
+
+    /// Pending tasks copied to this device. A failure leaves the last list on screen.
+    func loadMessageCopies() async {
+        guard let api else { return }
+        guard let res = try? await api.listMessageCopies() else { return }
+        let next = res.machines.filter { $0.pendingCount > 0 }
+        if next != messageCopies { messageCopies = next }
     }
 
     /// The next older page, when the end of the list comes into view.
