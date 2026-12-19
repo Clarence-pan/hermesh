@@ -1181,3 +1181,88 @@ func TestDMTopicAutoTitleAndBidirectionalRename(t *testing.T) {
 		t.Fatalf("SyncTopicTitle on group topic should be no-op, got updated=%v err=%v", upd, err)
 	}
 }
+
+func TestOwnerPrivateThreadAppPromptNoEchoAndGroupImageMirror(t *testing.T) {
+	e := newEnv(t, owner)
+
+	// 1. Start an owner private-chat thread.
+	threadPlace := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "42", ThreadName: "京都旅游"}
+	e.say(threadPlace, owner, "先开个话题", false)
+	e.wait("initial thread reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	threadConv := e.prompts()[0].Conv
+
+	// 2. Owner writes text and then an image from Hermesh App inside that owner private thread:
+	// no left-side "主人" Notice should be echoed, while Her's replies still land in the thread.
+	e.her.Emit(threadConv,
+		map[string]any{"type": "task_started", "task_id": "t_app_text"},
+		channeltest.UserMessage("电脑端发的话"),
+		channeltest.Reply("收到电脑端文字"),
+		map[string]any{"type": "task_completed", "task_id": "t_app_text"},
+	)
+	e.wait("thread reply to app text", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+
+	// Image-only prompt from Hermesh App in owner private thread.
+	e.her.Emit(threadConv,
+		map[string]any{"type": "task_started", "task_id": "t_app_img"},
+		map[string]any{"type": "message_completed", "message_id": "u_img", "message": map[string]any{
+			"role": "user",
+			"content": []any{
+				map[string]any{"type": "image", "mime_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+			},
+		}},
+		channeltest.Reply("看到图片了"),
+		map[string]any{"type": "task_completed", "task_id": "t_app_img"},
+	)
+	e.wait("thread reply to app image", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+
+	if notices := e.sent(kind(channel.Notice)); len(notices) != 0 {
+		t.Fatalf("owner private thread must not echo app prompts as Notice bubbles: %+v", notices)
+	}
+	replies := e.sent(kind(channel.Reply))
+	if replies[1].Place.Thread != "42" || replies[2].Place.Thread != "42" {
+		t.Fatalf("expected replies in thread 42, got %+v", replies)
+	}
+
+	// 3. In a shared group, an image-only prompt from Hermesh App MUST mirror the image file
+	// instead of sending a blank "主人" bubble.
+	e.say(team, zhou, "开会啦", true)
+	e.wait("group initial reply", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+	groupConv := e.prompts()[1].Conv
+
+	e.her.Emit(groupConv,
+		map[string]any{"type": "task_started", "task_id": "t_grp_img"},
+		map[string]any{"type": "message_completed", "message_id": "u_grp_img", "message": map[string]any{
+			"role": "user",
+			"content": []any{
+				map[string]any{"type": "image", "mime_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+			},
+		}},
+		channeltest.Reply("群里图片收到"),
+		map[string]any{"type": "task_completed", "task_id": "t_grp_img"},
+	)
+	e.wait("group mirrored image notice + reply", func() bool {
+		return len(e.sent(kind(channel.Notice))) == 1 && len(e.sent(kind(channel.Reply))) == 5
+	})
+	notice := e.sent(kind(channel.Notice))[0]
+	if notice.Place.ID != team.ID || len(notice.Out.Files) != 1 || !notice.Out.Files[0].Image {
+		t.Fatalf("expected mirrored image file in group Notice, got %+v", notice)
+	}
+	if _, err := os.Stat(notice.Out.Files[0].Path); err != nil {
+		t.Fatalf("mirrored image file missing on disk: %v", err)
+	}
+
+	// 4. An empty user message (no text, no images) in a group must never emit a blank Notice.
+	e.her.Emit(groupConv,
+		map[string]any{"type": "task_started", "task_id": "t_grp_empty"},
+		map[string]any{"type": "message_completed", "message_id": "u_grp_empty", "message": map[string]any{
+			"role":    "user",
+			"content": []any{},
+		}},
+		channeltest.Reply("空消息回应"),
+		map[string]any{"type": "task_completed", "task_id": "t_grp_empty"},
+	)
+	e.wait("group reply after empty prompt", func() bool { return len(e.sent(kind(channel.Reply))) == 6 })
+	if notices := e.sent(kind(channel.Notice)); len(notices) != 1 {
+		t.Fatalf("empty user message should not emit a blank Notice, got %+v", notices)
+	}
+}

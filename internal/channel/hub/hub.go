@@ -522,9 +522,13 @@ func (a *acct) refollow(p *place, conv string) {
 // apply does what the renderer asks: files resolved, a long text turned into a file, buttons
 // kept, ops queued.
 func (a *acct) apply(p *place, effects []effect) {
-	for _, e := range effects {
-		if o := e.op; o != nil && o.Kind == "send" {
+	for i := range effects {
+		if o := effects[i].op; o != nil && o.Kind == "send" {
+			a.materializeImages(o, effects[i].images)
 			a.prepare(o)
+			if strings.TrimSpace(o.Out.Text) == "" && len(o.Out.Files) == 0 && len(o.Out.Buttons) == 0 {
+				effects[i].op = nil
+			}
 		}
 	}
 	a.mu.Lock()
@@ -573,6 +577,49 @@ func (a *acct) noteTurn(p *place) {
 			p.typing = on
 			ty.Typing(p.ctx, p.r.place, on)
 		}
+	}
+}
+
+// materializeImages decodes inline base64 images from a mirrored user message into files so
+// channel adapters can upload them alongside (or instead of) text.
+func (a *acct) materializeImages(o *op, images []userImage) {
+	if len(images) == 0 {
+		return
+	}
+	dir := a.h.cfg.Files
+	if dir == "" {
+		dir = os.TempDir()
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		a.log().Warn("preparing folder for channel images", "err", err)
+		return
+	}
+	for i, img := range images {
+		raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(img.data))
+		if err != nil || len(raw) == 0 {
+			continue
+		}
+		ext := imageExt(img.mimeType)
+		name := fmt.Sprintf("image-%d%s", i+1, ext)
+		path := filepath.Join(dir, fmt.Sprintf("%s-%d%s", shortHash(o.Key), i+1, ext))
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
+			a.log().Warn("keeping image for channel", "err", err)
+			continue
+		}
+		o.Out.Files = append(o.Out.Files, channel.OutFile{Path: path, Name: name, Image: true})
+	}
+}
+
+func imageExt(mimeType string) string {
+	switch strings.ToLower(strings.TrimSpace(strings.Split(mimeType, ";")[0])) {
+	case "image/jpeg", "image/jpg":
+		return ".jpg"
+	case "image/webp":
+		return ".webp"
+	case "image/gif":
+		return ".gif"
+	default:
+		return ".png"
 	}
 }
 
