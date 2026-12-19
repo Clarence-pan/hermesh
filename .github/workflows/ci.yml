@@ -80,24 +80,11 @@ jobs:
         run: |
           router=scripts/ci/route.py
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # Fixed PR scope. Keep the broader platform matrix for nightly/manual runs.
-            # Her's Rust lint and unit tests run separately in her-ci.yml.
-            cat >> "$GITHUB_OUTPUT" <<'EOF'
-          mode=routed
-          go=true
-          app=true
-          ios=true
-          hermeshkit=true
-          her_static=true
-          go_macos=false
-          screen_linux=false
-          windows=false
-          windows_arm=false
-          windows_app=false
-          android=false
-          packaging=false
-          EOF
-            exit 0
+            # The merge GitHub made is on the base branch as it is now: the event's base.sha stays where the
+            # pull request began, and once main moves on it is no parent of the merge (the router then runs all).
+            BASE=$(git rev-parse HEAD^1 2>/dev/null) || BASE=''
+            router="$RUNNER_TEMP/ci-route.py"
+            git show "$BASE:scripts/ci/route.py" > "$router" || true
           elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
             # Diff main against the last completed nightly run (falling back to the last pre-migration main push).
             # If main has not moved since then, route.py outputs all-false and skips all heavy suites.
@@ -120,6 +107,23 @@ jobs:
              result=$(python3 -I "$router" "$GITHUB_EVENT_NAME" "$BASE" "$HEAD_SHA") &&
              grep -Eq '^hermeshkit=(true|false)$' <<< "$result"; then
             decision="$result"
+          fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Intersect the base router's selection with PR builds and unit tests.
+            # A missing diff selects every allowed check, never the full platform matrix.
+            decision=$(
+              echo mode=routed
+              for flag in go app ios hermeshkit mac_screen mac_signer her_static; do
+                if [ "$decision" = mode=full ] || grep -qx "$flag=true" <<< "$decision"; then
+                  echo "$flag=true"
+                else
+                  echo "$flag=false"
+                fi
+              done
+              if grep -qx 'console_only=true' <<< "$decision"; then echo console_only=true; fi
+              # ci-ok requires explicit skip flags for excluded jobs.
+              printf '%s=false\n' screen_linux windows windows_arm windows_app android packaging
+            )
           fi
           printf '%s\n' "$decision" | tee -a "$GITHUB_OUTPUT"
       # Pull requests run a fast single-job Debug compile check (app + UI tests) with no
@@ -166,7 +170,7 @@ jobs:
           # Pull requests stop at fast compile, lint, and unit checks; full E2E and
           # integration suites run on main pushes and manual workflow_dispatch runs.
           if [ "$EVENT" = pull_request ]; then
-            app_macos=true
+            if [ "$APP" = true ] && [ "$CONSOLE_ONLY" != true ]; then app_macos=true; fi
           else
             if [ "$EXHAUSTIVE" = true ] || [ "$GO" = true ]; then
               go_e2e_job=true
@@ -682,7 +686,7 @@ jobs:
   app:
     needs: changes
     if: needs.changes.outputs.app_macos == 'true'
-    runs-on: macos-26
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
