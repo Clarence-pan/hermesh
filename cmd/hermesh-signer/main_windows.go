@@ -30,7 +30,7 @@ import (
 )
 
 // version is set when releasing (-X main.version=…).
-var version = "0.99.1"
+var version = "0.99.2"
 
 func main() {
 	cmd, args := "run", os.Args[1:]

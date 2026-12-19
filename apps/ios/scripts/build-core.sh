@@ -7,7 +7,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OUT=apps/ios/build/HermeshCore.xcframework
-VERSION="${VERSION:-0.99.1}"
+VERSION="${VERSION:-0.99.2}"
 # Xcode simulator builds set PLATFORM_NAME=iphonesimulator; keep them simulator-only
 # so a cached or prebuilt simulator xcframework is not rebuilt for device too.
 if [[ "${PLATFORM_NAME:-}" == "iphonesimulator" ]]; then
