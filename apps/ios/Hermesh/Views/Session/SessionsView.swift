@@ -1030,9 +1030,7 @@ struct SessionActions: View {
                 Task { await model.setPinned(session, !session.pinned) }
             }
         }
-        if !session.isChannelPlace {
-            Button("Rename", systemImage: "pencil") { renaming = true }
-        }
+        Button("Rename", systemImage: "pencil") { renaming = true }
         if session.status == .archived {
             Button("Unarchive", systemImage: "tray.and.arrow.up") { Task { await model.setArchived(session, false) } }
         } else {

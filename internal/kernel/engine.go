@@ -3660,7 +3660,11 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 			sNow.Progress = &sessionv1.SessionProgress{}
 		}
 		if !sNow.TitleRenamed && sNow.TitleState == sessionv1.TitleState_TITLE_STATE_SEED && !sNow.TitleGenerating && sNow.GetLineage().GetRelationship() != "subagent" {
-			loc := runtime.ResolveLocale(req.Locale, sNow.TitleLocale)
+			inferredLocale := ""
+			if req.Locale == "" && sNow.TitleLocale == "" {
+				inferredLocale = runtime.InferLocaleFromPrompt(req.Text)
+			}
+			loc := runtime.ResolveLocale(req.Locale, sNow.TitleLocale, inferredLocale)
 			sNow.TitleLocale = loc
 			isFork := sNow.GetLineage().GetRelationship() == "fork"
 			seed, isFinal := runtime.DeriveSeedTitle(req.Text, req.Attachments, loc)

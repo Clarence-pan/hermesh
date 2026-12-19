@@ -248,6 +248,7 @@ func (n *Machine) openSessions() error {
 		},
 		OnSessionChanged: func(sess *sessionv1.Session) {
 			n.onWorkspaceSessionChanged(sess)
+			n.syncChannelSessionTitle(sess)
 			n.changes().session(sess.SessionId)
 			n.sessionChanged(sess.SessionId)
 		},

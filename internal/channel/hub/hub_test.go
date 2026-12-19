@@ -915,8 +915,11 @@ func TestOwnerPrivateThreadIsSeparateOwnerConversation(t *testing.T) {
 		t.Fatalf("expected 1 started conversation for owner thread, got %+v", e.her.Starts)
 	}
 	st := e.her.Starts[0]
-	if st.Title != "林 · 京都旅游" {
-		t.Fatalf("thread title = %q, want %q", st.Title, "林 · 京都旅游")
+	if st.Title != "京都旅游" {
+		t.Fatalf("thread title = %q, want %q", st.Title, "京都旅游")
+	}
+	if st.AutoTitle {
+		t.Fatalf("explicitly named topic should not enable AutoTitle")
 	}
 	if strings.Contains(st.Note, "not your owner") || strings.Contains(st.Note, "not made public") {
 		t.Fatalf("owner DM thread note must not treat owner as outsider: %q", st.Note)
@@ -1098,4 +1101,83 @@ func TestForumTopicsIsolationLeftAndMemberDedup(t *testing.T) {
 		}
 		return hasA && hasB
 	})
+}
+
+func TestDMTopicAutoTitleAndBidirectionalRename(t *testing.T) {
+	e := newEnv(t, owner)
+
+	// 1. Default placeholder topic ("新聊天") sets AutoTitle=true.
+	defaultTopic := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "101", ThreadName: "新聊天"}
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: defaultTopic, Renamed: false})
+	e.say(defaultTopic, owner, "帮我查下昨天报错的日志", false)
+	e.wait("auto-title topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	if len(e.her.Starts) != 1 || !e.her.Starts[0].AutoTitle || e.her.Starts[0].Title != "新聊天" {
+		t.Fatalf("expected AutoTitle=true for default topic, got %+v", e.her.Starts)
+	}
+	conv := e.prompts()[0].Conv
+
+	// 2. SyncTopicTitle pushes Hermesh's generated/renamed title back to Telegram (editForumTopic)
+	// and is idempotent on repeat calls.
+	placeName, updated, err := e.h.SyncTopicTitle(context.Background(), "fs-1", conv, "昨日报错日志", false)
+	if err != nil || !updated || placeName != "昨日报错日志" {
+		t.Fatalf("SyncTopicTitle = (%q, %v, %v), want (\"昨日报错日志\", true, nil)", placeName, updated, err)
+	}
+	if _, updatedAgain, err := e.h.SyncTopicTitle(context.Background(), "fs-1", conv, "昨日报错日志", false); err != nil || updatedAgain {
+		t.Fatalf("repeat SyncTopicTitle should be no-op, got updated=%v err=%v", updatedAgain, err)
+	}
+	var topicRenames []channeltest.Sent
+	for _, s := range e.ch.Sent {
+		if s.Op == "rename_topic" {
+			topicRenames = append(topicRenames, s)
+		}
+	}
+	if len(topicRenames) != 1 || topicRenames[0].Place.Thread != "101" || topicRenames[0].Out.Title != "昨日报错日志" {
+		t.Fatalf("topicRenames = %+v", topicRenames)
+	}
+
+	// 3. A later message carrying stale forum_topic_created ("新聊天") must NOT overwrite the renamed topic.
+	e.say(defaultTopic, owner, "再看下错误栈", false)
+	e.wait("second turn replied", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+	ps, err := e.h.Places("fs-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotName string
+	for _, p := range ps {
+		if p.Place.Thread == "101" {
+			gotName = p.Place.ThreadName
+		}
+	}
+	if gotName != "昨日报错日志" {
+		t.Fatalf("stale message overwrote topic name: got %q, want %q", gotName, "昨日报错日志")
+	}
+
+	// 4. User edits the topic in Telegram -> hub updates place and calls Her.RenamePlace(lock=true).
+	edited := defaultTopic
+	edited.ThreadName = "线上故障复盘"
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: edited, Renamed: true})
+	e.wait("Her.RenamePlace called", func() bool { return len(e.her.SnapshotRenames()) == 1 })
+	if r := e.her.SnapshotRenames()[0]; r.Conv != conv || r.Title != "线上故障复盘" || !r.Lock {
+		t.Fatalf("Her.RenamePlace = %+v", r)
+	}
+
+	// 5. Renaming a topic BEFORE its first message disables AutoTitle and keeps the edited name
+	// even if the first message carries stale "New Chat".
+	preEdited := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "102", ThreadName: "New Chat"}
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: preEdited, Renamed: false})
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "102", ThreadName: "架构评审"}, Renamed: true})
+	e.say(preEdited, owner, "讨论一下方案", false)
+	e.wait("pre-edited topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+	if st := e.her.Starts[1]; st.AutoTitle || st.Title != "架构评审" {
+		t.Fatalf("pre-edited topic Start = %+v, want AutoTitle=false Title=\"架构评审\"", st)
+	}
+
+	// 6. Group forum topics are NOT renamed on the channel by SyncTopicTitle.
+	groupTopic := channel.Place{ID: "-100999", Kind: channel.Group, Name: "研发群", Thread: "55", ThreadName: "后端"}
+	e.say(groupTopic, zhou, "看看状态", true)
+	e.wait("group topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+	groupConv := e.prompts()[3].Conv
+	if _, upd, err := e.h.SyncTopicTitle(context.Background(), "fs-1", groupConv, "个人备注", true); err != nil || upd {
+		t.Fatalf("SyncTopicTitle on group topic should be no-op, got updated=%v err=%v", upd, err)
+	}
 }
