@@ -388,7 +388,8 @@ private struct HerModelList: View {
     private func syncDrafts() {
         guard let s = chat.live else { return }
         let pairs = s.fallbacks.map { ($0.model, $0.thinking) }
-        if drafts.map({ ($0.model, $0.thinking) }) != pairs {
+        let old = drafts.map { ($0.model, $0.thinking) }
+        if old.count != pairs.count || zip(old, pairs).contains(where: { $0 != $1 }) {
             drafts = s.fallbacks.map { HerFallbackDraft(model: $0.model, thinking: $0.thinking) }
         }
         threshold = min(20, max(1, s.failoverThreshold))

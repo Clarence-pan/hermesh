@@ -76,7 +76,7 @@ public struct LogBook: Equatable, Sendable {
         var copy = self
         copy.seenSeq = seq
         project(event, sessionId: sessionId, seq: seq, ts: event["ts"].number ?? 0, &copy.rows, &copy.toolAt)
-        copy.rows = Self.trim(copy.rows)
+        copy.rows = trim(copy.rows)
         return copy
     }
 
