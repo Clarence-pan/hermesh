@@ -1177,7 +1177,7 @@ fn pointer(args: &[std::ffi::OsString]) -> Option<&'static str> {
 /// The commands `her` knows without building its parser; `cli_shape` keeps this in step with them.
 const COMMAND_WORDS: &[&str] = &[
     "doc-worker", "deck-worker", "connector", "chat", "interactive", "exec", "resume", "login", "logout", "sessions", "models", "tools", "config", "web-search", "status",
-    "doctor", "install", "uninstall", "upgrade", "update", "completion", "skills", "browser", "trust", "mcp", "serve", "acp", "protocol", "help",
+    "doctor", "install", "uninstall", "upgrade", "update", "completion", "skills", "browser", "code", "trust", "mcp", "serve", "acp", "protocol", "help",
 ];
 
 /// How far a word may be from a command to count as a slip: one step for a short command, two for
@@ -1185,7 +1185,7 @@ const COMMAND_WORDS: &[&str] = &[
 fn close_command(word: &str) -> Option<&'static str> {
     COMMAND_WORDS
         .iter()
-        .filter(|command| !["doc-worker", "deck-worker", "connector", "interactive", "chat"].contains(command))
+        .filter(|command| !["doc-worker", "deck-worker", "connector", "code", "interactive", "chat"].contains(command))
         .map(|command| (strsim::osa_distance(word, command), *command))
         .filter(|(distance, command)| *distance <= if command.len() < 6 { 1 } else { 2 })
         .min()
