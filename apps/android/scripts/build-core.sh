@@ -13,7 +13,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../../.."
 OUT=apps/android/build/core
 LIB="$OUT/jniLibs/arm64-v8a/libhermeshcore.so"
-VERSION="${VERSION:-0.0.0-dev}"
+VERSION="${VERSION:-0.99.0-beta.1}"
 export PATH="$PATH:/usr/local/go/bin:/opt/homebrew/bin"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
 NDK="${ANDROID_NDK_HOME:-$SDK/ndk/28.2.13676358}"

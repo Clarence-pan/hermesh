@@ -27,7 +27,7 @@ import (
 )
 
 // version is set when releasing (-X main.version=…).
-var version = "dev"
+var version = "0.99.0-beta.1"
 
 // Where it keeps keys and listens, as the package installs it.
 const (
