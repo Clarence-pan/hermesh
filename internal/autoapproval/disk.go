@@ -35,7 +35,7 @@ func (d *Disk) Summary(sessionID string) Summary {
 	defer d.mu.Unlock()
 	all := d.readSummaries()
 	s := all.Items[sessionID]
-	return Summary{Authorized: s.Authorized, Forbidden: s.Forbidden, Truncated: s.Truncated, LastUserMessageID: s.LastUserMessageID}
+	return Summary(s)
 }
 
 func (d *Disk) PutSummary(sessionID string, s Summary) {
@@ -45,7 +45,7 @@ func (d *Disk) PutSummary(sessionID string, s Summary) {
 	if all.Items == nil {
 		all.Items = map[string]storedSummary{}
 	}
-	all.Items[sessionID] = storedSummary{Authorized: s.Authorized, Forbidden: s.Forbidden, Truncated: s.Truncated, LastUserMessageID: s.LastUserMessageID}
+	all.Items[sessionID] = storedSummary(s)
 	d.writeJSON("summaries.json", all)
 }
 
