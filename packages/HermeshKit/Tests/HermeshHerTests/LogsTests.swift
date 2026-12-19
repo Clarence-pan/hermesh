@@ -12,7 +12,7 @@ private func ev(_ seq: Int, _ fields: JSON) -> JSON {
 private let session: JSON = ["session_id": "s", "cwd": "/w", "session_file": "/f", "model": "m", "thinking": "off", "permission_mode": "manual", "context_window": 1000, "archived": false]
 
 private func assistant(_ id: String, _ content: JSON, ts: Double) -> JSON {
-    ["type": "message", "message_id": id, "message": ["role": "assistant", "content": content, "provider": "p", "api": "a", "model": "m", "stop_reason": "stop", "ts": .number(ts), "usage": [:]]]
+    ["type": "message", "message_id": .string(id), "message": ["role": "assistant", "content": content, "provider": "p", "api": "a", "model": "m", "stop_reason": "stop", "ts": .number(ts), "usage": [:]]]
 }
 
 @Test func snapshotSeedsStreamingThinkingProgressAndEarlierTurns() {

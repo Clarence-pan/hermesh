@@ -108,6 +108,23 @@ jobs:
              grep -Eq '^hermeshkit=(true|false)$' <<< "$result"; then
             decision="$result"
           fi
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # Intersect the base router's selection with PR builds and unit tests.
+            # A missing diff selects every allowed check, never the full platform matrix.
+            decision=$(
+              echo mode=routed
+              for flag in go app ios hermeshkit mac_screen mac_signer her_static; do
+                if [ "$decision" = mode=full ] || grep -qx "$flag=true" <<< "$decision"; then
+                  echo "$flag=true"
+                else
+                  echo "$flag=false"
+                fi
+              done
+              if grep -qx 'console_only=true' <<< "$decision"; then echo console_only=true; fi
+              # ci-ok requires explicit skip flags for excluded jobs.
+              printf '%s=false\n' screen_linux windows windows_arm windows_app android packaging
+            )
+          fi
           printf '%s\n' "$decision" | tee -a "$GITHUB_OUTPUT"
       # Pull requests run a fast single-job Debug compile check (app + UI tests) with no
       # simulator boot. Main and manual full runs build Release once (ios-build) and shard
@@ -152,7 +169,9 @@ jobs:
           shards='[{"specs":"shell","run":"^TestDesktop$/^shell$","skip":""}]'
           # Pull requests stop at fast compile, lint, and unit checks; full E2E and
           # integration suites run on main pushes and manual workflow_dispatch runs.
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" = pull_request ]; then
+            if [ "$APP" = true ] && [ "$CONSOLE_ONLY" != true ]; then app_macos=true; fi
+          else
             if [ "$EXHAUSTIVE" = true ] || [ "$GO" = true ]; then
               go_e2e_job=true
             fi
@@ -385,9 +404,13 @@ jobs:
           restore-keys: swift-screen-macos-
       - name: unit tests
         run: make test
-      - name: compile e2e tests
-        if: matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request'
-        run: go test -c -o /dev/null ./e2e
+      - name: Build Linux amd64 commands
+        if: github.event_name == 'pull_request'
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: go build -trimpath -o "$RUNNER_TEMP/bin/" ./cmd/hermesh ./cmd/hermeshd ./cmd/hermesh-relay
       - name: installer terminal interaction
         run: python3 scripts/test_install.py
       - name: Linux installer and systemd containers
@@ -560,7 +583,7 @@ jobs:
         if: needs.changes.outputs.console_only != 'true'
         run: |
           make test-app-js
-          if [ "${{ needs.changes.outputs.mode == 'full' || needs.changes.outputs.her_integration == 'true' }}" = true ]; then
+          if [ "${{ needs.changes.outputs.mode == 'full' || needs.changes.outputs.her_integration == 'true' || github.event_name == 'pull_request' }}" = true ]; then
             pnpm --filter @hermesh/her-console test
           fi
       # Frozen ESLint findings may only go down (eslint.config.mjs).
@@ -663,7 +686,7 @@ jobs:
   app:
     needs: changes
     if: needs.changes.outputs.app_macos == 'true'
-    runs-on: macos-latest
+    runs-on: ${{ github.event_name == 'pull_request' && 'macos-26' || 'macos-latest' }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -692,12 +715,23 @@ jobs:
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - name: Cache Cargo dependencies
-        if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
+        if: github.event_name == 'pull_request' || needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: her -> target
           key: ci-app-${{ hashFiles('her/rust-toolchain.toml', 'her/.cargo/config.toml') }}
           cache-on-failure: true
+      # --dev uses the host architecture and stops at the .app before DMG/ZIP and notarization.
+      - name: Fetch macOS Office dependencies
+        if: github.event_name == 'pull_request'
+        env:
+          BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
+        run: apps/mobile/office/setup.sh aarch64-apple-darwin
+      - name: Build macOS arm64 app
+        if: github.event_name == 'pull_request'
+        run: |
+          test "$(node -p process.arch)" = arm64
+          node apps/desktop/scripts/build-app.mjs --dev
       - name: Build Her for its dedicated desktop fixtures
         if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
         env:
@@ -709,7 +743,7 @@ jobs:
           fi
           cargo build --manifest-path her/Cargo.toml -p her-cli -p her-mock
       - name: Electron shell against the daemon
-        if: ${{ needs.changes.outputs.exhaustive != 'true' && needs.changes.outputs.desktop_e2e != 'true' }}
+        if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.exhaustive != 'true' && needs.changes.outputs.desktop_e2e != 'true' }}
         run: go test ./e2e -run '^TestDesktop$/^shell$' -count=1 -v -timeout 10m
       - name: end-to-end (desktop app)
         if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_e2e == 'true'
