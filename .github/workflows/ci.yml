@@ -80,11 +80,24 @@ jobs:
         run: |
           router=scripts/ci/route.py
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # The merge GitHub made is on the base branch as it is now: the event's base.sha stays where the
-            # pull request began, and once main moves on it is no parent of the merge (the router then runs all).
-            BASE=$(git rev-parse HEAD^1 2>/dev/null) || BASE=''
-            router="$RUNNER_TEMP/ci-route.py"
-            git show "$BASE:scripts/ci/route.py" > "$router" || true
+            # Fixed PR scope. Keep the broader platform matrix for nightly/manual runs.
+            # Her's Rust lint and unit tests run separately in her-ci.yml.
+            cat >> "$GITHUB_OUTPUT" <<'EOF'
+          mode=routed
+          go=true
+          app=true
+          ios=true
+          hermeshkit=true
+          her_static=true
+          go_macos=false
+          screen_linux=false
+          windows=false
+          windows_arm=false
+          windows_app=false
+          android=false
+          packaging=false
+          EOF
+            exit 0
           elif [ "$GITHUB_EVENT_NAME" = schedule ]; then
             # Diff main against the last completed nightly run (falling back to the last pre-migration main push).
             # If main has not moved since then, route.py outputs all-false and skips all heavy suites.
@@ -152,7 +165,9 @@ jobs:
           shards='[{"specs":"shell","run":"^TestDesktop$/^shell$","skip":""}]'
           # Pull requests stop at fast compile, lint, and unit checks; full E2E and
           # integration suites run on main pushes and manual workflow_dispatch runs.
-          if [ "$EVENT" != pull_request ]; then
+          if [ "$EVENT" = pull_request ]; then
+            app_macos=true
+          else
             if [ "$EXHAUSTIVE" = true ] || [ "$GO" = true ]; then
               go_e2e_job=true
             fi
@@ -385,9 +400,13 @@ jobs:
           restore-keys: swift-screen-macos-
       - name: unit tests
         run: make test
-      - name: compile e2e tests
-        if: matrix.os == 'ubuntu-latest' && github.event_name == 'pull_request'
-        run: go test -c -o /dev/null ./e2e
+      - name: Build Linux amd64 commands
+        if: github.event_name == 'pull_request'
+        env:
+          GOOS: linux
+          GOARCH: amd64
+          CGO_ENABLED: '0'
+        run: go build -trimpath -o "$RUNNER_TEMP/bin/" ./cmd/hermesh ./cmd/hermeshd ./cmd/hermesh-relay
       - name: installer terminal interaction
         run: python3 scripts/test_install.py
       - name: Linux installer and systemd containers
@@ -560,7 +579,7 @@ jobs:
         if: needs.changes.outputs.console_only != 'true'
         run: |
           make test-app-js
-          if [ "${{ needs.changes.outputs.mode == 'full' || needs.changes.outputs.her_integration == 'true' }}" = true ]; then
+          if [ "${{ needs.changes.outputs.mode == 'full' || needs.changes.outputs.her_integration == 'true' || github.event_name == 'pull_request' }}" = true ]; then
             pnpm --filter @hermesh/her-console test
           fi
       # Frozen ESLint findings may only go down (eslint.config.mjs).
@@ -663,7 +682,7 @@ jobs:
   app:
     needs: changes
     if: needs.changes.outputs.app_macos == 'true'
-    runs-on: macos-latest
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -692,12 +711,23 @@ jobs:
           key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('pnpm-lock.yaml') }}
       - run: pnpm install --frozen-lockfile
       - name: Cache Cargo dependencies
-        if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
+        if: github.event_name == 'pull_request' || needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
         uses: Swatinem/rust-cache@v2
         with:
           workspaces: her -> target
           key: ci-app-${{ hashFiles('her/rust-toolchain.toml', 'her/.cargo/config.toml') }}
           cache-on-failure: true
+      # --dev uses the host architecture and stops at the .app before DMG/ZIP and notarization.
+      - name: Fetch macOS Office dependencies
+        if: github.event_name == 'pull_request'
+        env:
+          BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
+        run: apps/mobile/office/setup.sh aarch64-apple-darwin
+      - name: Build macOS arm64 app
+        if: github.event_name == 'pull_request'
+        run: |
+          test "$(node -p process.arch)" = arm64
+          node apps/desktop/scripts/build-app.mjs --dev
       - name: Build Her for its dedicated desktop fixtures
         if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_her == 'true'
         env:
@@ -709,7 +739,7 @@ jobs:
           fi
           cargo build --manifest-path her/Cargo.toml -p her-cli -p her-mock
       - name: Electron shell against the daemon
-        if: ${{ needs.changes.outputs.exhaustive != 'true' && needs.changes.outputs.desktop_e2e != 'true' }}
+        if: ${{ github.event_name != 'pull_request' && needs.changes.outputs.exhaustive != 'true' && needs.changes.outputs.desktop_e2e != 'true' }}
         run: go test ./e2e -run '^TestDesktop$/^shell$' -count=1 -v -timeout 10m
       - name: end-to-end (desktop app)
         if: needs.changes.outputs.exhaustive == 'true' || needs.changes.outputs.desktop_e2e == 'true'
