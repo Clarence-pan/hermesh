@@ -3,7 +3,7 @@
 #
 # 源图 apps/desktop/build/icon-source/mark.png 保持上游那张透明底标记
 # （彩色图形约占边长 64%，质心在画布中心）。本脚本只把它上移一小段，
-# 再画上底部高光线和文字（桌面 CLARENCEP，工作分支的 iPhone 图标 FOR WORK），
+# 再画上底部高光线和文字（工作分支的桌面与 iPhone 图标都是 FOR WORK），
 # 不改变图形的缩放，这样 macOS Dock 里的
 # 视觉大小与上游一致。背景填色仍由 Icon Composer 的 fill 和
 # windows-icons.mjs 负责，图层四角保持透明。
@@ -27,10 +27,10 @@ N = 1024
 # 标记只上移，不缩放。底部留出横幅，顶部仍在圆角安全区内。
 NUDGE = 18
 LINE_Y = 862
-TEXT = "CLARENCEP"
-FONT_PX = 58
-TRACKING_PX = 26
-# Work branch: the second iPhone install carries its own banner.
+TEXT = "FOR WORK"
+FONT_PX = 64
+TRACKING_PX = 30
+# Work branch: the second iPhone install carries the same banner.
 IOS_TEXT = "FOR WORK"
 IOS_FONT_PX = 64
 IOS_TRACKING_PX = 30
