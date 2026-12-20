@@ -8,7 +8,7 @@ plugins {
 val buildCore by tasks.registering(Exec::class) {
     description = "Builds libhermeshcore.so when a Go source is newer (the script checks)."
     commandLine(rootDir.resolve("scripts/build-core.sh"))
-    environment("VERSION", project.findProperty("hermeshVersion") ?: "0.99.2")
+    environment("VERSION", project.findProperty("hermeshVersion") ?: "0.99.3")
 }
 
 val testOfficeAssets = layout.buildDirectory.dir("generated/officeTestAssets")
@@ -64,7 +64,7 @@ android {
         applicationId = "io.hermesh.android"
         minSdk = 31
         targetSdk = 36
-        versionName = (project.findProperty("hermeshVersion") as String?) ?: "0.99.2"
+        versionName = (project.findProperty("hermeshVersion") as String?) ?: "0.99.3"
         versionCode = versionCodeOf(versionName!!)
         ndk { abiFilters += "arm64-v8a" }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

@@ -1,7 +1,7 @@
 {
   "name": "@hermesh/desktop",
   "private": true,
-  "version": "0.99.2",
+  "version": "0.99.3",
   "description": "Hermesh desktop app",
   "type": "module",
   "main": "out/main/index.js",

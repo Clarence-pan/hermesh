@@ -1722,7 +1722,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "her-acp"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "agent-client-protocol-schema",
  "bytes",
@@ -1742,7 +1742,7 @@ dependencies = [
 
 [[package]]
 name = "her-bench"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -1759,7 +1759,7 @@ dependencies = [
 
 [[package]]
 name = "her-browser"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1784,7 +1784,7 @@ dependencies = [
 
 [[package]]
 name = "her-browser-repl"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "parking_lot",
@@ -1799,7 +1799,7 @@ dependencies = [
 
 [[package]]
 name = "her-cli"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "agent-client-protocol-schema",
  "anyhow",
@@ -1852,7 +1852,7 @@ dependencies = [
 
 [[package]]
 name = "her-code"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "parking_lot",
  "rquickjs",
@@ -1866,7 +1866,7 @@ dependencies = [
 
 [[package]]
 name = "her-connections"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "aes",
  "async-stream",
@@ -1901,7 +1901,7 @@ dependencies = [
 
 [[package]]
 name = "her-core"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -1957,7 +1957,7 @@ dependencies = [
 
 [[package]]
 name = "her-desktop"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "her-browser",
  "png",
@@ -1970,7 +1970,7 @@ dependencies = [
 
 [[package]]
 name = "her-docs"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "base64 0.22.1",
  "betteroffice-docx-edit",
@@ -1999,7 +1999,7 @@ dependencies = [
 
 [[package]]
 name = "her-eval"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "anyhow",
  "clap",
@@ -2014,7 +2014,7 @@ dependencies = [
 
 [[package]]
 name = "her-llm"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-stream",
  "async-trait",
@@ -2042,7 +2042,7 @@ dependencies = [
 
 [[package]]
 name = "her-mcp"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2069,7 +2069,7 @@ dependencies = [
 
 [[package]]
 name = "her-mock"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "base64 0.22.1",
  "chrono",
@@ -2083,7 +2083,7 @@ dependencies = [
 
 [[package]]
 name = "her-office-mobile"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "base64 0.22.1",
  "her-protocol",
@@ -2096,7 +2096,7 @@ dependencies = [
 
 [[package]]
 name = "her-protocol"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "her-llm",
  "schemars 0.8.22",
@@ -2106,7 +2106,7 @@ dependencies = [
 
 [[package]]
 name = "her-rpc"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "bytes",
  "memchr",
@@ -2119,7 +2119,7 @@ dependencies = [
 
 [[package]]
 name = "her-server"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2157,7 +2157,7 @@ dependencies = [
 
 [[package]]
 name = "her-sheet"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "betteroffice-xlsx",
  "calamine",
@@ -2169,7 +2169,7 @@ dependencies = [
 
 [[package]]
 name = "her-slide"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "betteroffice-pptx",
  "encoding_rs",
@@ -2181,7 +2181,7 @@ dependencies = [
 
 [[package]]
 name = "her-tools"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "async-trait",
  "base64 0.22.1",
@@ -2205,7 +2205,7 @@ dependencies = [
 
 [[package]]
 name = "her-word"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "betteroffice-docx",
  "betteroffice-docx-edit",

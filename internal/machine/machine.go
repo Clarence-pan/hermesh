@@ -41,7 +41,7 @@ import (
 )
 
 // Version is set at build time.
-var Version = "0.99.2"
+var Version = "0.99.3"
 
 type Config struct {
 	DataDir      string

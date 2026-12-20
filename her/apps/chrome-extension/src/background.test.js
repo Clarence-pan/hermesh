@@ -31,7 +31,7 @@ for (const carried of [false, true]) test(`recovery from ${carried ? "carried" :
     storage: { session: area(() => saved, (v) => { saved = v; }), local: area(() => local, (v) => { local = v; }) },
     runtime: {
       onMessage: event(), onStartup: event(), onInstalled: event(), onUpdateAvailable: event(),
-      connectNative: () => port, getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      connectNative: () => port, getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: {
@@ -102,7 +102,7 @@ test("her-connect alarm waits for ready so restored tabs are not wiped", async (
     runtime: {
       onMessage: event(), onStartup: event(), onInstalled: event(), onUpdateAvailable: event(),
       connectNative: () => { connects++; return port; },
-      getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: {
@@ -164,7 +164,7 @@ test("stale port hello and disconnect do not corrupt a newer port", async (t) =>
         ports.push(p);
         return p;
       },
-      getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: { query: async () => [], onCreated: event(), onActivated: event(), onUpdated: event(), onRemoved: event(), remove: async () => {} },
@@ -220,7 +220,7 @@ test("in-flight replies stay with their original port and browser stream", async
         ports.push(current);
         return current;
       },
-      getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: { query: async () => [{ id: 1 }], onCreated: event(), onUpdated: event(), onRemoved: event() },
@@ -320,7 +320,7 @@ test("browser activity reconnects immediately out of backoff while respecting co
         ports.push(p);
         return p;
       },
-      getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: { query: async () => [], onCreated: event(), onActivated: event(), onUpdated: event(), onRemoved: event(), remove: async () => {} },
@@ -404,7 +404,7 @@ test("reveal with target_id activates only the exact session tab and detach/url 
     storage: { session: area(() => saved, (v) => { saved = v; }), local: area(() => local, (v) => { local = v; }) },
     runtime: {
       onMessage: event(), onStartup: event(), onInstalled: event(), onUpdateAvailable: event(),
-      connectNative: () => port, getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      connectNative: () => port, getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: {
@@ -511,7 +511,7 @@ test("inactive and minimized tabs stay alive, emulate focus, un-discard, and wak
     runtime: {
       onMessage: event(), onStartup: event(), onInstalled: event(), onUpdateAvailable: event(),
       connectNative: () => port,
-      getManifest: () => ({ version: "0.99.2", update_url: "https://unused.test/" }),
+      getManifest: () => ({ version: "0.99.3", update_url: "https://unused.test/" }),
       sendMessage: async () => {},
     },
     tabs: {

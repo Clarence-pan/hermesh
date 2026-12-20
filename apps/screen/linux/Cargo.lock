@@ -383,7 +383,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 
 [[package]]
 name = "hermesh-screen"
-version = "0.99.2"
+version = "0.99.3"
 dependencies = [
  "fast_image_resize",
  "libc",

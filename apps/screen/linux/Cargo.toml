@@ -4,7 +4,7 @@
 # network.
 [package]
 name = "hermesh-screen"
-version = "0.99.2"
+version = "0.99.3"
 edition = "2021"
 license = "Apache-2.0"
 publish = false
