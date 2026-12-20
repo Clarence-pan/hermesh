@@ -1,7 +1,7 @@
 import { createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-node";
 import { LocalService } from "@hermesh/proto/local";
-import { app, shell } from "electron";
+import { app, BrowserWindow, shell, ShareMenu } from "electron";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -88,6 +88,21 @@ export async function readHerFile(machineId: string, botId: string, file: string
   } finally {
     await fs.rm(dir, { recursive: true, force: true });
   }
+}
+
+/**
+ * macOS's share menu for one of an assistant's files, at `at` in `window`: the file is this Mac's copy of what Her
+ * sent when it has one (read into it first), else fetched into a folder of its own that stays, since the app it is
+ * shared to reads it later.
+ */
+export async function shareHerFile(window: BrowserWindow | null, machineId: string, botId: string, file: string, sha: string | undefined, at: { x: number; y: number } | undefined): Promise<void> {
+  let local = cached(machineId, sha, file);
+  if (local && !(await exists(local))) await readHerFile(machineId, botId, file, sha);
+  if (!local || !(await exists(local))) {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "hermesh-share-"));
+    local = (await localService().herDownload({ machineId, botId, path: file, localDir: dir })).localPath;
+  }
+  new ShareMenu({ filePaths: [local] }).popup({ window: window ?? undefined, ...(at && { x: Math.round(at.x), y: Math.round(at.y) }) });
 }
 
 /** Which of these files Her sent this Mac keeps, by their hash: [hash, name] each. */
