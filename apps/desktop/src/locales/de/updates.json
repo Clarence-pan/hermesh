@@ -44,6 +44,7 @@
   "errorTitle": "Update nicht verfügbar",
   "about": "Über Hermesh",
   "aboutBody": "Deine Agenten, im Zusammenspiel.",
+  "build": "Gebaut {{time}} · {{commit}}",
   "fullHistory": "Vollständiger Versionsverlauf",
   "install": {
     "heading": "Installation",

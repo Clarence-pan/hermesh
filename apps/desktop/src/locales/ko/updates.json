@@ -44,6 +44,7 @@
   "errorTitle": "업데이트할 수 없음",
   "about": "Hermesh에 관하여",
   "aboutBody": "함께 호흡을 맞추는 나만의 에이전트 팀.",
+  "build": "빌드 {{time}} · {{commit}}",
   "fullHistory": "전체 릴리스 기록",
   "install": {
     "heading": "설치",

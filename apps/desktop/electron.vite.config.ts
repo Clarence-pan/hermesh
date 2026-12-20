@@ -67,7 +67,7 @@ export default defineConfig({
     // One React: @hermesh/ui's own node_modules may link another copy (the
     // hermesh-cloud workspace installs the package too).
     resolve: { dedupe: ["react", "react-dom"] },
-    define: { __HERMESH_COMMIT__: JSON.stringify(gitCommit()) },
+    define: { __HERMESH_COMMIT__: JSON.stringify(gitCommit()), __HERMESH_BUILD_TIME__: JSON.stringify(process.env.HERMESH_BUILD_TIME || new Date().toISOString()) },
     build: { outDir: path.join(out, "renderer") },
   },
 });

@@ -44,6 +44,7 @@
   "errorTitle": "Update Unavailable",
   "about": "About Hermesh",
   "aboutBody": "Your agents, working together.",
+  "build": "Built {{time}} · {{commit}}",
   "fullHistory": "Full Release History",
   "install": {
     "heading": "Install",

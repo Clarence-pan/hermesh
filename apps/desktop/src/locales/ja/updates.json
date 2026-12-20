@@ -44,6 +44,7 @@
   "errorTitle": "アップデートを利用できません",
   "about": "Hermesh について",
   "aboutBody": "すべてのエージェントが、ひとつにつながって働く。",
+  "build": "ビルド {{time}} · {{commit}}",
   "fullHistory": "完全なリリース履歴",
   "install": {
     "heading": "インストール",

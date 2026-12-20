@@ -32,6 +32,7 @@
 .about-window .update-scroll{text-align:center}
 .about-window .update-scroll>:is(svg,.hm-mark){margin:0 auto 12px}
 .about-window .update-links{justify-content:center}
+.about-window .about-build{font-variant-numeric:tabular-nums}
 
 /* Golden-ratio spacing: 13 / 21 / 34; the window follows its intrinsic content height. */
 .update-dialog .update-title{height:44px}

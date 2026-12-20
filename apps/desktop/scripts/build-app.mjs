@@ -66,6 +66,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(desktop, "package.json"), "utf8
 const version = process.env.VERSION || pkg.version;
 const electronVersion = JSON.parse(fs.readFileSync(path.join(desktop, "node_modules/electron/package.json"), "utf8")).version;
 const build = new Date().toISOString().replace(/\D/g, "").slice(0, 12);
+const buildTime = new Date().toISOString();
 
 const sh = (cmd, args, opts = {}) => execFileSync(cmd, args, { stdio: "inherit", ...opts });
 const out = (cmd, args) => execFileSync(cmd, args, { encoding: "utf8" }).trim();
@@ -82,7 +83,7 @@ fs.mkdirSync(tmp, { recursive: true });
 
 step("building the page and the main process");
 const staged = path.join(tmp, "app");
-sh("pnpm", ["--dir", desktop, "build"], { env: { ...process.env, VERSION: version, HERMESH_DESKTOP_OUT: staged } });
+sh("pnpm", ["--dir", desktop, "build"], { env: { ...process.env, VERSION: version, HERMESH_BUILD_TIME: buildTime, HERMESH_DESKTOP_OUT: staged } });
 fs.writeFileSync(
   path.join(staged, "package.json"),
   JSON.stringify({ name: "hermesh", productName: "Hermesh", version, main: "main/index.js", type: "module" }, null, 2),

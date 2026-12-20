@@ -4,7 +4,17 @@ import { Mark } from "@hermesh/ui";
 import { newer, releaseNotesURL, type ReleaseNote, type UpdateInfo } from "../../shared/update";
 import { Icon } from "./icons";
 import { useNow } from "./store";
+import { desktopCommit } from "./skew";
 import "./update.css";
+
+declare const __HERMESH_BUILD_TIME__: string | undefined;
+
+function aboutBuild(): { time: string; commit: string } {
+  const raw = typeof __HERMESH_BUILD_TIME__ === "string" ? __HERMESH_BUILD_TIME__ : "";
+  const date = raw ? new Date(raw) : undefined;
+  const time = date && !Number.isNaN(date.getTime()) ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date) : "";
+  return { time: time || "—", commit: desktopCommit() || "—" };
+}
 
 export function useUpdate(): UpdateInfo | undefined {
   const [info, setInfo] = useState<UpdateInfo>();
@@ -149,9 +159,10 @@ export function WhatsNewWindow() {
 export function AboutWindow() {
   const { t } = useTranslation("updates");
   const info = useUpdate();
+  const build = aboutBuild();
   return <main className="update-window about-window" aria-label={t("about")}>
     <header className="update-title drag">{t("about")}</header>
-    <div className="update-scroll"><Mark size={64} /><h1>Hermesh</h1><p>{t("version", { version: window.hermesh?.version })}</p><p className="update-muted">{t("aboutBody")}</p>
+    <div className="update-scroll"><Mark size={64} /><h1>Hermesh</h1><p>{t("version", { version: window.hermesh?.version })}</p><p className="update-muted about-build">{t("build", build)}</p><p className="update-muted">{t("aboutBody")}</p>
       <div className="update-links">{info?.updatesEnabled ? <button className="link" onClick={() => window.hermesh?.openUpdates(true)}>{t("check")}</button> : null}<button className="link" onClick={() => window.hermesh?.openWhatsNew()}>{t("whatsNew")}</button></div>
     </div>
   </main>;
