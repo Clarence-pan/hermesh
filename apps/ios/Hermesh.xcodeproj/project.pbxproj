@@ -473,7 +473,7 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				COPY_PHASE_STRIP = NO;
-				DEVELOPMENT_TEAM = G4LW3GC2T7;
+				DEVELOPMENT_TEAM = GRH5Y3E8KC;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -508,7 +508,7 @@
 				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				COPY_PHASE_STRIP = NO;
-				DEVELOPMENT_TEAM = G4LW3GC2T7;
+				DEVELOPMENT_TEAM = GRH5Y3E8KC;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				GCC_C_LANGUAGE_STANDARD = gnu17;
@@ -555,7 +555,7 @@
 				MARKETING_VERSION = 0.99.2;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../mobile/office";
 				OTHER_LDFLAGS = "-lresolv -lher_office_mobile -framework Security -framework SystemConfiguration";
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -593,7 +593,7 @@
 				MARKETING_VERSION = 0.99.2;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../mobile/office";
 				OTHER_LDFLAGS = "-lresolv -lher_office_mobile -framework Security -framework SystemConfiguration";
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -616,7 +616,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked.notifications;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -641,7 +641,7 @@
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked.notifications;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -658,7 +658,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
@@ -673,7 +673,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = io.hermesh.ios.forked.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;

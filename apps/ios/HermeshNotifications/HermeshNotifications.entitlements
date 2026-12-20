@@ -4,7 +4,7 @@
 <dict>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)io.hermesh.ios.forked.shared</string>
+		<string>$(AppIdentifierPrefix)com.clarencep.hermesh.shared</string>
 	</array>
 </dict>
 </plist>

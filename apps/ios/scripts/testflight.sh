@@ -30,7 +30,7 @@ cat > "$OUT/export.plist" <<EOF
   <key>method</key><string>app-store-connect</string>
   <key>destination</key><string>upload</string>
   <key>signingStyle</key><string>automatic</string>
-  <key>teamID</key><string>G4LW3GC2T7</string>
+  <key>teamID</key><string>GRH5Y3E8KC</string>
 </dict></plist>
 EOF
 xcodebuild -exportArchive -archivePath "$OUT/Hermesh.xcarchive" -exportOptionsPlist "$OUT/export.plist" -exportPath "$OUT/export" "${AUTH[@]}"

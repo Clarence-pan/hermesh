@@ -431,7 +431,7 @@ func deliverToSimulator(t *testing.T, spool, device string) {
 			if json.Unmarshal(b, &s) != nil {
 				continue
 			}
-			s.Payload["Simulator Target Bundle"] = "io.hermesh.ios.forked"
+			s.Payload["Simulator Target Bundle"] = "com.clarencep.hermesh"
 			// simctl takes no push without something to show: a background one
 			// gets a line of its own, and wakes the app all the same.
 			if aps, _ := s.Payload["aps"].(map[string]any); aps["content-available"] != nil {
@@ -440,7 +440,7 @@ func deliverToSimulator(t *testing.T, spool, device string) {
 			p, _ := json.Marshal(s.Payload)
 			f := n + ".apns"
 			os.WriteFile(f, p, 0o600)
-			out, err := exec.Command("xcrun", "simctl", "push", device, "io.hermesh.ios.forked", f).CombinedOutput()
+			out, err := exec.Command("xcrun", "simctl", "push", device, "com.clarencep.hermesh", f).CombinedOutput()
 			t.Logf("simctl push %s: %v %s", filepath.Base(n), err, out)
 			if err == nil {
 				pushed.Add(1)

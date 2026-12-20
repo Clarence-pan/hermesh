@@ -14,7 +14,7 @@
 	<array>
 		<dict>
 			<key>CFBundleURLName</key>
-			<string>io.hermesh.ios.forked</string>
+			<string>com.clarencep.hermesh</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
 				<string>hermesh</string>
@@ -24,7 +24,7 @@
 	<key>HermeshAccountDeletionOrigins</key>
 	<string>$(HERMESH_ACCOUNT_DELETION_ORIGINS)</string>
 	<key>HermeshKeychainGroup</key>
-	<string>$(AppIdentifierPrefix)io.hermesh.ios.forked.shared</string>
+	<string>$(AppIdentifierPrefix)com.clarencep.hermesh.shared</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSLocalNetworkUsageDescription</key>
