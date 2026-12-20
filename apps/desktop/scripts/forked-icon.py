@@ -3,7 +3,7 @@
 #
 # 源图 apps/desktop/build/icon-source/mark.png 保持上游那张透明底标记
 # （彩色图形约占边长 64%，质心在画布中心）。本脚本只把它上移一小段，
-# 再画上底部高光线和 FORKED，不改变图形的缩放，这样 macOS Dock 里的
+# 再画上底部高光线和 CLARENCEP，不改变图形的缩放，这样 macOS Dock 里的
 # 视觉大小与上游一致。背景填色仍由 Icon Composer 的 fill 和
 # windows-icons.mjs 负责，图层四角保持透明。
 #
@@ -26,8 +26,9 @@ N = 1024
 # 标记只上移，不缩放。底部留出横幅，顶部仍在圆角安全区内。
 NUDGE = 18
 LINE_Y = 862
-FONT_PX = 80
-TRACKING_PX = 44.3
+TEXT = "CLARENCEP"
+FONT_PX = 58
+TRACKING_PX = 26
 TEXT_CY = 941
 # iOS 圆角半径约占边长 22.37%（HIG 的 squircle 近似）。
 SQUIRCLE_RADIUS = 0.2237 * N
@@ -138,17 +139,27 @@ class PangoAttribute(ctypes.Structure):
     _fields_ = [("klass", c_void), ("start_index", ctypes.c_uint), ("end_index", ctypes.c_uint)]
 
 
+def load_library(linux, mac):
+    candidates = (f"/opt/homebrew/lib/{mac}", mac, linux) if sys.platform == "darwin" else (linux,)
+    for name in candidates:
+        try:
+            return ctypes.CDLL(name)
+        except OSError:
+            continue
+    return ctypes.CDLL(candidates[-1])
+
+
 def render_label():
-    """用 Inter Medium 画出带字距的 FORKED，返回裁到墨迹边界的 alpha。"""
-    fc = ctypes.CDLL("libfontconfig.so.1")
+    """用 Inter Medium 画出带字距的标签，返回裁到墨迹边界的 alpha。"""
+    fc = load_library("libfontconfig.so.1", "libfontconfig.1.dylib")
     set_rest(fc, "FcConfigAppFontAddFile", c_int, c_void, c_char_p)
     if not fc.FcConfigAppFontAddFile(None, font_file().encode()):
         raise SystemExit(f"fontconfig rejected {font_file()}")
 
-    cairo = ctypes.CDLL("libcairo.so.2")
-    pango = ctypes.CDLL("libpango-1.0.so.0")
-    pangocairo = ctypes.CDLL("libpangocairo-1.0.so.0")
-    gobject = ctypes.CDLL("libgobject-2.0.so.0")
+    cairo = load_library("libcairo.so.2", "libcairo.2.dylib")
+    pango = load_library("libpango-1.0.so.0", "libpango-1.0.0.dylib")
+    pangocairo = load_library("libpangocairo-1.0.so.0", "libpangocairo-1.0.0.dylib")
+    gobject = load_library("libgobject-2.0.so.0", "libgobject-2.0.0.dylib")
     set_rest(cairo, "cairo_image_surface_create", c_void, c_int, c_int, c_int)
     set_rest(cairo, "cairo_create", c_void, c_void)
     set_rest(cairo, "cairo_set_source_rgba", None, c_void, c_double, c_double, c_double, c_double)
@@ -185,7 +196,7 @@ def render_label():
     attrs = pango.pango_attr_list_new()
     pango.pango_attr_list_insert(attrs, attr)
     pango.pango_layout_set_attributes(layout, attrs)
-    pango.pango_layout_set_text(layout, b"FORKED", -1)
+    pango.pango_layout_set_text(layout, TEXT.encode(), -1)
     cairo.cairo_move_to(cr, 40, 40)
     pangocairo.pango_cairo_show_layout(cr, layout)
     cairo.cairo_surface_flush(surface)
@@ -202,7 +213,7 @@ def render_label():
                 maxx = max(maxx, x)
                 maxy = max(maxy, y)
     if maxx < minx:
-        raise SystemExit("FORKED rendered with no ink")
+        raise SystemExit(f"{TEXT} rendered with no ink")
     cw, ch = maxx - minx + 1, maxy - miny + 1
     crop = bytearray(cw * ch)
     for y in range(ch):
@@ -280,7 +291,7 @@ def paint_label(px, label, lw, lh):
     tx = (N - lw) // 2
     ty = int(round(TEXT_CY - lh / 2))
     if tx < 0 or ty < 0 or tx + lw > N or ty + lh > N:
-        raise SystemExit("FORKED does not fit the icon canvas")
+        raise SystemExit(f"{TEXT} does not fit the icon canvas")
     for y in range(lh):
         for x in range(lw):
             a = label[y * lw + x] / 255
@@ -407,15 +418,15 @@ def check_layer(px, kind):
                 text_count += 1
                 text_clear = min(text_clear, -sdf)
                 if win_sdf(x, y) > -6:
-                    raise SystemExit(f"{kind} FORKED is clipped by the Windows rounded square at {x},{y}")
+                    raise SystemExit(f"{kind} {TEXT} is clipped by the Windows rounded square at {x},{y}")
             elif abs(y - LINE_Y) <= 1 and a > 140:
                 line_clear = min(line_clear, -sdf)
                 if line_core_edge is None:
                     line_core_edge = x
     if text_count < 500:
-        raise SystemExit(f"{kind} FORKED ink is missing")
+        raise SystemExit(f"{kind} {TEXT} ink is missing")
     if text_clear < 10:
-        raise SystemExit(f"{kind} FORKED comes within {text_clear:.1f}px of the squircle")
+        raise SystemExit(f"{kind} {TEXT} comes within {text_clear:.1f}px of the squircle")
     if kind == "ios" and line_clear < 8:
         raise SystemExit(f"iOS highlight comes within {line_clear:.1f}px of the squircle")
     if kind == "macos" and (line_core_edge is None or line_core_edge > 1):
@@ -433,9 +444,9 @@ def build(check=False, previews=None):
         raise SystemExit(f"source mark is {w}x{h}, expected {N}x{N}")
     before = glyph_box(mark)
     lw, lh, label = render_label()
-    print(f"FORKED ink {lw}x{lh} ({lw / N:.3f} of the canvas)")
+    print(f"{TEXT} ink {lw}x{lh} ({lw / N:.3f} of the canvas)")
     if not 0.48 <= lw / N <= 0.58:
-        raise SystemExit("FORKED width drifted; retune FONT_PX / TRACKING_PX")
+        raise SystemExit(f"{TEXT} width drifted; retune FONT_PX / TRACKING_PX")
     inset = ios_inset()
     mac = layer(mark, label, lw, lh, inset=0, fade=0)
     ios = layer(mark, label, lw, lh, inset=inset, fade=10)
