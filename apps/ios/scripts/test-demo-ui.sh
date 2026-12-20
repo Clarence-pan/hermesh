@@ -144,7 +144,7 @@ tests=()
 for t in ${selected[@]+"${selected[@]}"}; do tests+=("-only-testing:HermeshUITests/$t"); done
 seed_review_device() {
   xcrun simctl install "$DEVICE" "$APP"
-  CONTAINER="$(xcrun simctl get_app_container "$DEVICE" com.clarencep.hermesh data)"
+  CONTAINER="$(xcrun simctl get_app_container "$DEVICE" com.clarencep.hermesh.work data)"
 
   # Seed synthetic preferences before this app's first launch. No account, key or existing device data is copied.
   python3 - "$CONTAINER" "$OUT/expected.plist" <<'PYSEED'
@@ -153,7 +153,7 @@ from pathlib import Path
 values={"appearance":"light", "her-env":"real-env-sentinel", "herTab":"settings", "workPeriod":"today",
         "sessions.showArchived":b'true', "sessions.collapsed":b'["sentinel"]',
         "sessions.listView":b'{"group":"agent","sort":"default","newestFirst":false,"metadata":true,"nest":true}', "recentSearches":["real-search-sentinel"], "showHiddenFolders":True}
-p=Path(sys.argv[1])/"Library/Preferences/com.clarencep.hermesh.plist"
+p=Path(sys.argv[1])/"Library/Preferences/com.clarencep.hermesh.work.plist"
 p.parent.mkdir(parents=True,exist_ok=True)
 p.write_bytes(plistlib.dumps(values))
 Path(sys.argv[2]).write_bytes(plistlib.dumps(values))
@@ -218,15 +218,15 @@ fi
 seed_review_device
 echo "› Run the review suite"
 run_ui_tests seeded
-xcrun simctl terminate "$DEVICE" com.clarencep.hermesh >/dev/null 2>&1 || true
+xcrun simctl terminate "$DEVICE" com.clarencep.hermesh.work >/dev/null 2>&1 || true
 # Xcode can migrate the data-container UUID during installation; inspect the current one.
-CONTAINER="$(xcrun simctl get_app_container "$DEVICE" com.clarencep.hermesh data)"
+CONTAINER="$(xcrun simctl get_app_container "$DEVICE" com.clarencep.hermesh.work data)"
 python3 - "$CONTAINER" "$OUT/expected.plist" <<'PYVERIFY'
 import json,plistlib,sqlite3,sys
 from pathlib import Path
 root=Path(sys.argv[1])
 expected=plistlib.loads(Path(sys.argv[2]).read_bytes())
-actual=plistlib.loads((root/"Library/Preferences/com.clarencep.hermesh.plist").read_bytes())
+actual=plistlib.loads((root/"Library/Preferences/com.clarencep.hermesh.work.plist").read_bytes())
 # Normal app startup may reorder JSON preference encoding; compare setting values.
 def decoded(value):
     return json.loads(value) if isinstance(value,bytes) else value

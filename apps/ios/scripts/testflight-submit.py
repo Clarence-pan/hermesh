@@ -17,7 +17,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
 
 API_BASE = "https://api.appstoreconnect.apple.com/v1"
-BUNDLE_ID = os.environ.get("IOS_BUNDLE_ID", "com.clarencep.hermesh")
+BUNDLE_ID = os.environ.get("IOS_BUNDLE_ID", "com.clarencep.hermesh.work")
 
 
 def b64url(data: bytes) -> str:

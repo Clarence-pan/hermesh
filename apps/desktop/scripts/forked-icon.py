@@ -3,7 +3,8 @@
 #
 # 源图 apps/desktop/build/icon-source/mark.png 保持上游那张透明底标记
 # （彩色图形约占边长 64%，质心在画布中心）。本脚本只把它上移一小段，
-# 再画上底部高光线和 CLARENCEP，不改变图形的缩放，这样 macOS Dock 里的
+# 再画上底部高光线和文字（桌面 CLARENCEP，工作分支的 iPhone 图标 FOR WORK），
+# 不改变图形的缩放，这样 macOS Dock 里的
 # 视觉大小与上游一致。背景填色仍由 Icon Composer 的 fill 和
 # windows-icons.mjs 负责，图层四角保持透明。
 #
@@ -29,6 +30,10 @@ LINE_Y = 862
 TEXT = "CLARENCEP"
 FONT_PX = 58
 TRACKING_PX = 26
+# Work branch: the second iPhone install carries its own banner.
+IOS_TEXT = "FOR WORK"
+IOS_FONT_PX = 64
+IOS_TRACKING_PX = 30
 TEXT_CY = 941
 # iOS 圆角半径约占边长 22.37%（HIG 的 squircle 近似）。
 SQUIRCLE_RADIUS = 0.2237 * N
@@ -149,7 +154,7 @@ def load_library(linux, mac):
     return ctypes.CDLL(candidates[-1])
 
 
-def render_label():
+def render_label(text=TEXT, font_px=FONT_PX, tracking_px=TRACKING_PX):
     """用 Inter Medium 画出带字距的标签，返回裁到墨迹边界的 alpha。"""
     fc = load_library("libfontconfig.so.1", "libfontconfig.1.dylib")
     set_rest(fc, "FcConfigAppFontAddFile", c_int, c_void, c_char_p)
@@ -187,16 +192,16 @@ def render_label():
     cairo.cairo_set_source_rgba(cr, 1, 1, 1, 1)
     layout = pangocairo.pango_cairo_create_layout(cr)
     desc = pango.pango_font_description_from_string(b"Inter Medium")
-    pango.pango_font_description_set_absolute_size(desc, FONT_PX * 1024)
+    pango.pango_font_description_set_absolute_size(desc, font_px * 1024)
     pango.pango_layout_set_font_description(layout, desc)
-    attr = pango.pango_attr_letter_spacing_new(int(round(TRACKING_PX * 1024)))
+    attr = pango.pango_attr_letter_spacing_new(int(round(tracking_px * 1024)))
     pa = ctypes.cast(attr, ctypes.POINTER(PangoAttribute))
     pa.contents.start_index = 0
     pa.contents.end_index = 0xFFFFFFFF
     attrs = pango.pango_attr_list_new()
     pango.pango_attr_list_insert(attrs, attr)
     pango.pango_layout_set_attributes(layout, attrs)
-    pango.pango_layout_set_text(layout, TEXT.encode(), -1)
+    pango.pango_layout_set_text(layout, text.encode(), -1)
     cairo.cairo_move_to(cr, 40, 40)
     pangocairo.pango_cairo_show_layout(cr, layout)
     cairo.cairo_surface_flush(surface)
@@ -213,7 +218,7 @@ def render_label():
                 maxx = max(maxx, x)
                 maxy = max(maxy, y)
     if maxx < minx:
-        raise SystemExit(f"{TEXT} rendered with no ink")
+        raise SystemExit(f"{text} rendered with no ink")
     cw, ch = maxx - minx + 1, maxy - miny + 1
     crop = bytearray(cw * ch)
     for y in range(ch):
@@ -400,7 +405,7 @@ def glyph_box(px, alpha_min=8):
     return minx, miny, maxx, maxy
 
 
-def check_layer(px, kind):
+def check_layer(px, kind, text):
     if px[3] != 0 or px[(N * N - 1) * 4 + 3] != 0:
         raise SystemExit(f"{kind} layer corners must stay transparent")
     text_clear = 10**9
@@ -418,15 +423,15 @@ def check_layer(px, kind):
                 text_count += 1
                 text_clear = min(text_clear, -sdf)
                 if win_sdf(x, y) > -6:
-                    raise SystemExit(f"{kind} {TEXT} is clipped by the Windows rounded square at {x},{y}")
+                    raise SystemExit(f"{kind} {text} is clipped by the Windows rounded square at {x},{y}")
             elif abs(y - LINE_Y) <= 1 and a > 140:
                 line_clear = min(line_clear, -sdf)
                 if line_core_edge is None:
                     line_core_edge = x
     if text_count < 500:
-        raise SystemExit(f"{kind} {TEXT} ink is missing")
+        raise SystemExit(f"{kind} {text} ink is missing")
     if text_clear < 10:
-        raise SystemExit(f"{kind} {TEXT} comes within {text_clear:.1f}px of the squircle")
+        raise SystemExit(f"{kind} {text} comes within {text_clear:.1f}px of the squircle")
     if kind == "ios" and line_clear < 8:
         raise SystemExit(f"iOS highlight comes within {line_clear:.1f}px of the squircle")
     if kind == "macos" and (line_core_edge is None or line_core_edge > 1):
@@ -447,16 +452,23 @@ def build(check=False, previews=None):
     print(f"{TEXT} ink {lw}x{lh} ({lw / N:.3f} of the canvas)")
     if not 0.48 <= lw / N <= 0.58:
         raise SystemExit(f"{TEXT} width drifted; retune FONT_PX / TRACKING_PX")
+    if (IOS_TEXT, IOS_FONT_PX, IOS_TRACKING_PX) == (TEXT, FONT_PX, TRACKING_PX):
+        iw, ih, ios_label = lw, lh, label
+    else:
+        iw, ih, ios_label = render_label(IOS_TEXT, IOS_FONT_PX, IOS_TRACKING_PX)
+        print(f"{IOS_TEXT} ink {iw}x{ih} ({iw / N:.3f} of the canvas)")
+        if not 0.48 <= iw / N <= 0.58:
+            raise SystemExit(f"{IOS_TEXT} width drifted; retune IOS_FONT_PX / IOS_TRACKING_PX")
     inset = ios_inset()
     mac = layer(mark, label, lw, lh, inset=0, fade=0)
-    ios = layer(mark, label, lw, lh, inset=inset, fade=10)
+    ios = layer(mark, ios_label, iw, ih, inset=inset, fade=10)
     after = glyph_box(mac)
     if (after[2] - after[0], after[3] - after[1]) != (before[2] - before[0], before[3] - before[1]):
         raise SystemExit(f"mark scale changed: {before} -> {after}")
     if after[1] != before[1] - NUDGE:
         raise SystemExit(f"mark was not nudged by {NUDGE}px ({before} -> {after})")
-    check_layer(mac, "macos")
-    check_layer(ios, "ios")
+    check_layer(mac, "macos", TEXT)
+    check_layer(ios, "ios", IOS_TEXT)
     if check:
         for path, expect in ((MAC_MARK, mac), (IOS_MARK, ios)):
             _, _, got = read_png(path)

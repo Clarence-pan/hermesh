@@ -10,7 +10,7 @@
 	<true/>
 	<key>keychain-access-groups</key>
 	<array>
-		<string>$(AppIdentifierPrefix)com.clarencep.hermesh.shared</string>
+		<string>$(AppIdentifierPrefix)com.clarencep.hermesh.work.shared</string>
 	</array>
 </dict>
 </plist>

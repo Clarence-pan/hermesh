@@ -537,7 +537,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Hermesh/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Hermesh;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hermesh Work";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Hermesh uses Face ID to approve connections and changes with your owner key.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Hermesh connects straight to a computer on the same network when you use Remote Desktop, so the picture need not go through the relay.";
@@ -555,7 +555,7 @@
 				MARKETING_VERSION = 0.99.2;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../mobile/office";
 				OTHER_LDFLAGS = "-lresolv -lher_office_mobile -framework Security -framework SystemConfiguration";
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -575,7 +575,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Hermesh/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = Hermesh;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hermesh Work";
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.developer-tools";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "Hermesh uses Face ID to approve connections and changes with your owner key.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Hermesh connects straight to a computer on the same network when you use Remote Desktop, so the picture need not go through the relay.";
@@ -593,7 +593,7 @@
 				MARKETING_VERSION = 0.99.2;
 				SWIFT_INCLUDE_PATHS = "$(SRCROOT)/../mobile/office";
 				OTHER_LDFLAGS = "-lresolv -lher_office_mobile -framework Security -framework SystemConfiguration";
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -609,14 +609,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HermeshNotifications/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = HermeshNotifications;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hermesh Work Notifications";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.notifications;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work.notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -634,14 +634,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = HermeshNotifications/Info.plist;
-				INFOPLIST_KEY_CFBundleDisplayName = HermeshNotifications;
+				INFOPLIST_KEY_CFBundleDisplayName = "Hermesh Work Notifications";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.notifications;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work.notifications;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
@@ -658,7 +658,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
@@ -673,7 +673,7 @@
 				CURRENT_PROJECT_VERSION = 1;
 				GENERATE_INFOPLIST_FILE = YES;
 				MARKETING_VERSION = 0.99.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.uitests;
+				PRODUCT_BUNDLE_IDENTIFIER = com.clarencep.hermesh.work.uitests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_VERSION = 5.0;
