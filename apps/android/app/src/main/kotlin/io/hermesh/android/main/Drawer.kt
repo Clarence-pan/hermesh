@@ -118,8 +118,8 @@ import io.hermesh.sessions.isArchivable
 import io.hermesh.sessions.isChannelPlace
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
-import io.hermesh.sessions.isRoutineSession
 import io.hermesh.sessions.isQueuePaused
+import io.hermesh.sessions.isRoutineSession
 import io.hermesh.sessions.listTime
 import io.hermesh.sessions.machineDeviceKind
 import io.hermesh.sessions.needsAttention

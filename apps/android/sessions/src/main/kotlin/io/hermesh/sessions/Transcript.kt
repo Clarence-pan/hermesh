@@ -454,16 +454,16 @@ fun sessionTranscript(proj: SessionProjection?): List<TranscriptItem> {
                 if (it.code == "auto_approved" || it.code == "auto_denied") {
                     out += TranscriptItem.AutoApproval(seq, it.code == "auto_denied", it.text)
                 } else {
-                val req = requests[it.requestId]
-                if (req != null && req.status != RuntimeRequestStatus.RUNTIME_REQUEST_STATUS_PENDING) {
-                    if (req.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_USER_INPUT) {
-                        out += TranscriptItem.QuestionRow(seq, sessionQuestion(req), settledQuestionResolution(req))
-                    } else if (req.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_PLAN_REVIEW && req.status == RuntimeRequestStatus.RUNTIME_REQUEST_STATUS_RESOLVED) {
-                        val approved = req.resolvedDecision == ApprovalDecision.APPROVAL_DECISION_ACCEPT_ONCE ||
-                            req.resolvedDecision == ApprovalDecision.APPROVAL_DECISION_ACCEPT_FOR_SESSION
-                        out += TranscriptItem.PlanReview(seq, req.planReview.title.trim(), approved, actorId(if (req.hasResolvedBy()) req.resolvedBy else null))
+                    val req = requests[it.requestId]
+                    if (req != null && req.status != RuntimeRequestStatus.RUNTIME_REQUEST_STATUS_PENDING) {
+                        if (req.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_USER_INPUT) {
+                            out += TranscriptItem.QuestionRow(seq, sessionQuestion(req), settledQuestionResolution(req))
+                        } else if (req.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_PLAN_REVIEW && req.status == RuntimeRequestStatus.RUNTIME_REQUEST_STATUS_RESOLVED) {
+                            val approved = req.resolvedDecision == ApprovalDecision.APPROVAL_DECISION_ACCEPT_ONCE ||
+                                req.resolvedDecision == ApprovalDecision.APPROVAL_DECISION_ACCEPT_FOR_SESSION
+                            out += TranscriptItem.PlanReview(seq, req.planReview.title.trim(), approved, actorId(if (req.hasResolvedBy()) req.resolvedBy else null))
+                        }
                     }
-                }
                 }
             }
             TurnItemKind.TURN_ITEM_KIND_MESSAGE_RECEIVED -> {
