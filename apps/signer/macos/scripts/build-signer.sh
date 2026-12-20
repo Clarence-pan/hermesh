@@ -5,7 +5,7 @@
 #
 # Environment variables:
 #   HERMESH_SIGNING_IDENTITY  signing identity; ad-hoc if unset
-#   HERMESH_SIGNER_PROFILE    a Developer ID provisioning profile for com.hermesh.app.signer. When set, it is
+#   HERMESH_SIGNER_PROFILE    a Developer ID provisioning profile for com.clarencep.hermesh.signer. When set, it is
 #                             embedded and the app is signed with Bundle/Signer.entitlements (its keychain group),
 #                             so the root key is kept in the Keychain; without it the signer keeps the key's
 #                             Secure Enclave handle in a file.
@@ -69,7 +69,7 @@ if [ -n "$PROFILE" ]; then
   cp "$PROFILE" "$APP/Contents/embedded.provisionprofile"
   sed "s/TEAMID/$TEAM/g" Bundle/Signer.entitlements > "$TMP/Signer.entitlements"
   SIGN_ARGS+=(--entitlements "$TMP/Signer.entitlements")
-  echo "› embedding the provisioning profile; keychain group $TEAM.com.hermesh.signer"
+  echo "› embedding the provisioning profile; keychain group $TEAM.com.clarencep.hermesh.signer"
 else
   echo "› no HERMESH_SIGNER_PROFILE: no keychain group; the root key's Secure Enclave handle is kept in a file" >&2
 fi
