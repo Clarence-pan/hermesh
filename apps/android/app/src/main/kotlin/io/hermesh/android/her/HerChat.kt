@@ -676,7 +676,7 @@ class HerChat(val machineID: String, val conversation: String?, private val mode
             var book = LogBook()
             try {
                 c.open(listOf("bots/open" to JSON.of(open))).collect { e ->
-                    ensureActive()
+                    currentCoroutineContext().ensureActive()
                     when (e) {
                         is HerConnectionEvent.Opened -> {
                             val r = e.responses.firstOrNull() ?: return@collect
