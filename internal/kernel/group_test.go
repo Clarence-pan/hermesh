@@ -294,6 +294,24 @@ func TestGroupSessionCheckpoints(t *testing.T) {
 		t.Fatalf("turn 1 of api/a.txt: %v %v", d, err)
 	}
 
+	// With its worktrees gone, the changes come from the checkpoints and nothing is made again.
+	whole, err := eng.GetDiff(ctx, owner, &sessionv1.GetDiffRequest{SessionId: sid})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := eng.RemoveGroupWorkspace(ctx, p.Session); err != nil {
+		t.Fatal(err)
+	}
+	for turn, want := range []string{whole.Diff, whole.Diff} {
+		d, err = eng.GetDiff(ctx, owner, &sessionv1.GetDiffRequest{SessionId: sid, Turn: uint32(turn)})
+		if err != nil || d.Diff != want {
+			t.Fatalf("turn %d without the worktrees: %v\n%s\nwant:\n%s", turn, err, d.GetDiff(), want)
+		}
+	}
+	if _, err := os.Stat(root); !os.IsNotExist(err) {
+		t.Fatalf("the diff made the group's workspace again: %v", err)
+	}
+
 	if _, err := eng.DispatchMessage(ctx, owner, &sessionv1.DispatchMessageRequest{
 		SessionId: sid, RuntimeMode: identityv1.RuntimeMode_RUNTIME_MODE_FULL_ACCESS, Text: "write web/c.txt|three",
 	}); err != nil {

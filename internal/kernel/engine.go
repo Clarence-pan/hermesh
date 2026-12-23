@@ -11526,12 +11526,25 @@ func (e *Engine) GetDiff(ctx context.Context, p *Principal, req *sessionv1.GetDi
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
 	group := IsGroupSession(sess)
-	workdir, err := e.resolveWorkdir(sess)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if !group && !vcs.IsGitRepo(ctx, workdir) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session works in place without a Git repository"))
+	// Never resolveWorkdir: it makes a released worktree again, under an archive that is removing
+	// it too. With the worktree gone, the project's repository has its checkpoints.
+	workdir, gone := "", false
+	if !group {
+		ws, err := e.st.Workspace(sess.ProjectId)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		workdir = ws.Path
+		if sess.GetWorkspaceStrategy().GetMode() == identityv1.Workspace_WORKSPACE_WORKTREE {
+			if wt, ok := e.sessionWorktreeDir(sess, ws.Path); ok && vcs.IsGitRepo(ctx, wt) {
+				workdir = wt
+			} else {
+				gone = true
+			}
+		}
+		if !vcs.IsGitRepo(ctx, workdir) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session works in place without a Git repository"))
+		}
 	}
 	if !group && req.ProjectId != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id is for a project group's session"))
@@ -11594,7 +11607,19 @@ func (e *Engine) GetDiff(ctx context.Context, p *Principal, req *sessionv1.GetDi
 		}
 		mode := cmp.Or(sess.Workspace, sess.GetWorkspaceStrategy().GetMode())
 		expectedBranch := strings.TrimSpace(cmp.Or(sess.GetWorkspaceStrategy().GetBranch(), sess.Branch))
-		if mode == identityv1.Workspace_WORKSPACE_IN_PLACE && expectedBranch != "" && vcs.CurrentBranch(ctx, workdir) != expectedBranch {
+		if gone {
+			if len(ckpts) > 0 {
+				latestCp := ckpts[len(ckpts)-1]
+				headCommit = latestCp.HeadOid
+				if baseTree == "" {
+					baseTree = e.vcs.TurnCompareBaseTree(ctx, workdir, "", "", latestCp.HeadOid)
+				}
+				fullDiff, files, err = e.vcs.DiffTreesAt(ctx, workdir, baseTree, latestCp.GitTreeOid, req.Path, req.StatOnly)
+				if err != nil {
+					return nil, connect.NewError(connect.CodeInvalidArgument, err)
+				}
+			}
+		} else if mode == identityv1.Workspace_WORKSPACE_IN_PLACE && expectedBranch != "" && vcs.CurrentBranch(ctx, workdir) != expectedBranch {
 			if len(ckpts) > 1 {
 				latestCp := ckpts[len(ckpts)-1]
 				headCommit = latestCp.HeadOid
