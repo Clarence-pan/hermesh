@@ -293,5 +293,12 @@
     "ownDefaultHint": "Each repository starts from its own default base branch",
     "fallbackNote": "Repositories without the branch start from their own default base branch.",
     "onlyIn": "only {{repos}}"
+  },
+  "voice": {
+    "start": "Start voice input",
+    "stop": "Stop and transcribe",
+    "cancel": "Cancel",
+    "transcribing": "Transcribing…",
+    "micDenied": "Microphone access was denied."
   }
 }

@@ -28,7 +28,8 @@
     "her": "Her",
     "sandbox": "Sandbox",
     "remote": "Remote Control",
-    "devices": "Devices"
+    "devices": "Devices",
+    "voice": "Voice Input"
   },
   "expiringSoon": "{{count}} expiring soon",
   "back": "Back to {{page}}",
@@ -766,5 +767,38 @@
     "testDenied": "{{path}} was blocked. {{detail}}",
     "testError": "The test could not finish: {{detail}}",
     "configPath": "Saved in {{path}}"
+  },
+  "voice": {
+    "title": "Smart Voice Input",
+    "loading": "Loading…",
+    "intro": "Optional. Recording and transcription stay on this device and use your own API key. Nothing is sent through Hermesh servers.",
+    "enable": "Enable Smart Voice Input",
+    "enableDesc": "Off by default. When on, a microphone appears in the composer.",
+    "provider": "Provider",
+    "bailian": "Alibaba Cloud Bailian",
+    "bailianDesc": "qwen-audio-3.1-asr-flash. Other providers can be added later.",
+    "region": "Region",
+    "beijing": "China (Beijing)",
+    "singapore": "Singapore",
+    "workspace": "Workspace ID",
+    "apiKey": "API Key",
+    "keySaved": "Saved on this device",
+    "endpoint": "Custom endpoint",
+    "endpointHint": "Overrides the region and workspace URL when set",
+    "model": "Model",
+    "recognition": "Recognition",
+    "languages": "Language hints",
+    "glossary": "Custom glossary",
+    "keepDialect": "Keep dialect expression",
+    "keepDialectDesc": "Off: dialect speech is written as standard Mandarin.",
+    "includeMeta": "Include project and session metadata",
+    "includeMetaDesc": "Project, branch, agent, workspace, and cached skill names.",
+    "includeTurns": "Include recent conversation turns",
+    "includeTurnsDesc": "The last two or three user and assistant turns.",
+    "test": "Test Connection",
+    "testing": "Testing…",
+    "testOk": "Connection succeeded.",
+    "needWorkspace": "Workspace ID is required.",
+    "needKey": "API Key is required."
   }
 }

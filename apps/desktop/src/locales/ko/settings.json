@@ -28,7 +28,8 @@
     "her": "Her",
     "sandbox": "샌드박스",
     "remote": "원격 제어",
-    "devices": "기기"
+    "devices": "기기",
+    "voice": "음성 입력"
   },
   "expiringSoon": "{{count}}개 곧 만료",
   "back": "{{page}} 페이지로 돌아가기",
@@ -727,5 +728,38 @@
     "testDenied": "{{path}} 이(가) 차단되었습니다. {{detail}}",
     "testError": "테스트를 마치지 못했습니다: {{detail}}",
     "configPath": "{{path}} 에 저장됩니다"
+  },
+  "voice": {
+    "title": "스마트 음성 입력",
+    "loading": "불러오는 중…",
+    "intro": "선택 기능입니다. 녹음과 인식은 이 기기에서 처리되며 본인 API 키를 사용합니다. Hermesh 서버를 거치지 않습니다.",
+    "enable": "스마트 음성 입력 사용",
+    "enableDesc": "기본값은 꺼짐입니다. 켜면 입력창에 마이크가 나타납니다.",
+    "provider": "제공자",
+    "bailian": "Alibaba Cloud Bailian",
+    "bailianDesc": "qwen-audio-3.1-asr-flash. 다른 제공자는 나중에 추가할 수 있습니다.",
+    "region": "지역",
+    "beijing": "중국(베이징)",
+    "singapore": "싱가포르",
+    "workspace": "워크스페이스 ID",
+    "apiKey": "API Key",
+    "keySaved": "이 기기에 저장됨",
+    "endpoint": "사용자 지정 엔드포인트",
+    "endpointHint": "입력하면 지역과 워크스페이스 URL을 대체합니다",
+    "model": "모델",
+    "recognition": "인식 설정",
+    "languages": "언어 힌트",
+    "glossary": "사용자 용어집",
+    "keepDialect": "방언 표현 유지",
+    "keepDialectDesc": "끄면 방언을 표준 보통화로 적습니다.",
+    "includeMeta": "프로젝트와 세션 정보 포함",
+    "includeMetaDesc": "프로젝트, 브랜치, 에이전트, 작업 공간, 캐시된 스킬 이름.",
+    "includeTurns": "최근 대화 포함",
+    "includeTurnsDesc": "최근 2~3회의 사용자와 어시스턴트 발화.",
+    "test": "연결 테스트",
+    "testing": "테스트 중…",
+    "testOk": "연결되었습니다.",
+    "needWorkspace": "워크스페이스 ID가 필요합니다.",
+    "needKey": "API Key가 필요합니다."
   }
 }

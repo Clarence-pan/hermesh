@@ -177,7 +177,7 @@ const [built] = await packager({
   overwrite: true,
   protocols: [{ name: "Hermesh link", schemes: ["hermesh"] }],
   // The app's languages (src/locales), which macOS offers in System Settings' per-app language.
-  extendInfo: { CFBundleIconName: "AppIcon", LSMinimumSystemVersion: "14.0", NSHumanReadableCopyright: "Hermesh", CFBundleDevelopmentRegion: "en", CFBundleLocalizations: ["en", "zh_CN", "ja", "ko", "de"] },
+  extendInfo: { CFBundleIconName: "AppIcon", LSMinimumSystemVersion: "14.0", NSHumanReadableCopyright: "Hermesh", CFBundleDevelopmentRegion: "en", CFBundleLocalizations: ["en", "zh_CN", "ja", "ko", "de"], NSMicrophoneUsageDescription: "Hermesh uses the microphone for smart voice input in the composer." },
 });
 const app = path.join(dist, "Hermesh.app");
 fs.rmSync(app, { recursive: true, force: true });

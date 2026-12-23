@@ -87,6 +87,7 @@ import {
   liveReasoningText,
   machineCan,
   sessionTranscript,
+  turnsFromTranscript,
   statusTitle,
   turnReplies,
   updatedDate,
@@ -2656,6 +2657,18 @@ export function SessionPage() {
     onSlashIndex: setSlashIndex,
     onSlashClose: () => setSlashOpenKey(null),
     onSlashPick: pickSlash,
+    voiceContext: () => ({
+      includeMeta: true,
+      includeTurns: true,
+      glossary: [],
+      project: project?.projectId,
+      branch: currentSession?.branch || branches?.current,
+      agent: currentSession?.agent || skillAgent,
+      workspace: project?.path,
+      title: currentSession?.title,
+      skills: skillHints.map((s) => s.name),
+      turns: turnsFromTranscript(sessionTranscript(activeProjection)),
+    }),
   };
 
   const sendOutputToChat = (command: string, exitCode: number, output: string, stopped = false) => {

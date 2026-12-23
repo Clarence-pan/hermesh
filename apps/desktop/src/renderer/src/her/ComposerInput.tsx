@@ -1,5 +1,5 @@
-import { useEffect, useRef, type KeyboardEvent, type Ref } from "react";
-import { $createParagraphNode, $getRoot, $getSelection, $setSelection, CLEAR_HISTORY_COMMAND, COMMAND_PRIORITY_HIGH, KEY_ENTER_COMMAND, SKIP_DOM_SELECTION_TAG } from "lexical";
+import { useEffect, useImperativeHandle, useRef, type KeyboardEvent, type Ref } from "react";
+import { $createParagraphNode, $getRoot, $getSelection, $isRangeSelection, $setSelection, CLEAR_HISTORY_COMMAND, COMMAND_PRIORITY_HIGH, KEY_ENTER_COMMAND, SKIP_DOM_SELECTION_TAG } from "lexical";
 import { LexicalComposer } from "@lexical/react/LexicalComposer";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
@@ -14,9 +14,13 @@ import { PlainTextPlugin } from "@lexical/react/LexicalPlainTextPlugin";
  * out, growing with what is written. `onKeyDown` sees a key before the editor does; a key it prevents, the editor
  * leaves alone.
  */
-export function ComposerInput({ ref, value, onChange, onKeyDown, placeholder, label, disabled = false, testId }: {
+export type ComposerInsertHandle = { insertAtCaret: (text: string) => void };
+
+export function ComposerInput({ ref, insertRef, value, onChange, onKeyDown, placeholder, label, disabled = false, testId }: {
   /** The editable element: `focus()` puts the caret back where it was, or at the end of words put there since. */
   ref?: Ref<HTMLDivElement>;
+  /** 语音识别结果插到当前光标处。 */
+  insertRef?: Ref<ComposerInsertHandle>;
   value: string;
   onChange: (v: string) => void;
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void;
@@ -47,6 +51,7 @@ export function ComposerInput({ ref, value, onChange, onKeyDown, placeholder, la
       </div>
       <HistoryPlugin />
       <Value value={value} onChange={onChange} disabled={disabled} />
+      <InsertAtCaret insertRef={insertRef} />
     </LexicalComposer>
   );
 }
@@ -57,6 +62,23 @@ function $setText(text: string, caret = true) {
   $getRoot().clear().append(paragraph);
   paragraph.select().insertRawText(text);
   if (!caret) $setSelection(null);
+}
+
+/** 把识别出的文字插到 Lexical 当前选区。 */
+function InsertAtCaret({ insertRef }: { insertRef?: Ref<ComposerInsertHandle> }) {
+  const [editor] = useLexicalComposerContext();
+  useImperativeHandle(insertRef, () => ({
+    insertAtCaret(text: string) {
+      if (!text) return;
+      editor.update(() => {
+        const selection = $getSelection();
+        if ($isRangeSelection(selection)) selection.insertText(text);
+        else $getRoot().selectEnd().insertText(text);
+      });
+      editor.focus();
+    },
+  }), [editor]);
+  return null;
 }
 
 /** Keeps the editor and `value` the same, and its keys and focus a textarea's. */

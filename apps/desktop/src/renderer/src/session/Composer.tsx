@@ -29,7 +29,9 @@ import { EnvironmentBadge, Icon } from "../icons";
 import { ProjectMark } from "../ProjectMark";
 import { MenuButton, menuKeys } from "../her/menus";
 import { Tile, useFileDrop } from "../her/Composer";
-import { ComposerInput } from "../her/ComposerInput";
+import { ComposerInput, type ComposerInsertHandle } from "../her/ComposerInput";
+import { VoiceMic } from "../voice/VoiceMic";
+import type { VoiceContextInput } from "../../../shared/bridge";
 import { PASTE_TEXT_MAX, PASTED_NAME, pastedFiles, pastedText, withPasted } from "../her/attachments";
 import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlob, subscribeAttachments } from "./attachments";
 import { pinnedCombos, togglePinnedCombo } from "./choiceMemory";
@@ -69,7 +71,7 @@ const HiddenFileInput = memo(function HiddenFileInput({
  * The box (docs/thread-composer.md §17): the text, growing with what is written, over a row that holds ＋, the model
  * and how hard it thinks, Stop and Send. It is always both: it does not fold to one line while empty.
  */
-export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick }: {
+export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick, voiceContext }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -116,9 +118,12 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   onSlashIndex?: (i: number) => void;
   onSlashClose?: () => void;
   onSlashPick?: (item: SlashHint) => void;
+  /** 当前会话的项目、分支和最近几轮，供语音识别带上下文。 */
+  voiceContext?: () => VoiceContextInput;
 }) {
   const { t } = useTranslation("thread");
   const area = useRef<HTMLDivElement>(null);
+  const insert = useRef<ComposerInsertHandle>(null);
   const file = useRef<HTMLInputElement>(null);
   const attachRef = useRef(onAttach);
   attachRef.current = onAttach;
@@ -284,6 +289,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       <div className="cmp-row">
         <ComposerInput
           ref={area}
+          insertRef={insert}
           value={value}
           placeholder={placeholder}
           label={placeholder}
@@ -328,6 +334,10 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           </span>
         )}
         <span className="th-grow" />
+        <VoiceMic
+          insert={(text) => insert.current?.insertAtCaret(text)}
+          context={() => voiceContext?.() ?? { includeMeta: true, includeTurns: true, glossary: [] }}
+        />
         {note && <span className="cmp-note" data-testid="composer-note">{note}</span>}
         {running && onStop && (
           <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid="composer-stop-btn" onClick={onStop}>

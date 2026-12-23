@@ -287,5 +287,12 @@
     "ownDefaultHint": "각 저장소가 자체 기본 기준 브랜치에서 시작합니다",
     "fallbackNote": "그 브랜치가 없는 저장소는 자체 기본 기준 브랜치에서 시작합니다.",
     "onlyIn": "{{repos}}만"
+  },
+  "voice": {
+    "start": "음성 입력 시작",
+    "stop": "중지하고 인식",
+    "cancel": "취소",
+    "transcribing": "인식 중…",
+    "micDenied": "마이크 권한이 거부되었습니다."
   }
 }

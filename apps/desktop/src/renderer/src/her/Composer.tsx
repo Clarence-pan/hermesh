@@ -2,12 +2,13 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { openPictureLightbox } from "../session/files/ImageLightbox";
 import { Icon } from "../icons";
-import { ComposerInput } from "./ComposerInput";
+import { ComposerInput, type ComposerInsertHandle } from "./ComposerInput";
+import { VoiceMic } from "../voice/VoiceMic";
 import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles, withPasted, type Attachment } from "./attachments";
 import { MenuButton } from "./menus";
 import { SkillPicker } from "../session/SkillPicker";
 import { SkillSuggest, skillSuggestKeys } from "../session/SkillSuggest";
-import { filterSlashHints, insertMention, skillMention, slashQuery, type SkillHint, type SlashHint } from "@hermesh/core";
+import { filterSlashHints, insertMention, skillMention, slashQuery, turnsFromTranscript, type SkillHint, type SlashHint } from "@hermesh/core";
 import { useHerSkills } from "./herSkills";
 
 /**
@@ -20,7 +21,7 @@ import { useHerSkills } from "./herSkills";
  * waits, sits above it. While nothing can be sent (no model yet), nothing is
  * written either.
  */
-export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote, skillCwd = "", skillSession = "" }: {
+export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote, skillCwd = "", skillSession = "", voiceTurns = [] }: {
   above?: ReactNode;
   onHeight: (h: number) => void;
   value: string;
@@ -42,9 +43,12 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   /** 当前会话目录，传给 skills/list 以便带上项目级 skills。 */
   skillCwd?: string;
   skillSession?: string;
+  /** Her 对话最近几轮，供语音识别带上下文。 */
+  voiceTurns?: { kind: string; text?: string }[];
 }) {
   const { t } = useTranslation("her");
   const area = useRef<HTMLDivElement>(null);
+  const insert = useRef<ComposerInsertHandle>(null);
   const col = useRef<HTMLDivElement>(null);
   // What is attached now, for a paste or a drop whose files are read a moment later.
   const latest = useRef({ attachments, onAttachments });
@@ -157,6 +161,7 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
             </MenuButton>
             <ComposerInput
               ref={area}
+              insertRef={insert}
               value={value}
               disabled={!canSend}
               placeholder={placeholder}
@@ -179,6 +184,18 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
                 e.preventDefault();
                 if (ready) onSend();
               }}
+            />
+            <VoiceMic
+              insert={(text) => insert.current?.insertAtCaret(text)}
+              context={() => ({
+                includeMeta: true,
+                includeTurns: true,
+                glossary: [],
+                agent: "her",
+                workspace: skillCwd,
+                skills: skills.map((s) => s.name),
+                turns: turnsFromTranscript(voiceTurns),
+              })}
             />
             <button className="send" disabled={!ready} onClick={onSend} title={t("composer.send")} aria-label={t("composer.send")}>
               <Icon name="arrowUp" />
