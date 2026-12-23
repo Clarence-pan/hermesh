@@ -27,6 +27,7 @@
     "projects": "Projekte",
     "her": "Her",
     "sandbox": "Sandbox",
+    "snippets": "Textbausteine",
     "remote": "Fernsteuerung",
     "devices": "Geräte"
   },
@@ -766,5 +767,21 @@
     "testDenied": "{{path}} wurde blockiert. {{detail}}",
     "testError": "Der Test konnte nicht abgeschlossen werden: {{detail}}",
     "configPath": "Gespeichert in {{path}}"
+  },
+  "snippets": {
+    "title": "Textbausteine",
+    "desc": "Kurze feste Anweisungen, die zu klein für einen Skill sind. Tippen Sie $slug oder fügen Sie einen über + ein.",
+    "empty": "Noch keine Textbausteine.",
+    "add": "Textbaustein hinzufügen",
+    "edit": "Bearbeiten",
+    "delete": "Löschen",
+    "save": "Speichern",
+    "slug": "Kürzel",
+    "slugHint": "build, 构建, review",
+    "content": "Inhalt",
+    "contentHint": "Der volle Text mit Zeilenumbrüchen",
+    "badSlug": "Nur Buchstaben, Zahlen, Bindestriche oder Unterstriche, und das Kürzel muss eindeutig sein.",
+    "needContent": "Geben Sie den Text des Bausteins ein.",
+    "dupSlug": "Dieses Kürzel wird schon verwendet."
   }
 }

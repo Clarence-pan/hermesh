@@ -163,6 +163,7 @@ struct SessionPage: View {
     @State private var uploading = 0
     @State private var attaching = false
     @State private var pickingSkills = false
+    @State private var pickingSnippets = false
     /// Her 对话的 skills/list 结果。
     @State private var herListedSkills: [SkillHint] = []
     @State private var pickingPhotos = false
@@ -630,11 +631,17 @@ struct SessionPage: View {
         .sheet(isPresented: $attaching) {
             AttachSheet(mode: clamped, ceiling: ceiling, modeTitle: modeTitle, modeHint: modeHint, onMode: setMode,
                         modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") },
-                        onCite: { attaching = false; pickingSkills = true }) { photos in add(photos: photos) }
+                        onCite: { attaching = false; pickingSkills = true },
+                        onSnippet: { attaching = false; pickingSnippets = true }) { photos in add(photos: photos) }
         }
         .sheet(isPresented: $pickingSkills) {
             SkillCiteSheet(skills: composerSkills) { skill in
                 draft = insertMention(draft, skillMention(agent: composerSkillAgent, name: skill.name))
+            }
+        }
+        .sheet(isPresented: $pickingSnippets) {
+            SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
             }
         }
         .sheet(isPresented: $pickingBranch) {
@@ -2062,6 +2069,12 @@ struct SessionPage: View {
             if !quotes.isEmpty && !isNew {
                 QuotesAbove(quotes: $quotes, name: agentLabel, wholeAsReply: false) { marking = $0 }
                     .padding(.trailing, 4)
+            }
+            if slashHints.isEmpty, let hit = snippetQuery(draft),
+               !filterSnippets(SnippetStore().list(), query: hit.query).isEmpty {
+                SnippetSlashList(items: filterSnippets(SnippetStore().list(), query: hit.query)) { snippet in
+                    draft = expandSnippet(draft, start: hit.start, caret: draft.count, content: snippet.content).text
+                }
             }
             if !slashHints.isEmpty {
                 SkillSlashList(items: slashHints) { item in
@@ -4228,6 +4241,7 @@ private struct AttachSheet: View {
     /// In another owner's session: why the mode is not this person's to choose, in its place.
     var modeNote: String?
     var onCite: (() -> Void)?
+    var onSnippet: (() -> Void)?
     let add: (_ photos: Bool) -> Void
 
     var body: some View {
@@ -4237,6 +4251,7 @@ private struct AttachSheet: View {
                     tile("Photos", "photo.on.rectangle", id: "thread-attach-photos") { add(true) }
                     tile("Files", "folder", id: "thread-attach-files") { add(false) }
                     tile("Reference Skill…", "book", id: "thread-cite-skill") { onCite?() }
+                    tile("Insert Snippet…", "text.quote", id: "thread-insert-snippet") { onSnippet?() }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

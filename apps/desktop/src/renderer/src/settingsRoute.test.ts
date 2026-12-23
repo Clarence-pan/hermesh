@@ -9,6 +9,7 @@ test("settings links, old and new", () => {
   assert.deepEqual(settingsRoute("grants/g_1"), { page: "grants", item: "g_1" });
   assert.deepEqual(settingsRoute("remote"), { page: "remote", item: "" });
   assert.deepEqual(settingsRoute("sandbox"), { page: "sandbox", item: "" });
+  assert.deepEqual(settingsRoute("snippets"), { page: "snippets", item: "" });
   assert.deepEqual(settingsRoute("providers/codex"), { page: "providers", item: "codex" });
   assert.deepEqual(settingsRoute("machines/m_1"), { page: "env", item: "m_1" });
   assert.deepEqual(settingsRoute("machines/m_1/codex"), { page: "env", item: "m_1/providers/codex" });

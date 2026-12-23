@@ -27,6 +27,7 @@
     "projects": "プロジェクト",
     "her": "Her",
     "sandbox": "サンドボックス",
+    "snippets": "定型文",
     "remote": "リモートコントロール",
     "devices": "デバイス"
   },
@@ -727,5 +728,21 @@
     "testDenied": "{{path}} は拒否されました。{{detail}}",
     "testError": "テストを完了できませんでした: {{detail}}",
     "configPath": "{{path}} に保存されています"
+  },
+  "snippets": {
+    "title": "定型文",
+    "desc": "スキルにするほどではない短い定型指示です。入力欄で $slug と打つか、+ から挿入します。",
+    "empty": "定型文はまだありません。",
+    "add": "定型文を追加",
+    "edit": "編集",
+    "delete": "削除",
+    "save": "保存",
+    "slug": "スラッグ",
+    "slugHint": "build、构建、review",
+    "content": "本文",
+    "contentHint": "改行を含む全文",
+    "badSlug": "文字・数字・ハイフン・アンダースコアだけを使い、重複しないでください。",
+    "needContent": "定型文の本文を入力してください。",
+    "dupSlug": "そのスラッグはすでに使われています。"
   }
 }

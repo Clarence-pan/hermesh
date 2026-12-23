@@ -191,7 +191,10 @@
       "extra": "额外"
     },
     "shellBadge": "命令直通",
-    "shellHint": "在当前工作区直接执行 ! 后的命令，完成后自动把输出交给智能体继续思考"
+    "shellHint": "在当前工作区直接执行 ! 后的命令，完成后自动把输出交给智能体继续思考",
+    "insertSnippet": "插入常用语…",
+    "snippetSearch": "搜索常用语",
+    "snippetEmpty": "没有匹配的常用语"
   },
   "queue": {
     "heading": "待执行队列（{{count}}）",

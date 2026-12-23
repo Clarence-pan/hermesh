@@ -24,6 +24,7 @@ struct HerComposer: View {
     @State private var pickingFiles = false
     @State private var adding = false
     @State private var pickingSkills = false
+    @State private var pickingSnippets = false
     @State private var citeSkills: [SkillHint] = []
     @State private var connectors = false
     @State private var focused = false
@@ -57,6 +58,11 @@ struct HerComposer: View {
                         SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: "her", name: $0.name), source: $0.source)
                     }, query: q)) { item in
                         chat.draft.text = insertMention(chat.draft.text, item.mention)
+                    }
+                } else if let hit = snippetQuery(draft.text),
+                          !filterSnippets(SnippetStore().list(), query: hit.query).isEmpty {
+                    SnippetSlashList(items: filterSnippets(SnippetStore().list(), query: hit.query)) { snippet in
+                        chat.draft.text = expandSnippet(draft.text, start: hit.start, caret: draft.text.count, content: snippet.content).text
                     }
                 }
                 if !draft.quotes.isEmpty {
@@ -120,6 +126,13 @@ struct HerComposer: View {
                                 Label("Reference Skill…", systemImage: "book").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect)
                             }
                             .accessibilityIdentifier("her-cite-skill")
+                            Button {
+                                adding = false
+                                pickingSnippets = true
+                            } label: {
+                                Label("Insert Snippet…", systemImage: "text.quote").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect)
+                            }
+                            .accessibilityIdentifier("her-insert-snippet")
                             Divider().padding(.vertical, 4)
                             // The connectors' switches, and managing them, a sheet of their own.
                             Button {
@@ -141,6 +154,11 @@ struct HerComposer: View {
                     .sheet(isPresented: $pickingSkills) {
                         SkillCiteSheet(skills: citeSkills) { skill in
                             chat.draft.text = insertMention(chat.draft.text, skillMention(agent: "her", name: skill.name))
+                        }
+                    }
+                    .sheet(isPresented: $pickingSnippets) {
+                        SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                            chat.draft.text = insertSnippet(chat.draft.text, caret: chat.draft.text.count, content: snippet.content).text
                         }
                     }
                     .task(id: chat.live?.sessionID ?? "") {
