@@ -36,8 +36,16 @@ final class SharingUITests: XCTestCase {
         XCTAssertEqual(element("share-email").frame.minY, y, accuracy: 0.5)
         shot("owner-direct")
 
+        // The last one waiting confirmed: the panel closes, and the page says who it is shared with now.
         tap("share-approve")
-        XCTAssertTrue(element("share-request").waitForNonExistence(timeout: 10))
+        approved("owner-approved")
+        XCTAssertFalse(element("need-share-request").exists, "nothing left to answer")
+
+        openMenu()
+        labelled("添加欢迎页面").tap()
+        tap("share-faces")
+        tap("share-manage")
+        XCTAssertTrue(element("share-panel").waitForExistence(timeout: 10))
         XCTAssertEqual(all("share-person").count, 2, "the one asking is now shared with")
 
         tap("share-invite")
@@ -58,7 +66,6 @@ final class SharingUITests: XCTestCase {
         XCTAssertTrue(waitCount("share-person", 1), "one stopped")
         tap("share-done")
         XCTAssertTrue(element("share-panel").waitForNonExistence(timeout: 10))
-        XCTAssertFalse(element("need-share-request").exists, "nothing left to answer")
     }
 
     /// The observer's side: an invite by email accepted, the shared session in the menu, watched only, who is here,
@@ -161,11 +168,30 @@ final class SharingUITests: XCTestCase {
         app.launch()
         tap("try-demo")
         XCTAssertTrue(element("share-approve").waitForExistence(timeout: 15), "the share panel with Sam's invite to confirm")
+        tap("share-approve")
+        approved("notice-approved")
         app.terminate()
         app.launchArguments = app.launchArguments.dropLast(2) + ["-DemoShareNotice", "offer-mo"]
         app.launch()
         tap("try-demo")
         XCTAssertTrue(element("share-accept").waitForExistence(timeout: 15), "the accept sheet for Mo's invite")
+    }
+
+    /// What the share panel did is said over the panel, not on the page it covers.
+    func testSharePanelSaysWhatItDid() {
+        app.launchArguments += ["-DemoShareNotice", "offer-sam"]
+        app.launch()
+        tap("try-demo")
+        XCTAssertTrue(element("share-email").waitForExistence(timeout: 15))
+        invite("kim@example.com")
+        XCTAssertTrue(said("已发送邀请到 kim@example.com"))
+        shot("said-invited")
+        invite("kim@example.com")
+        XCTAssertTrue(said("已经邀请过 kim@example.com，对方还没有接受"))
+        shot("said-already")
+        tap("share-decline")
+        XCTAssertTrue(said("已拒绝 Sam Lee 的请求"))
+        XCTAssertTrue(element("share-panel").exists, "declining leaves the panel open")
     }
 
     /// Settings › Sharing: the nickname, what this owner shares by person, and what is shared with it.
@@ -262,6 +288,32 @@ final class SharingUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.25))
         }
         return false
+    }
+
+    private func invite(_ email: String) {
+        tap("share-email")
+        app.typeText(email)
+        tap("share-email-go")
+        // Asked each time here: the launch argument keeps the nickname unsaid.
+        tap("share-nick-go")
+    }
+
+    /// A toast that can be seen: one under a sheet can't be touched.
+    private func said(_ text: String) -> Bool {
+        let toasts = app.staticTexts.matching(NSPredicate(format: "label == %@", text))
+        let deadline = Date().addingTimeInterval(10)
+        while Date() < deadline {
+            if toasts.allElementsBoundByIndex.contains(where: { $0.exists && $0.isHittable }) { return true }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+        }
+        return false
+    }
+
+    /// Sam's request confirmed: the panel closes over what says so, which is there for two seconds, so looked for first.
+    private func approved(_ name: String) {
+        XCTAssertTrue(app.staticTexts["已共享给 Sam Lee"].waitForExistence(timeout: 10), "the page says who it is shared with")
+        shot(name)
+        XCTAssertTrue(element("share-panel").waitForNonExistence(timeout: 10), "nothing left to confirm")
     }
 
     private func menuItem(_ prefix: String) -> XCUIElement {
