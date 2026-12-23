@@ -25,7 +25,9 @@ test("read-only sidecar opens idle tabs beside the session and keeps them off th
     await expect(panel.getByRole("log", { name: "对话" })).toContainText("This is a read-only fork of the current conversation", { timeout: 30_000 });
     await expect(panel.getByRole("log", { name: "对话" })).toContainText("echo-prompt");
 
-    await page.getByTestId("toolbar-progress-btn").click();
+    // 从 ⋯ 菜单打开进展总结；顶栏没有常驻按钮。
+    await expect(page.getByTestId("toolbar-progress-btn")).toHaveCount(0);
+    await pickFrom(page.getByTestId("toolbar-more-btn"), page.getByRole("menuitem", { name: "快速总结进展" }));
     await expect(panel.getByRole("tab")).toHaveCount(2, { timeout: 20_000 });
     await expect(panel.getByRole("tab", { selected: true })).toContainText("进展：写 hello");
     await expect(panel.getByRole("log", { name: "对话" })).toContainText("Please summarize the current progress", { timeout: 30_000 });

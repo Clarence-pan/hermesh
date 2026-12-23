@@ -1157,7 +1157,7 @@ private struct SessionMore: View {
             }
             .disabled(!(machine.map { $0.online || $0.local } ?? true))
             .accessibilityIdentifier("session-readonly-fork")
-            Button("Summarize Progress", systemImage: "clock") {
+            Button("Summarize Progress", systemImage: "doc.text") {
                 Task { await summarizeProgress(session, model: model) }
             }
             .disabled(!(machine.map { $0.online || $0.local } ?? true))
