@@ -119,7 +119,22 @@
     "forked": "새 세션으로 포크했습니다",
     "readOnlyFork": "읽기 전용 리뷰",
     "readOnlyForked": "읽기 전용 리뷰를 열었습니다",
-    "readOnlyForkTitle": "리뷰: {{title}}"
+    "readOnlyForkTitle": "리뷰: {{title}}",
+    "progress": "진행 요약",
+    "progressOpened": "진행 요약을 열었습니다",
+    "progressTitle": "진행: {{title}}"
+  },
+  "sidecar": {
+    "title": "읽기 전용 사이드카",
+    "show": "읽기 전용 사이드카 표시",
+    "hide": "읽기 전용 사이드카 숨기기",
+    "closeTab": "{{name}} 닫기",
+    "resize": "사이드카 너비 조절",
+    "pendingPrompt": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다.",
+    "placeholderIdle": "이 대화에 대해 묻기…",
+    "placeholderRunning": "이어서 묻기…",
+    "send": "보내기",
+    "stop": "중지"
   },
   "question": {
     "label": "질문",

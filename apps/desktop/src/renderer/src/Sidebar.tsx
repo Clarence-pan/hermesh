@@ -14,6 +14,7 @@ import { createHoverController, type HoverCardState, type HoverController, type 
 import { buildSessionExcerpt } from "./searchModel";
 import { ProjectIconButton } from "./ProjectMark";
 import { lastProjects, remembered } from "./session/choices";
+import { sidecarSessionIds, useSidecarIds } from "./session/sidecar";
 import { UpdateReminder } from "./update";
 import { ImportReminder } from "./importReminder";
 import { sessions as sessionApi } from "./api";
@@ -289,7 +290,8 @@ export function listSections(
 ): SessionSection[] {
   const machines = [...st.machines].sort((a, b) => Number(b.local) - Number(a.local) || a.machineName.localeCompare(b.machineName)).map((m) => m.machineId);
   // 置顶、当前打开的会话和其它会话同一条时间边界，筛选后再分组。
-  const sessions = filterSessionsByTime(st.sessions, st.timeFilter ?? "all", now);
+  const hidden = sidecarSessionIds();
+  const sessions = filterSessionsByTime(st.sessions.filter((s) => !hidden.has(s.sessionId)), st.timeFilter ?? "all", now);
   return sessionSections(sessions, st.view, {
     archived: st.archived,
     now,
@@ -446,7 +448,11 @@ function Sessions({ now }: { now: Date }) {
   const st = useStore();
   const { t } = useTranslation("common");
   const { sessions, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder, timeFilter } = st;
-  const listed = useMemo(() => filterSessionsByTime(sessions, timeFilter, now), [sessions, timeFilter, now]);
+  const sidecarIds = useSidecarIds();
+  const listed = useMemo(
+    () => filterSessionsByTime(sessions.filter((s) => !sidecarIds.has(s.sessionId)), timeFilter, now),
+    [sessions, sidecarIds, timeFilter, now],
+  );
   const sections = useMemo(
     () => listSections({ sessions: listed, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder }, now),
     [listed, view, archived, machines, clients, pinnedOrder, activeOrder, sectionOrder, now],

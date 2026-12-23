@@ -25,6 +25,7 @@ import {
   type SessionFilter,
 } from "@hermesh/core";
 import { SessionLogo } from "./her/ChannelMark";
+import { sidecarSessionIds } from "./session/sidecar";
 import { i18n } from "../../shared/i18n";
 import { GitDeliveryBox } from "./GitDeliveryBox";
 import { EnvironmentBadge, Icon, type IconName } from "./icons";
@@ -133,7 +134,8 @@ export function SearchPalette({ leaving = false }: { leaving?: boolean }) {
     ].join(" ");
   };
 
-  const found = searchSessions(st.sessions, query, filter, searchableText);
+  const hidden = sidecarSessionIds();
+  const found = searchSessions(st.sessions.filter((s) => !hidden.has(s.sessionId)), query, filter, searchableText);
   const hasFilter = hasActiveSearchFilter(filter);
   const q = query.trim().toLowerCase();
   const sessions = found.slice(0, q || hasFilter ? 40 : 12);

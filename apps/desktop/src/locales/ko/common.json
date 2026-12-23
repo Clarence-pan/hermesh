@@ -128,6 +128,7 @@
     "unpin": "고정 해제",
     "fork": "세션 포크",
     "readOnlyFork": "읽기 전용 리뷰",
+    "progressSummary": "진행 요약",
     "rename": "이름 변경",
     "archive": "보관",
     "archiveWithChildren": "보관…",

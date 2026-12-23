@@ -122,7 +122,22 @@
     "forked": "Forked into a new task",
     "readOnlyFork": "Read-only review",
     "readOnlyForked": "Opened a read-only review",
-    "readOnlyForkTitle": "Review: {{title}}"
+    "readOnlyForkTitle": "Review: {{title}}",
+    "progress": "Progress summary",
+    "progressOpened": "Opened a progress summary",
+    "progressTitle": "Progress: {{title}}"
+  },
+  "sidecar": {
+    "title": "Read-only sidecar",
+    "show": "Show read-only sidecar",
+    "hide": "Hide read-only sidecar",
+    "closeTab": "Close {{name}}",
+    "resize": "Resize sidecar",
+    "pendingPrompt": "Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files.",
+    "placeholderIdle": "Ask about this conversation…",
+    "placeholderRunning": "Add a follow-up…",
+    "send": "Send",
+    "stop": "Stop"
   },
   "question": {
     "label": "Question",
