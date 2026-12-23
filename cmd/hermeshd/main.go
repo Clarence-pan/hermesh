@@ -37,6 +37,7 @@ import (
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/runtime/acp"
 	"github.com/hermeshai/hermesh/internal/runtime/scripted"
+	"github.com/hermeshai/hermesh/internal/sandbox"
 	"github.com/hermeshai/hermesh/internal/service"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 	"github.com/hermeshai/hermesh/internal/spawn"
@@ -125,6 +126,10 @@ func resolveMachineDir(dataDir string) string {
 }
 
 func main() {
+	// sandbox-exec 探测子进程：只做一次读写检查，不启动 daemon。
+	if sandbox.IsProbe() {
+		os.Exit(sandbox.ProbeMain())
+	}
 	if err := rootCommand().Execute(); err != nil {
 		os.Exit(1)
 	}

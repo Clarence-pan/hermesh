@@ -222,6 +222,20 @@ service SessionService {
   rpc RememberAskRule(RememberAskRuleRequest) returns (RememberAskRuleResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
+
+  // macOS sandbox-exec settings for Her and coding agents. Default off.
+  rpc GetSandbox(GetSandboxRequest) returns (SandboxSettings) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  rpc SetSandbox(SetSandboxRequest) returns (SandboxSettings) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
+  rpc PreviewSandboxProfile(PreviewSandboxProfileRequest) returns (PreviewSandboxProfileResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  rpc TestSandboxPath(TestSandboxPathRequest) returns (TestSandboxPathResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
 }
 
 enum SessionStatus {
@@ -2364,3 +2378,54 @@ message RememberAskRuleRequest {
 }
 
 message RememberAskRuleResponse {}
+
+// SandboxRule is one blacklist entry. path may keep a leading ~.
+message SandboxRule {
+  string path = 1;
+  // tree, file, or glob.
+  string match = 2;
+  // deny_rw or deny_write.
+  string deny = 3;
+}
+
+message SandboxSettings {
+  bool enabled = 1;
+  repeated SandboxRule rules = 2;
+  bool supported = 3;
+  string config_path = 4;
+}
+
+message GetSandboxRequest {
+  string machine_id = 1;
+}
+
+message SetSandboxRequest {
+  string machine_id = 1;
+  SandboxSettings settings = 2;
+}
+
+message PreviewSandboxProfileRequest {
+  string machine_id = 1;
+}
+
+message PreviewSandboxProfileResponse {
+  string profile = 1;
+  bool supported = 2;
+}
+
+message TestSandboxPathRequest {
+  string machine_id = 1;
+  string path = 2;
+  // read or write.
+  string op = 3;
+}
+
+message TestSandboxPathResponse {
+  bool supported = 1;
+  bool allowed = 2;
+  bool denied = 3;
+  int32 exit_code = 4;
+  string detail = 5;
+  string expanded_path = 6;
+  string op = 7;
+}
