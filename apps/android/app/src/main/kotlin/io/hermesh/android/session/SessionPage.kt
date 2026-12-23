@@ -585,7 +585,7 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
                 }
             }
         }
-        moves += MenuItem.Action(L("Summarize Progress"), "clock", enabled = online, id = "session-progress-summary") {
+        moves += MenuItem.Action(L("Summarize Progress"), "doc.text", enabled = online, id = "session-progress-summary") {
             model.scope.launch {
                 val api = model.api ?: return@launch
                 try {

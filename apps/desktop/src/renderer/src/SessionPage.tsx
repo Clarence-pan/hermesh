@@ -2937,7 +2937,7 @@ export function SessionPage() {
               !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
                 id: "progressSummary",
                 label: t("sessionMenu.progressSummary", { ns: "common" }),
-                icon: "clock",
+                icon: "doc",
                 disabled: !machineOnline,
                 run: handleProgressSummary,
               },
