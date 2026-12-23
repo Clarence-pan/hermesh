@@ -128,6 +128,9 @@ html[data-platform=win] .noside .her.reading-whole .pdf-panel .fpv-head,html[dat
 .pdf-card span,.pdf-card b{display:block;text-align:left}
 .pdf-card b{font-weight:500;color:var(--l1)}
 .pdf-card img{height:34px;width:46px;border-radius:4px;object-fit:cover}
+.html-ann-overview{display:block;max-width:min(268px,100%);max-height:120px;border-radius:8px;object-fit:contain;border:1px solid var(--sep)}
+.html-ann-toggle{position:relative}
+.html-ann-toggle .n{position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--accent);color:var(--win);font-size:10px;line-height:14px;text-align:center}
 .pdf-detail{display:grid;gap:14px;padding:20px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap;max-height:70vh;overflow:auto}
 .pdf-detail img{max-width:100%;max-height:40vh}
 .md .pdf-cite{border:0;background:var(--accent-bg);color:var(--accent-t);border-radius:6px;padding:1px 6px;font-size:.85em;vertical-align:baseline}

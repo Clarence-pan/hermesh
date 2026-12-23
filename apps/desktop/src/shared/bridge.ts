@@ -92,6 +92,10 @@ export type SessionFileRef = {
 export type PageRect = { x: number; y: number; width: number; height: number };
 /** What a page shown tells or asks of the app: a web address to open, or the page's document title. */
 export type SessionPageEvent = { kind: "link"; url: string } | { kind: "title"; title: string };
+export type HtmlAnnotateEvent =
+  | { kind: "closed" }
+  | { kind: "mode"; on: boolean }
+  | { kind: "pins"; pins: unknown[]; file?: string; run?: string; shots?: { n: number; png: string }[] };
 export type StarCheck = "starred" | "canStar" | "openWeb" | "offline";
 export type StarResult = "starred" | "opened";
 
@@ -164,6 +168,11 @@ export type Bridge = {
   onSessionPage(cb: (e: SessionPageEvent) => void): () => void;
   /** The page with the web files of its folder, in the default browser (the owner's click: it has the network there). */
   openSessionPageInBrowser(file: SessionFileRef): Promise<void>;
+  setHtmlAnnotateMode(on: boolean): Promise<boolean>;
+  clearHtmlAnnotations(): Promise<boolean>;
+  syncHtmlAnnotations(pins: unknown[]): Promise<boolean>;
+  captureHtmlAnnotations(): Promise<unknown>;
+  onHtmlAnnotate(cb: (e: HtmlAnnotateEvent) => void): () => void;
   /** A session's file in Quick Look, read from its machine. */
   quickLookSessionFile(file: SessionFileRef, name: string): Promise<void>;
   /** Exact installed font for desktop rendering, or null to use bundled fonts. */
