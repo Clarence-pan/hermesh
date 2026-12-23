@@ -2154,7 +2154,7 @@ struct SessionPage: View {
                     .clipped()
                     .accessibilityIdentifier("thread-composer")
                     .padding(.leading, open ? 10 : 44)
-                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44))
+                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44) + (VoiceStore.load().enabled ? 44 : 0))
 
                 Color.clear
                     .frame(height: open ? composerBarHeight + 6 : 0)
@@ -2176,6 +2176,9 @@ struct SessionPage: View {
                                 }
                             }
                             Spacer(minLength: 0)
+                            VoiceMicButton(context: { voiceContext() }, insert: { text in
+                                insertVoiceText(text, into: &composerState.text)
+                            })
                             ends
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
@@ -2281,6 +2284,28 @@ struct SessionPage: View {
         for ref in saved.attachments where isImageRef(ref) && store.pictures[ref.blobSha256] == nil {
             Task { await store.loadPicture(api: model.api, sessionID: sessionID, machineID: effectiveMachineID, ref: ref) }
         }
+    }
+
+    /// 语音识别带上的项目、分支和最近几轮对话。
+    private func voiceContext() -> VoiceContextInput {
+        let pr = findProject(machine: effectiveMachineID, project: effectiveProjectID)
+        let branch = {
+            if let b = displaySession?.branch, !b.isEmpty { return b }
+            if let b = branches?.current, !b.isEmpty { return b }
+            return place.on
+        }()
+        return VoiceContextInput(
+            includeMeta: true,
+            includeTurns: true,
+            glossary: [],
+            project: effectiveProjectID == scratchProject ? "" : effectiveProjectID,
+            branch: branch,
+            agent: currentSession?.agent ?? composerSkillAgent,
+            workspace: pr?.path ?? "",
+            title: currentSession?.title ?? "",
+            skills: composerSkills.map(\.name),
+            turns: turnsFromTranscript(sessionTranscript(activeProjection))
+        )
     }
 
     private func removeAttached(_ sha: String) {

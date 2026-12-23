@@ -1,4 +1,4 @@
-import { app, nativeTheme, net, protocol } from "electron";
+import { app, nativeTheme, net, protocol, session } from "electron";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { applySystemWords } from "../shared/i18n";
@@ -16,7 +16,7 @@ import { keepSignerRunning } from "./signer";
 import { receiveLink } from "./signin";
 import { showTray, trayState } from "./tray";
 import { startUpdater } from "./updater";
-import { devURL, mainWindow, showMain, syncWindowsAppearance } from "./windows";
+import { devURL, mainWindow, ours, showMain, syncWindowsAppearance } from "./windows";
 
 const rendererDir = path.join(import.meta.dirname, "../renderer");
 // pdf.js (a PDF over the window) decodes some images with WebAssembly and draws some through blob: URLs.
@@ -89,6 +89,11 @@ app.whenReady().then(async () => {
   platform.registerLinks();
   serve();
   registerIPC();
+  // 只给本应用页面开麦克风，其它权限仍拒绝。
+  session.defaultSession.setPermissionRequestHandler((wc, permission, grant) => {
+    grant(permission === "media" && ours(wc.getURL()));
+  });
+  session.defaultSession.setPermissionCheckHandler((wc, permission) => permission === "media" && ours(wc?.getURL() ?? ""));
   initDaemonControl();
   platform.registerDaemon();
   void migrateLaunchAtLogin(() => platform.loginItem(), (on) => platform.setLoginItem(on));

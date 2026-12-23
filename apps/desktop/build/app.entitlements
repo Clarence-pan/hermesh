@@ -4,5 +4,7 @@
 <dict>
   <!-- V8 compiles JavaScript at run time. -->
   <key>com.apple.security.cs.allow-jit</key><true/>
+  <!-- 智能语音输入需要麦克风。 -->
+  <key>com.apple.security.device.audio-input</key><true/>
 </dict>
 </plist>

@@ -128,6 +128,9 @@ struct HerComposer: View {
                             chat.draft.text = paste.text
                             chat.draft.files.append(.init(path: file.path, name: herPastedName, pasted: paste.pasted.count))
                         }
+                    VoiceMicButton(context: { herVoiceContext() }, insert: { text in
+                        insertVoiceText(text, into: &chat.draft.text)
+                    })
                     Button { send() } label: {
                         Image(systemName: "arrow.up").font(.body.weight(.semibold)).frame(width: 36, height: 36)
                             .foregroundStyle(.white)
@@ -258,6 +261,37 @@ struct HerComposer: View {
     /// What the keyboard is composing (pinyin not yet chosen, say) goes with the message. Emptied while it composes,
     /// the field would get it back from the keyboard, which keeps it: letting go of the keyboard first commits it,
     /// then the message goes and the keyboard stays away so the reply has the screen.
+    /// Her 对话的语音上下文：技能名和最近几轮。
+    private func herVoiceContext() -> VoiceContextInput {
+        var turns: [VoiceTurn] = []
+        var pending = ""
+        if let live = chat.live {
+            for item in herChat(live) {
+                switch item.kind {
+                case .user(let text, _, _, _):
+                    if !pending.isEmpty { turns.append(VoiceTurn(user: pending, assistant: "")) }
+                    pending = text
+                case .her(let text):
+                    if !pending.isEmpty {
+                        turns.append(VoiceTurn(user: pending, assistant: text))
+                        pending = ""
+                    }
+                default:
+                    break
+                }
+            }
+        }
+        if !pending.isEmpty { turns.append(VoiceTurn(user: pending, assistant: "")) }
+        return VoiceContextInput(
+            includeMeta: true,
+            includeTurns: true,
+            glossary: [],
+            agent: "her",
+            skills: citeSkills.map(\.name),
+            turns: turns
+        )
+    }
+
     private func send() {
         guard focused, let field = UIResponder.herFirst, (field as? UITextInput)?.markedTextRange != nil else {
             focused = false

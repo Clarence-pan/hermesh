@@ -16,6 +16,8 @@ import { cancelSignIn, completeResume, completeSignIn, connectURL, errorMessage,
 import { checkGitHubStar, starGitHubRepo } from "./star";
 import { refreshTrayLid } from "./tray";
 import { catchUp, check, download, install, openUpdates, returnToApproval, setAutoDownload, snooze, updateInfo } from "./updater";
+import { ensureMicAccess, getVoiceSettings, setVoiceSettings, testVoiceConnection, transcribeVoice, type VoiceSettingsPatch } from "./voice";
+import type { VoiceContextInput } from "@hermesh/core";
 import { mainWindow, ours, setMode, setNoticeTarget, settingsWindow, showHerConsole, showMain, showScreenWindow, showSettings, showWhatsNew, sizeUpdates } from "./windows";
 
 const allowedSFSymbols = new Set([
@@ -386,6 +388,28 @@ export function registerIPC() {
   ipcMain.handle("sf-symbol", (e, name: unknown) => (trusted(e) && typeof name === "string" ? renderSFSymbol(name) : ""));
   ipcMain.handle("preferences", (e) => (trusted(e) ? preferences() : null));
   ipcMain.handle("set-preferences", (e, p: Partial<Preferences>) => (trusted(e) && typeof p === "object" && p !== null ? setPreferences(p) : null));
+  ipcMain.handle("voice-settings", (e) => (trusted(e) ? getVoiceSettings() : null));
+  ipcMain.handle("voice-settings-set", (e, p: unknown) => (trusted(e) && typeof p === "object" && p !== null ? setVoiceSettings(p as VoiceSettingsPatch) : null));
+  ipcMain.handle("voice-transcribe", async (e, wav: unknown, context: unknown) => {
+    if (!trusted(e)) return { error: "untrusted" };
+    try {
+      const bytes = wav instanceof Uint8Array ? wav : wav instanceof ArrayBuffer ? new Uint8Array(wav) : null;
+      if (!bytes) return { error: "audio is required" };
+      const text = await transcribeVoice(bytes, (context && typeof context === "object" ? context : { includeMeta: true, includeTurns: true, glossary: [] }) as VoiceContextInput);
+      return { value: text };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle("voice-test", async (e) => {
+    if (!trusted(e)) return { error: "untrusted" };
+    try {
+      return { value: await testVoiceConnection() };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle("voice-mic", async (e) => (trusted(e) ? ensureMicAccess() : false));
   ipcMain.handle("login-item", (e) => (trusted(e) ? platform.loginItem() : null));
   ipcMain.handle("set-login-item", (e, on: unknown) => (trusted(e) && typeof on === "boolean" ? platform.setLoginItem(on) : null));
   ipcMain.handle("lid-sleep", (e) => {

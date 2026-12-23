@@ -296,5 +296,12 @@
     "ownDefaultHint": "Jedes Repository startet von seinem eigenen Standard-Basis-Branch",
     "fallbackNote": "Repositorys ohne diesen Branch starten von ihrem eigenen Standard-Basis-Branch.",
     "onlyIn": "nur {{repos}}"
+  },
+  "voice": {
+    "start": "Spracheingabe starten",
+    "stop": "Stoppen und erkennen",
+    "cancel": "Abbrechen",
+    "transcribing": "Wird erkannt…",
+    "micDenied": "Mikrofonzugriff wurde verweigert."
   }
 }

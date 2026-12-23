@@ -27,3 +27,4 @@ export * from "./migration";
 export * from "./readonlyFork";
 export * from "./groups";
 export * from "./projecticons";
+export * from "./voice";

@@ -57,6 +57,10 @@ struct AccountSheet: View {
                         Label { Text("Snippets") } icon: { SettingsIcon(symbol: "text.quote") }
                     }
                     .accessibilityIdentifier("account-snippets")
+                    NavigationLink(value: Route.voiceInput) {
+                        Label { Text("Voice Input") } icon: { SettingsIcon(symbol: "mic") }
+                    }
+                    .accessibilityIdentifier("account-voice-input")
                 } header: {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone").accessibilityIdentifier("account-settings")
                 }
