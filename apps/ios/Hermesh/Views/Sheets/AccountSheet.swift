@@ -53,6 +53,10 @@ struct AccountSheet: View {
                         Label { Text("Auto-approval") } icon: { SettingsIcon(symbol: "checkmark.shield") }
                     }
                     .accessibilityIdentifier("account-auto-approval")
+                    NavigationLink(value: Route.scratchWorkspace) {
+                        Label { Text("Temporary Workspace") } icon: { SettingsIcon(symbol: "folder") }
+                    }
+                    .accessibilityIdentifier("account-scratch-workspace")
                 } header: {
                     Text(UIDevice.current.userInterfaceIdiom == .pad ? "This iPad" : "This iPhone").accessibilityIdentifier("account-settings")
                 }

@@ -728,5 +728,17 @@
     "testDenied": "{{path}} 被拦截。{{detail}}",
     "testError": "测试未能完成：{{detail}}",
     "configPath": "保存在 {{path}}"
+  },
+  "scratchWorkspace": {
+    "title": "临时工作区",
+    "desc": "开启独立目录后，每次新建临时工作区都会在此前缀下分配自己的文件夹。已有会话继续使用原来的目录。",
+    "uniqueDirs": "每个会话使用独立目录",
+    "uniqueDirsDesc": "默认开启。关闭后，新建临时工作区会回到原来的共享 scratch 目录。",
+    "prefix": "目录前缀",
+    "prefixDesc": "默认为 {{path}}。可填写 ~、$HOME 或绝对路径。",
+    "emptyRestores": "清空后保存即可恢复默认值。",
+    "sharedNote": "新建临时工作区会共用原来的 scratch 目录。",
+    "expanded": "新目录会创建在 {{path}} 下。",
+    "configPath": "保存在 {{path}}"
   }
 }

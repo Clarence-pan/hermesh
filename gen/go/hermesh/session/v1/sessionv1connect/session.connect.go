@@ -202,6 +202,12 @@ const (
 	// SessionServiceTestSandboxPathProcedure is the fully-qualified name of the SessionService's
 	// TestSandboxPath RPC.
 	SessionServiceTestSandboxPathProcedure = "/hermesh.session.v1.SessionService/TestSandboxPath"
+	// SessionServiceGetScratchWorkspaceProcedure is the fully-qualified name of the SessionService's
+	// GetScratchWorkspace RPC.
+	SessionServiceGetScratchWorkspaceProcedure = "/hermesh.session.v1.SessionService/GetScratchWorkspace"
+	// SessionServiceSetScratchWorkspaceProcedure is the fully-qualified name of the SessionService's
+	// SetScratchWorkspace RPC.
+	SessionServiceSetScratchWorkspaceProcedure = "/hermesh.session.v1.SessionService/SetScratchWorkspace"
 )
 
 // SessionServiceClient is a client for the hermesh.session.v1.SessionService service.
@@ -293,6 +299,9 @@ type SessionServiceClient interface {
 	SetSandbox(context.Context, *v1.SetSandboxRequest) (*v1.SandboxSettings, error)
 	PreviewSandboxProfile(context.Context, *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error)
 	TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error)
+	// Temporary workspace prefix and unique-directory switch. Default on.
+	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 }
 
 // NewSessionServiceClient constructs a client for the hermesh.session.v1.SessionService service. By
@@ -648,6 +657,18 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("TestSandboxPath")),
 			connect.WithClientOptions(opts...),
 		),
+		getScratchWorkspace: connect.NewClient[v1.GetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings](
+			httpClient,
+			baseURL+SessionServiceGetScratchWorkspaceProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("GetScratchWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
+		setScratchWorkspace: connect.NewClient[v1.SetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings](
+			httpClient,
+			baseURL+SessionServiceSetScratchWorkspaceProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -710,6 +731,8 @@ type sessionServiceClient struct {
 	setSandbox                *connect.Client[v1.SetSandboxRequest, v1.SandboxSettings]
 	previewSandboxProfile     *connect.Client[v1.PreviewSandboxProfileRequest, v1.PreviewSandboxProfileResponse]
 	testSandboxPath           *connect.Client[v1.TestSandboxPathRequest, v1.TestSandboxPathResponse]
+	getScratchWorkspace       *connect.Client[v1.GetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
+	setScratchWorkspace       *connect.Client[v1.SetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
 }
 
 // ListProviders calls hermesh.session.v1.SessionService.ListProviders.
@@ -1197,6 +1220,24 @@ func (c *sessionServiceClient) TestSandboxPath(ctx context.Context, req *v1.Test
 	return nil, err
 }
 
+// GetScratchWorkspace calls hermesh.session.v1.SessionService.GetScratchWorkspace.
+func (c *sessionServiceClient) GetScratchWorkspace(ctx context.Context, req *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
+	response, err := c.getScratchWorkspace.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// SetScratchWorkspace calls hermesh.session.v1.SessionService.SetScratchWorkspace.
+func (c *sessionServiceClient) SetScratchWorkspace(ctx context.Context, req *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
+	response, err := c.setScratchWorkspace.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SessionServiceHandler is an implementation of the hermesh.session.v1.SessionService service.
 type SessionServiceHandler interface {
 	ListProviders(context.Context, *v1.ListProvidersRequest) (*v1.ListProvidersResponse, error)
@@ -1286,6 +1327,9 @@ type SessionServiceHandler interface {
 	SetSandbox(context.Context, *v1.SetSandboxRequest) (*v1.SandboxSettings, error)
 	PreviewSandboxProfile(context.Context, *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error)
 	TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error)
+	// Temporary workspace prefix and unique-directory switch. Default on.
+	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1637,6 +1681,18 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("TestSandboxPath")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceGetScratchWorkspaceHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceGetScratchWorkspaceProcedure,
+		svc.GetScratchWorkspace,
+		connect.WithSchema(sessionServiceMethods.ByName("GetScratchWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceSetScratchWorkspaceHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceSetScratchWorkspaceProcedure,
+		svc.SetScratchWorkspace,
+		connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.session.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SessionServiceListProvidersProcedure:
@@ -1753,6 +1809,10 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServicePreviewSandboxProfileHandler.ServeHTTP(w, r)
 		case SessionServiceTestSandboxPathProcedure:
 			sessionServiceTestSandboxPathHandler.ServeHTTP(w, r)
+		case SessionServiceGetScratchWorkspaceProcedure:
+			sessionServiceGetScratchWorkspaceHandler.ServeHTTP(w, r)
+		case SessionServiceSetScratchWorkspaceProcedure:
+			sessionServiceSetScratchWorkspaceHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1988,4 +2048,12 @@ func (UnimplementedSessionServiceHandler) PreviewSandboxProfile(context.Context,
 
 func (UnimplementedSessionServiceHandler) TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.TestSandboxPath is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.GetScratchWorkspace is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetScratchWorkspace is not implemented"))
 }

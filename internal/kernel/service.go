@@ -179,6 +179,20 @@ func (s *Service) TestSandboxPath(ctx context.Context, req *sessionv1.TestSandbo
 	return s.engine.TestSandboxPath(ctx, req.GetPath(), req.GetOp())
 }
 
+func (s *Service) GetScratchWorkspace(ctx context.Context, _ *sessionv1.GetScratchWorkspaceRequest) (*sessionv1.ScratchWorkspaceSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.GetScratchWorkspaceSettings()
+}
+
+func (s *Service) SetScratchWorkspace(ctx context.Context, req *sessionv1.SetScratchWorkspaceRequest) (*sessionv1.ScratchWorkspaceSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.SetScratchWorkspaceSettings(req.GetSettings())
+}
+
 func (s *Service) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
 	return s.engine.MarkSessionsSeen(ctx, s.principal(ctx), req)
 }

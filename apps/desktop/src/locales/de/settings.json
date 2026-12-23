@@ -766,5 +766,17 @@
     "testDenied": "{{path}} wurde blockiert. {{detail}}",
     "testError": "Der Test konnte nicht abgeschlossen werden: {{detail}}",
     "configPath": "Gespeichert in {{path}}"
+  },
+  "scratchWorkspace": {
+    "title": "Temporärer Arbeitsbereich",
+    "desc": "Wenn eigene Ordner eingeschaltet sind, erhält jeder neue temporäre Arbeitsbereich unter diesem Präfix einen eigenen Ordner. Bestehende Sitzungen behalten ihren bisherigen Ordner.",
+    "uniqueDirs": "Eigener Ordner pro Sitzung",
+    "uniqueDirsDesc": "Standardmäßig an. Ausgeschaltet wird wieder der ursprüngliche gemeinsame Scratch-Ordner verwendet.",
+    "prefix": "Ordnerpräfix",
+    "prefixDesc": "Standard ist {{path}}. Erlaubt sind ~, $HOME oder ein absoluter Pfad.",
+    "emptyRestores": "Leeren und speichern stellt den Standard wieder her.",
+    "sharedNote": "Neue temporäre Arbeitsbereiche teilen sich den ursprünglichen Scratch-Ordner.",
+    "expanded": "Neue Ordner entstehen unter {{path}}.",
+    "configPath": "Gespeichert in {{path}}"
   }
 }

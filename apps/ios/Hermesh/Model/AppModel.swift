@@ -56,6 +56,7 @@ enum Route: Hashable {
     case sharing // what this owner shares and what is shared with it (docs/collaboration.md §3.1)
     case appearance
     case autoApproval // hermeshd 自动审批，写在那台机器的配置文件里
+    case scratchWorkspace // 临时工作区前缀，写在那台机器的配置文件里
     case notifications
     case herSettings // the environment's Her shown
     case herConnectors // the environment's connectors (docs/her-connectors-v2-demo.html)

@@ -766,5 +766,17 @@
     "testDenied": "{{path}} was blocked. {{detail}}",
     "testError": "The test could not finish: {{detail}}",
     "configPath": "Saved in {{path}}"
+  },
+  "scratchWorkspace": {
+    "title": "Temporary workspace",
+    "desc": "When unique folders are on, each new temporary workspace gets its own folder under this prefix. Older sessions keep the folder they already use.",
+    "uniqueDirs": "Unique folder per session",
+    "uniqueDirsDesc": "On by default. Turn off to reuse the original shared scratch folder.",
+    "prefix": "Folder prefix",
+    "prefixDesc": "Default {{path}}. Accepts ~, $HOME, or an absolute path.",
+    "emptyRestores": "Leave the field empty and save to restore the default.",
+    "sharedNote": "New temporary workspaces share the original scratch folder.",
+    "expanded": "New folders are created under {{path}}.",
+    "configPath": "Saved in {{path}}"
   }
 }

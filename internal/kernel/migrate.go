@@ -154,9 +154,9 @@ func migrationFileName(migrationID, suffix string) string {
 // the project's main checkout, and that checkout holds the owner's own changes.
 func (e *Engine) sessionRepoAndWorkdir(ctx context.Context, sess *sessionv1.Session) (repoPath, workdir string, isGit bool, err error) {
 	if sess.ProjectId == ScratchProjectID {
-		wd := strings.TrimSpace(sess.GetWorkspaceStrategy().GetWorktreePath())
-		if wd == "" {
-			wd = e.scratchDir
+		wd, err := e.ensureScratchWorkdir(sess)
+		if err != nil {
+			return "", "", false, connect.NewError(connect.CodeFailedPrecondition, err)
 		}
 		return "", wd, false, nil
 	}

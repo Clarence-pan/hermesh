@@ -273,7 +273,7 @@ func (e *Engine) execOwnerShellCommand(runCtx context.Context, sess *sessionv1.S
 func (e *Engine) resolveCommandWorkdir(sess *sessionv1.Session) (string, error) {
 	var base string
 	if sess.ProjectId == ScratchProjectID {
-		base = e.scratchDir
+		base = e.scratchWorkdir(sess)
 	} else {
 		ws, err := e.st.Workspace(sess.ProjectId)
 		if err != nil {

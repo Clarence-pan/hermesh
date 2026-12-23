@@ -727,5 +727,17 @@
     "testDenied": "{{path}} は拒否されました。{{detail}}",
     "testError": "テストを完了できませんでした: {{detail}}",
     "configPath": "{{path}} に保存されています"
+  },
+  "scratchWorkspace": {
+    "title": "一時ワークスペース",
+    "desc": "独立フォルダがオンのとき、新しい一時ワークスペースはこのプレフィックスの下に専用フォルダを作ります。既存のセッションは今のフォルダを使い続けます。",
+    "uniqueDirs": "セッションごとに独立フォルダ",
+    "uniqueDirsDesc": "既定はオンです。オフにすると、以前の共有 scratch フォルダに戻ります。",
+    "prefix": "フォルダのプレフィックス",
+    "prefixDesc": "既定は {{path}} です。~、$HOME、または絶対パスを使えます。",
+    "emptyRestores": "空にして保存すると既定値に戻ります。",
+    "sharedNote": "新しい一時ワークスペースは元の共有 scratch フォルダを使います。",
+    "expanded": "新しいフォルダは {{path}} の下に作られます。",
+    "configPath": "{{path}} に保存されています"
   }
 }

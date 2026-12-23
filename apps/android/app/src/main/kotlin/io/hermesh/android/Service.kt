@@ -170,6 +170,19 @@ suspend fun AppAPI.setAutoApproval(machineID: String, settings: AutoApprovalSett
         15,
     )
 
+/** 读临时工作区前缀。 */
+suspend fun AppAPI.getScratchWorkspace(machineID: String = ""): ScratchWorkspaceSettings =
+    call("$sessionSvc/GetScratchWorkspace", GetScratchWorkspaceRequest.newBuilder().setMachineId(machineID).build(), ScratchWorkspaceSettings.parser(), 15)
+
+/** 写临时工作区前缀。空字符串恢复默认。 */
+suspend fun AppAPI.setScratchWorkspace(machineID: String, settings: ScratchWorkspaceSettings): ScratchWorkspaceSettings =
+    call(
+        "$sessionSvc/SetScratchWorkspace",
+        SetScratchWorkspaceRequest.newBuilder().setMachineId(machineID).setSettings(settings).build(),
+        ScratchWorkspaceSettings.parser(),
+        15,
+    )
+
 suspend fun AppAPI.answer(sessionID: String, question: String, answers: List<Answer>, decline: Boolean): Session {
     val r = RespondRuntimeRequestRequest.newBuilder().setCommandId(commandID()).setSessionId(sessionID).setRequestId(question).setDecline(decline)
         .setDecision(if (decline) ApprovalDecision.APPROVAL_DECISION_DECLINE else ApprovalDecision.APPROVAL_DECISION_ACCEPT_ONCE)

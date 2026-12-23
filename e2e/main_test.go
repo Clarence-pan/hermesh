@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/hermeshai/hermesh/internal/runtime/codex/codextest"
+	"github.com/hermeshai/hermesh/internal/workspace"
 )
 
 // Real Codex runs (HERMESH_REAL_CLI, HERMESH_CHAOS) must not write threads
@@ -20,7 +21,17 @@ func TestMain(m *testing.M) {
 	// run on this one beside the machines: they reach them through the
 	// relay. TestLocalAgent turns the local way on for its own.
 	os.Setenv("HERMESH_LOCAL", "off")
+	scratchDir, err := os.MkdirTemp("", "hermesh-e2e-workspace")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "isolating scratch workspace:", err)
+		os.Exit(1)
+	}
+	if err := workspace.IsolateForTest(scratchDir); err != nil {
+		fmt.Fprintln(os.Stderr, "isolating scratch workspace:", err)
+		os.Exit(1)
+	}
 	code := m.Run()
 	cleanup()
+	_ = os.RemoveAll(scratchDir)
 	os.Exit(code)
 }

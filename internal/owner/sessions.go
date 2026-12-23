@@ -1506,6 +1506,36 @@ func (s *ownerSessionService) TestSandboxPath(ctx context.Context, req *sessionv
 	return pm.Session.TestSandboxPath(ctx, req)
 }
 
+func (s *ownerSessionService) GetScratchWorkspace(ctx context.Context, req *sessionv1.GetScratchWorkspaceRequest) (*sessionv1.ScratchWorkspaceSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.GetScratchWorkspaceSettings()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.GetScratchWorkspace(ctx, req)
+}
+
+func (s *ownerSessionService) SetScratchWorkspace(ctx context.Context, req *sessionv1.SetScratchWorkspaceRequest) (*sessionv1.ScratchWorkspaceSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.SetScratchWorkspaceSettings(req.GetSettings())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SetScratchWorkspace(ctx, req)
+}
+
 func (s *ownerSessionService) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
 	o := s.o()
 	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
