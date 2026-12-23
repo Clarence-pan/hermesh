@@ -370,6 +370,16 @@
   "composer": {
     "label": "メッセージ",
     "addFiles": "ファイルを追加",
+    "addAttachment": "添付ファイルを追加…",
+    "citeSkill": "スキルを参照…",
+    "skillSearch": "スキルを検索",
+    "skillEmpty": "一致するスキルがありません",
+    "skillSource": {
+      "project": "プロジェクト",
+      "user": "ユーザー",
+      "system": "組み込み",
+      "extra": "追加"
+    },
     "send": "送信 ↩",
     "dropTitle": "ドロップしてチャットに追加",
     "dropHint": "ファイルまたは画像",

@@ -95,8 +95,17 @@ import {
   type IndexedTodoStep,
   type TodoStepStatus,
   type TodoSpineWindow,
+  filterSlashHints,
+  insertMention,
+  skillAgentKey,
+  skillMention,
+  slashQuery,
+  type SkillHint,
+  type SlashHint,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
+import { SkillSuggest } from "./session/SkillSuggest";
+import { useRemoteHerSkills } from "./her/herSkills";
 import { menuGroups, PopMenu, type MenuEntry } from "./components";
 import { ConnectionLine } from "./ConnectionCapsule";
 import { GlassBar } from "./glass";
@@ -435,6 +444,7 @@ export function SessionPage() {
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(RuntimeMode.AUTO);
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(InteractionMode.CODE);
   const [slashOpenKey, setSlashOpenKey] = useState<string | null>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
   const [busySend, setBusySend] = useState<boolean>(false);
   const [dispatching, setDispatching] = useState<number>(0);
   const [starting, setStarting] = useState<Starting | null>(null);
@@ -1749,12 +1759,6 @@ export function SessionPage() {
       onNotice={(text) => st.show(text)}
     />
   );
-  const composerProps = {
-    mode: clampedMode,
-    maxCeiling,
-    onMode: (rm: RuntimeMode) => applyConfigUpdate({ rm }),
-    model: modelButtons,
-  };
   const placeRow = !activeSessionId && who === "agent" && !agentEmpty && groupProject ? (
     <GroupPlace
       members={groupProject.members.map((m) => m.projectId)}
@@ -2587,42 +2591,73 @@ export function SessionPage() {
     }, ts("actions.progressOpened"));
   }, [activeSessionId, currentSession, providers, st, ts]);
 
+  const herSkillsOn = who === "her" || isHerSession;
+  const remoteHerSkills = useRemoteHerSkills(effectiveMachineId, projectPath ?? "", herSkillsOn);
+  const skillAgent = herSkillsOn ? "her" : skillAgentKey(activeInst);
+  const skillHints: SkillHint[] = useMemo(
+    () => herSkillsOn
+      ? remoteHerSkills
+      : (activeInst?.skills ?? []).filter((s) => s.name).map((s) => ({
+        name: s.name,
+        description: s.description || s.path,
+        path: s.path,
+        source: s.source,
+      })),
+    [activeInst, herSkillsOn, remoteHerSkills],
+  );
   const slashSuggestions = useMemo(() => {
-    if (!slashOpen) return [];
-    const q = prompt.startsWith("/") ? prompt.slice(1).toLowerCase() : "";
-    const builtins =
+    const q = slashQuery(prompt);
+    if (!slashOpen || q === null) return [];
+    const builtins: SlashHint[] =
       canRewindOrFork && rewindTurnChoices.length > 0
-        ? [{ label: "/rewind", desc: t("rewind.slashDesc", { ns: "sheets" }), builtin: "rewind" as const }]
+        ? [{ label: "/rewind", desc: t("rewind.slashDesc", { ns: "sheets" }), kind: "builtin", mention: "/rewind" }]
         : [];
-    const cmds = (activeInst?.slashCommands ?? []).map((c) => ({ label: c.name, desc: c.description, builtin: undefined }));
-    const skills = (activeInst?.skills ?? []).map((s) => ({ label: `/${s.name}`, desc: s.description || s.path, builtin: undefined }));
-    return [...builtins, ...cmds, ...skills].filter((x) => x.label.toLowerCase().includes(q));
-  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, t]);
+    const cmds: SlashHint[] = (activeInst?.slashCommands ?? []).map((c) => ({
+      label: c.name.startsWith("/") ? c.name : `/${c.name}`,
+      desc: c.description,
+      kind: "command",
+      mention: c.name.startsWith("/") ? c.name : `/${c.name}`,
+    }));
+    const skills: SlashHint[] = skillHints.map((s) => ({
+      label: s.name,
+      desc: s.description,
+      kind: "skill",
+      mention: skillMention(skillAgent, s.name),
+      source: s.source,
+    }));
+    return filterSlashHints([...builtins, ...cmds, ...skills], q);
+  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, t, skillHints, skillAgent]);
+
+  const pickSlash = (item: SlashHint) => {
+    if (item.kind === "builtin" && item.mention === "/rewind" && rewindTurnChoices.length > 0) {
+      clearDraft(draftKey);
+      setSlashOpenKey(null);
+      const latest = rewindTurnChoices[0]!;
+      openRewindSheet(latest.turn, latest.text, latest.attachments, rewindTurnChoices);
+      return;
+    }
+    setDraftText(draftKey, insertMention(prompt, item.mention));
+    setSlashOpenKey(null);
+  };
 
   const slashRow = slashSuggestions.length > 0 && (
-    <div className="th-slash">
-      {slashSuggestions.slice(0, 6).map((x) => (
-        <button
-          key={x.label}
-          type="button"
-          className="btn"
-          onClick={() => {
-            if (x.builtin === "rewind" && rewindTurnChoices.length > 0) {
-              clearDraft(draftKey);
-              setSlashOpenKey(null);
-              const latest = rewindTurnChoices[0]!;
-              openRewindSheet(latest.turn, latest.text, latest.attachments, rewindTurnChoices);
-              return;
-            }
-            setDraftText(draftKey, x.label + " ");
-            setSlashOpenKey(null);
-          }}
-        >
-          {x.label}
-        </button>
-      ))}
-    </div>
+    <SkillSuggest items={slashSuggestions} active={slashIndex} onActive={setSlashIndex} onPick={pickSlash} />
   );
+  const composerProps = {
+    mode: clampedMode,
+    maxCeiling,
+    onMode: (rm: RuntimeMode) => applyConfigUpdate({ rm }),
+    model: modelButtons,
+    skills: skillHints,
+    skillAgent,
+    slashHints: slashSuggestions,
+    slashOpen: slashSuggestions.length > 0,
+    slashIndex,
+    onSlashIndex: setSlashIndex,
+    onSlashClose: () => setSlashOpenKey(null),
+    onSlashPick: pickSlash,
+  };
+
   const sendOutputToChat = (command: string, exitCode: number, output: string, stopped = false) => {
     if (!activeSessionId || archived) return;
     const cleanOut = stripTerminalEscapes(output).trim();
@@ -3008,7 +3043,8 @@ export function SessionPage() {
                     value={prompt}
                     onChange={(v) => {
                       setDraftText(draftKey, v);
-                      setSlashOpenKey(v.startsWith("/") && !v.includes(" ") ? draftKey : null);
+                      setSlashOpenKey(slashQuery(v) !== null ? draftKey : null);
+                      setSlashIndex(0);
                     }}
                     onSend={() => submitMessage()}
                     running={false}
@@ -3283,7 +3319,8 @@ export function SessionPage() {
                             value={prompt}
                             onChange={(v) => {
                               setDraftText(draftKey, v);
-                              setSlashOpenKey(v.startsWith("/") && !v.includes(" ") ? draftKey : null);
+                              setSlashOpenKey(slashQuery(v) !== null ? draftKey : null);
+                              setSlashIndex(0);
                             }}
                             onSend={() => submitMessage()}
                             onSteer={() => submitMessage(DispatchIntent.STEER)}

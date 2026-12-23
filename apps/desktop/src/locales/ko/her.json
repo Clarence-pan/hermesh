@@ -370,6 +370,16 @@
   "composer": {
     "label": "메시지",
     "addFiles": "파일 추가",
+    "addAttachment": "첨부 파일 추가…",
+    "citeSkill": "스킬 참조…",
+    "skillSearch": "스킬 검색",
+    "skillEmpty": "일치하는 스킬이 없습니다",
+    "skillSource": {
+      "project": "프로젝트",
+      "user": "사용자",
+      "system": "기본 제공",
+      "extra": "추가"
+    },
     "send": "보내기 ↩",
     "dropTitle": "놓아서 대화에 추가",
     "dropHint": "파일 또는 이미지",

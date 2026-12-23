@@ -162,6 +162,9 @@ struct SessionPage: View {
     @State private var boxLightbox: SessionLightboxPresentation?
     @State private var uploading = 0
     @State private var attaching = false
+    @State private var pickingSkills = false
+    /// Her 对话的 skills/list 结果。
+    @State private var herListedSkills: [SkillHint] = []
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
@@ -506,6 +509,14 @@ struct SessionPage: View {
         .task(id: "\(isNew)/\(who == .her)/\(effectiveMachineID)") {
             await syncHerModeIfNeeded()
         }
+        .task(id: "\(who == .her)/\(effectiveMachineID)/\(effectiveProjectID)") {
+            guard who == .her, !effectiveMachineID.isEmpty else { herListedSkills = []; return }
+            let cwd = findProject(machine: effectiveMachineID, project: effectiveProjectID)?.path ?? ""
+            var params: [String: JSON] = [:]
+            if !cwd.isEmpty { params["cwd"] = .string(cwd) }
+            let chat = model.her.chat(effectiveMachineID, model: model)
+            if let j = try? await chat.callAlone("skills/list", params) { herListedSkills = herCiteSkills(j) }
+        }
         // Keep following while not background-paused; quick app switches (< 15 s) stay live with zero reconnect.
         .task(id: "\(sessionID)/\(!model.isBackgroundPaused)") {
             if !isNew && !model.isBackgroundPaused { await followSession() }
@@ -618,7 +629,13 @@ struct SessionPage: View {
         }
         .sheet(isPresented: $attaching) {
             AttachSheet(mode: clamped, ceiling: ceiling, modeTitle: modeTitle, modeHint: modeHint, onMode: setMode,
-                        modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") }) { photos in add(photos: photos) }
+                        modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") },
+                        onCite: { attaching = false; pickingSkills = true }) { photos in add(photos: photos) }
+        }
+        .sheet(isPresented: $pickingSkills) {
+            SkillCiteSheet(skills: composerSkills) { skill in
+                draft = insertMention(draft, skillMention(agent: composerSkillAgent, name: skill.name))
+            }
         }
         .sheet(isPresented: $pickingBranch) {
             if let branches {
@@ -1948,6 +1965,32 @@ struct SessionPage: View {
         return trimmed.first == "!"
     }
 
+    private var composerSkillAgent: String {
+        if who == .her || currentSession?.isHerConversation == true { return "her" }
+        return skillAgentKey(providers.first { $0.instanceID == selection.instanceID })
+    }
+
+    private var composerSkills: [SkillHint] {
+        if composerSkillAgent == "her" { return herListedSkills }
+        return skillHints(from: providers.first { $0.instanceID == selection.instanceID })
+    }
+
+    private var slashHints: [SlashHint] {
+        guard let q = slashQuery(draft) else { return [] }
+        var hints: [SlashHint] = []
+        if !isNew, currentSession?.isHerConversation != true, !rewindTurnChoices().isEmpty {
+            hints.append(SlashHint(label: "/rewind", desc: String(localized: "Rewind"), kind: "builtin", mention: "/rewind"))
+        }
+        hints += composerSkills.map {
+            SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: composerSkillAgent, name: $0.name), source: $0.source)
+        }
+        hints += (providers.first { $0.instanceID == selection.instanceID }?.slashCommands ?? []).map {
+            let label = $0.name.hasPrefix("/") ? $0.name : "/\($0.name)"
+            return SlashHint(label: label, desc: $0.description_p, kind: "command", mention: label)
+        }
+        return filterSlashHints(hints, query: q)
+    }
+
     private var canLiveSteer: Bool {
         guard let cur = currentSession, cur.status == .running, cur.pendingRequestID.isEmpty else { return false }
         let targetID = selection.instanceID.isEmpty ? cur.modelSelection.instanceID : selection.instanceID
@@ -2019,6 +2062,19 @@ struct SessionPage: View {
             if !quotes.isEmpty && !isNew {
                 QuotesAbove(quotes: $quotes, name: agentLabel, wholeAsReply: false) { marking = $0 }
                     .padding(.trailing, 4)
+            }
+            if !slashHints.isEmpty {
+                SkillSlashList(items: slashHints) { item in
+                    if item.kind == "builtin", item.mention == "/rewind" {
+                        draft = ""
+                        let choices = rewindTurnChoices()
+                        if let latest = choices.first {
+                            openRewindSheet(turn: latest.turn, text: latest.text, attachments: latest.attachments, turns: choices)
+                        }
+                    } else {
+                        draft = insertMention(draft, item.mention)
+                    }
+                }
             }
             if !attached.isEmpty || uploading > 0 {
                 ScrollView(.horizontal) {
@@ -4171,6 +4227,7 @@ private struct AttachSheet: View {
     let onMode: (Hermesh_Identity_V1_RuntimeMode) -> Void
     /// In another owner's session: why the mode is not this person's to choose, in its place.
     var modeNote: String?
+    var onCite: (() -> Void)?
     let add: (_ photos: Bool) -> Void
 
     var body: some View {
@@ -4179,6 +4236,7 @@ private struct AttachSheet: View {
                 HStack(spacing: 10) {
                     tile("Photos", "photo.on.rectangle", id: "thread-attach-photos") { add(true) }
                     tile("Files", "folder", id: "thread-attach-files") { add(false) }
+                    tile("Reference Skill…", "book", id: "thread-cite-skill") { onCite?() }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

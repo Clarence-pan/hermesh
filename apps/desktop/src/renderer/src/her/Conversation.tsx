@@ -1089,6 +1089,8 @@ function Dock({ bot, conv, op, state, scroller, onWaiting, onHeight, onSpoken }:
     <Composer
       above={what}
       onHeight={onHeight}
+      skillCwd={view?.info.cwd ?? ""}
+      skillSession={conv.session ?? ""}
       value={draft.text}
       onChange={(text) => change({ ...draft, text })}
       onAsText={(text, attachments) => change({ ...draft, text, attachments })}

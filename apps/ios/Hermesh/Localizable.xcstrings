@@ -83579,6 +83579,30 @@
         }
       }
     },
+    "Reference Skill…": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "引用技能…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スキルを参照…" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스킬 참조…" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Skill zitieren…" } }
+      }
+    },
+    "Search skills": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索技能" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スキルを検索" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스킬 검색" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Skills suchen" } }
+      }
+    },
+    "No matching skills": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的技能" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一致するスキルがありません" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "일치하는 스킬이 없습니다" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Skills" } }
+      }
+    },
     "Summarize Progress": {
       "localizations": {
         "zh-Hans": { "stringUnit": { "state": "translated", "value": "快速总结进展" } },

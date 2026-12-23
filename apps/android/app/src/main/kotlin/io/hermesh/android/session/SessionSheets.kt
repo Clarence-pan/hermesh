@@ -427,6 +427,12 @@ fun ColumnScope.AttachSheet(st: SessionPageState, add: (photos: Boolean) -> Unit
             AttachTile(L("Photos"), "photo.on.rectangle", "thread-attach-photos", Modifier.weight(1f)) { add(true) }
             AttachTile(L("Files"), "folder", "thread-attach-files", Modifier.weight(1f)) { add(false) }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = SECTION_MARGIN, vertical = 10.dp)) {
+            AttachTile(L("Reference Skill…"), "book", "thread-cite-skill", Modifier.fillMaxWidth()) {
+                st.attaching = false
+                st.pickingSkills = true
+            }
+        }
         val current = clampRuntimeMode(st.mode, st.ceiling)
         Section(L("Permission mode")) {
             for (m in orderedRuntimeModes) {

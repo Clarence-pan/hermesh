@@ -18,6 +18,7 @@ export * from "./steps";
 export * from "./team";
 export * from "./threads";
 export * from "./composer";
+export * from "./skills";
 export * from "./i18n";
 export * from "./world";
 export * from "./herProviderInstall";

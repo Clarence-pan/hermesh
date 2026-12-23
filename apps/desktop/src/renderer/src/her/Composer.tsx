@@ -4,6 +4,11 @@ import { openPictureLightbox } from "../session/files/ImageLightbox";
 import { Icon } from "../icons";
 import { ComposerInput } from "./ComposerInput";
 import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles, withPasted, type Attachment } from "./attachments";
+import { MenuButton } from "./menus";
+import { SkillPicker } from "../session/SkillPicker";
+import { SkillSuggest, skillSuggestKeys } from "../session/SkillSuggest";
+import { filterSlashHints, insertMention, skillMention, slashQuery, type SkillHint, type SlashHint } from "@hermesh/core";
+import { useHerSkills } from "./herSkills";
 
 /**
  * Where the owner writes to an assistant: one line while empty, "+", the text and Send, growing with what is
@@ -15,7 +20,7 @@ import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles
  * waits, sits above it. While nothing can be sent (no model yet), nothing is
  * written either.
  */
-export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote }: {
+export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote, skillCwd = "", skillSession = "" }: {
   above?: ReactNode;
   onHeight: (h: number) => void;
   value: string;
@@ -34,6 +39,9 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   sendsAlone?: boolean;
   /** Esc takes a lone reply away. */
   onUnquote?: () => void;
+  /** 当前会话目录，传给 skills/list 以便带上项目级 skills。 */
+  skillCwd?: string;
+  skillSession?: string;
 }) {
   const { t } = useTranslation("her");
   const area = useRef<HTMLDivElement>(null);
@@ -48,6 +56,25 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   };
   const dropping = useFileDrop((files) => void fromFiles(files).then(attach));
   const ready = canSend && (value.trim() !== "" || attachments.length > 0 || sendsAlone);
+  const skills = useHerSkills(skillCwd, skillSession);
+  const [pickingSkills, setPickingSkills] = useState(false);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashClosed, setSlashClosed] = useState(false);
+  const q = slashQuery(value);
+  const slashHints: SlashHint[] = q === null || slashClosed ? [] : filterSlashHints(
+    skills.map((s) => ({ label: s.name, desc: s.description, kind: "skill" as const, mention: skillMention("her", s.name), source: s.source })),
+    q,
+  );
+  const slashOpen = slashHints.length > 0;
+  useEffect(() => {
+    setSlashIndex(0);
+    if (q === null) setSlashClosed(false);
+  }, [q, value]);
+  const citeSkill = (skill: SkillHint) => {
+    onChange(insertMention(value, skillMention("her", skill.name)));
+    setPickingSkills(false);
+    area.current?.focus();
+  };
   useEffect(() => {
     if (!(document.activeElement instanceof HTMLInputElement)) area.current?.focus();
   }, []);
@@ -83,6 +110,19 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
             </div>
           )}
           {quoted}
+          {slashOpen && (
+            <SkillSuggest
+              items={slashHints}
+              active={slashIndex}
+              onActive={setSlashIndex}
+              onPick={(item) => {
+                onChange(insertMention(value, item.mention));
+                setSlashClosed(true);
+                area.current?.focus();
+              }}
+            />
+          )}
+          {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
           {attachments.length > 0 && (
             <div className="cmp-att">
               {attachments.map((a, i) => {
@@ -103,9 +143,18 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
             </div>
           )}
           <div className="cmp-row">
-            <button className="cmp-plus" title={t("composer.addFiles")} aria-label={t("composer.addFiles")} disabled={!canSend} onClick={() => void pickFiles().then(attach)}>
-              <Icon name="plus" />
-            </button>
+            <MenuButton className="cmp-plus" title={t("composer.addFiles")} label={<Icon name="plus" />} disabled={!canSend} testid="her-composer-plus">
+              {(close) => (
+                <div className="th-modes" data-testid="her-composer-plus-menu">
+                  <button className="mi" role="menuitem" data-testid="her-composer-attach" onClick={() => (close(), void pickFiles().then(attach))}>
+                    <span>{t("composer.addAttachment")}</span>
+                  </button>
+                  <button className="mi" role="menuitem" data-testid="her-composer-cite-skill" onClick={() => (close(), setPickingSkills(true))}>
+                    <span>{t("composer.citeSkill")}</span>
+                  </button>
+                </div>
+              )}
+            </MenuButton>
             <ComposerInput
               ref={area}
               value={value}
@@ -114,6 +163,12 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
               label={t("composer.label")}
               onChange={onChange}
               onKeyDown={(e) => {
+                if (skillSuggestKeys(e, slashOpen, slashHints.length, slashIndex, setSlashIndex, () => {
+                  const item = slashHints[slashIndex];
+                  if (!item) return;
+                  onChange(insertMention(value, item.mention));
+                  setSlashClosed(true);
+                }, () => setSlashClosed(true))) return;
                 if (e.key === "Escape" && onUnquote && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   onUnquote?.();

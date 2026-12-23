@@ -181,6 +181,15 @@
     "placeholderRunning": "추가로 입력하면 다음 턴에 전달됩니다…",
     "nextTurn": "다음 턴에 처리됩니다",
     "addAttachment": "첨부 파일 추가…",
+    "citeSkill": "스킬 참조…",
+    "skillSearch": "스킬 검색",
+    "skillEmpty": "일치하는 스킬이 없습니다",
+    "skillSource": {
+      "project": "프로젝트",
+      "user": "사용자",
+      "system": "기본 제공",
+      "extra": "추가"
+    },
     "shellBadge": "셸",
     "shellHint": "! 뒤의 명령어를 이 세션의 워크스페이스에서 실행하고 출력을 에이전트에 전달합니다"
   },

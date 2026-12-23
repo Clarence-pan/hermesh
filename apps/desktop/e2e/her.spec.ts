@@ -348,6 +348,7 @@ test("Her: the first run, a chat, a secure card, the console, a second environme
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   const chooser = page.waitForEvent("filechooser");
   await page.getByRole("button", { name: "添加文件" }).click();
+  await page.getByTestId("her-composer-attach").click();
   await (await chooser).setFiles([path.join(files, "report.pdf"), path.join(files, "notes.md")]);
   await send("[[mock:attach:uploads/report.pdf,uploads/notes.md]] 发回来");
   const sentBack = log.locator(".batt");

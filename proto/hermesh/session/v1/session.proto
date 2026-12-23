@@ -387,6 +387,8 @@ message SkillEntry {
   string description = 2;
   string path = 3;
   bool user_invocable = 4;
+  // 来源：project（项目）、user（用户全局）、system（内置）、extra（额外目录）。
+  string source = 5;
 }
 
 enum CompatibilityStatus {

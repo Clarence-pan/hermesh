@@ -17,6 +17,10 @@ import {
   withReasoning,
   type GroupBranch,
   type Reasoning,
+  insertMention,
+  skillMention,
+  type SkillHint,
+  type SlashHint,
 } from "@hermesh/core";
 import { AgentLogo } from "@hermesh/ui";
 import { i18n } from "../../../shared/i18n";
@@ -30,6 +34,8 @@ import { PASTE_TEXT_MAX, PASTED_NAME, pastedFiles, pastedText, withPasted } from
 import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlob, subscribeAttachments } from "./attachments";
 import { pinnedCombos, togglePinnedCombo } from "./choiceMemory";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
+import { SkillPicker } from "./SkillPicker";
+import { skillSuggestKeys } from "./SkillSuggest";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -63,7 +69,7 @@ const HiddenFileInput = memo(function HiddenFileInput({
  * The box (docs/thread-composer.md §17): the text, growing with what is written, over a row that holds ＋, the model
  * and how hard it thinks, Stop and Send. It is always both: it does not fold to one line while empty.
  */
-export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note }: {
+export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -101,6 +107,15 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   submitText?: string;
   /** A line in the bar beside Send, such as who the message waits for. */
   note?: string;
+  /** 当前上下文的 skills，供 ＋ 菜单引用。 */
+  skills?: SkillHint[];
+  skillAgent?: string;
+  slashHints?: SlashHint[];
+  slashOpen?: boolean;
+  slashIndex?: number;
+  onSlashIndex?: (i: number) => void;
+  onSlashClose?: () => void;
+  onSlashPick?: (item: SlashHint) => void;
 }) {
   const { t } = useTranslation("thread");
   const area = useRef<HTMLDivElement>(null);
@@ -180,6 +195,12 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       window.removeEventListener("blur", closeSendMenu);
     };
   }, [sendMenuAt]);
+  const [pickingSkills, setPickingSkills] = useState(false);
+  const citeSkill = (skill: SkillHint) => {
+    onChange(insertMention(value, skillMention(skillAgent, skill.name)));
+    setPickingSkills(false);
+    area.current?.focus();
+  };
   const plus = (
     <MenuButton
       className="cmp-plus"
@@ -189,6 +210,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       {(close) => (
         <div className="th-modes" data-testid="composer-plus-menu">
           <Item icon={<Icon name="doc" />} label={t("composer.addAttachment")} testId="composer-attach" onClick={() => (close(), file.current?.click())} />
+          <Item icon={<Icon name="doc" />} label={t("composer.citeSkill")} testId="composer-cite-skill" onClick={() => (close(), setPickingSkills(true))} />
           <div className="msep" role="separator" />
           <div className="mgh">{t("mode.title")}</div>
           {ORDERED_RUNTIME_MODES.map((m) => {
@@ -234,6 +256,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         </div>
       )}
       <HiddenFileInput ref={file} onFiles={attachRef} />
+      {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
       {quoted}
       {attachments.length > 0 && (
         <div className="cmp-att">
@@ -267,6 +290,13 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           testId="thread-composer-input"
           onChange={onChange}
           onKeyDown={(e) => {
+            if (skillSuggestKeys(e, slashOpen, slashHints.length, slashIndex, (i) => onSlashIndex?.(i), () => {
+              const item = slashHints[slashIndex];
+              if (!item) return;
+              if (onSlashPick) onSlashPick(item);
+              else onChange(insertMention(value, item.mention));
+              onSlashClose?.();
+            }, () => onSlashClose?.())) return;
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             if ((e.metaKey || e.ctrlKey) && !e.altKey) {
               e.preventDefault();

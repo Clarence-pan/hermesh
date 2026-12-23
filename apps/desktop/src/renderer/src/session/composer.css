@@ -143,6 +143,14 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-br b{color:var(--l1)}
 .th-slash{display:flex;gap:6px;flex-wrap:wrap;padding:6px 2px 0}
 .cmp-float .th-slash .btn{background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.08)}
+.th-skill-suggest,.th-skill-picker{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:6px 0 0;padding:6px;border-radius:12px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 8px 24px rgba(0,0,0,.12)}
+.th-skill-search{width:100%;height:28px;border:0;border-radius:8px;padding:0 8px;background:var(--fill);color:var(--l1);font:inherit}
+.th-skill-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;border:0;border-radius:8px;padding:6px 8px;background:none;color:var(--l1);text-align:left;cursor:pointer}
+.th-skill-row.on,.th-skill-row:hover{background:var(--fill)}
+.th-skill-name{font-weight:600;font-size:13px}
+.th-skill-desc{grid-column:1;color:var(--l2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-skill-src{grid-column:2;grid-row:1 / span 2;align-self:center;color:var(--l3);font-size:11px}
+.th-skill-empty{padding:8px;color:var(--l3);font-size:12px}
 
 /* ---------- Canvas-integrated workspace footer pill at the tail of the conversation (GitCapsule.tsx) ---------- */
 .gc-row{position:relative;display:flex;align-items:center;max-width:100%;margin-top:12px;animation:gc-in .18s cubic-bezier(.22,1,.36,1) both}

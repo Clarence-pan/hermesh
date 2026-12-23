@@ -375,6 +375,16 @@
   "composer": {
     "label": "Nachricht",
     "addFiles": "Dateien hinzufügen",
+    "addAttachment": "Anhang hinzufügen…",
+    "citeSkill": "Skill zitieren…",
+    "skillSearch": "Skills suchen",
+    "skillEmpty": "Keine passenden Skills",
+    "skillSource": {
+      "project": "Projekt",
+      "user": "Benutzer",
+      "system": "Integriert",
+      "extra": "Zusätzlich"
+    },
     "send": "Senden ↩",
     "dropTitle": "Ablegen, um zum Chat hinzuzufügen",
     "dropHint": "Dateien oder Bilder",

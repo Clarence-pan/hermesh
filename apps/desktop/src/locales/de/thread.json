@@ -182,6 +182,15 @@
     "placeholderRunning": "Ergänzen; wird für den nächsten Durchlauf eingereiht…",
     "nextTurn": "Wird im nächsten Durchlauf bearbeitet",
     "addAttachment": "Anhang hinzufügen…",
+    "citeSkill": "Skill zitieren…",
+    "skillSearch": "Skills suchen",
+    "skillEmpty": "Keine passenden Skills",
+    "skillSource": {
+      "project": "Projekt",
+      "user": "Benutzer",
+      "system": "Integriert",
+      "extra": "Zusätzlich"
+    },
     "shellBadge": "Shell",
     "shellHint": "Führt den Befehl nach ! im Arbeitsbereich dieser Aufgabe aus und übergibt die Ausgabe an den Agenten"
   },

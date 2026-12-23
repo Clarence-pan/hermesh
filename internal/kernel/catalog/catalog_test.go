@@ -2,10 +2,13 @@ package catalog
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/kernel/skills"
 	"github.com/hermeshai/hermesh/internal/runtime"
 )
 
@@ -200,5 +203,46 @@ func TestResolveInstanceReflectsAgentAuthAndInvalidation(t *testing.T) {
 	ready := s.ResolveInstance(ctx, cfg, "", false)
 	if !ready.Installed || !ready.Authenticated || !slices.Equal(slugs(ready), []string{"auto", "qwen3"}) || !ready.Models[0].IsDefault {
 		t.Fatalf("after login: installed=%v auth=%v models=%v", ready.Installed, ready.Authenticated, ready.Models)
+	}
+}
+
+func TestResolveInstanceListsTheAgentsOwnSkills(t *testing.T) {
+	skills.Invalidate()
+	work := t.TempDir()
+	if err := os.Mkdir(filepath.Join(work, ".git"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(work, ".claude", "skills", "review")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "SKILL.md"), []byte("---\nname: review\ndescription: Check the diff\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	codexDir := filepath.Join(work, ".agents", "skills", "lint")
+	if err := os.MkdirAll(codexDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(codexDir, "SKILL.md"), []byte("---\nname: lint\ndescription: Lint\n---\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	s := NewService(nil, nil)
+	ctx := context.Background()
+	claude := s.ResolveInstance(ctx, &sessionv1.ProviderInstanceConfig{InstanceId: "claude", Driver: "claude"}, work, true)
+	if !slices.ContainsFunc(claude.Skills, func(sk *sessionv1.SkillEntry) bool {
+		return sk.Name == "review" && sk.Source == "project"
+	}) {
+		t.Fatalf("claude skills = %+v", claude.Skills)
+	}
+	if slices.ContainsFunc(claude.Skills, func(sk *sessionv1.SkillEntry) bool { return sk.Name == "lint" }) {
+		t.Fatalf("claude should not list Codex skills: %+v", claude.Skills)
+	}
+
+	codex := s.ResolveInstance(ctx, &sessionv1.ProviderInstanceConfig{InstanceId: "codex", Driver: "codex"}, work, true)
+	if !slices.ContainsFunc(codex.Skills, func(sk *sessionv1.SkillEntry) bool {
+		return sk.Name == "lint" && sk.Source == "project"
+	}) {
+		t.Fatalf("codex skills = %+v", codex.Skills)
 	}
 }
