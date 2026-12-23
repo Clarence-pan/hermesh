@@ -20,6 +20,7 @@ import { NetworkHelp } from "./settings/Network";
 import { ProjectsHelp } from "./settings/Projects";
 import { RemoteControl } from "./settings/RemoteControl";
 import { Sandbox } from "./settings/Sandbox";
+import { Snippets } from "./settings/Snippets";
 import { StorageRefresh } from "./settings/Storage";
 import { canShare } from "./share/model";
 import { SharingSettings } from "./share/SettingsShare";
@@ -155,6 +156,7 @@ export function SettingsWindow() {
           <div className="set-gap" />
           {navItem("general", "gear", localStopped && <span className="set-st">{t("env.stoppedShort")}</span>)}
           {navItem("notifications", "bell")}
+          {navItem("snippets", "doc")}
           <div className="set-gap" />
           {navItem("providers", "terminal")}
           {navItem("projects", "folder")}
@@ -202,6 +204,7 @@ export function SettingsWindow() {
           {shown === "sandbox" && <Sandbox />}
           {isLocalPage && (envItem ? <Environment key={`local/${shown}`} item={envItem} go={go} openGrants={only ? undefined : () => open("grants")} /> : <NoLocalMachine />)}
           {shown === "notifications" && <Notifications st={st} />}
+          {shown === "snippets" && <Snippets />}
           {shown === "grants" && <Grants open={item} select={go} />}
           {shown === "account" && <Account />}
           {shown === "devices" && <Devices />}

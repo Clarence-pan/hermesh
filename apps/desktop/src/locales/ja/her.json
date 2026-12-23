@@ -387,7 +387,10 @@
     "view": "{{name}} を表示",
     "pasted": "{{n}} 文字",
     "pastedAsText": "{{n}} 文字 · テキストとして挿入",
-    "asText": "テキストとして挿入"
+    "asText": "テキストとして挿入",
+    "insertSnippet": "定型文を挿入…",
+    "snippetSearch": "定型文を検索",
+    "snippetEmpty": "一致する定型文がありません"
   },
   "model": {
     "model": "モデル",

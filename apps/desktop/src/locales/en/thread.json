@@ -192,7 +192,10 @@
       "extra": "Extra"
     },
     "shellBadge": "Shell",
-    "shellHint": "Runs the command after ! in this session’s workspace and hands the output to the agent"
+    "shellHint": "Runs the command after ! in this session’s workspace and hands the output to the agent",
+    "insertSnippet": "Insert Snippet…",
+    "snippetSearch": "Search snippets",
+    "snippetEmpty": "No matching snippets"
   },
   "queue": {
     "heading": "Queued Follow-ups ({{count}})",

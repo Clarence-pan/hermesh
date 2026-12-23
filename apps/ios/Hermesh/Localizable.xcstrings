@@ -83634,6 +83634,102 @@
         "ko": { "stringUnit": { "state": "translated", "value": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다." } },
         "de": { "stringUnit": { "state": "translated", "value": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien." } }
       }
+    },
+    "Insert Snippet…": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "插入常用语…" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文を挿入…" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "상용구 삽입…" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Textbaustein einfügen…" } }
+      }
+    },
+    "Search snippets": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索常用语" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文を検索" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "상용구 검색" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Textbausteine suchen" } }
+      }
+    },
+    "No matching snippets": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的常用语" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一致する定型文がありません" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "일치하는 상용구가 없습니다" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Textbausteine" } }
+      }
+    },
+    "Snippets": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "常用语" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "상용구" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Textbausteine" } }
+      }
+    },
+    "No snippets yet.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "还没有常用语。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文はまだありません。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "아직 상용구가 없습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Noch keine Textbausteine." } }
+      }
+    },
+    "Short reusable instructions that are too small for a skill. Type $slug in a composer, or insert one from +.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "不适合做成技能的简短固定指令。在输入框键入 $slug，或从 + 菜单插入。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スキルにするほどではない短い定型指示です。入力欄で $slug と打つか、+ から挿入します。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "스킬로 만들기엔 짧은 고정 지시입니다. 입력창에 $slug를 치거나 + 메뉴에서 넣습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Kurze feste Anweisungen, die zu klein für einen Skill sind. Tippen Sie $slug oder fügen Sie einen über + ein." } }
+      }
+    },
+    "Slug": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标识" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "スラッグ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "슬러그" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Kürzel" } }
+      }
+    },
+    "Content": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "内容" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "本文" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "내용" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Inhalt" } }
+      }
+    },
+    "Add Snippet": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加常用语" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文を追加" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "상용구 추가" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Textbaustein hinzufügen" } }
+      }
+    },
+    "Use letters, numbers, hyphens or underscores, and keep the slug unique.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标识只能用文字、数字、连字符或下划线，并且不能重复。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "文字・数字・ハイフン・アンダースコアだけを使い、重複しないでください。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "문자, 숫자, 하이픈, 밑줄만 쓰고 슬러그는 겹치지 않아야 합니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Nur Buchstaben, Zahlen, Bindestriche oder Unterstriche, und das Kürzel muss eindeutig sein." } }
+      }
+    },
+    "Enter the snippet text.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请填写常用语内容。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "定型文の本文を入力してください。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "상용구 내용을 입력하세요." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Geben Sie den Text des Bausteins ein." } }
+      }
+    },
+    "That slug is already used.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这个标识已经存在。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "そのスラッグはすでに使われています。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "이미 사용 중인 슬러그입니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Dieses Kürzel wird schon verwendet." } }
+      }
     }
   },
   "version": "1.0"
