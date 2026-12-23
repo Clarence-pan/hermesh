@@ -23,6 +23,8 @@ struct HerComposer: View {
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
     @State private var adding = false
+    @State private var pickingSkills = false
+    @State private var citeSkills: [SkillHint] = []
     @State private var connectors = false
     @State private var focused = false
     /// The field's own height, and the height it keeps: it grows at once and shrinks only once the text has been
@@ -50,6 +52,13 @@ struct HerComposer: View {
             VStack(alignment: .leading, spacing: 6) {
                 // What the message replies to or marks (docs/message-select-reply.md §4): above its words, until it is sent
                 // or taken away.
+                if let q = slashQuery(draft.text) {
+                    SkillSlashList(items: filterSlashHints(citeSkills.map {
+                        SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: "her", name: $0.name), source: $0.source)
+                    }, query: q)) { item in
+                        chat.draft.text = insertMention(chat.draft.text, item.mention)
+                    }
+                }
                 if !draft.quotes.isEmpty {
                     QuotesAbove(quotes: Binding(get: { chat.draft.quotes }, set: { chat.draft.quotes = $0 }), name: chat.bot?.name ?? "Her",
                                 barID: "her-reply-bar", cancelID: "her-reply-cancel") { chat.marking = $0 }
@@ -104,6 +113,13 @@ struct HerComposer: View {
                         VStack(alignment: .leading, spacing: 0) {
                             Button { add(photos: true) } label: { Label("Photos", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect) }
                             Button { add(photos: false) } label: { Label("Files", systemImage: "folder").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect) }
+                            Button {
+                                adding = false
+                                pickingSkills = true
+                            } label: {
+                                Label("Reference Skill…", systemImage: "book").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect)
+                            }
+                            .accessibilityIdentifier("her-cite-skill")
                             Divider().padding(.vertical, 4)
                             // The connectors' switches, and managing them, a sheet of their own.
                             Button {
@@ -122,6 +138,16 @@ struct HerComposer: View {
                         .presentationCompactAdaptation(.popover)
                     }
                     .sheet(isPresented: $connectors) { HerConnectorsSheet(chat: chat, machine: machine) }
+                    .sheet(isPresented: $pickingSkills) {
+                        SkillCiteSheet(skills: citeSkills) { skill in
+                            chat.draft.text = insertMention(chat.draft.text, skillMention(agent: "her", name: skill.name))
+                        }
+                    }
+                    .task(id: chat.live?.sessionID ?? "") {
+                        var params: [String: JSON] = [:]
+                        if let sid = chat.live?.sessionID, !sid.isEmpty { params["session_id"] = .string(sid) }
+                        if let j = try? await chat.callAlone("skills/list", params) { citeSkills = herCiteSkills(j) }
+                    }
                     ComposerTextView(
                         placeholder: noModel ? String(localized: "I can reply once a model is connected") : placeholder,
                         text: $chat.draft.text,

@@ -148,11 +148,14 @@ import io.hermesh.sessions.EnvironmentConnectionState
 import io.hermesh.sessions.HER_AGENT
 import io.hermesh.sessions.SectionNewTarget
 import io.hermesh.sessions.Session
+import io.hermesh.sessions.SlashHint
 import io.hermesh.sessions.Step
 import io.hermesh.sessions.TranscriptItem
 import io.hermesh.sessions.agentTitle
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.failedWorkspaceSwitch
+import io.hermesh.sessions.filterSlashHints
+import io.hermesh.sessions.insertMention
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
 import io.hermesh.sessions.isSessionImage
@@ -164,6 +167,10 @@ import io.hermesh.sessions.queuedRuns
 import io.hermesh.sessions.reasoningOf
 import io.hermesh.sessions.sessionFailure
 import io.hermesh.sessions.sessionQuestion
+import io.hermesh.sessions.skillAgentKey
+import io.hermesh.sessions.skillHints
+import io.hermesh.sessions.skillMention
+import io.hermesh.sessions.slashQuery
 import io.hermesh.sessions.windowTodoSteps
 import kotlinx.coroutines.launch
 
@@ -284,6 +291,7 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
     }
     val pickers = rememberAttachPickers(st)
     PresentedSheet(st.attaching, { st.attaching = false }, height = io.hermesh.android.ui.SheetHeight.FITTED) { AttachSheet(st, pickers) }
+    PresentedSheet(st.pickingSkills, { st.pickingSkills = false }, id = "skill-picker") { SkillCiteSheet(st) }
     PresentedSheet(st.pickingBranch && st.branches != null, { st.pickingBranch = false }, id = "branch-sheet") {
         st.branches?.let { b -> BranchSheet(st, b) { st.pickingBranch = false } }
     }
@@ -1130,6 +1138,18 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
     LaunchedEffect(st.focusAsked) { if (st.focusAsked > 0) focus.requestFocus() }
     // The page lets go of the field (Send, a sheet opening): the box closes as on iOS.
     LaunchedEffect(st.focused) { if (!st.focused && hasFocus) focusManager.clearFocus() }
+    LaunchedEffect(st.who, st.effectiveMachineID, st.effectiveProjectID, st.selection.instanceId) {
+        val her = st.who == NewSessionWho.Her || st.selection.instanceId == HER_AGENT
+        if (!her || st.effectiveMachineID.isEmpty()) {
+            st.herCiteSkills = emptyList()
+            return@LaunchedEffect
+        }
+        val cwd = st.findProject(st.effectiveMachineID, st.effectiveProjectID)?.path.orEmpty()
+        val chat = st.model.her.chat(st.effectiveMachineID, model = st.model)
+        val params = if (cwd.isNotEmpty()) io.hermesh.her.JSON.obj("cwd" to cwd) else io.hermesh.her.JSON.obj()
+        val listed = runCatching { chat.callAlone("skills/list", params) }.getOrNull()
+        st.herCiteSkills = herCiteSkillsOf(listed)
+    }
     val agentEmpty = st.agentEmpty
     val ready = !st.sending && st.starting == null && !agentEmpty && st.uploading == 0 &&
         (st.draft.isNotBlank() || st.attached.isNotEmpty() || io.hermesh.android.quotesSendAlone(st.quotes))
@@ -1161,6 +1181,29 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
         if (st.quotes.isNotEmpty() && !st.isNew) {
             Box(Modifier.padding(end = 4.dp)) {
                 io.hermesh.android.QuotesAbove(st.quotes, { st.quotes = it }, st.quoting.name, wholeAsReply = false) { st.marking = it }
+            }
+        }
+        val slashQ = slashQuery(st.draft)
+        if (slashQ != null) {
+            val inst = providerInstance(st.providers, st.selection.instanceId)
+            val her = st.who == NewSessionWho.Her || st.selection.instanceId == HER_AGENT
+            val agent = if (her) "her" else skillAgentKey(inst)
+            val listed = if (her) st.herCiteSkills else skillHints(inst)
+            val rewind = if (!st.isNew && st.currentSession?.isHerConversation != true && st.rewindTurnChoices().isNotEmpty()) {
+                listOf(SlashHint("/rewind", L("Rewind"), "builtin", "/rewind"))
+            } else emptyList()
+            val hints = rewind + listed.map { SlashHint(it.name, it.description, "skill", skillMention(agent, it.name), it.source) } +
+                inst?.slashCommandsList.orEmpty().map {
+                    val label = if (it.name.startsWith("/")) it.name else "/${it.name}"
+                    SlashHint(label, it.description, "command", label)
+                }
+            SkillSlashList(filterSlashHints(hints, slashQ)) { item ->
+                if (item.kind == "builtin" && item.mention == "/rewind") {
+                    st.editDraft("")
+                    st.rewindTurnChoices().firstOrNull()?.let { st.openRewindSheet(it.turn, it.text, it.attachments) }
+                } else {
+                    st.editDraft(insertMention(st.draft, item.mention))
+                }
             }
         }
         if (st.attached.isNotEmpty() || st.uploading > 0) {

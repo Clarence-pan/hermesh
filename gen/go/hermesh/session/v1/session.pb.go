@@ -2612,6 +2612,8 @@ type SkillEntry struct {
 	Description   string                 `protobuf:"bytes,2,opt,name=description,proto3" json:"description,omitempty"`
 	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
 	UserInvocable bool                   `protobuf:"varint,4,opt,name=user_invocable,json=userInvocable,proto3" json:"user_invocable,omitempty"`
+	// 来源：project（项目）、user（用户全局）、system（内置）、extra（额外目录）。
+	Source        string `protobuf:"bytes,5,opt,name=source,proto3" json:"source,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2672,6 +2674,13 @@ func (x *SkillEntry) GetUserInvocable() bool {
 		return x.UserInvocable
 	}
 	return false
+}
+
+func (x *SkillEntry) GetSource() string {
+	if x != nil {
+		return x.Source
+	}
+	return ""
 }
 
 type ProviderInstance struct {
@@ -17263,13 +17272,14 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x1d\n" +
 	"\n" +
-	"input_hint\x18\x03 \x01(\tR\tinputHint\"}\n" +
+	"input_hint\x18\x03 \x01(\tR\tinputHint\"\x95\x01\n" +
 	"\n" +
 	"SkillEntry\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12 \n" +
 	"\vdescription\x18\x02 \x01(\tR\vdescription\x12\x12\n" +
 	"\x04path\x18\x03 \x01(\tR\x04path\x12%\n" +
-	"\x0euser_invocable\x18\x04 \x01(\bR\ruserInvocable\"\xe5\a\n" +
+	"\x0euser_invocable\x18\x04 \x01(\bR\ruserInvocable\x12\x16\n" +
+	"\x06source\x18\x05 \x01(\tR\x06source\"\xe5\a\n" +
 	"\x10ProviderInstance\x12\x1f\n" +
 	"\vinstance_id\x18\x01 \x01(\tR\n" +
 	"instanceId\x12\x16\n" +

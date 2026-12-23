@@ -1850,6 +1850,9 @@ public nonisolated struct Hermesh_Session_V1_SkillEntry: Sendable {
 
   public var userInvocable: Bool = false
 
+  /// 来源：project（项目）、user（用户全局）、system（内置）、extra（额外目录）。
+  public var source: String = String()
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -8333,7 +8336,7 @@ nonisolated extension Hermesh_Session_V1_SlashCommand: SwiftProtobuf.Message, Sw
 
 nonisolated extension Hermesh_Session_V1_SkillEntry: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SkillEntry"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}description\0\u{1}path\0\u{3}user_invocable\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}name\0\u{1}description\0\u{1}path\0\u{3}user_invocable\0\u{1}source\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -8345,6 +8348,7 @@ nonisolated extension Hermesh_Session_V1_SkillEntry: SwiftProtobuf.Message, Swif
       case 2: try { try decoder.decodeSingularStringField(value: &self.description_p) }()
       case 3: try { try decoder.decodeSingularStringField(value: &self.path) }()
       case 4: try { try decoder.decodeSingularBoolField(value: &self.userInvocable) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.source) }()
       default: break
       }
     }
@@ -8363,6 +8367,9 @@ nonisolated extension Hermesh_Session_V1_SkillEntry: SwiftProtobuf.Message, Swif
     if self.userInvocable != false {
       try visitor.visitSingularBoolField(value: self.userInvocable, fieldNumber: 4)
     }
+    if !self.source.isEmpty {
+      try visitor.visitSingularStringField(value: self.source, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -8371,6 +8378,7 @@ nonisolated extension Hermesh_Session_V1_SkillEntry: SwiftProtobuf.Message, Swif
     if lhs.description_p != rhs.description_p {return false}
     if lhs.path != rhs.path {return false}
     if lhs.userInvocable != rhs.userInvocable {return false}
+    if lhs.source != rhs.source {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

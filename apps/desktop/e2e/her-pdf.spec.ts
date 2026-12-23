@@ -21,6 +21,7 @@ test("PDF quotes, current page, screenshots, translation and source navigation",
     await expect(composer).toBeVisible({ timeout: 60_000 });
     const picker = page.waitForEvent("filechooser");
     await page.getByRole("button", { name: "添加文件" }).click();
+    await page.getByTestId("her-composer-attach").click();
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pdf-e2e-"));
     await (await picker).setFiles(["report.pdf", "other.pdf"].map(name => {
       const file = path.join(dir, name);

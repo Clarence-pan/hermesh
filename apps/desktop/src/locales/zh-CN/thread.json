@@ -181,6 +181,15 @@
     "placeholderRunning": "继续说，会排到下一轮…",
     "nextTurn": "将在下一轮处理",
     "addAttachment": "添加附件…",
+    "citeSkill": "引用技能…",
+    "skillSearch": "搜索技能",
+    "skillEmpty": "没有匹配的技能",
+    "skillSource": {
+      "project": "项目",
+      "user": "用户",
+      "system": "内置",
+      "extra": "额外"
+    },
     "shellBadge": "命令直通",
     "shellHint": "在当前工作区直接执行 ! 后的命令，完成后自动把输出交给智能体继续思考"
   },

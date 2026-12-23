@@ -181,6 +181,15 @@
     "placeholderRunning": "追記すると次のターンで処理されます…",
     "nextTurn": "次のターンで処理されます",
     "addAttachment": "添付ファイルを追加…",
+    "citeSkill": "スキルを参照…",
+    "skillSearch": "スキルを検索",
+    "skillEmpty": "一致するスキルがありません",
+    "skillSource": {
+      "project": "プロジェクト",
+      "user": "ユーザー",
+      "system": "組み込み",
+      "extra": "追加"
+    },
     "shellBadge": "シェル",
     "shellHint": "! に続くコマンドをこのセッションのワークスペースで実行し、出力をエージェントに渡します"
   },

@@ -375,6 +375,16 @@
   "composer": {
     "label": "Message",
     "addFiles": "Add Files",
+    "addAttachment": "Add Attachment…",
+    "citeSkill": "Reference Skill…",
+    "skillSearch": "Search skills",
+    "skillEmpty": "No matching skills",
+    "skillSource": {
+      "project": "Project",
+      "user": "User",
+      "system": "Built-in",
+      "extra": "Extra"
+    },
     "send": "Send ↩",
     "dropTitle": "Drop to add to the chat",
     "dropHint": "Files or pictures",
