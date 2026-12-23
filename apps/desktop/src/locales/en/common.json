@@ -135,6 +135,7 @@
     "unpin": "Unpin",
     "fork": "Fork Task",
     "readOnlyFork": "Read-only review",
+    "progressSummary": "Summarize progress",
     "rename": "Rename",
     "archive": "Archive",
     "archiveWithChildren": "Archive…",

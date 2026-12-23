@@ -1157,6 +1157,11 @@ private struct SessionMore: View {
             }
             .disabled(!(machine.map { $0.online || $0.local } ?? true))
             .accessibilityIdentifier("session-readonly-fork")
+            Button("Summarize Progress", systemImage: "clock") {
+                Task { await summarizeProgress(session, model: model) }
+            }
+            .disabled(!(machine.map { $0.online || $0.local } ?? true))
+            .accessibilityIdentifier("session-progress-summary")
         }
         ContinueOnItems(session: session)
         addRepository(machine)
@@ -1216,9 +1221,6 @@ extension SessionMore {
     }
 }
 
-/// 与 packages/core readonlyFork.ts 同一段给代理的英文指令。
-private let readOnlyForkPrompt = "This is a read-only fork of the current conversation. Do not execute or continue the original task. Do not modify files, and do not run commands that change the workspace, git state, or any external system. You may only do read-only review, analysis, and answer questions."
-
 @MainActor
 private func forkReadOnlySession(_ session: Session, model: AppModel) async {
     guard let api = model.api else { return }
@@ -1236,12 +1238,37 @@ private func forkReadOnlySession(_ session: Session, model: AppModel) async {
         req.locale = AppLocale.current
         let res = try await api.forkSession(req)
         guard res.hasSession else { return }
+        // 先停着：只读说明等用户第一条消息再发。
+        ReadOnlyFork.remember(res.session.sessionID, plan: plan)
+        model.noteStarted(res.session)
+        model.open(.session(res.session.sessionID))
+    } catch {
+        model.report(error)
+    }
+}
+
+@MainActor
+private func summarizeProgress(_ session: Session, model: AppModel) async {
+    guard let api = model.api else { return }
+    let sourceTitle = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let title = sourceTitle.isEmpty
+        ? String(localized: "Progress Summary")
+        : String(format: String(localized: "Progress: %@"), sourceTitle)
+    let plan = session.modelSelection.instanceID.lowercased() != "qwenpaw"
+    do {
+        var req = Hermesh_Session_V1_ForkSessionRequest()
+        req.commandID = UUID().uuidString
+        req.sourceSessionID = session.sessionID
+        req.title = title
+        req.locale = AppLocale.current
+        let res = try await api.forkSession(req)
+        guard res.hasSession else { return }
         model.noteStarted(res.session)
         model.open(.session(res.session.sessionID))
         var msg = Hermesh_Session_V1_DispatchMessageRequest()
         msg.commandID = UUID().uuidString
         msg.sessionID = res.session.sessionID
-        msg.text = readOnlyForkPrompt
+        msg.text = ReadOnlyFork.summaryMessage()
         msg.locale = AppLocale.current
         msg.intent = .auto
         if plan { msg.interactionMode = .plan }

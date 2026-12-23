@@ -128,6 +128,7 @@
     "unpin": "取消置顶",
     "fork": "分叉当前会话",
     "readOnlyFork": "只读旁路",
+    "progressSummary": "快速总结进展",
     "rename": "重命名",
     "archive": "归档",
     "archiveWithChildren": "归档…",
