@@ -3327,14 +3327,15 @@ func (o *Owner) machineClient(ctx context.Context, machineID string) (*peer.Mach
 	return n, nil
 }
 
-// RecheckAgents has a machine check its coding agents now (Check Again)
-// and waits for it; the new state then reaches this device's replica.
-func (o *Owner) RecheckAgents(ctx context.Context, machineID string, withLimits bool) error {
+// RecheckAgents has a machine check its coding agents now (Check Again), or
+// with updates look up the providers' latest releases, and waits for it; the
+// new state then reaches this device's replica.
+func (o *Owner) RecheckAgents(ctx context.Context, machineID string, withLimits, updates bool) error {
 	n, err := o.machineClient(ctx, machineID)
 	if err != nil {
 		return err
 	}
-	_, err = n.Info.GetInfo(ctx, &machinev1.GetInfoRequest{Recheck: true, Limits: withLimits})
+	_, err = n.Info.GetInfo(ctx, &machinev1.GetInfoRequest{Recheck: !updates, Limits: withLimits, Updates: updates})
 	return err
 }
 

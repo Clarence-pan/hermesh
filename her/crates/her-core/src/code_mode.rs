@@ -88,13 +88,21 @@ impl Tool for RunCodeTool {
     }
 }
 
-pub(crate) fn with_run_code(tools: Arc<her_tools::ToolRegistry>) -> Arc<her_tools::ToolRegistry> {
-    if tools.get(NAME).is_some() {
-        return tools;
+/// 按当前模型是否入选，把 `run_code` 放进或拿出工具表。始终放在末尾，刷新时顺序不变。
+pub(crate) fn apply_run_code(tools: her_tools::ToolRegistry, offer: bool) -> her_tools::ToolRegistry {
+    let mut next = her_tools::ToolRegistry::new();
+    for name in tools.names() {
+        if name == NAME {
+            continue;
+        }
+        if let Some(tool) = tools.get(&name) {
+            let _ = next.register(tool);
+        }
     }
-    let mut with = (*tools).clone();
-    let _ = with.register(Arc::new(RunCodeTool::new()));
-    Arc::new(with)
+    if offer {
+        let _ = next.register(Arc::new(RunCodeTool::new()));
+    }
+    next
 }
 
 pub(crate) async fn execute(

@@ -154,6 +154,8 @@ func TestAgentPIDPropagatesAndClearsOnExit(t *testing.T) {
 	close(cur.exited)
 	_ = cur.Close()
 	waitAgentProc(0)
+	// pid 清掉只说明子进程没了。崩溃回合还没收尾时发消息会被排队，崩溃后队列会被按住，重拉起就不会发生。
+	waitForSessionStatus(t, eng, owner, sid, sessionv1.SessionStatus_SESSION_STATUS_CRASHED)
 
 	if _, err := eng.DispatchMessage(ctx, owner, &sessionv1.DispatchMessageRequest{
 		SessionId: sid,

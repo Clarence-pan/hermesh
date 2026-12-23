@@ -3619,6 +3619,17 @@ impl BrowserSession {
             .conn()
             .send_with_timeout(Some(&tab.session), "Page.stopScreencast", json!({}), Duration::from_secs(2))
             .await;
+        // 接管期间的 console 事件可能晚于 stop 响应才被读到。再等一次渲染进程往返，
+        // 让这些事件先入队；随后 Handoff 用 console_since 丢掉它们。
+        let _ = self
+            .conn()
+            .send_with_timeout(
+                Some(&tab.session),
+                "Runtime.evaluate",
+                json!({"expression": "undefined", "returnByValue": true}),
+                Duration::from_secs(2),
+            )
+            .await;
     }
 
     /// Dispatches one remote user mouse, wheel, or keyboard event into an active Live View tab.

@@ -3,6 +3,7 @@ import { withPdf, type PdfPart } from "./pdfContext";
 import { useNoticeTarget } from "./useNoticeTarget";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { clone, create, equals, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { RuntimeMode, ShareRole, Workspace } from "@hermesh/proto/identity";
@@ -28,6 +29,8 @@ import {
   type MessageProposal,
   type ModelSelection,
   type ProviderInstance,
+  type Session,
+  type SessionEvent,
   type SessionProjection,
   StartSessionRequestSchema,
   type StartSessionResponse,
@@ -64,6 +67,7 @@ import {
   parseTransientRetry,
   pendingRequestOf,
   pickAgentMachine,
+  sessionPullRequests,
   projectOnMachine,
   projectWorktree,
   providersForRole,
@@ -294,6 +298,8 @@ function workspaceFor(place: Place | undefined, branches: Branches | undefined, 
 const keptProjections = new Map<string, SessionProjection>();
 const keepAtMost = 20;
 const PAGE_ITEM_LIMIT = 80;
+// Streamed text is put into the page this often at most: one render for the deltas of a window, not one per delta.
+const DELTA_BATCH_MS = 32;
 const purgedSessions = new Set<(id: string) => void>();
 
 export function forgetKeptProjection(id: string) {
@@ -1037,19 +1043,37 @@ export function SessionPage() {
           opened = setTimeout(() => {
             open = true;
           }, 1000);
-          for await (const ev of sessionApi.subscribeSession(
-            { sessionId: activeSessionId, afterSeq },
-            { signal: ctl.signal },
-          )) {
-            setFollowing(true);
-            open = true;
+          // Deltas wait for their window; any other event goes in at once, with the deltas before it.
+          let batch: SessionEvent[] = [];
+          let flushTimer: ReturnType<typeof setTimeout> | undefined;
+          const flush = () => {
+            clearTimeout(flushTimer);
+            flushTimer = undefined;
+            const evs = batch;
+            batch = [];
+            if (evs.length === 0 || ctl.signal.aborted) return;
             setProjection((prev) => {
-              const next = applySessionEvent(prev, ev);
+              const next = evs.reduce<SessionProjection | null>(applySessionEvent, prev);
               projectionRef.current = next;
-              rememberProjection(activeSessionId, next);
+              if (next) rememberProjection(activeSessionId, next);
               return next;
             });
-            if (ev.session?.interactionMode) setInteractionMode(ev.session.interactionMode);
+          };
+          try {
+            for await (const ev of sessionApi.subscribeSession(
+              { sessionId: activeSessionId, afterSeq },
+              { signal: ctl.signal },
+            )) {
+              setFollowing(true);
+              open = true;
+              batch.push(ev);
+              if (ev.type === "item.delta") flushTimer ??= setTimeout(flush, DELTA_BATCH_MS);
+              else flush();
+              if (ev.session?.interactionMode) setInteractionMode(ev.session.interactionMode);
+            }
+          } finally {
+            // What had arrived before the stream ended is the page's, before the next snapshot is read.
+            flush();
           }
         } catch (e) {
           if (e instanceof ConnectError && e.code === Code.NotFound) {
@@ -2277,9 +2301,9 @@ export function SessionPage() {
     [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineOnline, sessionMachineLabel, observing, running],
   );
   seedSessionGitStatus(currentSession?.gitStatus);
-  const sessionRepoUrl = currentSession?.gitStatus?.repoUrl ?? "";
-  const sessionPrUrl = currentSession?.gitStatus?.prUrl ?? "";
-  const sessionPrNumber = currentSession?.gitStatus?.prNumber ?? 0;
+  const currentGitStatus = currentSession?.gitStatus;
+  const sessionRepoUrl = currentGitStatus?.repoUrl ?? "";
+  const sessionPrUrl = currentGitStatus?.prUrl ?? "";
   const learnedPrsBySession = useRef(new Map<string, Map<number, string>>());
   const gitMarkdownCtx = useMemo<GitAutolinkContext | null>(() => {
     if (!activeSessionId) return null;
@@ -2293,10 +2317,12 @@ export function SessionPage() {
       learnedPrsBySession.current.set(activeSessionId, learned);
     }
     const repoInfo = parseGitRepoUrl(sessionRepoUrl) ?? parseGitRepoUrl(sessionPrUrl);
-    if (sessionPrNumber > 0 && sessionPrUrl) {
-      const prRepo = parseGitRepoUrl(sessionPrUrl);
-      if (prRepo) {
-        learned.set(sessionPrNumber, `https://${prRepo.host}/${prRepo.slug}/pull/${sessionPrNumber}`);
+    for (const pr of sessionPullRequests(currentGitStatus)) {
+      if (pr.number > 0 && pr.url) {
+        const prRepo = parseGitRepoUrl(pr.url);
+        if (prRepo) {
+          learned.set(pr.number, `https://${prRepo.host}/${prRepo.slug}/pull/${pr.number}`);
+        }
       }
     }
     return {
@@ -2306,7 +2332,7 @@ export function SessionPage() {
       knownHosts: knownGitHubHosts(),
       learnedPrs: learned,
     };
-  }, [activeSessionId, sessionRepoUrl, sessionPrUrl, sessionPrNumber]);
+  }, [activeSessionId, currentGitStatus, sessionRepoUrl, sessionPrUrl]);
   const rows = useMemo(
     () => rowsOf(steps, ends, failure).map((r) => (writing.has(r.it.seq) || (r.it.kind === "thinking" && r.it.streaming) ? { ...r, live: true } : r)),
     [steps, ends, failure?.message, writing],
@@ -3105,7 +3131,7 @@ export function SessionPage() {
                       {archived && session && (
                         <div className="anote" data-testid="archived-note">
                           <Icon name="archive" className="sm" />
-                          {observing ? tsh("observer.archived", { name: sharerName }) : ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
+                          {observing ? tsh("observer.archived", { name: sharerName }) : archivedNote(session, ts)}
                           {!observing && <button className="link" onClick={() => unarchive(st, session)}>{ts("chat.unarchive")}</button>}
                         </div>
                       )}
@@ -3249,6 +3275,14 @@ export function SessionPage() {
     </div>
     </PdfContext.Provider>
   );
+}
+
+/** An archived session's line: what was not committed, and whether its worktree stays, once the cleanup has told. */
+function archivedNote(s: Session, t: TFunction<"session">): string {
+  const ws = s.workspaceStrategy;
+  if (!ws || ws.mode !== Workspace.WORKTREE || ws.archiveCleanupPending) return t("chat.archived");
+  const uncommitted = ws.archivedUncommittedFiles > 0 ? t("chat.archivedUncommitted", { count: ws.archivedUncommittedFiles }) : "";
+  return t("chat.archived") + uncommitted + (ws.worktreeKept ? t("chat.archivedKept") : uncommitted ? "" : t("chat.archivedOnBranch"));
 }
 
 /** The one row of a session starting: the owner's message. */

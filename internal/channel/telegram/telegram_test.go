@@ -227,15 +227,17 @@ func TestSendPrivateThreadedModeAndForumTopics(t *testing.T) {
 }
 
 type captureSink struct {
-	msgs   []channel.Message
-	clicks []channel.Click
+	msgs    []channel.Message
+	clicks  []channel.Click
+	updates []channel.PlaceUpdate
 }
 
-func (s *captureSink) Message(m channel.Message)    { s.msgs = append(s.msgs, m) }
-func (s *captureSink) Click(c channel.Click) string { s.clicks = append(s.clicks, c); return "" }
-func (s *captureSink) Joined(channel.Joined)        {}
-func (s *captureSink) Left(channel.Left)            {}
-func (s *captureSink) Status(channel.Status)        {}
+func (s *captureSink) Message(m channel.Message)          { s.msgs = append(s.msgs, m) }
+func (s *captureSink) Click(c channel.Click) string       { s.clicks = append(s.clicks, c); return "" }
+func (s *captureSink) Joined(channel.Joined)              {}
+func (s *captureSink) Left(channel.Left)                  {}
+func (s *captureSink) PlaceUpdated(u channel.PlaceUpdate) { s.updates = append(s.updates, u) }
+func (s *captureSink) Status(channel.Status)              {}
 
 func TestInboundThreadedMessagesAndCallbacks(t *testing.T) {
 	_, ad, _ := newRecordingServer(t)
@@ -360,5 +362,112 @@ func TestInboundThreadedMessagesAndCallbacks(t *testing.T) {
 		if g.Thread != "" {
 			t.Errorf("Adapter.Groups() should not store thread on group cache: %+v", g)
 		}
+	}
+}
+
+func TestTopicServiceMessagesAndRenameTopic(t *testing.T) {
+	_, ad, getReqs := newRecordingServer(t)
+	ad.mu.Lock()
+	ad.self = channel.Person{ID: "7000", Name: "Her"}
+	ad.username = "her_test_bot"
+	ad.mu.Unlock()
+
+	sink := &captureSink{}
+	ctx := context.Background()
+	alice := &tgUser{ID: 1001, FirstName: "Alice"}
+	bot := &tgUser{ID: 7000, IsBot: true, FirstName: "Her"}
+
+	// 1. forum_topic_created emits PlaceUpdated(Renamed=false) and is NOT forwarded as a chat message.
+	ad.handle(ctx, sink, update{Message: &tgMessage{
+		MessageID:         1,
+		MessageThreadID:   42,
+		IsTopicMessage:    true,
+		Date:              1700000001,
+		Chat:              tgChat{ID: 1001, Type: "private", First: "Alice"},
+		From:              alice,
+		ForumTopicCreated: &tgForumTopicCreated{Name: "新聊天"},
+	}})
+
+	// 2. forum_topic_edited from user emits PlaceUpdated(Renamed=true) and is NOT forwarded as a chat message.
+	ad.handle(ctx, sink, update{Message: &tgMessage{
+		MessageID:        2,
+		MessageThreadID:  42,
+		IsTopicMessage:   true,
+		Date:             1700000002,
+		Chat:             tgChat{ID: 1001, Type: "private", First: "Alice"},
+		From:             alice,
+		ForumTopicEdited: &tgForumTopicEdited{Name: "排查昨日报错日志"},
+	}})
+
+	// 3. forum_topic_edited from bot itself is ignored (prevents echo loop after editForumTopic).
+	ad.handle(ctx, sink, update{Message: &tgMessage{
+		MessageID:        3,
+		MessageThreadID:  42,
+		IsTopicMessage:   true,
+		Date:             1700000003,
+		Chat:             tgChat{ID: 1001, Type: "private", First: "Alice"},
+		From:             bot,
+		ForumTopicEdited: &tgForumTopicEdited{Name: "Echo Title"},
+	}})
+
+	// 4. Icon-only forum_topic_edited (empty Name) is ignored.
+	ad.handle(ctx, sink, update{Message: &tgMessage{
+		MessageID:        4,
+		MessageThreadID:  42,
+		IsTopicMessage:   true,
+		Date:             1700000004,
+		Chat:             tgChat{ID: 1001, Type: "private", First: "Alice"},
+		From:             alice,
+		ForumTopicEdited: &tgForumTopicEdited{},
+	}})
+
+	// 5. Empty non-text service message in DM is dropped instead of prompting Her.
+	ad.handle(ctx, sink, update{Message: &tgMessage{
+		MessageID:       5,
+		MessageThreadID: 42,
+		IsTopicMessage:  true,
+		Date:            1700000005,
+		Chat:            tgChat{ID: 1001, Type: "private", First: "Alice"},
+		From:            alice,
+	}})
+
+	if len(sink.msgs) != 0 {
+		t.Fatalf("service messages must not reach sink.Message, got %+v", sink.msgs)
+	}
+	if len(sink.updates) != 2 {
+		t.Fatalf("expected 2 PlaceUpdates, got %+v", sink.updates)
+	}
+	if sink.updates[0].Renamed || sink.updates[0].Place.Thread != "42" || sink.updates[0].Place.ThreadName != "新聊天" {
+		t.Errorf("update[0] = %+v", sink.updates[0])
+	}
+	if !sink.updates[1].Renamed || sink.updates[1].Place.Thread != "42" || sink.updates[1].Place.ThreadName != "排查昨日报错日志" {
+		t.Errorf("update[1] = %+v", sink.updates[1])
+	}
+
+	// 6. RenameTopic calls editForumTopic with chat_id, message_thread_id, and name.
+	if err := ad.RenameTopic(ctx, channel.Place{ID: "1001", Kind: channel.DM, Thread: "42"}, "  支付网关升级  "); err != nil {
+		t.Fatalf("RenameTopic: %v", err)
+	}
+	reqs := getReqs()
+	if len(reqs) != 1 || reqs[0].method != "editForumTopic" {
+		t.Fatalf("reqs = %+v", reqs)
+	}
+	if num(reqs[0].params["chat_id"]) != 1001 || num(reqs[0].params["message_thread_id"]) != 42 || reqs[0].params["name"] != "支付网关升级" {
+		t.Fatalf("editForumTopic params = %+v", reqs[0].params)
+	}
+
+	// 7. TOPIC_NOT_MODIFIED from Telegram is treated as success.
+	notModSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusBadRequest)
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"ok":          false,
+			"error_code":  400,
+			"description": "Bad Request: TOPIC_NOT_MODIFIED",
+		})
+	}))
+	defer notModSrv.Close()
+	ad2 := New(Config{Token: "7000:TEST", Base: notModSrv.URL})
+	if err := ad2.RenameTopic(ctx, channel.Place{ID: "1001", Kind: channel.DM, Thread: "42"}, "unchanged"); err != nil {
+		t.Fatalf("TOPIC_NOT_MODIFIED should return nil, got %v", err)
 	}
 }

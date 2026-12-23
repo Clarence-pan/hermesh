@@ -47,8 +47,8 @@ export function envItemTitle(t: TFunction<"settings">, item: string, m?: Machine
 }
 
 /** The tasks running or waiting for an answer there. */
-export function runningOn(st: Store, machineId: string): number {
-  return st.sessions.filter((x) => x.machineId === machineId && (isActive(x) || x.status === SessionStatus.WAITING_INPUT)).length;
+export function runningOn(st: Store, machineId: string, agent?: string): number {
+  return st.sessions.filter((x) => x.machineId === machineId && (!agent || x.agent === agent) && (isActive(x) || x.status === SessionStatus.WAITING_INPUT)).length;
 }
 
 /** Whether this Mac's background service runs, as the app manages it. */

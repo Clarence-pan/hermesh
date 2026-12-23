@@ -182,13 +182,29 @@ fn prompt(text: &str) -> Vec<UserContent> {
     vec![UserContent::Text { text: text.into() }]
 }
 
+/// 主会话是否已经用 send_to_user 出示了 site_login 卡片。
+fn site_login_shown(msg: &EventMsg) -> bool {
+    matches!(msg, EventMsg::ToolCompleted { result, .. } if result.tool_name == "send_to_user" && result.details.as_ref().is_some_and(|d| d.as_str().contains("\"site_login\"")))
+}
+
 /// Collects events until `stop` matches (inclusive). Fails after 60 seconds.
 async fn until(kernel: &mut Kernel, stop: impl Fn(&EventMsg) -> bool) -> Vec<Event> {
     let mut events = Vec::new();
     let deadline = Instant::now() + Duration::from_secs(60);
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
-        let event = tokio::time::timeout(remaining, kernel.next_event()).await.expect("timed out waiting for an event").expect("session closed");
+        let event = match tokio::time::timeout(remaining, kernel.next_event()).await {
+            Ok(Some(event)) => event,
+            Ok(None) => panic!("session closed"),
+            Err(_) => {
+                // 超时后带上已收到的事件，避免 CI 只剩一句 timed out。
+                let last = events.last().map(|event: &Event| {
+                    let text = format!("{:?}", event.msg);
+                    text.chars().take(160).collect::<String>()
+                });
+                panic!("timed out waiting for an event after {} events; last={last:?}", events.len());
+            }
+        };
         let done = stop(&event.msg);
         events.push(event);
         if done {
@@ -841,10 +857,13 @@ async fn subagent_prepares_site_login_card_and_main_conversation_shows_and_fills
     });
 
     // 1. Main spawns sub-agent -> sub-agent prepares card -> messages main -> main shows card!
-    let _ = kernel.run(prompt("delegate login")).await.unwrap();
-    let card_events = until(&mut kernel, |m| {
-        matches!(m, EventMsg::ToolCompleted { result, .. } if result.tool_name == "send_to_user" && result.details.as_ref().is_some_and(|d| d.as_str().contains("\"site_login\"")))
-    }).await;
+    // run() 会吃掉主任务结束前的事件。卡片若赶在 delegated 之前出示，必须从这次结果里取，
+    // 否则后面的 until 会一直等到超时。
+    let ran = kernel.run(prompt("delegate login")).await.unwrap();
+    let mut card_events = ran.events;
+    if !card_events.iter().any(|event| site_login_shown(&event.msg)) {
+        card_events.extend(until(&mut kernel, site_login_shown).await);
+    }
     let details = shown(&card_events);
     let card: her_protocol::card::Card = serde_json::from_value(details["card"].clone()).unwrap();
     assert_eq!(card.kind, her_protocol::card::CardKind::SiteLogin);

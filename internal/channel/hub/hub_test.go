@@ -915,8 +915,11 @@ func TestOwnerPrivateThreadIsSeparateOwnerConversation(t *testing.T) {
 		t.Fatalf("expected 1 started conversation for owner thread, got %+v", e.her.Starts)
 	}
 	st := e.her.Starts[0]
-	if st.Title != "林 · 京都旅游" {
-		t.Fatalf("thread title = %q, want %q", st.Title, "林 · 京都旅游")
+	if st.Title != "京都旅游" {
+		t.Fatalf("thread title = %q, want %q", st.Title, "京都旅游")
+	}
+	if st.AutoTitle {
+		t.Fatalf("explicitly named topic should not enable AutoTitle")
 	}
 	if strings.Contains(st.Note, "not your owner") || strings.Contains(st.Note, "not made public") {
 		t.Fatalf("owner DM thread note must not treat owner as outsider: %q", st.Note)
@@ -1098,4 +1101,168 @@ func TestForumTopicsIsolationLeftAndMemberDedup(t *testing.T) {
 		}
 		return hasA && hasB
 	})
+}
+
+func TestDMTopicAutoTitleAndBidirectionalRename(t *testing.T) {
+	e := newEnv(t, owner)
+
+	// 1. Default placeholder topic ("新聊天") sets AutoTitle=true.
+	defaultTopic := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "101", ThreadName: "新聊天"}
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: defaultTopic, Renamed: false})
+	e.say(defaultTopic, owner, "帮我查下昨天报错的日志", false)
+	e.wait("auto-title topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	if len(e.her.Starts) != 1 || !e.her.Starts[0].AutoTitle || e.her.Starts[0].Title != "新聊天" {
+		t.Fatalf("expected AutoTitle=true for default topic, got %+v", e.her.Starts)
+	}
+	conv := e.prompts()[0].Conv
+
+	// 2. SyncTopicTitle pushes Hermesh's generated/renamed title back to Telegram (editForumTopic)
+	// and is idempotent on repeat calls.
+	placeName, updated, err := e.h.SyncTopicTitle(context.Background(), "fs-1", conv, "昨日报错日志", false)
+	if err != nil || !updated || placeName != "昨日报错日志" {
+		t.Fatalf("SyncTopicTitle = (%q, %v, %v), want (\"昨日报错日志\", true, nil)", placeName, updated, err)
+	}
+	if _, updatedAgain, err := e.h.SyncTopicTitle(context.Background(), "fs-1", conv, "昨日报错日志", false); err != nil || updatedAgain {
+		t.Fatalf("repeat SyncTopicTitle should be no-op, got updated=%v err=%v", updatedAgain, err)
+	}
+	var topicRenames []channeltest.Sent
+	for _, s := range e.ch.Sent {
+		if s.Op == "rename_topic" {
+			topicRenames = append(topicRenames, s)
+		}
+	}
+	if len(topicRenames) != 1 || topicRenames[0].Place.Thread != "101" || topicRenames[0].Out.Title != "昨日报错日志" {
+		t.Fatalf("topicRenames = %+v", topicRenames)
+	}
+
+	// 3. A later message carrying stale forum_topic_created ("新聊天") must NOT overwrite the renamed topic.
+	e.say(defaultTopic, owner, "再看下错误栈", false)
+	e.wait("second turn replied", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+	ps, err := e.h.Places("fs-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var gotName string
+	for _, p := range ps {
+		if p.Place.Thread == "101" {
+			gotName = p.Place.ThreadName
+		}
+	}
+	if gotName != "昨日报错日志" {
+		t.Fatalf("stale message overwrote topic name: got %q, want %q", gotName, "昨日报错日志")
+	}
+
+	// 4. User edits the topic in Telegram -> hub updates place and calls Her.RenamePlace(lock=true).
+	edited := defaultTopic
+	edited.ThreadName = "线上故障复盘"
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: edited, Renamed: true})
+	e.wait("Her.RenamePlace called", func() bool { return len(e.her.SnapshotRenames()) == 1 })
+	if r := e.her.SnapshotRenames()[0]; r.Conv != conv || r.Title != "线上故障复盘" || !r.Lock {
+		t.Fatalf("Her.RenamePlace = %+v", r)
+	}
+
+	// 5. Renaming a topic BEFORE its first message disables AutoTitle and keeps the edited name
+	// even if the first message carries stale "New Chat".
+	preEdited := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "102", ThreadName: "New Chat"}
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: preEdited, Renamed: false})
+	e.ch.UpdatePlace(channel.PlaceUpdate{Place: channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "102", ThreadName: "架构评审"}, Renamed: true})
+	e.say(preEdited, owner, "讨论一下方案", false)
+	e.wait("pre-edited topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+	if st := e.her.Starts[1]; st.AutoTitle || st.Title != "架构评审" {
+		t.Fatalf("pre-edited topic Start = %+v, want AutoTitle=false Title=\"架构评审\"", st)
+	}
+
+	// 6. Group forum topics are NOT renamed on the channel by SyncTopicTitle.
+	groupTopic := channel.Place{ID: "-100999", Kind: channel.Group, Name: "研发群", Thread: "55", ThreadName: "后端"}
+	e.say(groupTopic, zhou, "看看状态", true)
+	e.wait("group topic started", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+	groupConv := e.prompts()[3].Conv
+	if _, upd, err := e.h.SyncTopicTitle(context.Background(), "fs-1", groupConv, "个人备注", true); err != nil || upd {
+		t.Fatalf("SyncTopicTitle on group topic should be no-op, got updated=%v err=%v", upd, err)
+	}
+}
+
+func TestOwnerPrivateThreadAppPromptNoEchoAndGroupImageMirror(t *testing.T) {
+	e := newEnv(t, owner)
+
+	// 1. Start an owner private-chat thread.
+	threadPlace := channel.Place{ID: owner.ID, Kind: channel.DM, Name: owner.Name, Thread: "42", ThreadName: "京都旅游"}
+	e.say(threadPlace, owner, "先开个话题", false)
+	e.wait("initial thread reply", func() bool { return len(e.sent(kind(channel.Reply))) == 1 })
+	threadConv := e.prompts()[0].Conv
+
+	// 2. Owner writes text and then an image from Hermesh App inside that owner private thread:
+	// no left-side "主人" Notice should be echoed, while Her's replies still land in the thread.
+	e.her.Emit(threadConv,
+		map[string]any{"type": "task_started", "task_id": "t_app_text"},
+		channeltest.UserMessage("电脑端发的话"),
+		channeltest.Reply("收到电脑端文字"),
+		map[string]any{"type": "task_completed", "task_id": "t_app_text"},
+	)
+	e.wait("thread reply to app text", func() bool { return len(e.sent(kind(channel.Reply))) == 2 })
+
+	// Image-only prompt from Hermesh App in owner private thread.
+	e.her.Emit(threadConv,
+		map[string]any{"type": "task_started", "task_id": "t_app_img"},
+		map[string]any{"type": "message_completed", "message_id": "u_img", "message": map[string]any{
+			"role": "user",
+			"content": []any{
+				map[string]any{"type": "image", "mime_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+			},
+		}},
+		channeltest.Reply("看到图片了"),
+		map[string]any{"type": "task_completed", "task_id": "t_app_img"},
+	)
+	e.wait("thread reply to app image", func() bool { return len(e.sent(kind(channel.Reply))) == 3 })
+
+	if notices := e.sent(kind(channel.Notice)); len(notices) != 0 {
+		t.Fatalf("owner private thread must not echo app prompts as Notice bubbles: %+v", notices)
+	}
+	replies := e.sent(kind(channel.Reply))
+	if replies[1].Place.Thread != "42" || replies[2].Place.Thread != "42" {
+		t.Fatalf("expected replies in thread 42, got %+v", replies)
+	}
+
+	// 3. In a shared group, an image-only prompt from Hermesh App MUST mirror the image file
+	// instead of sending a blank "主人" bubble.
+	e.say(team, zhou, "开会啦", true)
+	e.wait("group initial reply", func() bool { return len(e.sent(kind(channel.Reply))) == 4 })
+	groupConv := e.prompts()[1].Conv
+
+	e.her.Emit(groupConv,
+		map[string]any{"type": "task_started", "task_id": "t_grp_img"},
+		map[string]any{"type": "message_completed", "message_id": "u_grp_img", "message": map[string]any{
+			"role": "user",
+			"content": []any{
+				map[string]any{"type": "image", "mime_type": "image/png", "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="},
+			},
+		}},
+		channeltest.Reply("群里图片收到"),
+		map[string]any{"type": "task_completed", "task_id": "t_grp_img"},
+	)
+	e.wait("group mirrored image notice + reply", func() bool {
+		return len(e.sent(kind(channel.Notice))) == 1 && len(e.sent(kind(channel.Reply))) == 5
+	})
+	notice := e.sent(kind(channel.Notice))[0]
+	if notice.Place.ID != team.ID || len(notice.Out.Files) != 1 || !notice.Out.Files[0].Image {
+		t.Fatalf("expected mirrored image file in group Notice, got %+v", notice)
+	}
+	if _, err := os.Stat(notice.Out.Files[0].Path); err != nil {
+		t.Fatalf("mirrored image file missing on disk: %v", err)
+	}
+
+	// 4. An empty user message (no text, no images) in a group must never emit a blank Notice.
+	e.her.Emit(groupConv,
+		map[string]any{"type": "task_started", "task_id": "t_grp_empty"},
+		map[string]any{"type": "message_completed", "message_id": "u_grp_empty", "message": map[string]any{
+			"role":    "user",
+			"content": []any{},
+		}},
+		channeltest.Reply("空消息回应"),
+		map[string]any{"type": "task_completed", "task_id": "t_grp_empty"},
+	)
+	e.wait("group reply after empty prompt", func() bool { return len(e.sent(kind(channel.Reply))) == 6 })
+	if notices := e.sent(kind(channel.Notice)); len(notices) != 1 {
+		t.Fatalf("empty user message should not emit a blank Notice, got %+v", notices)
+	}
 }

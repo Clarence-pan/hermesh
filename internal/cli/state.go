@@ -7,10 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -255,8 +258,12 @@ func (a *app) connectRelay(ctx context.Context, warm func([]machineRef) []machin
 	}
 	var c *peer.Client
 	var err error
-	if p := a.kept(); p != nil {
-		c, err = p.open(ctx, a)
+	kept := a.kept()
+	reused := false
+	if kept != nil {
+		before := kept.held()
+		c, err = kept.open(ctx, a)
+		reused = before != nil && c == before
 	} else {
 		c, err = a.dial(ctx, true)
 	}
@@ -264,8 +271,47 @@ func (a *app) connectRelay(ctx context.Context, warm func([]machineRef) []machin
 		return nil, nil, err
 	}
 	machines, warnings, err := a.settle(ctx, c, warm)
+	// 中继可能已经关掉旧授权的连接，而 client.Done 还没关上。留下的 peer 会把这条死连接再交出去，第一次写就失败。
+	// 同一条 client 有时已经自己重拨过，所以先再 open/settle 一次；还是断线再丢掉重连。刚拨号的连接不重试。
+	if err != nil && reused && ctx.Err() == nil && lostRelayConn(err) {
+		c2, err2 := kept.open(ctx, a)
+		if err2 != nil {
+			warn(warnings)
+			return nil, nil, err2
+		}
+		var warnings2 []string
+		machines, warnings2, err = a.settle(ctx, c2, warm)
+		warnings = append(warnings, warnings2...)
+		c = c2
+		if err != nil && ctx.Err() == nil && lostRelayConn(err) {
+			kept.forget(c)
+			c3, err3 := kept.open(ctx, a)
+			if err3 != nil {
+				warn(warnings)
+				return nil, nil, err3
+			}
+			var warnings3 []string
+			machines, warnings3, err = a.settle(ctx, c3, warm)
+			warnings = append(warnings, warnings3...)
+			c = c3
+		}
+	}
 	warn(warnings)
 	return orNil(c, err), machines, err
+}
+
+// lostRelayConn 报告这次失败是连接已经断了，而不是授权被拒或参数不对。
+func lostRelayConn(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, net.ErrClosed) || errors.Is(err, io.ErrClosedPipe) || errors.Is(err, os.ErrClosed) {
+		return true
+	}
+	msg := err.Error()
+	return strings.Contains(msg, "use of closed network connection") ||
+		strings.Contains(msg, "read/write on closed pipe") ||
+		strings.Contains(msg, "client conn not usable")
 }
 
 // orNil is c unless err.

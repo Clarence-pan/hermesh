@@ -35,8 +35,11 @@
     "hidePanel": "Hide Side Panel"
   },
   "chat": {
-    "archived": "Archived: read-only. Worktree released, with changes preserved on the branch.",
-    "archivedKept": "Archived: read-only. Worktree kept for local files.",
+    "archived": "Archived: read-only.",
+    "archivedKept": " Local files kept.",
+    "archivedUncommitted_one": " {{count}} file was not committed; unarchive to restore it.",
+    "archivedUncommitted_other": " {{count}} files were not committed; unarchive to restore them.",
+    "archivedOnBranch": " All code is on the branch.",
     "unarchive": "Unarchive",
     "log": "Conversation",
     "failed": "Failed",
