@@ -1071,7 +1071,26 @@ impl Session {
             failover: None,
             code: Some(code),
         });
+        // 开关或入选模型变了，工具表马上跟上；变了就记一条 system_prompt。
+        if self.sync_run_code() {
+            self.record_system_prompt();
+        }
         self.emit_settings();
+    }
+
+    /// 让当前工具表里的 `run_code` 与 `offers_run_code` 一致。有变化时返回 true。
+    pub(crate) fn sync_run_code(&self) -> bool {
+        let offer = self.offers_run_code();
+        let current = self.tools();
+        let has = current.get(crate::code_mode::NAME).is_some();
+        let last = current.names().last().is_some_and(|name| name == crate::code_mode::NAME);
+        if has == offer && (!offer || last) {
+            return false;
+        }
+        let next = crate::code_mode::apply_run_code((*current).clone(), offer);
+        *self.tools.lock() = Arc::new(next);
+        *self.fixed_tokens.lock() = None;
+        true
     }
 
     /// Timeouts shown in settings always come from bash, not from what the client sent.

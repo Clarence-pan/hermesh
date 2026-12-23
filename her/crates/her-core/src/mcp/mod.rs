@@ -966,6 +966,8 @@ impl crate::session::Session {
                 let _ = tools.register(tool.clone());
             }
         }
+        // 直连 MCP 工具之后再决定是否带上 run_code，保证每次刷新的顺序相同。
+        let tools = crate::code_mode::apply_run_code(tools, self.offers_run_code());
         let mcp_section = prompt_section(self.mcp.as_ref(), &self.deferred.lock());
         let late = late_guidelines(&self.state.lock().base_prompt, &tools);
         let section = match (late, mcp_section) {
