@@ -192,7 +192,10 @@
       "extra": "Zusätzlich"
     },
     "shellBadge": "Shell",
-    "shellHint": "Führt den Befehl nach ! im Arbeitsbereich dieser Aufgabe aus und übergibt die Ausgabe an den Agenten"
+    "shellHint": "Führt den Befehl nach ! im Arbeitsbereich dieser Aufgabe aus und übergibt die Ausgabe an den Agenten",
+    "insertSnippet": "Textbaustein einfügen…",
+    "snippetSearch": "Textbausteine suchen",
+    "snippetEmpty": "Keine passenden Textbausteine"
   },
   "queue": {
     "heading": "Eingereihte Folgeaufträge ({{count}})",

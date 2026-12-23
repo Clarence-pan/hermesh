@@ -116,6 +116,7 @@ struct SessionOrHerPage: View {
     case .sharing: SharingSettingsView()
     case .appearance: AppearanceView()
     case .autoApproval: AutoApprovalSettingsView()
+    case .snippets: SnippetsSettingsView()
     case .voiceInput: VoiceSettingsView()
     case .notifications: NotificationsView()
     case .herSettings: HerSettings()

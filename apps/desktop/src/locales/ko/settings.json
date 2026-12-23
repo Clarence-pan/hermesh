@@ -27,6 +27,7 @@
     "projects": "프로젝트",
     "her": "Her",
     "sandbox": "샌드박스",
+    "snippets": "상용구",
     "remote": "원격 제어",
     "devices": "기기",
     "voice": "음성 입력"
@@ -761,5 +762,21 @@
     "testOk": "연결되었습니다.",
     "needWorkspace": "워크스페이스 ID가 필요합니다.",
     "needKey": "API Key가 필요합니다."
+  },
+  "snippets": {
+    "title": "상용구",
+    "desc": "스킬로 만들기엔 짧은 고정 지시입니다. 입력창에 $slug를 치거나 + 메뉴에서 넣습니다.",
+    "empty": "아직 상용구가 없습니다.",
+    "add": "상용구 추가",
+    "edit": "편집",
+    "delete": "삭제",
+    "save": "저장",
+    "slug": "슬러그",
+    "slugHint": "build, 构建, review",
+    "content": "내용",
+    "contentHint": "줄바꿈을 포함한 전체 텍스트",
+    "badSlug": "문자, 숫자, 하이픈, 밑줄만 쓰고 슬러그는 겹치지 않아야 합니다.",
+    "needContent": "상용구 내용을 입력하세요.",
+    "dupSlug": "이미 사용 중인 슬러그입니다."
   }
 }

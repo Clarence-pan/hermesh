@@ -433,6 +433,12 @@ fun ColumnScope.AttachSheet(st: SessionPageState, add: (photos: Boolean) -> Unit
                 st.pickingSkills = true
             }
         }
+        Row(Modifier.fillMaxWidth().padding(horizontal = SECTION_MARGIN, vertical = 10.dp)) {
+            AttachTile(L("Insert Snippet…"), "text.quote", "thread-insert-snippet", Modifier.fillMaxWidth()) {
+                st.attaching = false
+                st.pickingSnippets = true
+            }
+        }
         val current = clampRuntimeMode(st.mode, st.ceiling)
         Section(L("Permission mode")) {
             for (m in orderedRuntimeModes) {

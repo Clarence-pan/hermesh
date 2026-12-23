@@ -123,6 +123,9 @@ private fun <T> observed(initial: T, changed: (T, T) -> Unit = { _, _ -> }) = Ob
 /** What a new session used last, and what each machine had when last read, kept on this phone. */
 val SessionChoices: SessionChoiceStore by lazy { SessionChoiceStore(AppPrefs) }
 
+/** 本机常用语，与 composer 选项同一层偏好。 */
+val SnippetChoices: io.hermesh.sessions.SnippetStore by lazy { io.hermesh.sessions.SnippetStore(AppPrefs) }
+
 /**
  * Everything the app shows, kept current while it is in front: the owner's world as the in-process hermeshd pushes it
  * (Watch), nothing polled; older sessions are paged. What it last showed is kept on the phone, so that a launch shows

@@ -392,7 +392,10 @@
     "view": "{{name}} anzeigen",
     "pasted": "{{n}} Zeichen",
     "pastedAsText": "{{n}} Zeichen · Als Text einfügen",
-    "asText": "Als Text einfügen"
+    "asText": "Als Text einfügen",
+    "insertSnippet": "Textbaustein einfügen…",
+    "snippetSearch": "Textbausteine suchen",
+    "snippetEmpty": "Keine passenden Textbausteine"
   },
   "model": {
     "model": "Modell",

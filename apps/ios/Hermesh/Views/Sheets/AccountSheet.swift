@@ -53,6 +53,10 @@ struct AccountSheet: View {
                         Label { Text("Auto-approval") } icon: { SettingsIcon(symbol: "checkmark.shield") }
                     }
                     .accessibilityIdentifier("account-auto-approval")
+                    NavigationLink(value: Route.snippets) {
+                        Label { Text("Snippets") } icon: { SettingsIcon(symbol: "text.quote") }
+                    }
+                    .accessibilityIdentifier("account-snippets")
                     NavigationLink(value: Route.voiceInput) {
                         Label { Text("Voice Input") } icon: { SettingsIcon(symbol: "mic") }
                     }

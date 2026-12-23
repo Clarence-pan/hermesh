@@ -27,6 +27,7 @@
     "projects": "项目",
     "her": "Her",
     "sandbox": "沙箱",
+    "snippets": "常用语",
     "remote": "远程控制",
     "devices": "设备",
     "voice": "语音输入"
@@ -762,5 +763,21 @@
     "testOk": "连接成功。",
     "needWorkspace": "请填写业务空间 ID。",
     "needKey": "请填写 API Key。"
+  },
+  "snippets": {
+    "title": "常用语",
+    "desc": "不适合做成技能的简短固定指令。在输入框键入 $slug，或从 + 菜单插入。",
+    "empty": "还没有常用语。",
+    "add": "添加常用语",
+    "edit": "编辑",
+    "delete": "删除",
+    "save": "保存",
+    "slug": "标识",
+    "slugHint": "build、构建、review",
+    "content": "内容",
+    "contentHint": "完整正文，可换行",
+    "badSlug": "标识只能用文字、数字、连字符或下划线，并且不能重复。",
+    "needContent": "请填写常用语内容。",
+    "dupSlug": "这个标识已经存在。"
   }
 }

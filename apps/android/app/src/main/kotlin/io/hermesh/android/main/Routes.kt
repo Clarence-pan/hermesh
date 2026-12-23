@@ -25,6 +25,7 @@ fun RoutePage(route: Route) {
         Route.Devices -> io.hermesh.android.sheets.DevicesView()
         Route.Appearance -> io.hermesh.android.sheets.AppearanceView()
         Route.AutoApproval -> io.hermesh.android.sheets.AutoApprovalPage()
+        Route.Snippets -> io.hermesh.android.sheets.SnippetsPage()
         Route.Notifications -> io.hermesh.android.sheets.NotificationsView()
         Route.NetworkDiagnostics -> io.hermesh.android.sheets.NetworkDiagnosticsView()
         Route.Erase -> io.hermesh.android.sheets.EraseView()

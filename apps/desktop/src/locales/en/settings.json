@@ -27,6 +27,7 @@
     "projects": "Projects",
     "her": "Her",
     "sandbox": "Sandbox",
+    "snippets": "Snippets",
     "remote": "Remote Control",
     "devices": "Devices",
     "voice": "Voice Input"
@@ -800,5 +801,21 @@
     "testOk": "Connection succeeded.",
     "needWorkspace": "Workspace ID is required.",
     "needKey": "API Key is required."
+  },
+  "snippets": {
+    "title": "Snippets",
+    "desc": "Short reusable instructions that are too small for a skill. Type $slug in a composer, or insert one from +.",
+    "empty": "No snippets yet.",
+    "add": "Add Snippet",
+    "edit": "Edit",
+    "delete": "Delete",
+    "save": "Save",
+    "slug": "Slug",
+    "slugHint": "build, 构建, review",
+    "content": "Content",
+    "contentHint": "The full text, including line breaks",
+    "badSlug": "Use letters, numbers, hyphens or underscores, and keep the slug unique.",
+    "needContent": "Enter the snippet text.",
+    "dupSlug": "That slug is already used."
   }
 }
