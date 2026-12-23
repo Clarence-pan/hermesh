@@ -1446,6 +1446,66 @@ func (s *ownerSessionService) SetAutoApproval(ctx context.Context, req *sessionv
 	return pm.Session.SetAutoApproval(ctx, req)
 }
 
+func (s *ownerSessionService) GetSandbox(ctx context.Context, req *sessionv1.GetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.GetSandboxSettings()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.GetSandbox(ctx, req)
+}
+
+func (s *ownerSessionService) SetSandbox(ctx context.Context, req *sessionv1.SetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.SetSandboxSettings(req.GetSettings())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SetSandbox(ctx, req)
+}
+
+func (s *ownerSessionService) PreviewSandboxProfile(ctx context.Context, req *sessionv1.PreviewSandboxProfileRequest) (*sessionv1.PreviewSandboxProfileResponse, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.PreviewSandboxProfile()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.PreviewSandboxProfile(ctx, req)
+}
+
+func (s *ownerSessionService) TestSandboxPath(ctx context.Context, req *sessionv1.TestSandboxPathRequest) (*sessionv1.TestSandboxPathResponse, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.TestSandboxPath(ctx, req.GetPath(), req.GetOp())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.TestSandboxPath(ctx, req)
+}
+
 func (s *ownerSessionService) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
 	o := s.o()
 	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {

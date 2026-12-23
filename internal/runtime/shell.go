@@ -36,6 +36,10 @@ func StartTerminal(bin string, args []string, dir string, env []string, out io.W
 	if err != nil {
 		return nil, err
 	}
+	return startTerminal(bin, args, dir, env, out)
+}
+
+func startTerminal(bin string, args []string, dir string, env []string, out io.Writer) (*TerminalProc, error) {
 	outR, outW, err := os.Pipe()
 	if err != nil {
 		return nil, err
