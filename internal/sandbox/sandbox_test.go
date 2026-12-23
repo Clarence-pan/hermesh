@@ -15,9 +15,9 @@ func TestMain(m *testing.M) {
 }
 
 func TestExpandHome(t *testing.T) {
-	home := "/Users/ada"
+	home := "/Users/me"
 	got, err := ExpandHome("~/.ssh", home)
-	if err != nil || got != "/Users/ada/.ssh" {
+	if err != nil || got != "/Users/me/.ssh" {
 		t.Fatalf("~/.ssh: %q %v", got, err)
 	}
 	got, err = ExpandHome("~", home)
@@ -34,11 +34,11 @@ func TestExpandHome(t *testing.T) {
 }
 
 func TestResolveRulePathKeepsGlob(t *testing.T) {
-	got, err := ResolveRulePath("~/Documents/private/*", "/Users/ada")
+	got, err := ResolveRulePath("~/Documents/private/*", "/Users/me")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got != "/Users/ada/Documents/private/*" {
+	if got != "/Users/me/Documents/private/*" {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -47,7 +47,7 @@ func TestGlobToRegex(t *testing.T) {
 	cases := []struct {
 		in, want string
 	}{
-		{"/Users/ada/Documents/private/*", `^/Users/ada/Documents/private/[^/]*$`},
+		{"/Users/me/Documents/private/*", `^/Users/me/Documents/private/[^/]*$`},
 		{"/tmp/file?.txt", `^/tmp/file[^/]\.txt$`},
 		{"/opt/**/secret", `^/opt/(?:.*/)?secret$`},
 		{"/data/[ab].pem", `^/data/[ab]\.pem$`},
