@@ -72,6 +72,7 @@ import {
   projectWorktree,
   providersForRole,
   providerUnusable,
+  progressSummaryMessage,
   readOnlyForkInteractionMode,
   readOnlyForkPrompt,
   queuedRunSender,
@@ -177,6 +178,8 @@ import { FilesHomeContext, type FilesHome } from "./session/files/files";
 import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
+import { SidecarPanel } from "./session/SidecarPanel";
+import { isSidecarSession, openSidecarTab, setSidecarOpen, sidecarOf, useSidecarOpen } from "./session/sidecar";
 import { canShare, personName, sharedSession } from "./share/model";
 import { collaborates, personById, roleKey } from "./share/roles";
 import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
@@ -1871,8 +1874,9 @@ export function SessionPage() {
   // The side panel, Remote Desktop, or the background tasks take the session's right, one at a time:
   // the info card steps aside while one is open and cannot be shown until it is put away.
   const filesOpen = usePanelOpen(activeSessionId ?? "");
+  const sidecarOpen = useSidecarOpen(activeSessionId ?? "");
   const screenOpen = Boolean(st.screenMachineId);
-  const splitOpen = filesOpen || screenOpen;
+  const splitOpen = filesOpen || screenOpen || sidecarOpen;
   // The side panel or Remote Desktop opening (a reply's file, the toolbar, a machine's screen) puts the background tasks away.
   useEffect(() => {
     if (splitOpen && st.background) st.set({ background: false, bgTask: null });
@@ -2525,9 +2529,9 @@ export function SessionPage() {
     }, ts("actions.forked"));
   }, [activeSessionId, st, ts]);
 
-  // 从当前对话分出只读旁路：ForkSession 复制上下文，ACP 在声明了 session/fork 时复制代理会话，否则用已有 handoff；计划模式走现有 interactionMode。
+  // 从当前对话分出只读旁路：只 fork，不立刻发消息；说明留到用户第一条消息。
   const handleReadOnlyFork = useCallback(() => {
-    if (!activeSessionId || !currentSession) return;
+    if (!activeSessionId || !currentSession || isSidecarSession(activeSessionId)) return;
     const sid = activeSessionId;
     const sourceTitle = currentSession.title?.trim() ?? "";
     const sel = currentSession.modelSelection;
@@ -2542,17 +2546,49 @@ export function SessionPage() {
         title,
       });
       if (!res.session) return;
-      st.select(res.session.sessionId);
+      openSidecarTab(sid, {
+        sessionId: res.session.sessionId,
+        kind: "review",
+        title,
+        pendingPrompt: readOnlyForkPrompt,
+        plan: im !== undefined,
+      });
+    }, ts("actions.readOnlyForked"));
+  }, [activeSessionId, currentSession, providers, st, ts]);
+
+  // 进展总结：新开旁路 Tab，并立刻发出只读说明 + 汇报请求。
+  const handleProgressSummary = useCallback(() => {
+    if (!activeSessionId || !currentSession || isSidecarSession(activeSessionId)) return;
+    const sid = activeSessionId;
+    const sourceTitle = currentSession.title?.trim() ?? "";
+    const sel = currentSession.modelSelection;
+    const inst = providers.find((p) => p.instanceId === sel?.instanceId);
+    const im = readOnlyForkInteractionMode(inst?.driver ?? "", inst?.acpFlavor ?? "", inst?.instanceId ?? sel?.instanceId ?? "");
+    const title = sourceTitle ? ts("actions.progressTitle", { title: sourceTitle }) : ts("actions.progress");
+    void st.run(async () => {
+      const res = await sessionApi.forkSession({
+        commandId: crypto.randomUUID(),
+        sourceSessionId: sid,
+        locale: language(),
+        title,
+      });
+      if (!res.session) return;
+      openSidecarTab(sid, {
+        sessionId: res.session.sessionId,
+        kind: "progress",
+        title,
+        pendingPrompt: "",
+        plan: im !== undefined,
+      });
       await sessionApi.dispatchMessage({
         commandId: crypto.randomUUID(),
         sessionId: res.session.sessionId,
-        text: readOnlyForkPrompt,
+        text: progressSummaryMessage(),
         intent: DispatchIntent.AUTO,
-        // QwenPaw 拒绝 plan；不传则沿用当前模式，只靠只读提示约束。
         ...(im !== undefined ? { interactionMode: im } : {}),
         locale: language(),
       });
-    }, ts("actions.readOnlyForked"));
+    }, ts("actions.progressOpened"));
   }, [activeSessionId, currentSession, providers, st, ts]);
 
   const herSkillsOn = who === "her" || isHerSession;
@@ -2776,6 +2812,31 @@ export function SessionPage() {
           <Icon name="more" />
         </button>
       )}
+      {activeSessionId && !isHerSession && (currentSession?.progress?.turnCount ?? 0) > 0 && (
+        <button
+          type="button"
+          className="tb"
+          title={t("sessionMenu.progressSummary", { ns: "common" })}
+          aria-label={t("sessionMenu.progressSummary", { ns: "common" })}
+          disabled={!machineOnline}
+          data-testid="toolbar-progress-btn"
+          onClick={handleProgressSummary}
+        >
+          <Icon name="clock" />
+        </button>
+      )}
+      {activeSessionId && sidecarOf(activeSessionId).tabs.length > 0 && !sidecarOpen && (
+        <button
+          className="tb"
+          title={ts("sidecar.show")}
+          aria-label={ts("sidecar.title")}
+          aria-pressed={false}
+          data-testid="toolbar-sidecar-btn"
+          onClick={() => setSidecarOpen(activeSessionId, true)}
+        >
+          <Icon name="branch" />
+        </button>
+      )}
       {activeSessionId && !filesOpen && (
         <button
           className="tb"
@@ -2885,6 +2946,13 @@ export function SessionPage() {
                 icon: "branch",
                 disabled: !machineOnline,
                 run: handleReadOnlyFork,
+              },
+              !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
+                id: "progressSummary",
+                label: t("sessionMenu.progressSummary", { ns: "common" }),
+                icon: "clock",
+                disabled: !machineOnline,
+                run: handleProgressSummary,
               },
               continueOn,
               addRepo,
@@ -3308,6 +3376,7 @@ export function SessionPage() {
         )}
       </div>
       {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
+      {activeSessionId && sidecarOpen && <SidecarPanel parentId={activeSessionId} providers={providers} />}
       {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} />}
     </div>
     </PdfContext.Provider>

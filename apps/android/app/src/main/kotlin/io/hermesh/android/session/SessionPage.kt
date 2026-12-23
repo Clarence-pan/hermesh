@@ -483,13 +483,30 @@ private fun ObserverButtons(session: Session, shared: Local.SharedSession) {
 @Suppress("UNUSED_PARAMETER", "FunctionName")
 private fun st_sync(model: io.hermesh.android.AppModel) = false
 
-/** 与 packages/core readonlyFork.ts 同一段给代理的英文指令。 */
-private const val readOnlyForkPrompt =
-    "This is a read-only fork of the current conversation. Do not execute or continue the original task. Do not modify files, and do not run commands that change the workspace, git state, or any external system. You may only do read-only review, analysis, and answer questions."
-
 private suspend fun forkReadOnly(api: AppAPI, model: AppModel, st: SessionPageState, session: Session) {
     val sourceTitle = session.title.trim()
     val title = if (sourceTitle.isEmpty()) L("Read-only Review") else L("Review: %@", sourceTitle)
+    val inst = st.providers.firstOrNull { it.instanceId == session.modelSelection.instanceId }
+    val flavor = (inst?.acpFlavor?.takeIf { it.isNotEmpty() } ?: session.modelSelection.instanceId).lowercase()
+    val plan = inst?.driver != "acp" || flavor != "qwenpaw"
+    val res = api.forkSession(
+        ForkSessionRequest.newBuilder()
+            .setCommandId(java.util.UUID.randomUUID().toString())
+            .setSourceSessionId(session.sessionId)
+            .setTitle(title)
+            .setLocale(io.hermesh.android.AppLocale.current)
+            .build(),
+    )
+    if (!res.hasSession()) return
+    // 先停着：只读说明等用户第一条消息再发。
+    ReadOnlyFork.remember(res.session.sessionId, plan)
+    model.noteStarted(res.session)
+    model.open(io.hermesh.android.Root.Session(res.session.sessionId))
+}
+
+private suspend fun summarizeProgress(api: AppAPI, model: AppModel, st: SessionPageState, session: Session) {
+    val sourceTitle = session.title.trim()
+    val title = if (sourceTitle.isEmpty()) L("Progress Summary") else L("Progress: %@", sourceTitle)
     val inst = st.providers.firstOrNull { it.instanceId == session.modelSelection.instanceId }
     val flavor = (inst?.acpFlavor?.takeIf { it.isNotEmpty() } ?: session.modelSelection.instanceId).lowercase()
     val plan = inst?.driver != "acp" || flavor != "qwenpaw"
@@ -507,7 +524,7 @@ private suspend fun forkReadOnly(api: AppAPI, model: AppModel, st: SessionPageSt
     val msg = DispatchMessageRequest.newBuilder()
         .setCommandId(java.util.UUID.randomUUID().toString())
         .setSessionId(res.session.sessionId)
-        .setText(readOnlyForkPrompt)
+        .setText(ReadOnlyFork.summaryMessage())
         .setLocale(io.hermesh.android.AppLocale.current)
         .setIntent(DispatchIntent.DISPATCH_INTENT_AUTO)
     if (plan) msg.setInteractionMode(InteractionMode.INTERACTION_MODE_PLAN)
@@ -561,6 +578,18 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
                 val api = model.api ?: return@launch
                 try {
                     forkReadOnly(api, model, st, session)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    model.report(e)
+                }
+            }
+        }
+        moves += MenuItem.Action(L("Summarize Progress"), "clock", enabled = online, id = "session-progress-summary") {
+            model.scope.launch {
+                val api = model.api ?: return@launch
+                try {
+                    summarizeProgress(api, model, st, session)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1178,6 +1207,14 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
             .glass(shape).alpha(if (agentEmpty) 0.72f else 1f).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (!st.isNew && ReadOnlyFork.pending(st.sessionID) != null) {
+            T(
+                L("Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files."),
+                Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("readonly-pending-prompt"),
+                style = Type.footnote,
+                color = p.secondaryLabel,
+            )
+        }
         if (st.quotes.isNotEmpty() && !st.isNew) {
             Box(Modifier.padding(end = 4.dp)) {
                 io.hermesh.android.QuotesAbove(st.quotes, { st.quotes = it }, st.quoting.name, wholeAsReply = false) { st.marking = it }

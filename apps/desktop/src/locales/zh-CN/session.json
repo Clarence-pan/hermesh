@@ -119,7 +119,22 @@
     "forked": "已分叉为新会话",
     "readOnlyFork": "只读旁路",
     "readOnlyForked": "已打开只读旁路",
-    "readOnlyForkTitle": "只读：{{title}}"
+    "readOnlyForkTitle": "只读：{{title}}",
+    "progress": "进展总结",
+    "progressOpened": "已打开进展总结",
+    "progressTitle": "进展：{{title}}"
+  },
+  "sidecar": {
+    "title": "只读旁路",
+    "show": "显示只读旁路",
+    "hide": "隐藏只读旁路",
+    "closeTab": "关闭 {{name}}",
+    "resize": "调整旁路宽度",
+    "pendingPrompt": "只读：这段说明会随你的第一条消息一起发出。代理不会继续原任务，也不会改文件。",
+    "placeholderIdle": "询问这段对话…",
+    "placeholderRunning": "继续追问…",
+    "send": "发送",
+    "stop": "停止"
   },
   "question": {
     "label": "问题",

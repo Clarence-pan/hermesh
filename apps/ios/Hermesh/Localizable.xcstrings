@@ -83602,6 +83602,38 @@
         "ko": { "stringUnit": { "state": "translated", "value": "일치하는 스킬이 없습니다" } },
         "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Skills" } }
       }
+    },
+    "Summarize Progress": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "快速总结进展" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "進捗を要約" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "진행 요약" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Fortschritt zusammenfassen" } }
+      }
+    },
+    "Progress Summary": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进展总结" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "進捗の要約" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "진행 요약" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Fortschrittszusammenfassung" } }
+      }
+    },
+    "Progress: %@": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进展：%@" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "進捗: %@" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "진행: %@" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Fortschritt: %@" } }
+      }
+    },
+    "Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "只读：这段说明会随你的第一条消息一起发出。代理不会继续原任务，也不会改文件。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "読み取り専用: この指示は最初のメッセージと一緒に送られます。エージェントは元の作業を続けず、ファイルも変更しません。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien." } }
+      }
     }
   },
   "version": "1.0"

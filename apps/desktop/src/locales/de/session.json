@@ -122,7 +122,22 @@
     "forked": "In neue Aufgabe abgezweigt",
     "readOnlyFork": "Nur lesen",
     "readOnlyForked": "Schreibgeschützte Prüfung geöffnet",
-    "readOnlyForkTitle": "Prüfung: {{title}}"
+    "readOnlyForkTitle": "Prüfung: {{title}}",
+    "progress": "Fortschritt zusammenfassen",
+    "progressOpened": "Fortschrittszusammenfassung geöffnet",
+    "progressTitle": "Fortschritt: {{title}}"
+  },
+  "sidecar": {
+    "title": "Schreibgeschützte Seitenleiste",
+    "show": "Schreibgeschützte Seitenleiste zeigen",
+    "hide": "Schreibgeschützte Seitenleiste ausblenden",
+    "closeTab": "{{name}} schließen",
+    "resize": "Seitenleiste in der Breite ändern",
+    "pendingPrompt": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien.",
+    "placeholderIdle": "Zu diesem Gespräch fragen…",
+    "placeholderRunning": "Nachfrage stellen…",
+    "send": "Senden",
+    "stop": "Stopp"
   },
   "question": {
     "label": "Frage",

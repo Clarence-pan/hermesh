@@ -2116,6 +2116,14 @@ struct SessionPage: View {
                 .accessibilityIdentifier("thread-attached")
             }
             VStack(alignment: .leading, spacing: 0) {
+                if !sessionID.isEmpty, ReadOnlyFork.pending(sessionID) != nil {
+                    Text("Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("readonly-pending-prompt")
+                }
                 let emptyPlaceholder: String = if let id = signedOutAgentID {
                     String(localized: "Sign in to \(agentTitle(id)) to start a task…")
                 } else if agentEmpty {
@@ -3314,7 +3322,8 @@ struct SessionPage: View {
         var r = Hermesh_Session_V1_DispatchMessageRequest()
         r.commandID = UUID().uuidString
         r.sessionID = sessionID
-        r.text = text
+        let pending = ReadOnlyFork.pending(sessionID)
+        r.text = pending == nil ? text : ReadOnlyFork.firstMessage(text)
         r.locale = AppLocale.current
         r.attachments = files.map(\.ref)
         r.quotes = sentQuotes.map(\.messageQuote)
@@ -3322,12 +3331,13 @@ struct SessionPage: View {
         if !selection.instanceID.isEmpty { r.modelSelection = selection }
         // The permission mode is the owner's: a collaborator's message runs with the session's (§3.3).
         r.runtimeMode = model.sharedSession(sessionID) != nil ? .unspecified : clamped
-        r.interactionMode = plan ? .plan : .code
+        r.interactionMode = (pending?.plan == true || plan) ? .plan : .code
         let before = lastSend
         lastSend = Task {
             await before?.value
             do {
                 let res = try await api.dispatchMessage(r)
+                if pending != nil { ReadOnlyFork.clear(sessionID) }
                 if res.queuedOffline || (res.hasRun && res.run.status == .queued) {
                     var next = projection ?? .init()
                     if res.hasSession { next.session = res.session }

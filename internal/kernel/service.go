@@ -143,6 +143,42 @@ func (s *Service) RememberAskRule(ctx context.Context, req *sessionv1.RememberAs
 	return &sessionv1.RememberAskRuleResponse{}, nil
 }
 
+func (s *Service) sandboxPrincipal(ctx context.Context) error {
+	p := s.principal(ctx)
+	if p == nil {
+		return connect.NewError(connect.CodeUnauthenticated, errors.New("missing principal"))
+	}
+	return denyPersonPrincipal(p)
+}
+
+func (s *Service) GetSandbox(ctx context.Context, _ *sessionv1.GetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.GetSandboxSettings()
+}
+
+func (s *Service) SetSandbox(ctx context.Context, req *sessionv1.SetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.SetSandboxSettings(req.GetSettings())
+}
+
+func (s *Service) PreviewSandboxProfile(ctx context.Context, _ *sessionv1.PreviewSandboxProfileRequest) (*sessionv1.PreviewSandboxProfileResponse, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.PreviewSandboxProfile()
+}
+
+func (s *Service) TestSandboxPath(ctx context.Context, req *sessionv1.TestSandboxPathRequest) (*sessionv1.TestSandboxPathResponse, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.TestSandboxPath(ctx, req.GetPath(), req.GetOp())
+}
+
 func (s *Service) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
 	return s.engine.MarkSessionsSeen(ctx, s.principal(ctx), req)
 }

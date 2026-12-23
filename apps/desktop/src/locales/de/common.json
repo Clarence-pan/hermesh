@@ -135,6 +135,7 @@
     "unpin": "Lösen",
     "fork": "Aufgabe abzweigen",
     "readOnlyFork": "Nur lesen",
+    "progressSummary": "Fortschritt zusammenfassen",
     "rename": "Umbenennen",
     "archive": "Archivieren",
     "archiveWithChildren": "Archivieren…",

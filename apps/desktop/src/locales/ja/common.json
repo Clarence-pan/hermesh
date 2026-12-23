@@ -128,6 +128,7 @@
     "unpin": "ピン留めを外す",
     "fork": "セッションをフォーク",
     "readOnlyFork": "読み取り専用でレビュー",
+    "progressSummary": "進捗を要約",
     "rename": "名前を変更",
     "archive": "アーカイブ",
     "archiveWithChildren": "アーカイブ…",
