@@ -528,6 +528,11 @@ func HasLocalBranch(ctx context.Context, dir, branch string) bool {
 	return err == nil
 }
 
+// workspaceError says its kind itself: a number in the path must not read as an HTTP status.
+func workspaceError(format string, args ...any) error {
+	return rt.Fail(sessionv1.FailureKind_FAILURE_KIND_WORKSPACE, fmt.Sprintf(format, args...))
+}
+
 func (m *Manager) SwitchBranch(ctx context.Context, dir, branch string) error {
 	unlock := m.lockRepo(dir)
 	defer unlock()
@@ -536,13 +541,13 @@ func (m *Manager) SwitchBranch(ctx context.Context, dir, branch string) error {
 	}
 	out, err := runGit(ctx, dir, nil, "status", "--porcelain", "--untracked-files=no")
 	if err != nil {
-		return fmt.Errorf("read the status of %s: %w", dir, err)
+		return workspaceError("read the status of %s: %v", dir, err)
 	}
 	if strings.TrimSpace(out) != "" {
-		return fmt.Errorf("%s has uncommitted changes; commit or stash them before switching to %s", dir, branch)
+		return workspaceError("%s has uncommitted changes; commit or stash them before switching to %s", dir, branch)
 	}
 	if _, err := runGit(ctx, dir, nil, "switch", branch); err != nil {
-		return fmt.Errorf("switch %s to %s: %w", dir, branch, err)
+		return workspaceError("switch %s to %s: %v", dir, branch, err)
 	}
 	return nil
 }

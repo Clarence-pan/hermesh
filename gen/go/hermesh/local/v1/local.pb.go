@@ -7659,7 +7659,10 @@ type CheckAgentsRequest struct {
 	MachineId string `protobuf:"bytes,1,opt,name=machine_id,json=machineId,proto3" json:"machine_id,omitempty"`
 	// Also refresh out-of-band account rate limits (e.g. Antigravity's
 	// `agy -p /usage`), subject to cooldown. Set only when viewing Limits.
-	Limits        bool `protobuf:"varint,2,opt,name=limits,proto3" json:"limits,omitempty"`
+	Limits bool `protobuf:"varint,2,opt,name=limits,proto3" json:"limits,omitempty"`
+	// Look up the providers' latest releases instead of checking the agents
+	// again. Set only when viewing Agent Providers.
+	Updates       bool `protobuf:"varint,3,opt,name=updates,proto3" json:"updates,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -7704,6 +7707,13 @@ func (x *CheckAgentsRequest) GetMachineId() string {
 func (x *CheckAgentsRequest) GetLimits() bool {
 	if x != nil {
 		return x.Limits
+	}
+	return false
+}
+
+func (x *CheckAgentsRequest) GetUpdates() bool {
+	if x != nil {
+		return x.Updates
 	}
 	return false
 }
@@ -14347,11 +14357,12 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\tunset_env\x18\x02 \x03(\tR\bunsetEnv\x1a9\n" +
 	"\vSetEnvEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
-	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"K\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"e\n" +
 	"\x12CheckAgentsRequest\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x16\n" +
-	"\x06limits\x18\x02 \x01(\bR\x06limits\"\x15\n" +
+	"\x06limits\x18\x02 \x01(\bR\x06limits\x12\x18\n" +
+	"\aupdates\x18\x03 \x01(\bR\aupdates\"\x15\n" +
 	"\x13CheckAgentsResponse\"N\n" +
 	"\x17ListMachineReposRequest\x12\x1d\n" +
 	"\n" +

@@ -196,7 +196,13 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
         if (st.reachable) st.earlierBlockedOffline = false
         if (st.reachable && !st.following) st.wakeRetry()
     }
-    val agentsKey = st.machine?.status?.agentsList?.joinToString(",") { "${it.name}:${it.available}:${it.loggedIn}:${it.disabled}" } ?: ""
+    // What the models to choose from depend on: an updated CLI may offer others.
+    val agents = st.machine?.status?.agentsList
+    val agentsKey = remember(agents) {
+        agents?.joinToString(",") { a ->
+            "${a.name}:${a.available}:${a.loggedIn}:${a.disabled}:${a.version}:${a.modelsList.joinToString(" ") { "${it.id}=${it.effortsList.joinToString("/")}" }}"
+        } ?: ""
+    }
     LaunchedEffect(st.effectiveMachineID, st.effectiveProjectID, agentsKey) { st.loadProviders() }
     LaunchedEffect(st.machineID, st.projectID, st.isNew) { st.loadBranches() }
     LaunchedEffect(st.groupKey) {

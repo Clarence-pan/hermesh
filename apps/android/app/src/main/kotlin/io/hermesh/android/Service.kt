@@ -352,8 +352,8 @@ suspend fun AppAPI.checkAgents() {
 }
 
 /** Check Again on a machine: it looks at its coding agents now. */
-suspend fun AppAPI.checkAgents(machine: String, limits: Boolean = false) {
-    call("CheckAgents", Local.CheckAgentsRequest.newBuilder().setMachineId(machine).setLimits(limits).build(), Local.CheckAgentsResponse.parser(), 60)
+suspend fun AppAPI.checkAgents(machine: String, limits: Boolean = false, updates: Boolean = false) {
+    call("CheckAgents", Local.CheckAgentsRequest.newBuilder().setMachineId(machine).setLimits(limits).setUpdates(updates).build(), Local.CheckAgentsResponse.parser(), 60)
 }
 
 /** The git repositories under a machine's home folder. */

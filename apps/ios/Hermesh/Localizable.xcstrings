@@ -337,6 +337,34 @@
         }
       }
     },
+    "Official Installer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方安装器"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公式インストーラー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공식 설치 프로그램"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offizielles Installationsprogramm"
+          }
+        }
+      }
+    },
     "On device · %lld": {
       "localizations": {
         "zh-Hans": {
@@ -19856,34 +19884,6 @@
         }
       }
     },
-    "Disable Automatic Updates": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭自动更新"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動アップデートをオフにする"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자동 업데이트 끄기"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatische Updates deaktivieren"
-          }
-        }
-      }
-    },
     "Discard": {
       "localizations": {
         "zh-Hans": {
@@ -21018,34 +21018,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bearbeitet"
-          }
-        }
-      }
-    },
-    "Enable Automatic Updates": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开启自动更新"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自動アップデートをオンにする"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "자동 업데이트 켜기"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Automatische Updates aktivieren"
           }
         }
       }
@@ -55666,34 +55638,6 @@
         }
       }
     },
-    "Update Automatically When Idle": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "空闲时自动更新"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "待機中に自動アップデート"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "유휴 상태일 때 자동 업데이트"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bei Inaktivität automatisch aktualisieren"
-          }
-        }
-      }
-    },
     "Update Hermesh": {
       "localizations": {
         "zh-Hans": {
@@ -56082,34 +56026,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aktualisiere von %lld Umgebungen…"
-          }
-        }
-      }
-    },
-    "Upgrades when no tasks are running on %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当 %@ 没有运行中的任务时自动升级"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@で実行中のタスクがないときにアップグレードします"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@에서 실행 중인 작업이 없을 때 자동으로 업그레이드합니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aktualisiert automatisch, sobald auf %@ keine Aufgaben laufen"
           }
         }
       }

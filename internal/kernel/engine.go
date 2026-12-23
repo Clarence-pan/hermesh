@@ -12898,18 +12898,17 @@ func priorUnexecutedRuns(runs []*sessionv1.Run, curRun *sessionv1.Run) []*sessio
 	return out
 }
 
+// formatBusyInPlaceError says its kind itself: a number in the path must not read as an HTTP status.
 func formatBusyInPlaceError(s *sessionv1.Session, wsPath string, waitingInput bool) error {
-	title := strings.TrimSpace(s.GetTitle())
+	who := "a session"
+	if title := strings.TrimSpace(s.GetTitle()); title != "" {
+		who = fmt.Sprintf("session %q", title)
+	}
+	msg := fmt.Sprintf("%s is working in %s now; switch branches once it is done", who, wsPath)
 	if waitingInput {
-		if title != "" {
-			return fmt.Errorf("session %q is waiting for input in %s now; finish or stop it before switching branches", title, wsPath)
-		}
-		return fmt.Errorf("a session is waiting for input in %s now; finish or stop it before switching branches", wsPath)
+		msg = fmt.Sprintf("%s is waiting for input in %s now; finish or stop it before switching branches", who, wsPath)
 	}
-	if title != "" {
-		return fmt.Errorf("session %q is working in %s now; switch branches once it is done", title, wsPath)
-	}
-	return fmt.Errorf("a session is working in %s now; switch branches once it is done", wsPath)
+	return runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_WORKSPACE, msg)
 }
 
 func (e *Engine) notifyInPlace() {

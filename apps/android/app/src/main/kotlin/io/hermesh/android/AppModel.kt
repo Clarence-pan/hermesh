@@ -2153,6 +2153,24 @@ class AppModel(demo: DemoService? = null) {
         }
     }
 
+    /**
+     * When a page showing updates has that machine look up its providers' latest releases: once it opens, and
+     * again when the machine knows none (it restarted while the page is open).
+     */
+    fun releasesStamp(machine: String): String {
+        val m = machines.firstOrNull { it.machineId == machine }?.takeIf { it.online } ?: return ""
+        return if (m.status.providerMaintenanceList.any { it.targetVersion.isNotEmpty() }) "known" else "unknown"
+    }
+
+    /** That machine looks up its providers' latest releases, for a page showing updates: never in the background. */
+    suspend fun lookUpReleases(machine: String) {
+        val api = api ?: return
+        runCatching {
+            api.checkAgents(machine, updates = true)
+            refreshMachines()
+        }
+    }
+
     /** Refreshes account rate limits on each online machine when Limits opens; stale cached limits stay visible while fresh ones arrive over Watch. */
     suspend fun refreshLimits() {
         val api = api ?: return

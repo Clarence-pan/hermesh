@@ -2524,6 +2524,19 @@ final class AppModel {
         } catch { report(error) }
     }
 
+    /// When a page showing updates has that machine look up its providers' latest releases: once it opens, and
+    /// again when the machine knows none (it restarted while the page is open).
+    func releasesStamp(machine id: String) -> String {
+        guard let m = machines.first(where: { $0.machineID == id }), m.online else { return "" }
+        return m.status.providerMaintenance.contains { !$0.targetVersion.isEmpty } ? "known" : "unknown"
+    }
+
+    /// That machine looks up its providers' latest releases, for a page showing updates: never in the background.
+    func lookUpReleases(machine id: String) async {
+        guard let api, (try? await api.checkAgents(machine: id, updates: true)) != nil else { return }
+        machines = (try? await api.machines()) ?? machines
+    }
+
     /// Refreshes account rate limits on each online machine when Limits opens;
     /// stale cached limits stay visible while fresh ones arrive over Watch.
     func refreshLimits() async {

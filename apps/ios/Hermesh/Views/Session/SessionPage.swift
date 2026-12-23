@@ -511,7 +511,7 @@ struct SessionPage: View {
             if reachable { earlierBlockedOffline = false }
             if reachable && !following { wakeRetry() }
         }
-        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(machine?.status.agents.map { "\($0.name):\($0.available ? 1 : 0):\($0.loggedIn ? 1 : 0):\($0.disabled ? 1 : 0)" }.joined(separator: ",") ?? "")") { await loadProviders() }
+        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(agentsStamp)") { await loadProviders() }
         .onChange(of: model.projects) {
             SessionChoices.keepProjects(model.projects, machines: model.machines)
             if isNew, let pr = model.projects.first(where: { $0.machineID == machineID && $0.projectID == projectID }) {
@@ -3057,6 +3057,14 @@ struct SessionPage: View {
                 SessionChoices.setPendingCheckoutBranch(machine: targetMachine, project: targetProject, branch: "")
             }
         }
+    }
+
+    /// What the models to choose from depend on: an updated CLI may offer others.
+    private var agentsStamp: String {
+        machine?.status.agents.map { a in
+            let models = a.models.map { "\($0.id)=\($0.efforts.joined(separator: "/"))" }.joined(separator: " ")
+            return "\(a.name):\(a.available):\(a.loggedIn):\(a.disabled):\(a.version):\(models)"
+        }.joined(separator: ",") ?? ""
     }
 
     private func loadProviders() async {
