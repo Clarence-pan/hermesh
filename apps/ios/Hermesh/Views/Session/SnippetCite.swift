@@ -42,6 +42,24 @@ struct SnippetCiteSheet: View {
     }
 }
 
+/// `$` 有匹配时才画出提示，避免把过滤逻辑堆进超长 composer body。
+struct SnippetSlashHost: View {
+    let text: String
+    let onPick: (Snippet, SnippetHit) -> Void
+
+    private var match: (SnippetHit, [Snippet])? {
+        guard let hit = snippetQuery(text) else { return nil }
+        let items = filterSnippets(SnippetStore().list(), query: hit.query)
+        return items.isEmpty ? nil : (hit, items)
+    }
+
+    var body: some View {
+        if let match {
+            SnippetSlashList(items: match.1) { onPick($0, match.0) }
+        }
+    }
+}
+
 /// `$` 唤起的常用语提示行。
 struct SnippetSlashList: View {
     let items: [Snippet]

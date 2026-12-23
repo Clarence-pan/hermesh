@@ -634,16 +634,13 @@ struct SessionPage: View {
                         onCite: { attaching = false; pickingSkills = true },
                         onSnippet: { attaching = false; pickingSnippets = true }) { photos in add(photos: photos) }
         }
-        .sheet(isPresented: $pickingSkills) {
-            SkillCiteSheet(skills: composerSkills) { skill in
-                draft = insertMention(draft, skillMention(agent: composerSkillAgent, name: skill.name))
-            }
-        }
-        .sheet(isPresented: $pickingSnippets) {
-            SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
-                draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
-            }
-        }
+        .modifier(SessionCiteSheets(
+            pickingSkills: $pickingSkills,
+            pickingSnippets: $pickingSnippets,
+            skills: composerSkills,
+            skillAgent: composerSkillAgent,
+            draft: draftBinding
+        ))
         .sheet(isPresented: $pickingBranch) {
             if let branches {
                 BranchSheet(
@@ -2070,9 +2067,8 @@ struct SessionPage: View {
                 QuotesAbove(quotes: $quotes, name: agentLabel, wholeAsReply: false) { marking = $0 }
                     .padding(.trailing, 4)
             }
-            if slashHints.isEmpty, let hit = snippetQuery(draft),
-               !filterSnippets(SnippetStore().list(), query: hit.query).isEmpty {
-                SnippetSlashList(items: filterSnippets(SnippetStore().list(), query: hit.query)) { snippet in
+            if slashHints.isEmpty {
+                SnippetSlashHost(text: draft) { snippet, hit in
                     draft = expandSnippet(draft, start: hit.start, caret: draft.count, content: snippet.content).text
                 }
             }
@@ -4228,6 +4224,29 @@ struct SessionPlace: Equatable {
                 if !switchLocked, !on.isEmpty, on != b?.current { $0.branch = on }
             }
         }
+    }
+}
+
+/// 技能与常用语 sheet 从 SessionPage.body 拆出，避免修饰链类型检查超时。
+private struct SessionCiteSheets: ViewModifier {
+    @Binding var pickingSkills: Bool
+    @Binding var pickingSnippets: Bool
+    let skills: [SkillHint]
+    let skillAgent: String
+    @Binding var draft: String
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $pickingSkills) {
+                SkillCiteSheet(skills: skills) { skill in
+                    draft = insertMention(draft, skillMention(agent: skillAgent, name: skill.name))
+                }
+            }
+            .sheet(isPresented: $pickingSnippets) {
+                SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                    draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
+                }
+            }
     }
 }
 
