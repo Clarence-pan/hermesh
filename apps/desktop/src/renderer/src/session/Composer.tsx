@@ -1022,7 +1022,6 @@ function Effort({ reasoning, onLevel }: { reasoning: Reasoning; onLevel: (id: st
       <div className="th-effort-h">
         <Icon name="gauge" className="sm" />
         {t("picker.thinking")}
-        <span className="th-effort-keys" aria-hidden="true">← →</span>
       </div>
       <div className="th-effort-measure" aria-hidden="true">
         <div ref={measure} className="th-seg" style={{ "--n": n } as CSSProperties}>

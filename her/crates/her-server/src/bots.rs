@@ -119,6 +119,7 @@ struct Bot {
     /// the record of them says when they change (crate::deliveries).
     new_deliveries: u32,
     deliveries_latest: u64,
+    reading_latest: u64,
 }
 
 impl Bot {
@@ -132,6 +133,7 @@ impl Bot {
             routines: Vec::new(),
             new_deliveries: 0,
             deliveries_latest: 0,
+            reading_latest: 0,
         }
     }
 
@@ -156,6 +158,7 @@ impl Bot {
             routines_error: routines_error.map(str::to_string),
             new_deliveries: self.new_deliveries,
             deliveries_latest: self.deliveries_latest,
+            reading_latest: self.reading_latest,
         }
     }
 }
@@ -332,6 +335,20 @@ impl Registry {
             bots.get_mut(id).is_some_and(|bot| {
                 let changed = (bot.new_deliveries, bot.deliveries_latest) != (new, latest);
                 (bot.new_deliveries, bot.deliveries_latest) = (new, latest);
+                changed
+            })
+        });
+        if changed {
+            self.announce(&[id], Vec::new());
+        }
+    }
+
+    /// The latest place the owner left in one of the bot's files, for every device to read again.
+    pub(crate) fn set_reading(&self, id: &str, latest: u64) {
+        let changed = self.with(|bots| {
+            bots.get_mut(id).is_some_and(|bot| {
+                let changed = bot.reading_latest != latest;
+                bot.reading_latest = latest;
                 changed
             })
         });

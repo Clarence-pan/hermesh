@@ -110,7 +110,7 @@ private func makeSession(
 @Test func aChannelPlacesConversationIsNamedAfterThePlaceAndNeverUnread() {
     let boot = reconcileSessionReadState(nil, sessions: [], now: now, foreground: true).state
     var place = makeSession("place", .idle, updated: 10, turns: 1, agent: herAgent)
-    place.title = "Telegram 群「前端组」"
+    place.title = ""
     var src = Hermesh_Session_V1_HerSource()
     src.channel = "telegram"
     src.placeKind = "group"
@@ -119,6 +119,8 @@ private func makeSession(
     let done = makeSession("done", .idle, updated: 10, turns: 1)
     #expect(place.isChannelPlace && !done.isChannelPlace)
     #expect(place.displayTitle == "前端组")
+    place.title = "排查昨日报错日志"
+    #expect(place.displayTitle == "排查昨日报错日志")
     #expect(unreadCompletedSessionIDs([place, done], state: boot) == ["done"])
 }
 

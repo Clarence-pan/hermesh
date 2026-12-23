@@ -229,7 +229,31 @@ func (a *Adapter) handle(ctx context.Context, sink channel.Sink, u update) {
 		if m.From == nil {
 			return
 		}
-		sink.Message(a.message(m))
+		fromSelf := strconv.FormatInt(m.From.ID, 10) == a.Self().ID
+		if m.ForumTopicEdited != nil {
+			if !fromSelf && m.ForumTopicEdited.Name != "" {
+				p := a.placeForMessage(m)
+				if p.Thread != "" {
+					p.ThreadName = m.ForumTopicEdited.Name
+					sink.PlaceUpdated(channel.PlaceUpdate{Place: p, Renamed: true})
+				}
+			}
+			return
+		}
+		if m.ForumTopicCreated != nil {
+			if !fromSelf {
+				p := a.placeForMessage(m)
+				if p.Thread != "" && p.ThreadName != "" {
+					sink.PlaceUpdated(channel.PlaceUpdate{Place: p, Renamed: false})
+				}
+			}
+			return
+		}
+		msg := a.message(m)
+		if strings.TrimSpace(msg.Text) == "" && len(msg.Files) == 0 {
+			return
+		}
+		sink.Message(msg)
 	case u.CallbackQuery != nil:
 		q := u.CallbackQuery
 		if q.Message == nil {
@@ -611,6 +635,36 @@ func (a *Adapter) Edit(ctx context.Context, place channel.Place, id string, m ch
 	return err
 }
 
+// RenameTopic renames a Telegram forum topic or private-chat thread via editForumTopic.
+func (a *Adapter) RenameTopic(ctx context.Context, place channel.Place, name string) error {
+	chat, err := strconv.ParseInt(place.ID, 10, 64)
+	if err != nil {
+		return &channel.Permanent{Err: fmt.Errorf("not a Telegram chat: %q", place.ID)}
+	}
+	thread, err := threadID(place.Thread)
+	if err != nil || thread <= 0 {
+		return &channel.Permanent{Err: fmt.Errorf("not a Telegram topic: %q", place.Thread)}
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return nil
+	}
+	// Telegram's editForumTopic accepts 1..128 characters.
+	if r := []rune(name); len(r) > 128 {
+		name = string(r[:128])
+	}
+	err = a.call(ctx, "editForumTopic", map[string]any{
+		"chat_id":           chat,
+		"message_thread_id": thread,
+		"name":              name,
+	}, nil)
+	var apiErr *apiError
+	if errors.As(err, &apiErr) && strings.Contains(strings.ToUpper(apiErr.Description), "TOPIC_NOT_MODIFIED") {
+		return nil
+	}
+	return err
+}
+
 // React puts 👀 on a message, the one reaction used.
 func (a *Adapter) React(ctx context.Context, place channel.Place, id, reaction string) error {
 	chat, msg, err := splitID(id)
@@ -840,11 +894,16 @@ type tgForumTopicCreated struct {
 	Name string `json:"name"`
 }
 
+type tgForumTopicEdited struct {
+	Name string `json:"name"`
+}
+
 type tgMessage struct {
 	MessageID         int64                `json:"message_id"`
 	MessageThreadID   int64                `json:"message_thread_id"`
 	IsTopicMessage    bool                 `json:"is_topic_message"`
 	ForumTopicCreated *tgForumTopicCreated `json:"forum_topic_created"`
+	ForumTopicEdited  *tgForumTopicEdited  `json:"forum_topic_edited"`
 	Date              int64                `json:"date"`
 	Chat              tgChat               `json:"chat"`
 	From              *tgUser              `json:"from"`

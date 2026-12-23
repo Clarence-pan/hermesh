@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { useTranslation } from "react-i18next";
 import { botWorking, runningAgents, type SessionView } from "@hermesh/her-client";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
-import { isArchivable, isChannelPlace } from "@hermesh/core";
+import { isArchivable } from "@hermesh/core";
 import { Icon } from "../icons";
 import { setSidebar } from "../layout";
 import { archive, archiveMenuLabel, canArchive, confirmDelete, togglePin, unarchive } from "../Sidebar";
@@ -44,7 +44,11 @@ export function TopBar({ view, task, greet = false, onGreetEnd }: { view?: Sessi
         <Capsule view={view} name={bot?.name ?? "Her"} />
       </div>
       <span className="bhead-gap" />
-      {!!pdf?.tabs.length && <button className="tb no-drag" aria-pressed={pdf.host?.visible} onClick={() => pdf.host?.visible ? her.setPanel(null) : pdf.host?.show()}>PDF</button>}
+      {!!pdf?.tabs.length && !pdf.host?.visible && (
+        <button className="tb no-drag" aria-label={t("preview.showPanel")} title={t("preview.showPanel")} data-testid="her-reading-show" onClick={() => pdf.host?.show()}>
+          <Icon name="panelRight" />
+        </button>
+      )}
       {bot && <ProgressButton view={view} task={task} />}
       <MoreMenu task={task} />
     </div>
@@ -160,11 +164,9 @@ function MoreMenu({ task }: { task?: Session }) {
                   {t(task.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin")}
                 </Item>
               )}
-              {!isChannelPlace(task) && (
-                <Item onClick={() => (menu.close(), setSidebar(st, true), st.set({ renaming: task.sessionId }))}>
-                  {t("common:sessionMenu.rename")}
-                </Item>
-              )}
+              <Item onClick={() => (menu.close(), setSidebar(st, true), st.set({ renaming: task.sessionId }))}>
+                {t("common:sessionMenu.rename")}
+              </Item>
               <Item
                 disabled={!archivable}
                 title={waits ? t("common:sessionMenu.stillRunning") : undefined}

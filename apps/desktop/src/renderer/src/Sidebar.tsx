@@ -1,9 +1,9 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { SessionStatus, type Session } from "@hermesh/proto/session";
+import { SessionStatus, type ArchiveCheck, type Session } from "@hermesh/proto/session";
 import {
-  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isChannelPlace, isHerConversation, isQueuePaused, isRoutineSession, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
+  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isRoutineSession, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
@@ -72,12 +72,15 @@ export function placeLine(st: Pick<Store, "machines">, s: Session): string {
 }
 
 const ARCHIVE_UNDO_GRACE_SECONDS = 6;
-const setSessionArchived = (id: string, archived: boolean, graceSeconds = 0) =>
-  sessionApi.updateSession({ sessionId: id, hasArchived: true, archived, archiveGraceSeconds: archived ? graceSeconds : 0 });
+/** How long archiving waits to hear what is in the worktree. Without an answer it goes on: the machine then keeps what may matter. */
+const ARCHIVE_CHECK_MS = 3000;
+const setSessionArchived = (id: string, archived: boolean, graceSeconds = 0, archiveDeleteFiles: string[] = []) =>
+  sessionApi.updateSession({ sessionId: id, hasArchived: true, archived, archiveGraceSeconds: archived ? graceSeconds : 0, archiveDeleteFiles });
 const setSessionPinned = (id: string, pinned: boolean) => sessionApi.updateSession({ sessionId: id, hasPinned: true, pinned });
 
 let archiveChain: Promise<void> = Promise.resolve();
 const archiveOps = new Map<string, number>();
+const archiveChecks = new Set<string>();
 
 function insertAt(otherIds: readonly string[], movedId: string, slot: number): string[] {
   const next = otherIds.filter((x) => x !== movedId);
@@ -114,7 +117,10 @@ export function canArchive(st: Pick<Store, "sessions">, s: Session): boolean {
   return isTreeArchivable(s, sentFrom(st, s));
 }
 
-function runTreeArchive(st: Store, tree: Session[], archived: boolean, toastText?: string, undo?: () => void) {
+/** The local files the owner was asked about before archiving, and whether they are to be deleted. */
+type AskedFiles = { files: string[]; remove: boolean };
+
+function runTreeArchive(st: Store, tree: Session[], archived: boolean, toastText?: string, undo?: () => void, asked?: AskedFiles) {
   if (tree.length === 0) return Promise.resolve(true);
   const ids = tree.map((x) => x.sessionId);
   const ops = new Map<string, number>();
@@ -127,14 +133,15 @@ function runTreeArchive(st: Store, tree: Session[], archived: boolean, toastText
   const title = displayTitle(root);
   const childCount = tree.length - 1;
   st.setPendingArchived(ids, archived);
-  st.noteArchiveCleanup(root.sessionId, archived ? title : null);
+  // Files the owner chose to keep are said to be kept at once, not again after the cleanup.
+  st.noteArchiveCleanup(root.sessionId, archived && !(asked && !asked.remove) ? title : null);
   if (toastText) st.show(toastText, undo);
 
   const grace = archived ? ARCHIVE_UNDO_GRACE_SECONDS : 0;
   const runNext = archiveChain.then(async () => {
     let kept = false;
     const ok = await st.run(async () => {
-      const res = await Promise.all(tree.map((x) => setSessionArchived(x.sessionId, archived, grace)));
+      const res = await Promise.all(tree.map((x) => setSessionArchived(x.sessionId, archived, grace, asked?.remove ? asked.files : [])));
       kept = res.some((r) => r?.transitionApplied === "workspace_kept");
     });
     if (!ok) {
@@ -158,32 +165,57 @@ function runTreeArchive(st: Store, tree: Session[], archived: boolean, toastText
   return runNext;
 }
 
-function archiveTreeNow(st: Store, s: Session, children: Session[]) {
+function archiveTreeNow(st: Store, s: Session, children: Session[], asked?: AskedFiles) {
   const tree = [s, ...children];
   const title = displayTitle(s);
   const toastText = children.length > 0
     ? i18n.t("common:sidebar.archivedTree", { title, count: children.length })
-    : i18n.t("common:sidebar.archived", { title });
+    : i18n.t(asked && !asked.remove ? "common:sidebar.archivedKept" : "common:sidebar.archived", { title });
   noteStarArchive();
   void runTreeArchive(st, tree, true, toastText, () => {
     clearStarArchive();
     void unarchiveAll(st, tree);
-  });
+  }, asked);
 }
 
+/**
+ * Archives a session and what it sent, asking first when its worktree has changes not committed or files that may not
+ * be temporary: only build output and caches go without a word.
+ */
 export function archive(st: Store, s: Session) {
+  if (archiveChecks.has(s.sessionId)) return;
+  archiveChecks.add(s.sessionId);
   const children = sentFrom(st, s);
+  void sessionApi
+    .checkArchive({ sessionIds: [s, ...children].map((x) => x.sessionId) }, { timeoutMs: ARCHIVE_CHECK_MS })
+    .then((res) => res.checks, () => [])
+    .then((checks) => {
+      archiveChecks.delete(s.sessionId);
+      askToArchive(st, s, children, checks);
+    });
+}
+
+function askToArchive(st: Store, s: Session, children: Session[], checks: ArchiveCheck[]) {
+  const title = displayTitle(s);
   if (children.length === 0) {
-    archiveTreeNow(st, s, []);
+    const files = checks[0]?.localFiles ?? [];
+    const uncommitted = checks[0]?.uncommittedFiles ?? 0;
+    if (files.length === 0 && uncommitted === 0) {
+      archiveTreeNow(st, s, []);
+      return;
+    }
+    st.set({
+      sheet: { kind: "archive", title, uncommitted, files, run: (remove) => archiveTreeNow(st, s, [], files.length > 0 ? { files, remove } : undefined) },
+    });
     return;
   }
-  const title = displayTitle(s);
+  const changed = checks.filter((c) => c.uncommittedFiles > 0).length;
   const count = children.length;
   st.set({
     sheet: {
       kind: "confirm",
       title: i18n.t("common:sessionMenu.archiveTreeTitle", { title, count }),
-      message: i18n.t("common:sessionMenu.archiveTreeMessage", { count }),
+      message: i18n.t("common:sessionMenu.archiveTreeMessage", { count }) + (changed > 0 ? i18n.t("common:sessionMenu.archiveTreeUncommitted", { count: changed }) : ""),
       button: i18n.t("common:sessionMenu.archiveTreeButton"),
       safe: true,
       run: async () => {
@@ -1351,8 +1383,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       }}
       onDoubleClick={() => {
         hover?.current.dismiss();
-        // A channel place's title is the place's own.
-        if (!renaming && !isChannelPlace(s)) store.current.set({ renaming: s.sessionId });
+        if (!renaming) store.current.set({ renaming: s.sessionId });
       }}
       onKeyDown={(e) => !renaming && e.key === "Enter" && store.current.select(s.sessionId)}
       onContextMenu={(e) => {
@@ -1505,7 +1536,7 @@ async function sessionMenu(st: Store, s: Session) {
         ],
         [
           !archived && !child && { id: s.pinned ? "unpin" : "pin", label: i18n.t(s.pinned ? "common:sessionMenu.unpin" : "common:sessionMenu.pin") },
-          !isChannelPlace(s) && { id: "rename", label: i18n.t("common:sessionMenu.rename") },
+          { id: "rename", label: i18n.t("common:sessionMenu.rename") },
           { id: archived ? "unarchive" : "archive", label: archived ? i18n.t("common:sessionMenu.unarchive") : archiveMenuLabel(st, s), enabled: archived || canArchive(st, s) },
         ],
         [{ id: "copy", label: i18n.t("common:sessionMenu.copyId") }],
@@ -1568,7 +1599,7 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
       ],
       [
         !archived && !child && { id: s.pinned ? "unpin" : "pin", label: t(s.pinned ? "sessionMenu.unpin" : "sessionMenu.pin"), icon: "pin", run: () => togglePin(store.current, s) },
-        !isChannelPlace(s) && { id: "rename", label: t("sessionMenu.rename"), icon: "edit", run: () => store.current.set({ renaming: s.sessionId }) },
+        { id: "rename", label: t("sessionMenu.rename"), icon: "edit", run: () => store.current.set({ renaming: s.sessionId }) },
         archived
           ? { id: "unarchive", label: t("sessionMenu.unarchive"), icon: "unarchive", run: () => unarchive(store.current, s) }
           : { id: "archive", label: archiveMenuLabel(st, s), icon: "archive", run: () => archive(store.current, s), disabled: !canArchive(st, s), title: waits ? t("sessionMenu.stillRunning") : undefined },

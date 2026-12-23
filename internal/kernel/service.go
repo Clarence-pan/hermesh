@@ -191,6 +191,10 @@ func (s *Service) RefreshGitStatus(ctx context.Context, req *sessionv1.RefreshGi
 	return s.engine.RefreshGitStatusWithOptions(ctx, s.principal(ctx), req)
 }
 
+func (s *Service) CheckArchive(ctx context.Context, req *sessionv1.CheckArchiveRequest) (*sessionv1.CheckArchiveResponse, error) {
+	return s.engine.CheckArchive(ctx, s.principal(ctx), req)
+}
+
 func (s *Service) ResolvePullRequests(ctx context.Context, req *sessionv1.ResolvePullRequestsRequest) (*sessionv1.ResolvePullRequestsResponse, error) {
 	return s.engine.ResolvePullRequests(ctx, s.principal(ctx), req)
 }

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/proto"
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
@@ -621,6 +622,67 @@ func TestExtractHTMLTitleAndResolveFiles(t *testing.T) {
 	}
 	if res.Files[2].Kind != sessionv1.FileRefKind_FILE_REF_KIND_FILE || res.Files[2].Title != "外部原型 · 预览" {
 		t.Fatalf("pinned outside html = %+v", res.Files[2])
+	}
+}
+
+// The changes of a session whose worktree is gone (archived, or released) come from its
+// checkpoints: the same as before, and looking at them does not make the worktree again.
+func TestGetDiffLeavesReleasedWorktreeGone(t *testing.T) {
+	ctx := context.Background()
+	eng, _, _ := openTestEngine(t, t.TempDir(), time.Minute)
+	defer eng.Close()
+	repo := initGitProject(t)
+	if err := eng.SyncWorkspace("repo", repo, "main", identityv1.Workspace_WORKSPACE_WORKTREE, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	owner := OwnerPrincipal("dev_owner", "Owner")
+	started, err := eng.StartSession(ctx, owner, &sessionv1.StartSessionRequest{
+		ProjectId:      "repo",
+		ModelSelection: &sessionv1.ModelSelection{InstanceId: "scripted", Model: "scripted-fast"},
+		InitialPrompt:  "write a.txt|alpha",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid := started.Session.SessionId
+	wt := waitForSessionStatus(t, eng, owner, sid, sessionv1.SessionStatus_SESSION_STATUS_IDLE).Session.WorkspaceStrategy.WorktreePath
+	// Turn 2 commits on the session's branch, and has work that is not committed.
+	if _, err := eng.DispatchMessage(ctx, owner, &sessionv1.DispatchMessageRequest{
+		SessionId: sid, Text: "write b.txt|beta\nexec git add .\nexec git commit -m turn2\nwrite c.txt|gamma",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	waitForSessionStatus(t, eng, owner, sid, sessionv1.SessionStatus_SESSION_STATUS_IDLE)
+
+	asked := []*sessionv1.GetDiffRequest{
+		{SessionId: sid},
+		{SessionId: sid, StatOnly: true},
+		{SessionId: sid, Path: "b.txt"},
+		{SessionId: sid, Turn: 1},
+		{SessionId: sid, Turn: 2},
+	}
+	var before []*sessionv1.GetDiffResponse
+	for _, req := range asked {
+		d, err := eng.GetDiff(ctx, owner, req)
+		if err != nil || len(d.Files) == 0 {
+			t.Fatalf("diff %v with the worktree: %v %v", req, d, err)
+		}
+		before = append(before, d)
+	}
+	if err := eng.vcs.RemoveWorktree(ctx, repo, wt); err != nil {
+		t.Fatal(err)
+	}
+	for i, req := range asked {
+		d, err := eng.GetDiff(ctx, owner, req)
+		if err != nil {
+			t.Fatalf("diff %v without the worktree: %v", req, err)
+		}
+		if d.Diff != before[i].Diff || !proto.Equal(d.Stat, before[i].Stat) || len(d.Files) != len(before[i].Files) {
+			t.Errorf("diff %v changed with the worktree gone:\n%v\nwas:\n%v", req, d, before[i])
+		}
+		if _, err := os.Stat(wt); !os.IsNotExist(err) {
+			t.Fatalf("diff %v made the worktree again: %v", req, err)
+		}
 	}
 }
 

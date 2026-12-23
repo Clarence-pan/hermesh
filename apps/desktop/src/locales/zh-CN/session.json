@@ -35,8 +35,10 @@
     "hidePanel": "收起侧边面板"
   },
   "chat": {
-    "archived": "已归档：只读，worktree 已释放，改动还在分支上。",
-    "archivedKept": "已归档：只读，含本地文件，工作目录已保留。",
+    "archived": "已归档：只读。",
+    "archivedKept": "本地文件已保留。",
+    "archivedUncommitted_other": "{{count}} 个文件没提交，取消归档即可恢复。",
+    "archivedOnBranch": "代码都在分支上。",
     "unarchive": "取消归档",
     "log": "对话",
     "failed": "出错了",

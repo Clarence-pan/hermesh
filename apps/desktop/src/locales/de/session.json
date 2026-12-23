@@ -35,8 +35,11 @@
     "hidePanel": "Seitenleiste ausblenden"
   },
   "chat": {
-    "archived": "Archiviert: schreibgeschützt. Worktree freigegeben, Änderungen auf dem Branch bleiben erhalten.",
-    "archivedKept": "Archiviert: schreibgeschützt. Worktree wegen lokaler Dateien behalten.",
+    "archived": "Archiviert: schreibgeschützt.",
+    "archivedKept": " Lokale Dateien behalten.",
+    "archivedUncommitted_one": " {{count}} Datei war nicht committet; aus dem Archiv holen stellt sie wieder her.",
+    "archivedUncommitted_other": " {{count}} Dateien waren nicht committet; aus dem Archiv holen stellt sie wieder her.",
+    "archivedOnBranch": " Der gesamte Code ist auf dem Branch.",
     "unarchive": "Dearchivieren",
     "log": "Unterhaltung",
     "failed": "Fehlgeschlagen",

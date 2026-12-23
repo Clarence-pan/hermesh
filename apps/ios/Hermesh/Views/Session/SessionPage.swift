@@ -188,6 +188,7 @@ struct SessionPage: View {
     private static let initialStepWindow = 24
     private static let earlierStepChunk = 24
     @State private var renaming = false
+    @State private var archiving = false
     /// Whose session this is while another owner shares it with this one, and the same once they stopped sharing
     /// it (docs/collaboration.md §3.2).
     @State private var sharer: String?
@@ -456,7 +457,7 @@ struct SessionPage: View {
         Group {
             if let gone = sharerGone {
                 SharedGoneView(name: gone) { model.leaveSession(sessionID) }
-                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             } else if isNew, let starting {
                 startingPage(starting)
             } else if isNew {
@@ -474,7 +475,7 @@ struct SessionPage: View {
                         if cur.isFailed { Haptic.error.play() } else if !cur.progress.hasLastFailure { Haptic.success.play() }
                     }
             } else {
-                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -513,7 +514,7 @@ struct SessionPage: View {
             if reachable { earlierBlockedOffline = false }
             if reachable && !following { wakeRetry() }
         }
-        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(machine?.status.agents.map { "\($0.name):\($0.available ? 1 : 0):\($0.loggedIn ? 1 : 0):\($0.disabled ? 1 : 0)" }.joined(separator: ",") ?? "")") { await loadProviders() }
+        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(agentsStamp)") { await loadProviders() }
         .onChange(of: model.projects) {
             SessionChoices.keepProjects(model.projects, machines: model.machines)
             if isNew, let pr = model.projects.first(where: { $0.machineID == machineID && $0.projectID == projectID }) {
@@ -1168,7 +1169,7 @@ struct SessionPage: View {
         .safeAreaBar(edge: .bottom) {
             box.padding(.bottom, 4).readingColumn(ReadingWidth.composer)
         }
-        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     starting: .init(title: firstLine(text),
                                     place: st.request.modelSelection.instanceID == herAgent ? "Her · \(machine?.machineName ?? "")" : "\(machine?.machineName ?? "")/\(projectID)"))
         .accessibilityIdentifier("session-starting")
@@ -1566,7 +1567,7 @@ struct SessionPage: View {
             default: break
             }
         }
-        .sessionBar(s, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(s, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     backgroundTasks: allBgTasks.isEmpty ? nil : .init(runningCount: activeBgTasks.count) {
                         presentBackgroundTasks()
                     })
@@ -3059,6 +3060,14 @@ struct SessionPage: View {
                 SessionChoices.setPendingCheckoutBranch(machine: targetMachine, project: targetProject, branch: "")
             }
         }
+    }
+
+    /// What the models to choose from depend on: an updated CLI may offer others.
+    private var agentsStamp: String {
+        machine?.status.agents.map { a in
+            let models = a.models.map { "\($0.id)=\($0.efforts.joined(separator: "/"))" }.joined(separator: " ")
+            return "\(a.name):\(a.available):\(a.loggedIn):\(a.disabled):\(a.version):\(models)"
+        }.joined(separator: ",") ?? ""
     }
 
     private func loadProviders() async {
