@@ -2812,19 +2812,6 @@ export function SessionPage() {
           <Icon name="more" />
         </button>
       )}
-      {activeSessionId && !isHerSession && (currentSession?.progress?.turnCount ?? 0) > 0 && (
-        <button
-          type="button"
-          className="tb"
-          title={t("sessionMenu.progressSummary", { ns: "common" })}
-          aria-label={t("sessionMenu.progressSummary", { ns: "common" })}
-          disabled={!machineOnline}
-          data-testid="toolbar-progress-btn"
-          onClick={handleProgressSummary}
-        >
-          <Icon name="clock" />
-        </button>
-      )}
       {activeSessionId && sidecarOf(activeSessionId).tabs.length > 0 && !sidecarOpen && (
         <button
           className="tb"
