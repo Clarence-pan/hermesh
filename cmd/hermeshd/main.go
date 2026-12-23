@@ -41,6 +41,7 @@ import (
 	"github.com/hermeshai/hermesh/internal/service"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 	"github.com/hermeshai/hermesh/internal/spawn"
+	"github.com/hermeshai/hermesh/internal/unsandboxed"
 	"github.com/hermeshai/hermesh/internal/update"
 	"github.com/hermeshai/hermesh/pkg/metrics"
 	"github.com/hermeshai/hermesh/pkg/rlimit"
@@ -676,6 +677,8 @@ Hermesh also updates itself when no session is running, unless
 	// The tools a session's coding agent starts (docs/agent-messages.md §7.4).
 	messageMCP := &cobra.Command{Use: "message-mcp", Hidden: true, Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error { return machine.ServeMessageMCP(cmd.Context()) }}
+	unsandboxedMCP := &cobra.Command{Use: "unsandboxed-mcp", Hidden: true, Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return unsandboxed.ServeMCP(cmd.Context()) }}
 	// The Windows app's installer puts its programs' folder on the user's PATH, and takes it off (docs/windows.md §6.1).
 	userPath := &cobra.Command{Use: "user-path add|remove <dir>", Hidden: true, Args: cobra.ExactArgs(2),
 		RunE: func(_ *cobra.Command, args []string) error {
@@ -686,7 +689,7 @@ Hermesh also updates itself when no session is running, unless
 		}}
 	root.AddCommand(deviceCommands(&dataDir)...)
 	root.AddCommand(eraseCommand(&dataDir), uninstallCommand(&dataDir), screenCommand(&dataDir, openActiveMachine), herCommand(&dataDir), storageCommand(&dataDir, openActiveMachine), perfSnapshotCommand(&dataDir), startBenchCommand())
-	root.AddCommand(run, pair, doctor, status, audit, svc, upd, helper, messageMCP, userPath, projects,
+	root.AddCommand(run, pair, doctor, status, audit, svc, upd, helper, messageMCP, unsandboxedMCP, userPath, projects,
 		&cobra.Command{Use: "version", Short: "Print the version", Args: cobra.NoArgs, Run: func(*cobra.Command, []string) { fmt.Println(machine.Version) }})
 	return root
 }

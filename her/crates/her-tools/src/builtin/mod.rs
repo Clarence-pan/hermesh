@@ -3,6 +3,7 @@
 pub mod bash;
 pub mod edit;
 pub mod read;
+pub mod unsandboxed;
 pub mod write;
 
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use std::sync::Arc;
 pub use bash::BashTool;
 pub use edit::EditTool;
 pub use read::ReadTool;
+pub use unsandboxed::UnsandboxedBashTool;
 pub use write::WriteTool;
 
 use crate::registry::ToolRegistry;

@@ -7732,6 +7732,9 @@ public nonisolated struct Hermesh_Session_V1_SandboxSettings: Sendable {
 
   public var configPath: String = String()
 
+  /// 允许 Agent 请求在 sandbox-exec 之外执行命令。默认关闭，且仅在沙箱开启时生效。
+  public var allowUnsandboxedExec: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -19373,7 +19376,7 @@ nonisolated extension Hermesh_Session_V1_SandboxRule: SwiftProtobuf.Message, Swi
 
 nonisolated extension Hermesh_Session_V1_SandboxSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".SandboxSettings"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}rules\0\u{1}supported\0\u{3}config_path\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}enabled\0\u{1}rules\0\u{1}supported\0\u{3}config_path\0\u{3}allow_unsandboxed_exec\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -19385,6 +19388,7 @@ nonisolated extension Hermesh_Session_V1_SandboxSettings: SwiftProtobuf.Message,
       case 2: try { try decoder.decodeRepeatedMessageField(value: &self.rules) }()
       case 3: try { try decoder.decodeSingularBoolField(value: &self.supported) }()
       case 4: try { try decoder.decodeSingularStringField(value: &self.configPath) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.allowUnsandboxedExec) }()
       default: break
       }
     }
@@ -19403,6 +19407,9 @@ nonisolated extension Hermesh_Session_V1_SandboxSettings: SwiftProtobuf.Message,
     if !self.configPath.isEmpty {
       try visitor.visitSingularStringField(value: self.configPath, fieldNumber: 4)
     }
+    if self.allowUnsandboxedExec != false {
+      try visitor.visitSingularBoolField(value: self.allowUnsandboxedExec, fieldNumber: 5)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -19411,6 +19418,7 @@ nonisolated extension Hermesh_Session_V1_SandboxSettings: SwiftProtobuf.Message,
     if lhs.rules != rhs.rules {return false}
     if lhs.supported != rhs.supported {return false}
     if lhs.configPath != rhs.configPath {return false}
+    if lhs.allowUnsandboxedExec != rhs.allowUnsandboxedExec {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

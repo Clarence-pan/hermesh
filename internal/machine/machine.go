@@ -182,6 +182,8 @@ type Machine struct {
 	inboxWake chan struct{}
 	// tools is the sessions' own tools socket (sessiontools.go).
 	tools sessionTools
+	// unsandboxed is the sandbox-exec escape bridge (unsandboxed.go).
+	unsandboxed unsandboxedBridge
 	// her runs her while Her is on (her.go); herOn is the owner's setting.
 	her *herhost.Host
 	// channels are the chat channels Her answers on (channels.go), once Run started them.
@@ -257,7 +259,7 @@ func Open(cfg Config) (*Machine, error) {
 	n.keyPtr.Store(key)
 	n.idVal.Store(n.machineID)
 	n.bindDiscovererProxy()
-	n.her = herhost.New(herhost.Config{Bin: cfg.HerBin, ConsoleDir: cfg.HerConsole, Socket: paths.Her(cfg.DataDir), Env: n.workloadEnviron,
+	n.her = herhost.New(herhost.Config{Bin: cfg.HerBin, ConsoleDir: cfg.HerConsole, Socket: paths.Her(cfg.DataDir), Env: n.herEnviron,
 		Version: Version, Logger: n.log, ExtensionHost: cfg.HerExtensionHost, Notice: n.herNotice, Changed: n.herChanged, OnDefaultBotChanged: n.herDeltaChanged, Mesh: n.herMeshNow,
 		Prompting: n.herPrompting, Routine: n.routineSession})
 	n.openHerMesh()
@@ -936,7 +938,9 @@ func (n *Machine) Run(ctx context.Context) error {
 	go n.Janitor(ctx)
 	go n.CountWork(ctx)
 	go n.icons().checkAll(true)
+	n.prepareUnsandboxed()
 	go n.serveSessionTools(ctx)
+	go n.serveUnsandboxed(ctx)
 	go n.serveControl(ctx)
 	n.ensureLocalHerGrant()
 	n.startHer()

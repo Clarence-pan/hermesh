@@ -201,7 +201,7 @@ threshold = 0.91
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.Enabled || len(got.Rules) != 1 || got.Rules[0].Path != "~/.ssh" {
+	if !got.Enabled || got.AllowUnsandboxedExec || len(got.Rules) != 1 || got.Rules[0].Path != "~/.ssh" {
 		t.Fatalf("%+v", got)
 	}
 }
@@ -211,7 +211,7 @@ func TestLoadMissingIsOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Enabled || len(cfg.Rules) != 0 {
+	if cfg.Enabled || cfg.AllowUnsandboxedExec || len(cfg.Rules) != 0 {
 		t.Fatalf("%+v", cfg)
 	}
 }
@@ -284,5 +284,42 @@ func TestCheckPathLiveDarwin(t *testing.T) {
 	}
 	if !allowed.Allowed {
 		t.Fatalf("open file should be allowed: %+v", allowed)
+	}
+}
+
+func TestGenerateProfileAllowsBridgeSocketWithoutWeakeningBlacklist(t *testing.T) {
+	home := t.TempDir()
+	data := t.TempDir()
+	t.Setenv("HERMESH_DATA_DIR", data)
+	secret := filepath.Join(home, ".ssh")
+	cfg := Config{Rules: []Rule{
+		{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW},
+		{Path: data, Match: MatchTree, Deny: DenyRW},
+	}}
+	profile, err := GenerateProfile(cfg, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	denySSH := `(deny file-read* file-write* (subpath "` + secret + `")`
+	if !strings.Contains(profile, denySSH) {
+		t.Fatalf("blacklist deny missing:\n%s", profile)
+	}
+	sock := filepath.Join(data, "unsandboxed.sock")
+	allowSock := `(allow file-read* file-write* (literal "` + sock + `"))`
+	if !strings.Contains(profile, allowSock) {
+		t.Fatalf("bridge socket allow missing:\n%s", profile)
+	}
+	if !strings.Contains(profile, `(allow network-outbound (remote unix-socket (path-literal "`+sock+`")))`) {
+		t.Fatalf("bridge unix-socket allow missing:\n%s", profile)
+	}
+	// 放行写在 deny 之后，且不得删掉用户黑名单。
+	if strings.Index(profile, denySSH) > strings.Index(profile, allowSock) {
+		t.Fatalf("bridge allow should follow blacklist denies:\n%s", profile)
+	}
+	if strings.Contains(profile, `(allow default)`+"\n(allow file-read*") {
+		t.Fatalf("profile must keep default-allow plus blacklist, not a new allow-all:\n%s", profile)
+	}
+	if !strings.Contains(profile, `hermesh-u-[A-Za-z0-9_]{1,12}\.sock`) {
+		t.Fatalf("short-path unsandboxed socket allow missing:\n%s", profile)
 	}
 }

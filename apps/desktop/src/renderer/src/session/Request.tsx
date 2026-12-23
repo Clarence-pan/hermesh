@@ -62,13 +62,14 @@ export function SessionRequest({ s, req, onResponded, onStop }: { s: Session; re
 
 type Respond = (a: Answer) => Promise<boolean>;
 
-function Card({ s, title, hover, why, tag, testId, preview, deny, denyLabel, onStop, children }: {
+function Card({ s, title, hover, why, tag, testId, preview, deny, denyLabel, onStop, warn, children }: {
   s: Session;
   title: string;
   hover?: string;
   why?: string;
   tag?: string;
   testId: string;
+  warn?: boolean;
   preview?: ReactNode;
   deny: (feedback: string) => Promise<unknown>;
   denyLabel: string;
@@ -89,7 +90,7 @@ function Card({ s, title, hover, why, tag, testId, preview, deny, denyLabel, onS
     if (denying) field.current?.focus();
   }, [denying]);
   return (
-    <div className="appr" role="region" aria-label={t("request.label")} data-testid={testId}>
+    <div className={warn ? "appr unsandboxed" : "appr"} role="region" aria-label={t("request.label")} data-testid={testId}>
       <div className="appr-h">
         <AgentLogo agent={s.agent} size={16} />
         <b title={hover || title}>{title}</b>
@@ -168,21 +169,23 @@ function ToolApproval({ s, req, respond, onStop }: { s: Session; req: RuntimeReq
   const { t } = useTranslation("thread");
   const a = req.approval;
   const qwenpaw = a?.toolCategory === "qwenpaw";
+  const unsandboxed = a?.toolCategory === "unsandboxed_exec" || a?.toolName === "run_unsandboxed_bash";
   const command = a?.command ?? "";
   const target = (a?.targetPath ?? "").split(/[\\/]/).pop() ?? "";
-  const title = command !== "" ? t("request.runCommand") : t("request.useTool", { tool: a?.toolName || t("request.tool"), target });
+  const title = unsandboxed ? t("request.unsandboxedTitle") : command !== "" ? t("request.runCommand") : t("request.useTool", { tool: a?.toolName || t("request.tool"), target });
   const allow = () => respond({ decision: ApprovalDecision.ACCEPT_ONCE });
   useAllowKey(() => void allow());
   const body = command !== "" ? command : a?.diffPreview ?? "";
-  const cwd = qwenpaw && command !== "" ? a?.diffPreview : undefined;
+  const cwd = (qwenpaw || unsandboxed) && (a?.targetPath || a?.diffPreview) ? (a?.targetPath || a?.diffPreview) : undefined;
   return (
     <Card
       s={s}
       title={title.trim()}
       hover={a?.targetPath}
-      why={a?.reason}
-      tag={a?.outsideWorkspace ? t("request.outsideWorkspace") : undefined}
-      testId="pending-approval-banner"
+      why={unsandboxed ? t("request.unsandboxedReason", { reason: a?.reason || "" }) : a?.reason}
+      tag={unsandboxed ? t("request.unsandboxedTag") : a?.outsideWorkspace ? t("request.outsideWorkspace") : undefined}
+      warn={unsandboxed}
+      testId={unsandboxed ? "pending-unsandboxed-banner" : "pending-approval-banner"}
       preview={body !== "" && (
         <>
           <Preview p={command !== "" ? { kind: "command", text: command } : { kind: "args", text: body }} />
@@ -195,7 +198,7 @@ function ToolApproval({ s, req, respond, onStop }: { s: Session; req: RuntimeReq
     >
       {(busy, run) => (
         <>
-          {!qwenpaw && (
+          {!qwenpaw && !unsandboxed && (
             <button className="btn" disabled={busy} data-testid="approve-thread-btn" onClick={() => run(() => respond({ decision: ApprovalDecision.ACCEPT_FOR_SESSION }))}>
               {t("request.approveThread")}
             </button>

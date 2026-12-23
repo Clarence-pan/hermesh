@@ -35,6 +35,7 @@ pub use registry::RegistryError;
 pub use registry::ToolRegistry;
 pub use tool::ApprovalWords;
 pub use tool::Authority;
+pub use tool::ConversationId;
 pub use tool::PageTarget;
 pub use tool::ProgressSink;
 pub use tool::SessionState;

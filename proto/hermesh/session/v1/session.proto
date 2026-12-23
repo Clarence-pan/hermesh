@@ -2395,6 +2395,8 @@ message SandboxSettings {
   repeated SandboxRule rules = 2;
   bool supported = 3;
   string config_path = 4;
+  // 允许 Agent 请求在 sandbox-exec 之外执行命令。默认关闭，且仅在沙箱开启时生效。
+  bool allow_unsandboxed_exec = 5;
 }
 
 message GetSandboxRequest {

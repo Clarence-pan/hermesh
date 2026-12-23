@@ -142,8 +142,14 @@ struct SessionRequestPanel: View {
         clampRuntimeMode(mode, ceiling: ceiling)
     }
 
+    private var unsandboxed: Bool {
+        request.kind == .toolApproval && (
+            request.approval.toolCategory == "unsandboxed_exec" || request.approval.toolName == "run_unsandboxed_bash"
+        )
+    }
+
     private var allowsModeSwitch: Bool {
-        request.approval.toolCategory != "qwenpaw"
+        request.approval.toolCategory != "qwenpaw" && !unsandboxed
     }
 
     private var scopes: [ApprovalScope] {
@@ -172,6 +178,12 @@ struct SessionRequestPanel: View {
         }
         .padding(12)
         .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay {
+            if unsandboxed {
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .strokeBorder(Color.orange, lineWidth: 1.5)
+            }
+        }
         .padding(.horizontal, 10).padding(.bottom, 4)
         .onChange(of: scopes) { _, next in
             scope = clampedApprovalScope(scope, available: next)
@@ -258,7 +270,14 @@ struct SessionRequestPanel: View {
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(2)
             Spacer(minLength: 4)
-            if request.kind == .toolApproval, request.approval.outsideWorkspace {
+            if unsandboxed {
+                Text(String(localized: "Unsandboxed Execution"))
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(Color.orange.opacity(0.16), in: Capsule())
+            } else if request.kind == .toolApproval, request.approval.outsideWorkspace {
                 Text("Outside the project")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.orange)
@@ -481,6 +500,7 @@ struct SessionRequestPanel: View {
         switch request.kind {
         case .toolApproval:
             let a = request.approval
+            if unsandboxed { return String(localized: "Run this command outside the sandbox?") }
             if !a.command.isEmpty { return String(localized: "Run this command?") }
             let file = a.targetPath.split(separator: "/").last.map(String.init) ?? ""
             return String(localized: "Use \(a.toolName.isEmpty ? String(localized: "a tool") : a.toolName) \(file)?")
@@ -491,7 +511,9 @@ struct SessionRequestPanel: View {
 
     private var reason: String {
         switch request.kind {
-        case .toolApproval: request.approval.reason
+        case .toolApproval:
+            if unsandboxed { return String(localized: "Reason: \(request.approval.reason)") }
+            return request.approval.reason
         case .secretInput: request.secretInput.reason
         default: ""
         }
@@ -501,6 +523,10 @@ struct SessionRequestPanel: View {
         guard request.kind == .toolApproval else { return "" }
         let approval = request.approval
         if approval.command.isEmpty { return approval.diffPreview }
+        if unsandboxed {
+            let cwd = approval.targetPath.isEmpty ? approval.diffPreview : approval.targetPath
+            if !cwd.isEmpty { return approval.command + "\n\n" + cwd }
+        }
         if approval.toolCategory == "qwenpaw", !approval.diffPreview.isEmpty {
             return approval.command + "\n\n" + approval.diffPreview
         }

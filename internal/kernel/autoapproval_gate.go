@@ -82,6 +82,10 @@ func (e *Engine) autoApproval(ctx context.Context, sessionID, workdir string, se
 	if e.approval == nil || req.Kind != sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_TOOL_APPROVAL || req.Approval == nil {
 		return runtime.ToolGateResult{}, false, nil
 	}
+	if runtime.IsUnsandboxedApproval(req.Approval) {
+		// 沙箱外执行从不询问 AI 审批器。
+		return runtime.ToolGateResult{}, false, nil
+	}
 	cfg, err := e.approval.current()
 	if err != nil {
 		e.log.Warn("auto-approval config", "err", err)

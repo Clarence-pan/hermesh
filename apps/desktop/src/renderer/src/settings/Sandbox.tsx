@@ -7,6 +7,7 @@ type Rule = { path: string; match: string; deny: string };
 
 type Draft = {
   enabled: boolean;
+  allowUnsandboxedExec: boolean;
   rules: Rule[];
   supported: boolean;
   configPath: string;
@@ -31,6 +32,7 @@ export function Sandbox() {
       if (!live) return;
       setDraft({
         enabled: s.enabled,
+        allowUnsandboxedExec: !!s.allowUnsandboxedExec,
         rules: (s.rules ?? []).map((r) => ({ path: r.path, match: r.match || "tree", deny: r.deny || "deny_rw" })),
         supported: s.supported,
         configPath: s.configPath,
@@ -48,11 +50,13 @@ export function Sandbox() {
       const saved = await sessions.setSandbox({
         settings: {
           enabled: next.enabled,
+          allowUnsandboxedExec: next.allowUnsandboxedExec,
           rules: next.rules.filter((r) => r.path.trim()).map((r) => ({ path: r.path.trim(), match: r.match, deny: r.deny })),
         },
       });
       setDraft({
         enabled: saved.enabled,
+        allowUnsandboxedExec: !!saved.allowUnsandboxedExec,
         rules: (saved.rules ?? []).map((r) => ({ path: r.path, match: r.match || "tree", deny: r.deny || "deny_rw" })),
         supported: saved.supported,
         configPath: saved.configPath,
@@ -89,6 +93,16 @@ export function Sandbox() {
         </SRow>
       </div>
       {!draft.supported && <p className="set-note warn">{t("sandbox.macosOnly")}</p>}
+      <div className="fgroup sandbox-master">
+        <SRow title={t("sandbox.unsandboxed")} desc={draft.enabled ? t("sandbox.unsandboxedDesc") : t("sandbox.unsandboxedInactive")}>
+          <Switch
+            on={draft.allowUnsandboxedExec}
+            label={t("sandbox.unsandboxed")}
+            disabled={!draft.supported || !draft.enabled}
+            set={(on) => void save({ ...draft, allowUnsandboxedExec: on })}
+          />
+        </SRow>
+      </div>
       <p className="set-note">{t("sandbox.scope")}</p>
       <p className="set-note">{t("sandbox.restart")}</p>
       {err && <p className="set-note warn">{err}</p>}

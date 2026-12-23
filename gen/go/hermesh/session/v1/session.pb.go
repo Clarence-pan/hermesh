@@ -17259,13 +17259,15 @@ func (x *SandboxRule) GetDeny() string {
 }
 
 type SandboxSettings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Rules         []*SandboxRule         `protobuf:"bytes,2,rep,name=rules,proto3" json:"rules,omitempty"`
-	Supported     bool                   `protobuf:"varint,3,opt,name=supported,proto3" json:"supported,omitempty"`
-	ConfigPath    string                 `protobuf:"bytes,4,opt,name=config_path,json=configPath,proto3" json:"config_path,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Enabled    bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Rules      []*SandboxRule         `protobuf:"bytes,2,rep,name=rules,proto3" json:"rules,omitempty"`
+	Supported  bool                   `protobuf:"varint,3,opt,name=supported,proto3" json:"supported,omitempty"`
+	ConfigPath string                 `protobuf:"bytes,4,opt,name=config_path,json=configPath,proto3" json:"config_path,omitempty"`
+	// 允许 Agent 请求在 sandbox-exec 之外执行命令。默认关闭，且仅在沙箱开启时生效。
+	AllowUnsandboxedExec bool `protobuf:"varint,5,opt,name=allow_unsandboxed_exec,json=allowUnsandboxedExec,proto3" json:"allow_unsandboxed_exec,omitempty"`
+	unknownFields        protoimpl.UnknownFields
+	sizeCache            protoimpl.SizeCache
 }
 
 func (x *SandboxSettings) Reset() {
@@ -17324,6 +17326,13 @@ func (x *SandboxSettings) GetConfigPath() string {
 		return x.ConfigPath
 	}
 	return ""
+}
+
+func (x *SandboxSettings) GetAllowUnsandboxedExec() bool {
+	if x != nil {
+		return x.AllowUnsandboxedExec
+	}
+	return false
 }
 
 type GetSandboxRequest struct {
@@ -19263,13 +19272,14 @@ const file_hermesh_session_v1_session_proto_rawDesc = "" +
 	"\vSandboxRule\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x14\n" +
 	"\x05match\x18\x02 \x01(\tR\x05match\x12\x12\n" +
-	"\x04deny\x18\x03 \x01(\tR\x04deny\"\xa1\x01\n" +
+	"\x04deny\x18\x03 \x01(\tR\x04deny\"\xd7\x01\n" +
 	"\x0fSandboxSettings\x12\x18\n" +
 	"\aenabled\x18\x01 \x01(\bR\aenabled\x125\n" +
 	"\x05rules\x18\x02 \x03(\v2\x1f.hermesh.session.v1.SandboxRuleR\x05rules\x12\x1c\n" +
 	"\tsupported\x18\x03 \x01(\bR\tsupported\x12\x1f\n" +
 	"\vconfig_path\x18\x04 \x01(\tR\n" +
-	"configPath\"2\n" +
+	"configPath\x124\n" +
+	"\x16allow_unsandboxed_exec\x18\x05 \x01(\bR\x14allowUnsandboxedExec\"2\n" +
 	"\x11GetSandboxRequest\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\"s\n" +
