@@ -230,6 +230,7 @@ func (n *Machine) openSessions() error {
 		CachedAgentModels:     n.cachedAgentModels,
 		ResolveSelection:      n.resolveModelSelection,
 		ReleaseOnArchive:      n.releaseOnArchive,
+		CheckArchive:          n.checkArchive,
 		OnDeliverMessage:      n.deliverMessageRPC,
 		PersonCollaborates:    n.personCollaborates,
 		OnNotice: func(sess *sessionv1.Session, ev *sessionv1.SessionEvent) {

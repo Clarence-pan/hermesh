@@ -15,18 +15,29 @@ struct ArchivedNote: View {
     /// Who shares the session with this owner, when it is another's: only they unarchive it.
     var sharer: String? = nil
 
+    /// What was not committed, and whether the worktree stays, once the cleanup has told.
+    private var note: String {
+        let ws = session.workspaceStrategy
+        var parts = [String(localized: "Archived: read-only.")]
+        if ws.mode == .worktree, !ws.archiveCleanupPending {
+            if ws.archivedUncommittedFiles > 0 { parts.append(String(localized: "\(Int(ws.archivedUncommittedFiles)) files were not committed; unarchive to restore them.")) }
+            if ws.worktreeKept {
+                parts.append(String(localized: "Local files kept."))
+            } else if ws.archivedUncommittedFiles == 0 {
+                parts.append(String(localized: "All code is on the branch."))
+            }
+        }
+        return joinSentences(parts)
+    }
+
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "archivebox")
             if let sharer {
                 Text("\(sharer) archived this session. It’s read-only.")
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else if session.workspaceStrategy.worktreeKept {
-                Text("Archived: read-only; the worktree is kept for local files.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                Text("Archived: read-only; the worktree is released and the changes stay on the branch.")
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                Text(note).frame(maxWidth: .infinity, alignment: .leading)
             }
             if sharer == nil {
                 Button("Unarchive") { Task { await model.setArchived(session, false) } }
@@ -843,6 +854,7 @@ struct SessionBar: View {
     /// The sync line in place of where it runs while what shows is not current (a page with no box to say it over).
     var sync = false
     @Binding var renaming: Bool
+    @Binding var archiving: Bool
     @Binding var deleting: Bool
     /// A thread's background tasks, when it has any: always an entry in ⋯.
     var backgroundTasks: BackgroundTasks?
@@ -906,14 +918,14 @@ struct SessionBar: View {
                 } else if let session, !sideBars {
                     if wide { SidePanelButton(sessionID: session.sessionID) }
                     Menu {
-                        SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
+                        SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks)
                     } label: {
                         BarIcon(systemImage: "ellipsis")
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("More")
                     .accessibilityIdentifier("session-more")
-                    .sessionDialogs(session, renaming: $renaming, deleting: $deleting)
+                    .sessionDialogs(session, renaming: $renaming, archiving: $archiving, deleting: $deleting)
                 }
             }
             .frame(width: side, alignment: .trailing)
@@ -1078,6 +1090,7 @@ private struct SessionMore: View {
     @Environment(AppModel.self) private var model
     let session: Session
     @Binding var renaming: Bool
+    @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
 
@@ -1136,7 +1149,7 @@ private struct SessionMore: View {
             .accessibilityIdentifier("session-remote-desktop")
         }
         Divider()
-        SessionActions(session: session, continueOn: false, renaming: $renaming, deleting: $deleting)
+        SessionActions(session: session, continueOn: false, renaming: $renaming, archiving: $archiving, deleting: $deleting)
     }
 }
 
@@ -1209,6 +1222,7 @@ private struct SessionSideItems: ToolbarContent {
     let session: Session?
     let isRoot: Bool
     @Binding var renaming: Bool
+    @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
 
@@ -1245,21 +1259,21 @@ private struct SessionSideItems: ToolbarContent {
 
     private func moreMenu(_ session: Session) -> some View {
         Menu {
-            SessionMore(session: session, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks)
+            SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks)
         } label: {
             Image(systemName: "ellipsis")
         }
         .accessibilityLabel("More")
         .accessibilityIdentifier("session-more")
-        .sessionDialogs(session, renaming: $renaming, deleting: $deleting)
+        .sessionDialogs(session, renaming: $renaming, archiving: $archiving, deleting: $deleting)
     }
 }
 
 extension View {
     /// A session page's top: its own bar (SessionBar) over what scrolls in this view, the system's bar hidden.
-    func sessionBar(_ session: Session?, isRoot: Bool = true, renaming: Binding<Bool>, deleting: Binding<Bool>, backgroundTasks: SessionBar.BackgroundTasks? = nil,
+    func sessionBar(_ session: Session?, isRoot: Bool = true, renaming: Binding<Bool>, archiving: Binding<Bool>, deleting: Binding<Bool>, backgroundTasks: SessionBar.BackgroundTasks? = nil,
                     starting: SessionBar.Starting? = nil) -> some View {
-        modifier(SessionBarTop(session: session, isRoot: isRoot, renaming: renaming, deleting: deleting, backgroundTasks: backgroundTasks, starting: starting))
+        modifier(SessionBarTop(session: session, isRoot: isRoot, renaming: renaming, archiving: archiving, deleting: deleting, backgroundTasks: backgroundTasks, starting: starting))
     }
 }
 
@@ -1269,6 +1283,7 @@ private struct SessionBarTop: ViewModifier {
     let session: Session?
     let isRoot: Bool
     @Binding var renaming: Bool
+    @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
     let starting: SessionBar.Starting?
@@ -1280,17 +1295,17 @@ private struct SessionBarTop: ViewModifier {
             // choose, iOS 27 draws a bar of its own the hard one (a band with a line under it); iOS 26 the soft.
             .scrollEdgeEffectStyle(.soft, for: .top)
             .safeAreaBar(edge: .top) {
-                SessionBar(session: session, isRoot: isRoot, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks, starting: starting)
+                SessionBar(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, starting: starting)
             }
             .toolbar(ownsVerticalBar ? .visible : .hidden, for: .navigationBar)
             .background {
                 if !sideBars { SwipesBack() }
                 if let session, sideBars && menuCoversPage {
-                    Color.clear.sessionDialogs(session, renaming: $renaming, deleting: $deleting)
+                    Color.clear.sessionDialogs(session, renaming: $renaming, archiving: $archiving, deleting: $deleting)
                 }
             }
             .toolbar {
-                if ownsVerticalBar { SessionSideItems(session: session, isRoot: isRoot, renaming: $renaming, deleting: $deleting, backgroundTasks: backgroundTasks) }
+                if ownsVerticalBar { SessionSideItems(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks) }
             }
     }
 }
@@ -1650,6 +1665,7 @@ struct FailedView: View {
     let session: Session
     let failure: Failure?
     let grant: String
+    @State private var archiving = false
 
     var agentID: String?
     var quotaRun: Hermesh_Session_V1_Run?
@@ -1701,7 +1717,8 @@ struct FailedView: View {
                     .accessibilityIdentifier("quota-continue")
             }
             if session.isArchivable {
-                Button("Archive") { Task { await model.setArchived(session, true) } }
+                Button("Archive") { archiving = true }
+                    .archiveDialogs(session, archiving: $archiving)
             }
         }
         .accessibilityIdentifier("session-failed")

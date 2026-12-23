@@ -914,9 +914,7 @@ fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> 
         if (s.isArchivable && !archivable) {
             out += MenuItem.Action(title, "archivebox", L("Tasks are still running"), enabled = false, id = "archive-still-running") {}
         } else {
-            out += MenuItem.Action(title, "archivebox", enabled = archivable, id = "session-archive") {
-                if (children > 0) archive() else model.scope.launch { model.setArchived(s, true) }
-            }
+            out += MenuItem.Action(title, "archivebox", enabled = archivable, id = "session-archive", action = archive)
         }
     }
     return menuGroups(
@@ -969,17 +967,7 @@ fun SessionDialogs(
             AlertButton(L("Rename"), id = "rename-confirm") { model.scope.launch { model.rename(s, title) } },
         ))
     }
-    if (archiving) {
-        val n = model.sentFrom(s).size
-        Alert(
-            if (n == 1) L("Archive “%@” and %lld task?", s.displayTitle, n) else L("Archive “%@” and %lld tasks?", s.displayTitle, n),
-            if (n == 1) L("The %lld task it sent will be archived too, releasing its worktree while keeping changes on its branch. You can unarchive them later.", n)
-            else L("The %lld tasks it sent will be archived too, releasing their worktrees while keeping changes on their branches. You can unarchive them later.", n),
-            dismiss = endArchive,
-            buttons = listOf(AlertButton(L("Archive All"), id = "archive-confirm") { model.scope.launch { model.setArchived(s, true) } }, AlertButton(L("Cancel"), AlertButton.Role.CANCEL)),
-            from = from,
-        )
-    }
+    if (archiving) ArchiveDialogs(s, endArchive, from)
     if (deleting && s.isChannelPlace) {
         // Deleting a chat place's conversation is clearing it: Her stays there, and the next message starts anew.
         val kind = io.hermesh.her.HerChannelKind.of(s.herSource.channel)

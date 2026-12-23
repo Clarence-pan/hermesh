@@ -173,6 +173,11 @@ service SessionService {
   rpc RefreshGitStatus(RefreshGitStatusRequest) returns (RefreshGitStatusResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
   }
+  // What archiving each session would take with its worktree, to ask the owner
+  // first. Nothing is changed.
+  rpc CheckArchive(CheckArchiveRequest) returns (CheckArchiveResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
   rpc ResolvePullRequests(ResolvePullRequestsRequest) returns (ResolvePullRequestsResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
   }
@@ -412,6 +417,12 @@ message WorkspaceStrategy {
   // per member, side by side in worktree_path, all on branch. Written before
   // they are checked out, so a crash halfway can be cleaned up.
   repeated MemberWorktree members = 8;
+  // Archived with cleanup still pending: the files the owner agreed to delete
+  // with the worktree (UpdateSessionRequest.archive_delete_files).
+  repeated string archive_delete_files = 9;
+  // Archived: how many files were not committed then. A checkpoint has them,
+  // and unarchiving puts them back.
+  uint32 archived_uncommitted_files = 10;
 }
 
 message MemberWorktree {
@@ -1495,6 +1506,9 @@ message UpdateSessionRequest {
   // a worktree of each on the session's branch (docs/project-groups.md
   // §4.3.7). Machines with "project_group_subset".
   repeated string add_member_project_ids = 16;
+  // Archiving: the local files (ArchiveCheck.local_files) the owner agreed to
+  // delete with the worktree. Any other such file found then keeps it.
+  repeated string archive_delete_files = 17;
 }
 
 message UpdateSessionResponse {
@@ -2017,6 +2031,27 @@ message RefreshGitStatusRequest {
 
 message RefreshGitStatusResponse {
   repeated Session sessions = 1;
+}
+
+message CheckArchiveRequest {
+  string machine_id = 1;
+  repeated string session_ids = 2;
+}
+
+message CheckArchiveResponse {
+  // One for each session that could be checked. One that could not be is left
+  // out: archived, its worktree is kept unless it proves safe to remove.
+  repeated ArchiveCheck checks = 1;
+}
+
+message ArchiveCheck {
+  string session_id = 1;
+  // Files with changes not committed. Archiving saves them in a checkpoint.
+  uint32 uncommitted_files = 2;
+  // Files and folders ("/" at the end) Git ignores that may not be temporary,
+  // the most important first, relative to the worktree. Archiving keeps the
+  // worktree for them, unless told to delete them.
+  repeated string local_files = 3;
 }
 
 message PullRequestRef {

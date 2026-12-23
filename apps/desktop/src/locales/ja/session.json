@@ -35,8 +35,10 @@
     "hidePanel": "サイドパネルを隠す"
   },
   "chat": {
-    "archived": "アーカイブ済み（読み取り専用）：worktree は解放され、変更はブランチに保持されています。",
-    "archivedKept": "アーカイブ済み（読み取り専用）：ローカルファイルのため worktree を保持しています。",
+    "archived": "アーカイブ済み：読み取り専用。",
+    "archivedKept": "ローカルファイルは残しています。",
+    "archivedUncommitted_other": "{{count}} 個のファイルが未コミットです。アーカイブを解除すると元に戻ります。",
+    "archivedOnBranch": "コードはすべてブランチにあります。",
     "unarchive": "アーカイブを解除",
     "log": "会話",
     "failed": "失敗",

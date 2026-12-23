@@ -203,11 +203,15 @@ suspend fun AppAPI.markSeen(sessionID: String, turns: Int) {
     call("$sessionSvc/MarkSessionsSeen", MarkSessionsSeenRequest.newBuilder().addSessions(seen).build(), MarkSessionsSeenResponse.parser(), 15)
 }
 
-suspend fun AppAPI.archive(sessionID: String, archived: Boolean, graceSeconds: Int = 0): UpdateSessionResponse {
-    val r = UpdateSessionRequest.newBuilder().setCommandId(commandID()).setSessionId(sessionID).setHasArchived(true).setArchived(archived)
+suspend fun AppAPI.archive(sessionID: String, archived: Boolean, graceSeconds: Int = 0, deleteFiles: List<String> = emptyList()): UpdateSessionResponse {
+    val r = UpdateSessionRequest.newBuilder().setCommandId(commandID()).setSessionId(sessionID).setHasArchived(true).setArchived(archived).addAllArchiveDeleteFiles(deleteFiles)
     if (archived && graceSeconds > 0) r.archiveGraceSeconds = graceSeconds
     return call("$sessionSvc/UpdateSession", r.build(), UpdateSessionResponse.parser(), if (archived && graceSeconds > 0) 15 else 60)
 }
+
+/** What archiving these would find in their worktrees; one its machine didn't tell of is left out. */
+suspend fun AppAPI.checkArchive(sessionIDs: List<String>): List<ArchiveCheck> =
+    call("$sessionSvc/CheckArchive", CheckArchiveRequest.newBuilder().addAllSessionIds(sessionIDs).build(), CheckArchiveResponse.parser(), 3).checksList
 
 suspend fun AppAPI.delete(sessionID: String) {
     call("$sessionSvc/DeleteSession", DeleteSessionRequest.newBuilder().setCommandId(commandID()).setSessionId(sessionID).build(), DeleteSessionResponse.parser(), 60)

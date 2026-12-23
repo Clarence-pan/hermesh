@@ -1110,6 +1110,29 @@ func pinCheckpoint(ctx context.Context, workdir, sessionID string, runOrdinal ui
 	}
 }
 
+// SaveWorkingTree snapshots workdir's files like CaptureCheckpoint, for a worktree about to be
+// removed: it fails unless the tree is pinned. The tree of the turn pinned at runOrdinal stays
+// pinned with it, as its parent. Nothing is pinned when the files are prevTreeOID's.
+func (m *Manager) SaveWorkingTree(ctx context.Context, workdir, sessionID string, runOrdinal uint32, prevTreeOID string) (treeOID, headOID string, err error) {
+	treeOID, headOID, err = m.snapshotWorkingTree(ctx, workdir)
+	if err != nil || treeOID == prevTreeOID {
+		return treeOID, headOID, err
+	}
+	ref := fmt.Sprintf("refs/hermesh/checkpoints/%s/%d", sanitizeRefSegment(sessionID), runOrdinal)
+	args := []string{"-c", "user.name=Hermesh", "-c", "user.email=hermesh@localhost", "commit-tree", treeOID, "-m", "hermesh checkpoint"}
+	if parent, err := runGit(ctx, workdir, nil, "rev-parse", "--verify", "--quiet", ref); err == nil {
+		args = append(args, "-p", strings.TrimSpace(parent))
+	}
+	commit, err := runGit(ctx, workdir, nil, args...)
+	if err != nil {
+		return "", "", fmt.Errorf("pin the working tree: %w", err)
+	}
+	if _, err := runGit(ctx, workdir, nil, "update-ref", ref, strings.TrimSpace(commit)); err != nil {
+		return "", "", fmt.Errorf("pin the working tree: %w", err)
+	}
+	return treeOID, headOID, nil
+}
+
 // ResetWorktreeHeadIfUnpushed moves a dedicated worktree branch's HEAD (and index)
 // back to targetHeadOID when commits exist past targetHeadOID and none of them
 // have been pushed to origin/<branch> or upstream.

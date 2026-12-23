@@ -1629,7 +1629,7 @@ final class AppModel {
             if s.status == .archived, !s.workspaceStrategy.archiveCleanupPending,
                let title = awaitingCleanupTitles.removeValue(forKey: s.sessionID),
                s.workspaceStrategy.worktreeKept {
-                show(String(localized: "Archived “\(title)” (worktree kept for local files)"))
+                show(String(localized: "Archived “\(title)”; local files kept"))
             }
         }
     }
@@ -1740,11 +1740,24 @@ final class AppModel {
 
     private static let archiveUndoGraceSeconds: UInt32 = 6
 
-    func setArchived(_ s: Session, _ archived: Bool, undoable: Bool = true) async {
-        await setTreeArchived(archived ? [s] + sentFrom(s) : [s], archived, title: s.displayTitle, undoable: undoable)
+    /// The local files the owner was asked about before archiving, and whether they are to be deleted.
+    struct AskedFiles {
+        let files: [String]
+        let remove: Bool
     }
 
-    private func setTreeArchived(_ tree: [Session], _ archived: Bool, title: String, undoable: Bool) async {
+    /// What archiving a session and what it sent would find in their worktrees. Without an answer in time archiving
+    /// goes on: the machine then keeps what may matter.
+    func checkArchive(_ s: Session) async -> [Hermesh_Session_V1_ArchiveCheck] {
+        guard let api else { return [] }
+        return (try? await api.checkArchive(([s] + sentFrom(s)).map(\.sessionID))) ?? []
+    }
+
+    func setArchived(_ s: Session, _ archived: Bool, undoable: Bool = true, asked: AskedFiles? = nil) async {
+        await setTreeArchived(archived ? [s] + sentFrom(s) : [s], archived, title: s.displayTitle, undoable: undoable, asked: asked)
+    }
+
+    private func setTreeArchived(_ tree: [Session], _ archived: Bool, title: String, undoable: Bool, asked: AskedFiles? = nil) async {
         guard let api, !tree.isEmpty else { return }
         let at = Date()
         var ops: [String: UInt64] = [:]
@@ -1760,7 +1773,9 @@ final class AppModel {
         }
         let rootID = tree[0].sessionID
         let childCount = tree.count - 1
-        if archived {
+        // Files the owner chose to keep are said to be kept at once, not again after the cleanup.
+        let keeps = asked.map { !$0.remove } ?? false
+        if archived, !keeps {
             awaitingCleanupTitles[rootID] = title
         } else {
             awaitingCleanupTitles.removeValue(forKey: rootID)
@@ -1777,6 +1792,8 @@ final class AppModel {
                 immediateText = String(localized: "Archived “\(title)” and \(childCount) task")
             } else if childCount > 1 {
                 immediateText = String(localized: "Archived “\(title)” and \(childCount) tasks")
+            } else if keeps {
+                immediateText = String(localized: "Archived “\(title)”; local files kept")
             } else {
                 immediateText = String(localized: "Archived “\(title)”")
             }
@@ -1787,6 +1804,7 @@ final class AppModel {
 
         let prev = archiveChain
         let grace = archived ? Self.archiveUndoGraceSeconds : 0
+        let deleteFiles = asked.map { $0.remove ? $0.files : [] } ?? []
         let task = Task { @MainActor [weak self] in
             _ = await prev?.value
             guard let self else { return }
@@ -1794,7 +1812,7 @@ final class AppModel {
                 let responses = try await withThrowingTaskGroup(of: (Int, Hermesh_Session_V1_UpdateSessionResponse).self) { group in
                     for (i, item) in tree.enumerated() {
                         group.addTask {
-                            (i, try await api.archive(item.sessionID, archived, graceSeconds: grace))
+                            (i, try await api.archive(item.sessionID, archived, graceSeconds: grace, deleteFiles: deleteFiles))
                         }
                     }
                     var collected: [(Int, Hermesh_Session_V1_UpdateSessionResponse)] = []
@@ -1812,11 +1830,11 @@ final class AppModel {
                     self.awaitingCleanupTitles.removeValue(forKey: rootID)
                     let keptText: String
                     if childCount == 1 {
-                        keptText = String(localized: "Archived “\(title)” and \(childCount) task (worktree kept for local files)")
+                        keptText = String(localized: "Archived “\(title)” and \(childCount) task; local files kept")
                     } else if childCount > 1 {
-                        keptText = String(localized: "Archived “\(title)” and \(childCount) tasks (worktree kept for local files)")
+                        keptText = String(localized: "Archived “\(title)” and \(childCount) tasks; local files kept")
                     } else {
-                        keptText = String(localized: "Archived “\(title)” (worktree kept for local files)")
+                        keptText = String(localized: "Archived “\(title)”; local files kept")
                     }
                     self.show(keptText, undo: undo)
                 }

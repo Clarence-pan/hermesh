@@ -186,6 +186,7 @@ struct SessionPage: View {
     private static let initialStepWindow = 24
     private static let earlierStepChunk = 24
     @State private var renaming = false
+    @State private var archiving = false
     /// Whose session this is while another owner shares it with this one, and the same once they stopped sharing
     /// it (docs/collaboration.md §3.2).
     @State private var sharer: String?
@@ -454,7 +455,7 @@ struct SessionPage: View {
         Group {
             if let gone = sharerGone {
                 SharedGoneView(name: gone) { model.leaveSession(sessionID) }
-                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             } else if isNew, let starting {
                 startingPage(starting)
             } else if isNew {
@@ -472,7 +473,7 @@ struct SessionPage: View {
                         if cur.isFailed { Haptic.error.play() } else if !cur.progress.hasLastFailure { Haptic.success.play() }
                     }
             } else {
-                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -1166,7 +1167,7 @@ struct SessionPage: View {
         .safeAreaBar(edge: .bottom) {
             box.padding(.bottom, 4).readingColumn(ReadingWidth.composer)
         }
-        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     starting: .init(title: firstLine(text),
                                     place: st.request.modelSelection.instanceID == herAgent ? "Her · \(machine?.machineName ?? "")" : "\(machine?.machineName ?? "")/\(projectID)"))
         .accessibilityIdentifier("session-starting")
@@ -1564,7 +1565,7 @@ struct SessionPage: View {
             default: break
             }
         }
-        .sessionBar(s, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(s, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     backgroundTasks: allBgTasks.isEmpty ? nil : .init(runningCount: activeBgTasks.count) {
                         presentBackgroundTasks()
                     })

@@ -3,6 +3,7 @@ import { withPdf, type PdfPart } from "./pdfContext";
 import { useNoticeTarget } from "./useNoticeTarget";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { clone, create, equals, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { RuntimeMode, ShareRole, Workspace } from "@hermesh/proto/identity";
@@ -28,6 +29,7 @@ import {
   type MessageProposal,
   type ModelSelection,
   type ProviderInstance,
+  type Session,
   type SessionEvent,
   type SessionProjection,
   StartSessionRequestSchema,
@@ -3088,7 +3090,7 @@ export function SessionPage() {
                       {archived && session && (
                         <div className="anote" data-testid="archived-note">
                           <Icon name="archive" className="sm" />
-                          {observing ? tsh("observer.archived", { name: sharerName }) : ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
+                          {observing ? tsh("observer.archived", { name: sharerName }) : archivedNote(session, ts)}
                           {!observing && <button className="link" onClick={() => unarchive(st, session)}>{ts("chat.unarchive")}</button>}
                         </div>
                       )}
@@ -3228,6 +3230,14 @@ export function SessionPage() {
     </div>
     </PdfContext.Provider>
   );
+}
+
+/** An archived session's line: what was not committed, and whether its worktree stays, once the cleanup has told. */
+function archivedNote(s: Session, t: TFunction<"session">): string {
+  const ws = s.workspaceStrategy;
+  if (!ws || ws.mode !== Workspace.WORKTREE || ws.archiveCleanupPending) return t("chat.archived");
+  const uncommitted = ws.archivedUncommittedFiles > 0 ? t("chat.archivedUncommitted", { count: ws.archivedUncommittedFiles }) : "";
+  return t("chat.archived") + uncommitted + (ws.worktreeKept ? t("chat.archivedKept") : uncommitted ? "" : t("chat.archivedOnBranch"));
 }
 
 /** The one row of a session starting: the owner's message. */

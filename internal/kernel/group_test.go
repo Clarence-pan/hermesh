@@ -167,7 +167,7 @@ func TestGroupSessionWorkspace(t *testing.T) {
 	}
 	// Archiving the source keeps the workspace while the fork works in it.
 	src, _ := eng.st.Session(sid)
-	if kept := eng.execArchiveSideEffects(ctx, src, src, nil, ""); !kept {
+	if kept := eng.execArchiveSideEffects(ctx, src, src, nil, ""); !kept.Kept {
 		t.Error("archiving the source did not keep the fork's workspace")
 	}
 	if _, err := os.Stat(filepath.Join(root, "api")); err != nil {

@@ -66,6 +66,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import hermesh.identity.v1.Identity
 import hermesh.local.v1.Local
 import hermesh.session.v1.SessionOuterClass.Actor
 import hermesh.session.v1.SessionOuterClass.AttachmentRef
@@ -81,12 +82,14 @@ import hermesh.session.v1.SessionOuterClass.ResolvedFile
 import hermesh.session.v1.SessionOuterClass.Run
 import hermesh.session.v1.SessionOuterClass.SessionStatus
 import hermesh.session.v1.SessionOuterClass.SyncMigrationIgnoredFilesRequest
+import hermesh.session.v1.SessionOuterClass.WorkspaceStrategy
 import io.hermesh.android.AppAPI
 import io.hermesh.android.LocalModel
 import io.hermesh.android.QuoteDraft
 import io.hermesh.android.Route
 import io.hermesh.android.downloadBlob
 import io.hermesh.android.hideKeyboard
+import io.hermesh.android.main.ArchiveDialogs
 import io.hermesh.android.person
 import io.hermesh.android.personName
 import io.hermesh.android.quotesAreMarks
@@ -113,6 +116,7 @@ import io.hermesh.android.ui.previewFile
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.tap
 import io.hermesh.kit.L
+import io.hermesh.kit.joinSentences
 import io.hermesh.sessions.DeliverableKind
 import io.hermesh.sessions.EnvironmentMigrationRow
 import io.hermesh.sessions.FailedWorkspaceSwitch
@@ -180,13 +184,23 @@ fun ArchivedNote(session: Session, sharer: String? = null) {
             Sym("archivebox", 15.dp)
             T(
                 if (sharer != null) L("%@ archived this session. It’s read-only.", sharer)
-                else if (session.workspaceStrategy.worktreeKept) L("Archived: read-only; the worktree is kept for local files.")
-                else L("Archived: read-only; the worktree is released and the changes stay on the branch."),
+                else archivedLine(session.workspaceStrategy),
                 Modifier.weight(1f),
             )
             if (sharer == null) T(L("Unarchive"), Modifier.tap { scope.launch { model.setArchived(session, false) } }, color = p.accent)
         }
     }
+}
+
+/** What was not committed, and whether the worktree stays, once the cleanup has told. */
+private fun archivedLine(ws: WorkspaceStrategy): String {
+    val parts = mutableListOf(L("Archived: read-only."))
+    if (ws.mode == Identity.Workspace.WORKSPACE_WORKTREE && !ws.archiveCleanupPending) {
+        val uncommitted = ws.archivedUncommittedFiles
+        if (uncommitted > 0) parts += L("%lld files were not committed; unarchive to restore them.", uncommitted)
+        if (ws.worktreeKept) parts += L("Local files kept.") else if (uncommitted == 0) parts += L("All code is on the branch.")
+    }
+    return joinSentences(parts)
 }
 
 /** When the turn before step i started, for the time lines. */
@@ -1050,7 +1064,11 @@ fun FailedView(
             }
         }
         if (chooseProvider != null) T(chooseProviderLabel, Modifier.tap(id = "quota-continue", onClick = chooseProvider))
-        if (session.isArchivable) T(L("Archive"), Modifier.tap { scope.launch { model.setArchived(session, true) } })
+        if (session.isArchivable) {
+            var archiving by remember { mutableStateOf(false) }
+            T(L("Archive"), Modifier.tap { archiving = true })
+            if (archiving) ArchiveDialogs(session, { archiving = false })
+        }
     }
 }
 

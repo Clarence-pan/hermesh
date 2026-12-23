@@ -10228,30 +10228,572 @@
         }
       }
     },
-    "Archived “%@” (worktree kept for local files)": {
+    "Archived “%@”; local files kept": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已归档「%@」（含本地文件，工作目录已保留）"
+            "value": "已归档「%@」，本地文件已保留"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」をアーカイブしました（ローカルファイルがあるためワークツリーを保持）"
+            "value": "「%@」をアーカイブしました。ローカルファイルは残しています"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "‘%@’ 보관됨 (로컬 파일이 있어 워크트리 유지됨)"
+            "value": "‘%@’ 보관됨, 로컬 파일은 유지됨"
           }
         },
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„%@“ archiviert (Worktree wegen lokaler Dateien behalten)"
+            "value": "„%@“ archiviert, lokale Dateien behalten"
+          }
+        }
+      }
+    },
+    "Archived “%@” and %lld task; local files kept": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档「%1$@」及 %2$lld 个子任务，本地文件已保留"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」と%2$lld件のサブタスクをアーカイブしました。ローカルファイルは残しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%1$@’ 및 하위 작업 %2$lld개 보관됨, 로컬 파일은 유지됨"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ und %2$lld Teilaufgabe archiviert, lokale Dateien behalten"
+          }
+        }
+      }
+    },
+    "Archived “%@” and %lld tasks; local files kept": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档「%1$@」及 %2$lld 个子任务，本地文件已保留"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%1$@」と%2$lld件のサブタスクをアーカイブしました。ローカルファイルは残しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%1$@’ 및 하위 작업 %2$lld개 보관됨, 로컬 파일은 유지됨"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%1$@“ und %2$lld Teilaufgaben archiviert, lokale Dateien behalten"
+          }
+        }
+      }
+    },
+    "Archive “%@”?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档「%@」？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」をアーカイブしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’을(를) 보관할까요?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ archivieren?"
+          }
+        }
+      }
+    },
+    "%lld files are not committed. Archiving saves these changes; unarchive to restore them.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file is not committed. Archiving saves the change; unarchive to restore it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files are not committed. Archiving saves these changes; unarchive to restore them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个文件还没提交。归档会保存这些改动，取消归档即可恢复。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld個のファイルが未コミットです。変更はアーカイブ時に保存され、アーカイブを解除すると元に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일 %lld개가 커밋되지 않았습니다. 보관할 때 변경 사항이 저장되며, 보관을 해제하면 복원됩니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Datei ist nicht committet. Beim Archivieren wird die Änderung gesichert; aus dem Archiv holen stellt sie wieder her."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien sind nicht committet. Beim Archivieren werden die Änderungen gesichert; aus dem Archiv holen stellt sie wieder her."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld items may not be temporary": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item may not be temporary"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items may not be temporary"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项可能不是临时文件"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ファイルではない可能性がある項目：%lld件"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 파일이 아닐 수 있는 항목 %lld개"
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekt ist vielleicht nicht temporär"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Objekte sind vielleicht nicht temporär"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld more items": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld more items"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 项"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ほか%lld件"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld개 더 보기"
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weiteres"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld weitere"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Also delete these files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时删除这些文件"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "これらのファイルも削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 파일도 삭제"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Dateien auch löschen"
+          }
+        }
+      }
+    },
+    "This can’t be undone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除后无法恢复"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "削除すると元に戻せません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "삭제하면 복원할 수 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das lässt sich nicht rückgängig machen"
+          }
+        }
+      }
+    },
+    "Archive and Delete": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档并删除"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アーカイブして削除"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관 및 삭제"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archivieren und löschen"
+          }
+        }
+      }
+    },
+    "%lld of these tasks have uncommitted changes, which will be saved.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of these tasks has uncommitted changes, which will be saved."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld of these tasks have uncommitted changes, which will be saved."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其中 %lld 个任务有未提交改动，会一并保存。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "うち%lld件に未コミットの変更があり、あわせて保存されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 중 %lld개 작업에 커밋하지 않은 변경 사항이 있으며 함께 저장됩니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dieser Aufgaben hat nicht committete Änderungen; sie werden gesichert."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld dieser Aufgaben haben nicht committete Änderungen; sie werden gesichert."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Archived: read-only.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档：只读。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アーカイブ済み：読み取り専用。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보관됨: 읽기 전용."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archiviert: schreibgeschützt."
+          }
+        }
+      }
+    },
+    "%lld files were not committed; unarchive to restore them.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld file was not committed; unarchive to restore it."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld files were not committed; unarchive to restore them."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个文件没提交，取消归档即可恢复。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld個のファイルが未コミットです。アーカイブを解除すると元に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "파일 %lld개가 커밋되지 않았습니다. 보관을 해제하면 복원됩니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Datei war nicht committet; aus dem Archiv holen stellt sie wieder her."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Dateien waren nicht committet; aus dem Archiv holen stellt sie wieder her."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Local files kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地文件已保留。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ローカルファイルは残しています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "로컬 파일은 유지되었습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lokale Dateien behalten."
+          }
+        }
+      }
+    },
+    "All code is on the branch.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码都在分支上。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コードはすべてブランチにあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 코드가 브랜치에 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der gesamte Code ist auf dem Branch."
           }
         }
       }
@@ -10284,34 +10826,6 @@
         }
       }
     },
-    "Archived “%@” and %lld task (worktree kept for local files)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已归档「%1$@」及 %2$lld 个子任务（含本地文件，工作目录已保留）"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」と%2$lld件のサブタスクをアーカイブしました（ローカルファイルがあるためワークツリーを保持）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘%1$@’ 및 하위 작업 %2$lld개 보관됨 (로컬 파일이 있어 워크트리 유지됨)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%1$@“ und %2$lld Teilaufgabe archiviert (Worktree wegen lokaler Dateien behalten)"
-          }
-        }
-      }
-    },
     "Archived “%@” and %lld tasks": {
       "localizations": {
         "zh-Hans": {
@@ -10336,90 +10850,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%1$@“ und %2$lld Teilaufgaben archiviert"
-          }
-        }
-      }
-    },
-    "Archived “%@” and %lld tasks (worktree kept for local files)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已归档「%1$@」及 %2$lld 个子任务（含本地文件，工作目录已保留）"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」と%2$lld件のサブタスクをアーカイブしました（ローカルファイルがあるためワークツリーを保持）"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘%1$@’ 및 하위 작업 %2$lld개 보관됨 (로컬 파일이 있어 워크트리 유지됨)"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "„%1$@“ und %2$lld Teilaufgaben archiviert (Worktree wegen lokaler Dateien behalten)"
-          }
-        }
-      }
-    },
-    "Archived: read-only; the worktree is kept for local files.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已归档：只读，含本地文件，工作目录已保留。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アーカイブ済み: 読み取り専用です。ローカルファイルがあるためワークツリーは保持されています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "보관됨: 읽기 전용이며, 로컬 파일이 있어 워크트리가 유지됩니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archiviert: schreibgeschützt; der Worktree wird wegen lokaler Dateien behalten."
-          }
-        }
-      }
-    },
-    "Archived: read-only; the worktree is released and the changes stay on the branch.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已归档：只读，worktree 已释放，改动还在分支上。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "アーカイブ済み: 読み取り専用です。ワークツリーは解放され、変更はブランチに保持されています。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "보관됨: 읽기 전용이며, 워크트리는 해제되고 변경 사항은 브랜치에 유지됩니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Archiviert: schreibgeschützt; der Worktree wurde freigegeben und die Änderungen bleiben auf dem Branch."
           }
         }
       }

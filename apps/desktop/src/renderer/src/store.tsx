@@ -114,6 +114,7 @@ export type Sheet =
   | { kind: "providerProxy"; machineId: string; agent: string }
   | { kind: "erase" }
   | { kind: "herOff"; machineId: string; machineName: string }
+  | { kind: "archive"; title: string; uncommitted: number; files: string[]; run: (deleteFiles: boolean) => void }
   // Without an account (docs/cold-start-prd.md §6.2): what needs one says so first; then signing in.
   | { kind: "needSignIn"; what: "newGrant" | "addMachine" | "enterCode" }
   | { kind: "signIn"; way: "official" | "own" | "join" | "another"; link?: string; then?: "addDevice" }

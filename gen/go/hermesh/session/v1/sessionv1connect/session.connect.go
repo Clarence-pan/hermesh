@@ -148,6 +148,9 @@ const (
 	// SessionServiceRefreshGitStatusProcedure is the fully-qualified name of the SessionService's
 	// RefreshGitStatus RPC.
 	SessionServiceRefreshGitStatusProcedure = "/hermesh.session.v1.SessionService/RefreshGitStatus"
+	// SessionServiceCheckArchiveProcedure is the fully-qualified name of the SessionService's
+	// CheckArchive RPC.
+	SessionServiceCheckArchiveProcedure = "/hermesh.session.v1.SessionService/CheckArchive"
 	// SessionServiceResolvePullRequestsProcedure is the fully-qualified name of the SessionService's
 	// ResolvePullRequests RPC.
 	SessionServiceResolvePullRequestsProcedure = "/hermesh.session.v1.SessionService/ResolvePullRequests"
@@ -245,6 +248,9 @@ type SessionServiceClient interface {
 	// Cancelling the stream terminates the command's process group immediately.
 	RunCommand(context.Context, *v1.RunCommandRequest) (*connect.ServerStreamForClient[v1.RunCommandEvent], error)
 	RefreshGitStatus(context.Context, *v1.RefreshGitStatusRequest) (*v1.RefreshGitStatusResponse, error)
+	// What archiving each session would take with its worktree, to ask the owner
+	// first. Nothing is changed.
+	CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error)
 	ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error)
 	// Cross-environment session migration RPCs (owner-only, docs/session-migration.md).
 	PrepareMigrationSnapshot(context.Context, *v1.PrepareMigrationSnapshotRequest) (*v1.PrepareMigrationSnapshotResponse, error)
@@ -503,6 +509,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("RefreshGitStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		checkArchive: connect.NewClient[v1.CheckArchiveRequest, v1.CheckArchiveResponse](
+			httpClient,
+			baseURL+SessionServiceCheckArchiveProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("CheckArchive")),
+			connect.WithClientOptions(opts...),
+		),
 		resolvePullRequests: connect.NewClient[v1.ResolvePullRequestsRequest, v1.ResolvePullRequestsResponse](
 			httpClient,
 			baseURL+SessionServiceResolvePullRequestsProcedure,
@@ -607,6 +619,7 @@ type sessionServiceClient struct {
 	readFileBytes             *connect.Client[v1.ReadFileBytesRequest, v1.ReadFileBytesResponse]
 	runCommand                *connect.Client[v1.RunCommandRequest, v1.RunCommandEvent]
 	refreshGitStatus          *connect.Client[v1.RefreshGitStatusRequest, v1.RefreshGitStatusResponse]
+	checkArchive              *connect.Client[v1.CheckArchiveRequest, v1.CheckArchiveResponse]
 	resolvePullRequests       *connect.Client[v1.ResolvePullRequestsRequest, v1.ResolvePullRequestsResponse]
 	prepareMigrationSnapshot  *connect.Client[v1.PrepareMigrationSnapshotRequest, v1.PrepareMigrationSnapshotResponse]
 	prepareMigrationTarget    *connect.Client[v1.PrepareMigrationTargetRequest, v1.PrepareMigrationTargetResponse]
@@ -958,6 +971,15 @@ func (c *sessionServiceClient) RefreshGitStatus(ctx context.Context, req *v1.Ref
 	return nil, err
 }
 
+// CheckArchive calls hermesh.session.v1.SessionService.CheckArchive.
+func (c *sessionServiceClient) CheckArchive(ctx context.Context, req *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error) {
+	response, err := c.checkArchive.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ResolvePullRequests calls hermesh.session.v1.SessionService.ResolvePullRequests.
 func (c *sessionServiceClient) ResolvePullRequests(ctx context.Context, req *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error) {
 	response, err := c.resolvePullRequests.CallUnary(ctx, connect.NewRequest(req))
@@ -1097,6 +1119,9 @@ type SessionServiceHandler interface {
 	// Cancelling the stream terminates the command's process group immediately.
 	RunCommand(context.Context, *v1.RunCommandRequest, *connect.ServerStream[v1.RunCommandEvent]) error
 	RefreshGitStatus(context.Context, *v1.RefreshGitStatusRequest) (*v1.RefreshGitStatusResponse, error)
+	// What archiving each session would take with its worktree, to ask the owner
+	// first. Nothing is changed.
+	CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error)
 	ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error)
 	// Cross-environment session migration RPCs (owner-only, docs/session-migration.md).
 	PrepareMigrationSnapshot(context.Context, *v1.PrepareMigrationSnapshotRequest) (*v1.PrepareMigrationSnapshotResponse, error)
@@ -1351,6 +1376,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("RefreshGitStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceCheckArchiveHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceCheckArchiveProcedure,
+		svc.CheckArchive,
+		connect.WithSchema(sessionServiceMethods.ByName("CheckArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sessionServiceResolvePullRequestsHandler := connect.NewUnaryHandlerSimple(
 		SessionServiceResolvePullRequestsProcedure,
 		svc.ResolvePullRequests,
@@ -1491,6 +1522,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceRunCommandHandler.ServeHTTP(w, r)
 		case SessionServiceRefreshGitStatusProcedure:
 			sessionServiceRefreshGitStatusHandler.ServeHTTP(w, r)
+		case SessionServiceCheckArchiveProcedure:
+			sessionServiceCheckArchiveHandler.ServeHTTP(w, r)
 		case SessionServiceResolvePullRequestsProcedure:
 			sessionServiceResolvePullRequestsHandler.ServeHTTP(w, r)
 		case SessionServicePrepareMigrationSnapshotProcedure:
@@ -1674,6 +1707,10 @@ func (UnimplementedSessionServiceHandler) RunCommand(context.Context, *v1.RunCom
 
 func (UnimplementedSessionServiceHandler) RefreshGitStatus(context.Context, *v1.RefreshGitStatusRequest) (*v1.RefreshGitStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.RefreshGitStatus is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.CheckArchive is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error) {

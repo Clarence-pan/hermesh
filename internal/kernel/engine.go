@@ -371,8 +371,10 @@ type Config struct {
 	ExtraEnv         func(sessionID string) map[string]string
 	WorkloadEnv      func() []string
 	ResolveSelection func(instanceID string, sel *sessionv1.ModelSelection) (*sessionv1.ModelSelection, error)
-	ReleaseOnArchive func(ctx context.Context, sess *sessionv1.Session) (kept bool)
-	OnNotice         NoticeHook
+	ReleaseOnArchive func(ctx context.Context, sess *sessionv1.Session) ArchiveRelease
+	// CheckArchive is what archiving sess would take with its worktree.
+	CheckArchive func(ctx context.Context, sess *sessionv1.Session) (*sessionv1.ArchiveCheck, error)
+	OnNotice     NoticeHook
 	// PersonCollaborates reports whether a person may still work in a
 	// session (their share's role, on the machine): the owner cannot send a
 	// message waiting from one who no longer may. Nil: everyone may.
@@ -11122,6 +11124,10 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 					}
 					sNow.WorkspaceStrategy.ArchiveCleanupPending = deferCleanup
 					sNow.WorkspaceStrategy.WorktreeKept = false
+					sNow.WorkspaceStrategy.ArchivedUncommittedFiles = 0
+					if archivingNow {
+						sNow.WorkspaceStrategy.ArchiveDeleteFiles = req.ArchiveDeleteFiles
+					}
 				}
 			} else if sNow.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED {
 				wasCleanupPending = sNow.GetWorkspaceStrategy().GetArchiveCleanupPending()
@@ -11130,6 +11136,8 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 				if sNow.WorkspaceStrategy != nil {
 					sNow.WorkspaceStrategy.ArchiveCleanupPending = false
 					sNow.WorkspaceStrategy.WorktreeKept = false
+					sNow.WorkspaceStrategy.ArchiveDeleteFiles = nil
+					sNow.WorkspaceStrategy.ArchivedUncommittedFiles = 0
 				}
 			}
 		}
@@ -11204,20 +11212,16 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 		e.scheduleArchiveCleanup(req.SessionId, grace)
 	}
 	if immediateCleanup {
-		kept := e.execArchiveSideEffects(ctx, sess, res.Session, drv, nativeRef)
-		if kept {
+		rel := e.execArchiveSideEffects(ctx, sess, res.Session, drv, nativeRef)
+		if rel.Kept {
 			res.TransitionApplied = "workspace_kept"
-			if res.Session.WorkspaceStrategy == nil {
-				res.Session.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-			}
-			res.Session.WorkspaceStrategy.WorktreeKept = true
-			keptEvs, mErr := e.st.Mutate(func(tx *store.Tx) error {
+		}
+		if rel != (ArchiveRelease{}) || len(res.Session.GetWorkspaceStrategy().GetArchiveDeleteFiles()) > 0 {
+			rel.record(res.Session)
+			relEvs, mErr := e.st.Mutate(func(tx *store.Tx) error {
 				sNow, gErr := tx.GetSession(req.SessionId)
 				if gErr == nil {
-					if sNow.WorkspaceStrategy == nil {
-						sNow.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-					}
-					sNow.WorkspaceStrategy.WorktreeKept = true
+					rel.record(sNow)
 					syncSessionSummary(sNow)
 					_ = tx.PutSessionPreserveUpdatedAt(sNow)
 					res.Session = proto.Clone(sNow).(*sessionv1.Session)
@@ -11227,15 +11231,12 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 				}
 				return nil
 			})
-			if mErr == nil && len(keptEvs) > 0 {
-				events = append(events, keptEvs...)
+			if mErr == nil && len(relEvs) > 0 {
+				events = append(events, relEvs...)
 			}
 			for _, ev := range events {
 				if ev.Session != nil && ev.Session.SessionId == req.SessionId {
-					if ev.Session.WorkspaceStrategy == nil {
-						ev.Session.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-					}
-					ev.Session.WorkspaceStrategy.WorktreeKept = true
+					rel.record(ev.Session)
 				}
 			}
 		}
@@ -11332,7 +11333,7 @@ func (e *Engine) scheduleArchiveCleanup(sessionID string, delay time.Duration) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *sessionv1.Session, drv runtime.Driver, nativeRef string) bool {
+func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *sessionv1.Session, drv runtime.Driver, nativeRef string) (rel ArchiveRelease) {
 	if before.GetActiveProviderSessionId() != "" {
 		e.sup.Detach(before.GetActiveProviderSessionId(), false)
 	}
@@ -11344,27 +11345,26 @@ func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *se
 			_ = arch.Archive(ctx, nativeRef, true)
 		}
 	}
-	kept := false
 	var repoPath string
 	if ws, wErr := e.st.Workspace(before.GetProjectId()); wErr == nil {
 		repoPath = ws.Path
 	}
 	if wtPath, ok := e.sessionWorktreeDir(before, repoPath); ok && wtPath != "" {
 		if !ownsWorktree(before, wtPath) {
-			return false // a fork's: its source's worktree, not its to release
+			return rel // a fork's: its source's worktree, not its to release
 		}
 		if len(e.WorktreeUsers(wtPath, before.GetSessionId())) > 0 {
-			return true // its forks still work in it
+			return ArchiveRelease{Kept: true} // its forks still work in it
 		}
 		if e.cfg.ReleaseOnArchive != nil {
-			kept = e.cfg.ReleaseOnArchive(ctx, current)
+			rel = e.cfg.ReleaseOnArchive(ctx, current)
 		} else if IsGroupSession(before) {
 			_ = e.RemoveGroupWorkspace(ctx, before)
 		} else if repoPath != "" {
 			_ = e.vcs.RemoveWorktree(ctx, repoPath, wtPath)
 		}
 	}
-	return kept
+	return rel
 }
 
 func (e *Engine) runArchiveCleanup(sessionID string) {
@@ -11394,7 +11394,7 @@ func (e *Engine) runArchiveCleanup(sessionID string) {
 			_ = bc.StopBackgroundTask(e.bgCtx, "")
 		}
 	}
-	kept := e.execArchiveSideEffects(e.bgCtx, sess, sess, drv, currentPS.GetNativeSessionId())
+	rel := e.execArchiveSideEffects(e.bgCtx, sess, sess, drv, currentPS.GetNativeSessionId())
 	var deferredAwaitedCnt, deferredDaemonCnt uint32
 	var refreshedDeferredBg bool
 	events, err := e.st.Mutate(func(tx *store.Tx) error {
@@ -11415,11 +11415,7 @@ func (e *Engine) runArchiveCleanup(sessionID string) {
 			deferredAwaitedCnt, deferredDaemonCnt, _ = tx.RefreshSessionBackgroundCounts(sNow)
 			refreshedDeferredBg = true
 		}
-		if sNow.WorkspaceStrategy == nil {
-			sNow.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-		}
-		sNow.WorkspaceStrategy.ArchiveCleanupPending = false
-		sNow.WorkspaceStrategy.WorktreeKept = kept
+		rel.record(sNow)
 		syncSessionSummary(sNow)
 		if err := tx.PutSessionPreserveUpdatedAt(sNow); err != nil {
 			return err

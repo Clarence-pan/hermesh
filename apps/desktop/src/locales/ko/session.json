@@ -35,8 +35,10 @@
     "hidePanel": "사이드 패널 가리기"
   },
   "chat": {
-    "archived": "보관됨(읽기 전용): worktree는 해제되었으며 변경 사항은 브랜치에 보존되어 있습니다.",
-    "archivedKept": "보관됨(읽기 전용): 로컬 파일이 있어 worktree를 유지했습니다.",
+    "archived": "보관됨: 읽기 전용.",
+    "archivedKept": " 로컬 파일은 유지되었습니다.",
+    "archivedUncommitted_other": " 파일 {{count}}개가 커밋되지 않았습니다. 보관을 해제하면 복원됩니다.",
+    "archivedOnBranch": " 모든 코드가 브랜치에 있습니다.",
     "unarchive": "보관 해제",
     "log": "대화",
     "failed": "실패",
