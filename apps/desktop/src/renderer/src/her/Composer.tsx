@@ -10,8 +10,11 @@ import { SkillPicker } from "../session/SkillPicker";
 import { SkillSuggest, skillSuggestKeys } from "../session/SkillSuggest";
 import { SnippetPicker } from "../session/SnippetPicker";
 import { SnippetSuggest } from "../session/SnippetSuggest";
+import { ProjectPicker } from "../session/ProjectPicker";
+import { ProjectSuggest } from "../session/ProjectSuggest";
+import { useProjectRefs } from "../session/useProjectRefs";
 import { useSnippets } from "../session/useSnippets";
-import { expandSnippet, filterSlashHints, filterSnippets, insertMention, insertSnippet, skillMention, slashQuery, snippetQuery, turnsFromTranscript, type SkillHint, type SlashHint, type Snippet } from "@hermesh/core";
+import { expandSnippet, filterProjectMentions, filterSlashHints, filterSnippets, insertMention, insertProjectMention, insertSnippet, projectMention, projectQuery, skillMention, slashQuery, snippetQuery, turnsFromTranscript, type ProjectRef, type SkillHint, type SlashHint, type Snippet } from "@hermesh/core";
 import { useHerSkills } from "./herSkills";
 
 /**
@@ -65,14 +68,18 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   const ready = canSend && (value.trim() !== "" || attachments.length > 0 || sendsAlone);
   const skills = useHerSkills(skillCwd, skillSession);
   const snippets = useSnippets();
+  const projects = useProjectRefs();
   const [pickingSkills, setPickingSkills] = useState(false);
   const [pickingSnippets, setPickingSnippets] = useState(false);
+  const [pickingProjects, setPickingProjects] = useState(false);
   const [slashIndex, setSlashIndex] = useState(0);
   const [slashClosed, setSlashClosed] = useState(false);
   const [caret, setCaret] = useState(value.length);
   const [restoreCaret, setRestoreCaret] = useState<number | undefined>(undefined);
   const [snippetIndex, setSnippetIndex] = useState(0);
   const [snippetClosed, setSnippetClosed] = useState(false);
+  const [projectIndex, setProjectIndex] = useState(0);
+  const [projectClosed, setProjectClosed] = useState(false);
   const q = slashQuery(value);
   const slashHints: SlashHint[] = q === null || slashClosed ? [] : filterSlashHints(
     skills.map((s) => ({ label: s.name, desc: s.description, kind: "skill" as const, mention: skillMention("her", s.name), source: s.source })),
@@ -85,6 +92,12 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   const snippetActive = snippetHits.length ? Math.min(snippetIndex, snippetHits.length - 1) : 0;
   const dollarStart = dollar?.start ?? -1;
   const dollarQuery = dollar?.query ?? "";
+  const at = !slashOpen && !snippetOpen ? projectQuery(value, caret) : null;
+  const projectHits = at && !projectClosed ? filterProjectMentions(projects, at.query) : [];
+  const projectOpen = projectHits.length > 0;
+  const projectActive = projectHits.length ? Math.min(projectIndex, projectHits.length - 1) : 0;
+  const atStart = at?.start ?? -1;
+  const atQuery = at?.query ?? "";
   useEffect(() => {
     setSlashIndex(0);
     if (q === null) setSlashClosed(false);
@@ -94,12 +107,28 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
     if (dollarStart < 0) setSnippetClosed(false);
   }, [dollarStart, dollarQuery]);
   useEffect(() => {
+    setProjectIndex(0);
+    if (atStart < 0) setProjectClosed(false);
+  }, [atStart, atQuery]);
+  useEffect(() => {
     if (restoreCaret === undefined) return;
     setRestoreCaret(undefined);
   }, [value, restoreCaret]);
   const citeSkill = (skill: SkillHint) => {
     onChange(insertMention(value, skillMention("her", skill.name)));
     setPickingSkills(false);
+    area.current?.focus();
+  };
+  const putProject = (project: ProjectRef, replaceAt: boolean) => {
+    const mention = projectMention(project, projects);
+    const next = replaceAt && at
+      ? insertProjectMention(value, at.start, caret, mention)
+      : insertProjectMention(value, caret, caret, mention);
+    setRestoreCaret(next.caret);
+    setCaret(next.caret);
+    onChange(next.text);
+    setPickingProjects(false);
+    setProjectClosed(true);
     area.current?.focus();
   };
   const putSnippet = (snippet: Snippet, replaceDollar: boolean) => {
@@ -162,7 +191,9 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
           )}
           {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
           {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
+          {pickingProjects && <ProjectPicker projects={projects} onPick={(p) => putProject(p, false)} onClose={() => setPickingProjects(false)} />}
           {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
+          {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} />}
           {attachments.length > 0 && (
             <div className="cmp-att">
               {attachments.map((a, i) => {
@@ -192,6 +223,9 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
                   <button className="mi" role="menuitem" data-testid="her-composer-cite-skill" onClick={() => (close(), setPickingSkills(true))}>
                     <span>{t("composer.citeSkill")}</span>
                   </button>
+                  <button className="mi" role="menuitem" data-testid="her-composer-cite-project" onClick={() => (close(), setPickingProjects(true))}>
+                    <span>{t("composer.citeProject")}</span>
+                  </button>
                   <button className="mi" role="menuitem" data-testid="her-composer-insert-snippet" onClick={() => (close(), setPickingSnippets(true))}>
                     <span>{t("composer.insertSnippet")}</span>
                   </button>
@@ -219,6 +253,10 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
                   const item = snippetHits[snippetActive];
                   if (item) putSnippet(item, true);
                 }, () => setSnippetClosed(true))) return;
+                if (skillSuggestKeys(e, projectOpen, projectHits.length, projectActive, setProjectIndex, () => {
+                  const item = projectHits[projectActive];
+                  if (item) putProject(item, true);
+                }, () => setProjectClosed(true))) return;
                 if (e.key === "Escape" && onUnquote && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   onUnquote?.();

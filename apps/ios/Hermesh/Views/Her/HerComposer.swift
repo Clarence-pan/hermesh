@@ -25,6 +25,7 @@ struct HerComposer: View {
     @State private var adding = false
     @State private var pickingSkills = false
     @State private var pickingSnippets = false
+    @State private var pickingProjects = false
     @State private var citeSkills: [SkillHint] = []
     @State private var connectors = false
     @State private var focused = false
@@ -192,9 +193,17 @@ struct HerComposer: View {
             }, query: q)) { item in
                 chat.draft.text = insertMention(chat.draft.text, item.mention)
             }
-        } else {
+        } else if snippetQuery(draft.text) != nil {
             SnippetSlashHost(text: draft.text) { snippet, hit in
                 chat.draft.text = expandSnippet(draft.text, start: hit.start, caret: draft.text.count, content: snippet.content).text
+            }
+        } else if let hit = projectQuery(draft.text) {
+            let refs = citeProjects(model)
+            let items = filterProjectMentions(refs, query: hit.query)
+            if !items.isEmpty {
+                ProjectSlashList(items: items, all: refs) { project in
+                    chat.draft.text = insertProjectMention(draft.text, start: hit.start, caret: draft.text.count, mention: projectMention(project, projects: refs)).text
+                }
             }
         }
     }
@@ -215,6 +224,7 @@ struct HerComposer: View {
                 onFiles: { add(photos: false) },
                 onCite: { adding = false; pickingSkills = true },
                 onSnippet: { adding = false; pickingSnippets = true },
+                onProject: { adding = false; pickingProjects = true },
                 onConnectors: {
                     adding = false
                     focused = false
@@ -232,6 +242,12 @@ struct HerComposer: View {
         .sheet(isPresented: $pickingSnippets) {
             SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
                 chat.draft.text = insertSnippet(chat.draft.text, caret: chat.draft.text.count, content: snippet.content).text
+            }
+        }
+        .sheet(isPresented: $pickingProjects) {
+            ProjectCiteSheet(projects: citeProjects(model)) { project in
+                let refs = citeProjects(model)
+                chat.draft.text = insertProjectMention(chat.draft.text, start: chat.draft.text.count, caret: chat.draft.text.count, mention: projectMention(project, projects: refs)).text
             }
         }
     }
@@ -360,6 +376,7 @@ private struct HerPlusMenu: View {
     let onFiles: () -> Void
     let onCite: () -> Void
     let onSnippet: () -> Void
+    let onProject: () -> Void
     let onConnectors: () -> Void
 
     var body: some View {
@@ -367,6 +384,7 @@ private struct HerPlusMenu: View {
             HerPlusRow(title: "Photos", symbol: "photo.on.rectangle", action: onPhotos)
             HerPlusRow(title: "Files", symbol: "folder", action: onFiles)
             HerPlusRow(title: "Reference Skill…", symbol: "book", id: "her-cite-skill", action: onCite)
+            HerPlusRow(title: "Reference Project…", symbol: "folder", id: "her-cite-project", action: onProject)
             HerPlusRow(title: "Insert Snippet…", symbol: "text.quote", id: "her-insert-snippet", action: onSnippet)
             Divider().padding(.vertical, 4)
             HerPlusRow(title: "Connectors", symbol: "powerplug", id: "her-connectors-menu", action: onConnectors)

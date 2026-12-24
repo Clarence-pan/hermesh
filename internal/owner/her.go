@@ -1048,7 +1048,8 @@ func (o *Owner) herDeliver(ctx context.Context, w *localv1.HerWaiting, on herCon
 	}
 	input := []any{}
 	if text := strings.TrimSpace(w.Text); text != "" {
-		input = append(input, map[string]any{"type": "text", "text": text})
+		// 只把用户点中的那一个项目附上，同名项目不会整组带过去。
+		input = append(input, map[string]any{"type": "text", "text": o.withProjectMentions(ctx, text)})
 	}
 	for _, q := range herQuotes(w.Quotes, w.Reply) {
 		if block := replyBlock(q); block != "" {

@@ -612,6 +612,8 @@ fun HerBubble(
     stateKey: String? = null,
 ) {
     val p = colors
+    val model = LocalModel.current
+    val shown = io.hermesh.sessions.displayProjectMentions(text, io.hermesh.android.session.citeProjects(model))
     val replying = LocalHerReplying.current
     val marks = LocalMessageMarks.current
     val flash = LocalMessageFlash.current
@@ -645,7 +647,7 @@ fun HerBubble(
                         Styled(color = p.bubbleText) {
                             if (quotes != null && quotes.list.isNotEmpty()) QuotedInBubble(quotes.list, quotes.name, show = quotes.show)
                             // Very long words show their beginning; all of them are on the sheet Show All opens.
-                            val start = herBubbleStart(text)
+                            val start = herBubbleStart(shown)
                             if (start != null) {
                                 CollapsibleBubbleText(
                                     text = AnnotatedString("$start…"),
@@ -653,9 +655,9 @@ fun HerBubble(
                                     stateKey = stateKey,
                                     showAllAction = replying?.select,
                                 )
-                            } else if (text.isNotEmpty()) {
+                            } else if (shown.isNotEmpty()) {
                                 CollapsibleBubbleText(
-                                    text = markedWords(text, marks, flash, p.mark, p.markLine),
+                                    text = markedWords(shown, marks, flash, p.mark, p.markLine),
                                     color = p.bubbleText,
                                     stateKey = stateKey,
                                     flash = flash,

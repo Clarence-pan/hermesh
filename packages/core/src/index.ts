@@ -20,6 +20,7 @@ export * from "./threads";
 export * from "./composer";
 export * from "./skills";
 export * from "./snippets";
+export * from "./projectMentions";
 export * from "./i18n";
 export * from "./world";
 export * from "./herProviderInstall";

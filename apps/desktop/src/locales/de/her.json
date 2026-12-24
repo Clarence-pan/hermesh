@@ -377,6 +377,9 @@
     "addFiles": "Dateien hinzufügen",
     "addAttachment": "Anhang hinzufügen…",
     "citeSkill": "Skill zitieren…",
+    "citeProject": "Projekt zitieren…",
+    "projectSearch": "Projekte suchen",
+    "projectEmpty": "Keine passenden Projekte",
     "skillSearch": "Skills suchen",
     "skillEmpty": "Keine passenden Skills",
     "skillSource": {

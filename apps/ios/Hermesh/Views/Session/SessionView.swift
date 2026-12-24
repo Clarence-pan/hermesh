@@ -751,8 +751,9 @@ struct PromptBubble<Sender: View>: View {
         let _ = typeSize
         let can = seq > 0 && quoting?.canQuote == true
         let flash = quoting?.flash.flatMap { $0.seq == seq ? $0.text : nil }
-        return CollapsibleBubbleText(text: text, attributed: markedWords(text, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
-            SelectableRun(document: plainDocument(text), whole: true,
+        let shown = displayProjectMentions(text, projects: citeProjects(model))
+        return CollapsibleBubbleText(text: shown, attributed: markedWords(shown, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
+            SelectableRun(document: plainDocument(shown), whole: true,
                           selecting: MessageSelecting(tint: from == nil ? .white : .tintColor,
                                                       reply: can ? { w, partial in quote(w, partial, mark: false) } : nil,
                                                       mark: can ? { w, partial in quote(w, partial, mark: true) } : nil,
