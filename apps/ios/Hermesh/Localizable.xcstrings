@@ -81786,6 +81786,62 @@
           }
         }
       }
+    },
+    "Optimize for Slow Networks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱网优化"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低速ネットワーク向けに最適化"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "느린 네트워크에 최적화"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für langsame Netzwerke optimieren"
+          }
+        }
+      }
+    },
+    "Shows the part you are looking at first and sharpens it as the network allows. While on Wi-Fi, also uses mobile data when Wi-Fi is slow or lost. Applies to this device, from the next connection.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先显示你正在看的区域，再随网络情况逐步变清晰。连接 Wi-Fi 时，如果 Wi-Fi 过慢或断开，也会使用移动数据。仅对本设备生效，下次连接时启用。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見ている部分を先に表示し、ネットワークの状況に応じて鮮明にします。Wi-Fi 接続中でも、Wi-Fi が遅いときや切れたときはモバイルデータ通信も使用します。このデバイスにのみ適用され、次回の接続から有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보고 있는 부분을 먼저 표시하고 네트워크 상태에 따라 점점 선명하게 합니다. Wi-Fi에 연결되어 있어도 Wi-Fi가 느리거나 끊기면 모바일 데이터도 사용합니다. 이 기기에만 적용되며 다음 연결부터 사용됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt zuerst den Bereich, den du gerade ansiehst, und macht ihn schärfer, soweit es das Netzwerk zulässt. Nutzt im WLAN auch mobile Daten, wenn das WLAN langsam ist oder ausfällt. Gilt für dieses Gerät ab der nächsten Verbindung."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

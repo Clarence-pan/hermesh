@@ -1043,6 +1043,7 @@ struct EnvironmentHerView: View {
 /// An environment's Remote Desktop: whether trusted devices may see and operate its screen, permission status, and connecting.
 struct EnvironmentScreenView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(ScreenSession.slowNetworks) private var slowNetworks = false
     let id: String
 
     var body: some View {
@@ -1080,6 +1081,14 @@ struct EnvironmentScreenView: View {
                             Text("Grant Screen Recording on “\(m.machineName)” to view and control its screen.")
                         } else if s.error == "consent" {
                             Text("“\(m.machineName)” is waiting for desktop permission at its screen (or run “hermeshd screen allow”).")
+                        }
+                    }
+                    if m.status.platform.hasPrefix("darwin/") { // only a Mac can send it so far
+                        Section {
+                            Toggle("Optimize for Slow Networks", isOn: $slowNetworks)
+                                .accessibilityIdentifier("env-screen-slow-networks")
+                        } footer: {
+                            Text("Shows the part you are looking at first and sharpens it as the network allows. While on Wi-Fi, also uses mobile data when Wi-Fi is slow or lost. Applies to this device, from the next connection.")
                         }
                     }
                 }

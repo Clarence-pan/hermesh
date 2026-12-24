@@ -209,6 +209,9 @@ func TestIPhone(t *testing.T) {
 	if err := json.Unmarshal([]byte(summary.stdout), &counts); summary.code != 0 || err != nil || counts.PassedTests == 0 {
 		t.Fatalf("no iPhone UI test passed (result bundle %s):\n%s\n%s", results, summary.stdout, summary.stderr)
 	}
+	if only == "testComputerControlSlowNetworks" && !strings.Contains(w.owner.output(), "screen: flow") {
+		t.Fatal("the Mac sent its picture as video")
+	}
 	t.Log(tail(r.stdout, 30))
 	if screens := os.Getenv("HERMESH_SCREENS"); screens != "" {
 		exported := t.TempDir()
