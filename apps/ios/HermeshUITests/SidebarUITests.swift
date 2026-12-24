@@ -86,6 +86,30 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(account.waitForExistence(timeout: 5), "back to the sidebar")
     }
 
+    /// With Duo's bars on the side, Usage and Limits has its two pages as its title, at the cards' edge, not a control
+    /// alone in the bar the cross has left.
+    func testDuoUsageAndLimitsTitles() {
+        launchDemo(["-HermeshTestDuoTabs", "YES"])
+        app.buttons["menu"].tap()
+        XCTAssertTrue(app.buttons["account"].waitForExistence(timeout: 10))
+        app.buttons["account"].tap()
+        XCTAssertTrue(app.accountSettingsItem.waitForExistence(timeout: 10))
+        app.accountUsageItem.tap()
+        let limits = app.buttons["limits-title"], usage = app.buttons["usage-title"]
+        XCTAssertTrue(limits.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.segmentedControls["usage-limits-views"].exists)
+        XCTAssertTrue(limits.isSelected && !usage.isSelected, "it opens on Limits")
+        XCTAssertTrue(app.descendants(matching: .any)["limit-claude-300"].firstMatch.waitForExistence(timeout: 10))
+        attach(XCUIScreen.main.screenshot(), name: "duo-limits")
+        usage.tap()
+        XCTAssertTrue(app.segmentedControls["usage-group"].waitForExistence(timeout: 10))
+        XCTAssertTrue(usage.isSelected && !limits.isSelected)
+        XCTAssertEqual(limits.frame.minX, app.segmentedControls["usage-group"].frame.minX, accuracy: 6, "in line with what is under it")
+        attach(XCUIScreen.main.screenshot(), name: "duo-usage")
+        app.buttons["close"].tap()
+        XCTAssertTrue(limits.waitForNonExistence(timeout: 10))
+    }
+
     /// A session that cleanly completes while the owner is viewing another page lights up with the brand-blue
     /// unread dot (taking priority over the Git pushed icon) in both the standalone Sessions Hub and the sidebar
     /// drawer, then clears immediately once opened to reveal the underlying Git mark.
