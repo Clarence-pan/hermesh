@@ -117,6 +117,8 @@
     "color7": "회색"
   },
   "accountMenu": {
+    "usage": "사용량 및 한도",
+    "usageLow": "{{agent}} {{left}}% 남음",
     "settings": "설정…"
   },
   "sessionMenu": {

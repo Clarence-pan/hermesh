@@ -701,8 +701,8 @@ final class DemoUITests: XCTestCase {
         tap("close"); tap("exit-demo")
     }
 
-    /// The overview is only now (docs/overview-usage.md §4): what needs the owner as a deck, the link map,
-    /// what runs and what finished, with every session one tap away; the counts are on a page of their own.
+    /// The overview is only now (docs/overview-usage.md §4): what needs the owner as a deck, what runs,
+    /// the link map and what finished, with every session one tap away; the counts are in the account menu.
     func testOverviewNow() {
         enterWorkDemo()
         let any = app.descendants(matching: .any)
@@ -721,28 +721,29 @@ final class DemoUITests: XCTestCase {
         any["needs"].firstMatch.swipeRight()
         XCTAssertTrue(wait { front.label.hasPrefix("1 / ") }, front.label)
 
-        // A limit nearly used up puts a dot on the Limits tab (no heavy card in the deck); tapping Limits clears it.
+        // A limit nearly used up is no card in the deck: the account menu says it, over the page that has it.
         XCTAssertFalse(any["limit-claude"].firstMatch.exists, "no heavy limit card in the deck")
-        XCTAssertTrue(any["limits-low-dot"].firstMatch.waitForExistence(timeout: 5), "the orange dot on the Limits tab")
-        checkpoint("overview-limit-dot")
-        view(2)
-        XCTAssertTrue(any["limit-claude-300"].firstMatch.waitForExistence(timeout: 5), "Limits: the overview's view")
-        XCTAssertFalse(any["limits-low-dot"].firstMatch.exists, "dot disappears once Limits is tapped")
-        XCTAssertFalse(map.exists, "in place of Live")
-        view(0)
+        tap("menu"); tap("account")
+        XCTAssertTrue(wait { app.accountUsageItem.exists } && app.accountUsageItem.label.contains("Claude Code 18% left"), app.accountUsageItem.label)
+        checkpoint("account-menu-low-limit")
+        app.openUsageLimits()
+        XCTAssertTrue(any["limit-claude-300"].firstMatch.waitForExistence(timeout: 5), "it opens on Limits")
+        checkpoint("usage-limits")
+        numbers(.usage)
+        reach("filter-range")
+        tap("close"); tap("overview-place")
         XCTAssertTrue(map.waitForExistence(timeout: 10))
-        XCTAssertFalse(any["limits-low-dot"].firstMatch.exists, "dot stays gone back on Live")
 
-        // A node picked: every session through it, in place of what runs and what finished.
-        tap("map-Mac mini")
+        // A node picked: every session through it, in place of what finished.
+        reach("map-Mac mini"); tap("map-Mac mini")
         XCTAssertTrue(any["through"].firstMatch.waitForExistence(timeout: 5), "the sessions through the node")
         checkpoint("overview-picked")
-        tap("show-all")
+        reach("show-all"); tap("show-all")
         XCTAssertFalse(any["show-all"].firstMatch.waitForExistence(timeout: 1))
 
         // Answered on the card: it goes, the next comes up, and the session runs as a tile.
         let before = Int(front.label.split(separator: " ").last ?? "") ?? 0
-        tap("quick-answer-Hello, world!")
+        reach("quick-answer-Hello, world!"); tap("quick-answer-Hello, world!")
         XCTAssertTrue(wait { !front.exists || (Int(front.label.split(separator: " ").last ?? "") ?? 0) == before - 1 }, "the answered card left the deck")
         checkpoint("overview-answered")
 
@@ -760,13 +761,6 @@ final class DemoUITests: XCTestCase {
         back()
         XCTAssertTrue(hub.waitForExistence(timeout: 5), "back from session returns to pushed hub")
         back()
-
-        // The numbers are the overview's other views, picked at its top; the menu has no place of its own for them.
-        XCTAssertFalse(any["statistics-place"].exists)
-        view(1)
-        reach("filter-range")
-        view(0)
-        XCTAssertTrue(map.waitForExistence(timeout: 10))
     }
 
     /// Where the screen has side safe-area insets (iPhone Duo's side bar, or an iPhone turned on its side),
@@ -780,18 +774,18 @@ final class DemoUITests: XCTestCase {
 
         enterWorkDemo()
         let any = app.descendants(matching: .any)
-        let views = any["overview-views"].firstMatch
+        let map = any["link-map"].firstMatch
         let deck = any["needs"].firstMatch
         let front = any["needs-place"].firstMatch
         let answer = any["quick-answer-Hello, world!"].firstMatch
         let verify = any["verify-pairing"].firstMatch
-        XCTAssertTrue(views.waitForExistence(timeout: 15) && front.waitForExistence(timeout: 5))
+        XCTAssertTrue(map.waitForExistence(timeout: 15) && front.waitForExistence(timeout: 5))
 
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             XCUIDevice.shared.orientation = orientation
             sleep(2)
             XCTAssertTrue(front.label.hasPrefix("1 / "), front.label)
-            let column = views.frame
+            let column = map.frame
             // The deck's scroller stays inside the safe-area column rather than bleeding into side bars or margins.
             XCTAssertEqual(deck.frame.minX, column.minX, accuracy: 2, "deck leading edge matches column (\(orientation.rawValue))")
             XCTAssertEqual(deck.frame.maxX, column.maxX, accuracy: 2, "deck trailing edge matches column (\(orientation.rawValue))")
@@ -886,7 +880,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertFalse(any["map-Claude (claude.ai)"].exists)
         XCTAssertFalse(any["map-Muse (agent.meta.ai)"].exists)
 
-        // Scroll past the demo banner so the link map sits at the top above the 2-column In Progress tiles.
+        // Scroll past the demo banner so the link map sits at the top.
         let bar = app.navigationBars.firstMatch
         if bar.exists {
             let targetY = bar.frame.maxY + 14
@@ -919,11 +913,11 @@ final class DemoUITests: XCTestCase {
     func testReviewOverviewAndSettings() {
         enterWorkDemo()
         // The link map draws what there is: adding an agent or an environment is rare, and has its place elsewhere.
-        XCTAssertTrue(app.descendants(matching: .any)["overview-views"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["link-map"].firstMatch.waitForExistence(timeout: 10))
         for label in ["Connect an Agent", "Add an Environment"] {
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", label)).firstMatch.exists, "no \(label) on the map")
         }
-        view(1)
+        numbers(.usage)
         reach("filter-range")
         for range in ["30 Days", "Today", "7 Days"] { pick("filter-range", range) }
         // The bars are in parts of the agents to start with, each named over them with its number and share; a part
@@ -959,14 +953,14 @@ final class DemoUITests: XCTestCase {
         checkpoint("overview-usage")
         inForce.tap()
         XCTAssertTrue(inForce.waitForNonExistence(timeout: 5), "every agent's again")
-        view(2)
+        numbers(.limits)
         // The least left first: Claude Code's five hours, 18% left.
         let five = app.descendants(matching: .any)["limit-claude-300"].firstMatch
         XCTAssertTrue(five.waitForExistence(timeout: 5))
         XCTAssertTrue(five.label.contains("18%"), five.label)
         XCTAssertTrue(app.descendants(matching: .any)["limits-codex"].firstMatch.exists)
         checkpoint("overview-limits")
-        view(0)
+        tap("close")
         // The environments, in settings; an environment's page from them.
         place("Machines"); tap("machine-Mac mini"); back()
         reachInSheet("account-appearance"); tap("account-appearance")
@@ -1145,7 +1139,7 @@ final class DemoUITests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(zh-Hans)", "-AppleLocale", "en_US", "-DemoBigUsage", "-DemoSessions", "300"]
         app.launch()
         enterWorkDemo()
-        view(1)
+        numbers(.usage)
         reach("filter-range"); pick("filter-range", "30 天")
         let big = app.descendants(matching: .any)["usage-tokens-big"].firstMatch
         XCTAssertTrue(wait { big.label.contains("亿") }, big.label)
@@ -1159,7 +1153,7 @@ final class DemoUITests: XCTestCase {
         app.launchArguments += ["-DemoBigUsage", "-DemoSessions", "300"]
         app.launch()
         enterWorkDemo()
-        view(1)
+        numbers(.usage)
         reach("filter-range"); pick("filter-range", "30 Days")
         let any = app.descendants(matching: .any)
         let big = any["usage-tokens-big"].firstMatch
@@ -1213,6 +1207,11 @@ final class DemoUITests: XCTestCase {
         // Back to Agents: Other opened lists every agent (five here: the busiest three and Other's two), each on one line.
         group.buttons["Agents"].tap()
         XCTAssertTrue(others.waitForExistence(timeout: 5))
+        // Clear of the demo's banner at the sheet's foot; from under the chart, which keeps a drag begun on it.
+        let foot = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
+        for _ in 0..<4 where others.frame.maxY > app.frame.height - 120 {
+            foot.press(forDuration: 0.02, thenDragTo: foot.withOffset(CGVector(dx: 0, dy: -200)), withVelocity: .default, thenHoldForDuration: 0.2)
+        }
         others.tap()
         XCTAssertTrue(wait { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "usage-tokens-part-")).count == 5 })
         for c in app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "usage-tokens-part-")).allElementsBoundByIndex {
@@ -1225,8 +1224,9 @@ final class DemoUITests: XCTestCase {
     /// before/after this UI-only flow. No production test hooks are used.
     func testReviewPersistentSettingsIsolation() {
         enterWorkDemo()
-        view(1)
+        numbers(.usage)
         reach("filter-range"); pick("filter-range", "30 Days")
+        tap("close")
         place("All Sessions")
         tap("view-options"); menuItem("Group"); tap("By Machine")
         tap("view-options"); menuItem("Show"); tap("Metadata")
@@ -1485,12 +1485,18 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(field.waitForNonExistence(timeout: 5))
     }
 
-    /// The overview's view at index (Live, Usage, Limits), from the control at its top.
-    private func view(_ index: Int) {
-        let views = app.segmentedControls["overview-views"]
-        if !views.isHittable { app.swipeDown(); app.swipeDown() }
-        XCTAssertTrue(views.waitForExistence(timeout: 10), "the overview's views")
-        views.buttons.element(boundBy: index).tap()
+    private enum Numbers: Int { case limits, usage }
+
+    /// Usage and Limits, from the account menu, at one of its views.
+    private func numbers(_ view: Numbers) {
+        var views = app.segmentedControls["usage-limits-views"]
+        if !views.exists {
+            if !app.descendants(matching: .any)["drawer-dim"].isHittable { tap("menu") }
+            tap("account")
+            views = app.openUsageLimits()
+        }
+        views.buttons.element(boundBy: view.rawValue).tap()
+        if view == .usage { XCTAssertTrue(app.buttons["filter-range"].waitForExistence(timeout: 10), "Usage") }
     }
 
     /// Opens a filter's menu, chooses item in it, and waits for the button to say it (or shows).

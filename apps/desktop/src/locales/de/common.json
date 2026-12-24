@@ -124,6 +124,8 @@
     "color7": "Grau"
   },
   "accountMenu": {
+    "usage": "Nutzung und Limits",
+    "usageLow": "{{agent}}: {{left}} % übrig",
     "settings": "Einstellungen…"
   },
   "sessionMenu": {

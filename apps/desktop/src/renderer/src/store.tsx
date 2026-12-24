@@ -79,6 +79,7 @@ export type Sheet =
   | { kind: "projectGroup"; machineId: string; projectId: string }
   | { kind: "addDevice" }
   | { kind: "enterCode" }
+  | { kind: "usageLimits" }
   | { kind: "pairing"; code: string; details?: PairingDetails }
   | { kind: "scope"; clientId: string; renew: boolean }
   | { kind: "wake"; clientId: string; agent: string; wake?: Wake; code?: string; name?: string }

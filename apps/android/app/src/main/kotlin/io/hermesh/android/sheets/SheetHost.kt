@@ -76,6 +76,7 @@ internal fun SheetContent(kind: SheetKind) {
         is SheetKind.AddProject -> AddProjectSheet(kind.machine, kind.forSession)
         is SheetKind.AddGroup -> AddGroupSheet(kind.machine, kind.root, kind.forSession, kind.keeping)
         SheetKind.Search -> SearchSheet()
+        SheetKind.UsageLimits -> io.hermesh.android.main.UsageLimitsSheet()
         is SheetKind.MigrateSession -> io.hermesh.android.session.MigrateSessionSheet(kind.session, kind.target)
         is SheetKind.SessionInfo -> io.hermesh.android.session.SessionInfoSheet(kind.id)
         is SheetKind.SessionChanges -> io.hermesh.android.session.SessionChangesSheet(kind.id, kind.turn)

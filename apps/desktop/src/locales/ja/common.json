@@ -117,6 +117,8 @@
     "color7": "グレー"
   },
   "accountMenu": {
+    "usage": "使用量と利用枠",
+    "usageLow": "{{agent}} 残り {{left}}%",
     "settings": "設定…"
   },
   "sessionMenu": {

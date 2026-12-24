@@ -38,6 +38,7 @@ struct SheetHost: View {
         case .addProject(let machine, let forSession): AddProjectSheet(machineID: machine, forSession: forSession)
         case .addGroup(let machine, let root, let forSession, let keeping): AddGroupSheet(machineID: machine, root: root, forSession: forSession, keeping: keeping)
         case .search: SearchSheet()
+        case .usageLimits: UsageLimitsSheet()
         case .migrateSession(let sessionID, let targetMachineID):
             MigrateSessionSheet(sessionID: sessionID, targetMachineID: targetMachineID)
         case .wake(let client, let agent, let wake): WakeSheet(clientID: client, agent: agent, existing: wake)

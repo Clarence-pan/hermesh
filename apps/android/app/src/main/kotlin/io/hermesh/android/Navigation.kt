@@ -125,6 +125,8 @@ sealed class SheetKind {
     /** keeping: an in-place project of root that becomes the group, keeping its name (§4.7). */
     data class AddGroup(val machine: String, val root: String = "", val forSession: Boolean = false, val keeping: String = "") : SheetKind()
     data object Search : SheetKind()
+    /** What is left of each coding agent's account, and what was used, from the account menu. */
+    data object UsageLimits : SheetKind()
     /** Cross-environment session move confirmation and resolver (session id, target machine id). */
     data class MigrateSession(val session: String, val target: String) : SheetKind()
     /** An agent's doorbell: see and change it (client id, the agent's name). */

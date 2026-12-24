@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { SessionStatus, type ArchiveCheck, type Session } from "@hermesh/proto/session";
 import {
-  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, codingAgentTitle, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
+  bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, agentLimits, codingAgentShort, codingAgentTitle, lowLimits, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
   SCRATCH_PROJECT,
 } from "@hermesh/core";
@@ -1154,6 +1154,8 @@ export function AccountMenu() {
   const menu = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLButtonElement>(null);
   const model = useMemo(() => accountFootModel(st.status, window.hermesh?.userName), [st.status]);
+  // The agent with the least left, while a window of it runs low.
+  const low = open ? lowLimits(agentLimits(st.machines, new Date()))[0] : undefined;
   const avatarBroken = !!model.avatarUrl && brokenAvatar === model.avatarUrl;
   useEffect(() => {
     if (!open) return;
@@ -1222,6 +1224,20 @@ export function AccountMenu() {
             <Icon name="chevR" className="sm" />
           </button>
           <div className="msep" role="separator" />
+          <button
+            className="mi"
+            role="menuitem"
+            tabIndex={-1}
+            onMouseEnter={(e) => e.currentTarget.focus()}
+            onClick={() => {
+              setOpen(false);
+              st.set({ sheet: { kind: "usageLimits" } });
+            }}
+          >
+            <Icon name="gauge" />
+            <span className="acct-usage">{t("accountMenu.usage")}</span>
+            {low && <span className="acct-low">{t("accountMenu.usageLow", { agent: codingAgentShort(low.card.agent), left: low.window.left })}</span>}
+          </button>
           <button className="mi" role="menuitem" tabIndex={-1} onMouseEnter={(e) => e.currentTarget.focus()} onClick={() => choose()}>
             <Icon name="gear" />
             <span>{t("accountMenu.settings")}</span>

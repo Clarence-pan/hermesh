@@ -1228,7 +1228,7 @@ class AppModel(demo: DemoService? = null) {
         work = work + (period to RangeWork(period, r.firstDay, res))
     }
 
-    /** The core's counts moved: the overview's Usage asks again while it shows; Live shows no counts. */
+    /** The core's counts moved: Usage asks again while it shows. */
     private fun workChanged() {
         if (workTask != null) return
         workTask = scope.launch {

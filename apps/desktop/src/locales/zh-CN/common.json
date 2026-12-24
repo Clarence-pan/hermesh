@@ -117,6 +117,8 @@
     "color7": "灰"
   },
   "accountMenu": {
+    "usage": "用量与额度",
+    "usageLow": "{{agent}} 剩 {{left}}%",
     "settings": "设置…"
   },
   "sessionMenu": {

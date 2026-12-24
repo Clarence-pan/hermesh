@@ -594,6 +594,8 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .acct-menu{outline:none}
 .acct-menu .mi:focus{background:var(--fill2)}
 .acct-menu .mi .kbd{margin-left:auto}
+.acct-menu .mi .acct-usage{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-menu .mi .acct-low{margin-left:auto;flex:none;font-size:12px;color:var(--orange)}
 .acct-menu .msep{height:.5px;background:var(--sep);margin:5px 9px}
 .acct-menu .acct-head{height:auto;padding:8px 9px;gap:11px}
 .acct-head .av{width:32px;height:32px;font-size:14px;outline:1.5px solid var(--ring,transparent);outline-offset:2px;margin:3.5px}
@@ -635,7 +637,7 @@ html.blurred .ctitle-logo{opacity:.65}
 /* overview */
 .ov{padding:0 var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-4);max-width:980px;margin:0 auto}
 /* The title row is as high as ＋ and sits on the sidebar's first button's line (the toolbar above is 44 high, and the sidebar's first button centres at 72). */
-.ov-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);height:32px;margin-top:12px;margin-bottom:calc(var(--sp-2) - var(--sp-4))}
+.ov-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);height:32px;margin-top:12px;margin-bottom:calc(var(--sp-3) - var(--sp-4))}
 .ov-t{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0}
 .ov-h h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}
 .ov-h span{color:var(--l2);font-size:var(--fs-text)}

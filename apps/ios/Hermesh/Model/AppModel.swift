@@ -118,6 +118,8 @@ enum SheetKind: Identifiable, Hashable {
     /// A new project group on a machine: of the repositories in root, or of its Git projects when root is empty.
     case addGroup(String, root: String = "", forSession: Bool = false, keeping: String = "")
     case search
+    /// What is left of each coding agent's account, and what was used, from the account menu.
+    case usageLimits
     /// Cross-environment session move confirmation & resolver (session id, target machine id).
     case migrateSession(String, String)
     /// An agent's doorbell: see and change it.
@@ -1425,8 +1427,8 @@ final class AppModel {
         }
     }
 
-    /// The core's counts moved: the overview's Usage asks again while it
-    /// shows (read locally, in milliseconds); Live shows no counts.
+    /// The core's counts moved: Usage asks again while it shows (read
+    /// locally, in milliseconds).
     private func workChanged() {
         guard workTask == nil else { return }
         workTask = Task {

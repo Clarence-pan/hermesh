@@ -2,6 +2,57 @@ import HermeshProto
 import HermeshSessions
 import SwiftUI
 
+/// "Usage and Limits", from the account menu: what is left of each coding agent's account, which it opens on, and what
+/// was used over a range, under its filters.
+struct UsageLimitsSheet: View {
+    private enum Page { case limits, usage }
+
+    @Environment(AppModel.self) private var model
+    @State private var page = Page.limits
+
+    var body: some View {
+        let stats = model.stats
+        NavigationStack {
+            ScrollView {
+                Group {
+                    switch page {
+                    case .limits: LimitsPage()
+                    case .usage: UsagePage()
+                    }
+                }
+                .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 40)
+            }
+            .background(Color(.systemGroupedBackground))
+            .navigationTitle("Usage and Limits")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                CloseButton()
+                ToolbarItem(placement: .principal) {
+                    Picker("Usage and Limits", selection: $page.animation(.smooth)) {
+                        Text("Limits").tag(Page.limits)
+                        Text("Usage").tag(Page.usage)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier("usage-limits-views")
+                }
+            }
+            .refreshable {
+                switch page {
+                case .limits: await model.refreshLimits()
+                case .usage: await stats.load(model.api, now: Date())
+                }
+            }
+        }
+        // Usage asks only while it shows, again for each state, and when the counts move (AppModel.workChanged).
+        .task(id: "\(dayKey(model.now)) \(page) \(stats.period) \(stats.filter) \(stats.group)") {
+            stats.shown = page == .usage
+            if stats.shown { await stats.load(model.api, now: Date()) }
+        }
+        .onDisappear { stats.shown = false }
+    }
+}
+
 // MARK: Usage
 
 /// How the page is looked at, in one row (the range, what the bars are in parts of, and the button the filters are

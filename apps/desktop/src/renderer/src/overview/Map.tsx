@@ -42,9 +42,8 @@ export function liveOnMap(s: Session): boolean {
 // and the nodes (HTML) stay together.
 
 /**
- * The map; pick is the node the owner clicked (its links stay lit and
- * In Progress turns into the sessions through it), onPick toggles it ("" for
- * none).
+ * The map; pick is the node the owner clicked (its links stay lit and the
+ * sessions through it show under the map), onPick toggles it ("" for none).
  */
 export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: string) => void; now: Date }) {
   const { t } = useTranslation("overview");
@@ -193,9 +192,6 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
   return (
     <div className="lmap-wrap">
     <div className={`lmap ${lit ? "focus" : ""}`}>
-      <div className="lmap-top">
-        <b>{t("map.title")}</b>
-      </div>
       <div className="lmap-box" ref={box} style={{ height: L.H * scale }}>
         <div className="lmap-stage" style={{ width: W, height: L.H, transform: `scale(${scale})` }}>
           <div
@@ -312,10 +308,12 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
 
         </div>
       </div>
-      <div className="lmap-foot">
-        {offline && <span><i className="off" />{t("map.offline")}</span>}
-        {unseen && <span><i className="off" />{t("map.notYet")}</span>}
-      </div>
+      {(offline || unseen) && (
+        <div className="lmap-foot">
+          {offline && <span><i className="off" />{t("map.offline")}</span>}
+          {unseen && <span><i className="off" />{t("map.notYet")}</span>}
+        </div>
+      )}
     </div>
     {card?.client && cardAt && (
       <ClientCard

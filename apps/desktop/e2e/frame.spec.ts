@@ -299,7 +299,7 @@ test("the avatar opens the account menu above it, opaque, by mouse and keyboard"
   await avatar.click();
   await expect(avatar).toHaveAttribute("aria-expanded", "true");
   // The account and its link at the head, then Settings.
-  await expect(menu.getByRole("menuitem")).toHaveText(onMac ? [/已连接/, "设置…⌘,"] : [/已连接/, "设置…Ctrl+,"]);
+  await expect(menu.getByRole("menuitem")).toHaveText([/已连接/, /^用量与额度/, onMac ? "设置…⌘," : "设置…Ctrl+,"]);
   await expect(menu.locator(".acct-head")).toHaveAttribute("data-link", "connected");
   await menu.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished))); // it rises into place
   const a = (await avatar.boundingBox())!;

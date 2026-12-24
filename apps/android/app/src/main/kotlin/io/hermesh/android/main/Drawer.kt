@@ -95,6 +95,7 @@ import io.hermesh.sessions.ContinueOnMenuState
 import io.hermesh.sessions.GitMark
 import io.hermesh.sessions.HER_AGENT
 import io.hermesh.sessions.HER_SECTION
+import io.hermesh.sessions.MachineAgents
 import io.hermesh.sessions.MachineDeviceKind
 import io.hermesh.sessions.SCRATCH_PROJECT
 import io.hermesh.sessions.SECTION_EXPAND_STEP
@@ -106,6 +107,7 @@ import io.hermesh.sessions.SessionGrouping
 import io.hermesh.sessions.SessionSection
 import io.hermesh.sessions.SessionSort
 import io.hermesh.sessions.TreeMark
+import io.hermesh.sessions.agentLimits
 import io.hermesh.sessions.agentTitle
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.evaluateContinueOnMenu
@@ -118,6 +120,7 @@ import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
 import io.hermesh.sessions.isQueuePaused
 import io.hermesh.sessions.listTime
+import io.hermesh.sessions.lowLimits
 import io.hermesh.sessions.machineDeviceKind
 import io.hermesh.sessions.needsAttention
 import io.hermesh.sessions.sectionNewTarget
@@ -238,7 +241,7 @@ private fun SessionsHeading() {
     }
 }
 
-/** The account menu at the menu's foot: pairing actions as on the Mac, and Settings. */
+/** The account menu at the menu's foot: usage and limits, and Settings, as on the Mac. Pairing is in the overview's +. */
 @Composable
 fun AccountMenuButton(id: String = "account") {
     val model = LocalModel.current
@@ -247,7 +250,14 @@ fun AccountMenuButton(id: String = "account") {
     val who = if (account) s.account else if (s.hosted) L("Hermesh service") else L("Your own server")
     val state = if (s.relayConnected) L("Connected") else L("Not connected")
     PullDownMenu({
-        newMenuItems(model) + MenuItem.Divider + MenuItem.Action(L("Settings"), "gearshape", "$who · $state", id = "account-settings-open") { model.accountPresented = true }
+        // The agent with the least left, while a window of it runs low.
+        val low = lowLimits(agentLimits(model.machines.map { MachineAgents(it.machineId, it.status.agentsList) }, model.now)).firstOrNull()
+        listOf(
+            MenuItem.Action(
+                L("Usage and Limits"), "chart.bar", low?.least?.let { L("%@ %lld%% left", agentTitle(low.agent), it.left) }, id = "account-usage-open",
+            ) { model.sheet = SheetKind.UsageLimits },
+            MenuItem.Action(L("Settings"), "gearshape", "$who · $state", id = "account-settings-open") { model.accountPresented = true },
+        )
     }) { open ->
         Box(
             Modifier.size(52.dp).glass(CircleShape).tap(id = id, label = L("Account and devices"), onClick = open),
@@ -255,14 +265,6 @@ fun AccountMenuButton(id: String = "account") {
         ) { AccountPicture(s, Modifier.size(44.dp)) }
     }
 }
-
-/** Connect an agent, add an environment, or scan or enter a pairing code: the overview's + and the account menu. */
-fun newMenuItems(model: AppModel): List<MenuItem> = listOf(
-    MenuItem.Action(L("Connect an Agent…"), "link") { model.sheet = SheetKind.ConnectAgent() },
-    MenuItem.Action(L("Add Environment…"), "desktopcomputer") { model.sheet = SheetKind.AddMachine },
-    MenuItem.Action(L("Scan a Code…"), "qrcode.viewfinder") { model.sheet = SheetKind.Scan },
-    MenuItem.Action(L("Enter a Pairing Code…"), "number") { model.sheet = SheetKind.EnterCode },
-)
 
 /** The list's view menu: Group, Sort and Show, each a submenu saying what it is set to. */
 @Composable

@@ -1414,13 +1414,11 @@ final class HermeshUITests: XCTestCase {
     }
 
     func usage() throws {
-        // The numbers are the overview's other views, at its top: Usage, then Limits. The menu has no place for them.
+        // The numbers are in the account menu: Limits, then Usage. The menu has no place for them.
         openMenu()
         XCTAssertFalse(app.descendants(matching: .any)["statistics-place"].exists)
-        tap("overview-place")
-        XCTAssertTrue(app.descendants(matching: .any)["drawer-dim"].waitForNonExistence(timeout: 5), "the menu closed")
-        let views = app.segmentedControls["overview-views"]
-        XCTAssertTrue(views.waitForExistence(timeout: 20), "the overview's views")
+        tap("account")
+        let views = app.openUsageLimits()
         views.buttons["用量"].tap()
         // Today, as the machine counts it: the sessions that worked, of them those done, and their tokens.
         tap("filter-range"); tap("今天")
@@ -1492,7 +1490,7 @@ final class HermeshUITests: XCTestCase {
         let limits = app.descendants(matching: .any)["limits-gemini"].firstMatch
         XCTAssertTrue(limits.waitForExistence(timeout: 10), "Gemini CLI's card")
         XCTAssertTrue(text("暂无官方合规余量查询支持").exists)
-        views.buttons["实时"].tap()
+        tap("close")
         // The account sheet no longer has usage: it is Usage's last card.
         openMenu()
         tap("account"); app.openAccountSettings()
