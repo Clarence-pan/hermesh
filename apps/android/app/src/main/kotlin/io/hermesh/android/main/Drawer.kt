@@ -289,7 +289,11 @@ fun ViewMenu(metadata: Boolean? = null, setMetadata: ((Boolean) -> Unit)? = null
                 L("Sort"),
                 pickerItems(
                     L("Sort By"),
-                    listOf(SessionSort.Default to L("Default (In Progress by Created)"), SessionSort.Created to L("Created"), SessionSort.Updated to L("Last Active")),
+                    listOf(
+                        SessionSort.Default to if (v.group == SessionGrouping.Status) L("Default (In Progress by Created)") else L("Default (by Last Active)"),
+                        SessionSort.Created to L("Created"),
+                        SessionSort.Updated to L("Last Active"),
+                    ),
                     v.sort,
                 ) { model.listView = model.listView.copy(sort = it) } + MenuItem.Divider +
                     pickerItems(L("Order"), listOf(true to L("Newest First"), false to L("Oldest First")), v.newestFirst) { model.listView = model.listView.copy(newestFirst = it) } +

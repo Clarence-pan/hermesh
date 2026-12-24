@@ -19054,6 +19054,34 @@
         }
       }
     },
+    "Default (by Last Active)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认（按最后活跃）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルト（最終アクティブ順）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본(마지막 활동순)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard (zuletzt aktiv)"
+          }
+        }
+      }
+    },
     "Default (In Progress by Created)": {
       "localizations": {
         "zh-Hans": {

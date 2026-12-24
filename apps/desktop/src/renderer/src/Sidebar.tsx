@@ -69,7 +69,8 @@ export function machineName(st: Store, id: string): string {
  * first ("飞书 · 群", docs/her-channels.md §4.6).
  */
 export function placeLine(st: Pick<Store, "machines">, s: Session): string {
-  const machine = st.machines.find((m) => m.machineId === s.machineId)?.machineName ?? s.machineId;
+  const m = st.machines.find((x) => x.machineId === s.machineId);
+  const machine = m?.local ? i18n.t("common:sidebar.here") : (m?.machineName ?? s.machineId);
   const src = s.herSource;
   if (src) return `${i18n.t(`her:ch.kind.${src.channel}`, { defaultValue: src.channel })} · ${i18n.t(src.placeKind === "group" ? "her:ch.group" : "her:ch.dm")} · ${machine}`;
   return isHerConversation(s) ? machine : `${s.projectId} · ${machine}`;
@@ -1533,12 +1534,12 @@ export const SessionRow = memo(function SessionRow({ s, sel, shown, unread, plac
                   ? t("migration.rowFailed")
                   : place}
             </span>
+            {meta && !migActive && !migFailed && <RowTime s={s} />}
             {meta && !migActive && !migFailed && remote && (
               <span className="sremote" role="img" aria-label={t("sidebar.otherMachine")} title={t("sidebar.otherMachine")}>
                 <Icon name="cloud" />
               </span>
             )}
-            {meta && !migActive && !migFailed && <RowTime s={s} />}
           </div>
         )}
       </div>
@@ -1955,7 +1956,7 @@ export function ListViewMenu() {
   const choices: Record<ViewPane, ViewChoice[]> = {
     group: (Object.keys(groups) as SessionView["group"][]).map((g) => ({ label: groups[g], on: v.group === g, role: "menuitemradio", patch: { group: g } })),
     sort: [
-      { label: t("listView.defaultSort"), on: v.sort === "default", role: "menuitemradio", patch: { sort: "default" } },
+      { label: t(v.group === "status" ? "listView.defaultSort" : "listView.defaultSortActive"), on: v.sort === "default", role: "menuitemradio", patch: { sort: "default" } },
       { label: t("listView.created"), on: v.sort === "created", role: "menuitemradio", patch: { sort: "created" } },
       { label: t("listView.lastActive"), on: v.sort === "updated", role: "menuitemradio", patch: { sort: "updated" } },
       null,

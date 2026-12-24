@@ -403,7 +403,7 @@ final class DemoUITests: XCTestCase {
         for group in ["By Date", "By Agent", "By Status", "By Machine"] {
             tap("view-options"); menuItem("Group"); tap(group)
         }
-        for sortBy in ["Created", "Last Active", "Default (In Progress by Created)"] {
+        for sortBy in ["Created", "Last Active", "Default (by Last Active)"] {
             tap("view-options"); menuItem("Sort"); tap(sortBy)
         }
         for order in ["Oldest First", "Newest First"] {

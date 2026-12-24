@@ -1309,7 +1309,7 @@ struct ViewMenu: View {
             }
             Menu {
                 Picker("Sort By", selection: $model.listView.sort) {
-                    Text("Default (In Progress by Created)").tag(SessionSort.default)
+                    Text(model.listView.group == .status ? "Default (In Progress by Created)" : "Default (by Last Active)").tag(SessionSort.default)
                     Text("Created").tag(SessionSort.created)
                     Text("Last Active").tag(SessionSort.updated)
                 }
