@@ -12,6 +12,7 @@ import { sendScreenMessage, startScreenStream, stopScreenStream } from "./screen
 import { closeSessionPage, openCheckedFolder, openSessionFolder, openSessionPage, openSessionPageInBrowser, placeSessionPage, quickLookSessionFile, refOf, revealSessionFile, saveSessionFile } from "./sessionFiles";
 import { saveOfficeCopy } from "./officeSave";
 import { officeFonts } from "./officeFonts";
+import { moveWindow } from "./moveWindow";
 import { platform } from "./platform";
 import { cancelSignIn, completeResume, completeSignIn, connectURL, errorMessage, signIn, signInPending, takeLinks } from "./signin";
 import { checkGitHubStar, starGitHubRepo } from "./star";
@@ -168,6 +169,9 @@ export function registerIPC() {
   });
   ipcMain.on("open-session-window", (e, sessionId: unknown, atPointer: unknown) => {
     if (trusted(e) && typeof sessionId === "string" && sessionId) openSessionWindow(sessionId, atPointer === true);
+  });
+  ipcMain.on("move-window", (e, on: unknown) => {
+    if (trusted(e)) moveWindow(e.sender, on === true);
   });
   ipcMain.on("drag-session", (e, d: SessionDrag | null) => {
     if (!trusted(e)) return;

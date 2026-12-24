@@ -130,6 +130,8 @@ export type Bridge = {
   openSessionWindow(sessionId: string, atPointer?: boolean): void;
   /** What this window's session area shows: the window's least size follows it, and a session shown alone is found again. */
   setWindowPanes(panes: WindowPanes): void;
+  /** This window follows the pointer, until false: dragged by something that is not of its drag region. */
+  moveWindow(on: boolean): void;
   /** A session being dragged: outside the window, a small picture of the window it would open follows the pointer. null: let go. */
   dragSession(drag: SessionDrag | null): void;
   /** The picture's own page: what it shows, as the drag goes on. */

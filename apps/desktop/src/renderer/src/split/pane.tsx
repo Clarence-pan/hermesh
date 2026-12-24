@@ -10,7 +10,7 @@ import { syncRunningAnimations } from "../runningSync";
 import { sharedSession } from "../share/model";
 import { Ctx, showsPanes, StoreRefCtx, useStore, useStoreRef, type Store } from "../store";
 import { windowKind } from "../windowKind";
-import { dragSessionTitle } from "./dragSession";
+import { dragSessionTitle, moveByTitle } from "./dragSession";
 import type { Pane, PaneSelection } from "./model";
 import { ownerMin, type Side } from "./room";
 
@@ -186,11 +186,12 @@ export function PaneState({ s, running }: { s: Session; running: boolean }) {
   );
 }
 
-/** Drags the pane's session by its title, while split: to another side, another pane or a window of its own. */
+/** Drags the pane's session by its title, while split: to another side, another pane or a window of its own. Alone, the title moves the window. */
 export function useTitleDrag(session: string | undefined): ((e: ReactPointerEvent<HTMLElement>) => void) | undefined {
   const store = useStoreRef();
   const { split } = usePane();
-  return split && session ? (e) => dragSessionTitle(e, store, session) : undefined;
+  if (!session) return undefined;
+  return split ? (e) => dragSessionTitle(e, store, session) : moveByTitle;
 }
 
 /** Her's bar names no conversation; while split it does, as the others do. */

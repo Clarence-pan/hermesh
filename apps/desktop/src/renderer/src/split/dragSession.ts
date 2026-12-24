@@ -148,6 +148,29 @@ export function swallowClick() {
   setTimeout(() => window.removeEventListener("click", swallow, true), 0);
 }
 
+/** Moves the window by the title: not of its drag region, since a double-click renames the session. */
+export function moveByTitle(e: ReactPointerEvent<HTMLElement>): void {
+  if (e.button !== 0 || (e.target as Element).closest("button, input")) return;
+  const [startX, startY] = [e.clientX, e.clientY];
+  let moving = false;
+  const onMove = (ev: PointerEvent) => {
+    if (moving || Math.hypot(ev.clientX - startX, ev.clientY - startY) < 4) return;
+    moving = true;
+    window.hermesh?.moveWindow(true);
+  };
+  const end = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", end);
+    window.removeEventListener("pointercancel", end);
+    window.removeEventListener("blur", end);
+    if (moving) window.hermesh?.moveWindow(false);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", end);
+  window.addEventListener("pointercancel", end);
+  window.addEventListener("blur", end);
+}
+
 /** Starts dragging a session from a pane's title: to another side, another pane, or outside the window. */
 export function dragSessionTitle(e: ReactPointerEvent<HTMLElement>, store: StoreRef, sessionId: string): void {
   if (e.button !== 0 || (e.target as Element).closest("button, input")) return;

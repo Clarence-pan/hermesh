@@ -317,3 +317,33 @@ test("the picture follows the pointer over the screens, and the window opens und
   console.log(`displays: ${areas.length}`);
   await app.close();
 });
+
+test("the title moves the window, in the main one and in a session's own; a double-click still renames", async () => {
+  const { app, page } = await launch();
+  await size(app, page, 1000);
+  await open(page, "写 hello");
+  const own = await dragOut(app, page, await row(page, "崩溃"));
+  // The pointer as the system has it; the test's own is the page's only.
+  const point = (x: number, y: number) => app.evaluate(({ screen }, p) => void (screen.getCursorScreenPoint = () => p), { x, y });
+  for (const [win, title] of [[page, "写 hello"], [own, "崩溃"]] as const) {
+    const w = await app.browserWindow(win);
+    const bounds = () => w.evaluate((b) => b.getBounds());
+    const heading = win.getByRole("heading", { name: title, exact: true });
+    await w.evaluate((b) => b.setPosition(b.getBounds().x, 100));
+    const from = await bounds();
+    await point(500, 300);
+    await dragTo(win, heading, [500, 300]);
+    await point(460, 340);
+    await expect.poll(bounds).toEqual({ ...from, x: from.x - 40, y: from.y + 40 });
+    await win.mouse.up();
+    // Let go: the pointer moves on alone.
+    await point(700, 400);
+    await win.waitForTimeout(100);
+    expect(await bounds()).toEqual({ ...from, x: from.x - 40, y: from.y + 40 });
+    expect(await win.locator(".drag-ghost").count()).toBe(0);
+    await heading.dblclick();
+    await expect(win.getByTestId("thread-title-input")).toBeVisible();
+    await win.keyboard.press("Escape");
+  }
+  await app.close();
+});

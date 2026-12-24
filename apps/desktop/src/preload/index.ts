@@ -48,6 +48,7 @@ const bridge: Bridge = {
   onScreenStream: (cb: (ev: ScreenStreamEvent) => void) => listen("screen-stream", cb),
   openSessionWindow: (sessionId, atPointer) => ipcRenderer.send("open-session-window", sessionId, atPointer === true),
   setWindowPanes: (panes) => ipcRenderer.send("window-panes", panes),
+  moveWindow: (on) => ipcRenderer.send("move-window", on),
   dragSession: (drag) => ipcRenderer.send("drag-session", drag),
   onDragSession: (cb) => {
     const off = listen("drag-session", cb);
