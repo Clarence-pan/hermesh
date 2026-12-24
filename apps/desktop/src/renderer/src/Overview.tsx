@@ -7,6 +7,7 @@ import { Limits } from "./overview/Limits";
 import { LinkMap } from "./overview/Map";
 import { dayText, Usage, usageStart } from "./overview/Usage";
 import { Working } from "./overview/Working";
+import { enterLightweightFromOverview } from "./overview/lightweight";
 import { layoutOf, setSidebar } from "./layout";
 import { useNow, useStore } from "./store";
 import { notNow } from "./start";
@@ -73,6 +74,16 @@ export function Overview() {
     <>
       <div className="ctool drag">
         <div className="ctitle" />
+        <button
+          type="button"
+          className="tb ov-lw"
+          data-testid="overview-lightweight"
+          aria-label={t("lightweight")}
+          title={t("lightweight")}
+          onClick={() => void enterLightweightFromOverview(window.hermesh?.setPreferences.bind(window.hermesh))}
+        >
+          <Icon name="tray" />
+        </button>
       </div>
       <div className="cscroll">
         <div className="ov">

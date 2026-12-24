@@ -82,7 +82,8 @@
   },
   "tray": {
     "open": "Open Hermesh",
-    "lightweight": "Lightweight Mode"
+    "lightweight": "Lightweight Mode",
+    "startedLightweight": "Started in Lightweight Mode"
   },
   "dock": {
     "newTask": "New Task",

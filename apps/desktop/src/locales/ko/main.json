@@ -82,7 +82,8 @@
   },
   "tray": {
     "open": "Hermesh 열기",
-    "lightweight": "경량 모드"
+    "lightweight": "경량 모드",
+    "startedLightweight": "경량 모드로 시작했습니다"
   },
   "dock": {
     "newTask": "새 작업",

@@ -82,7 +82,8 @@
   },
   "tray": {
     "open": "Hermesh を開く",
-    "lightweight": "軽量モード"
+    "lightweight": "軽量モード",
+    "startedLightweight": "軽量モードで起動しました"
   },
   "dock": {
     "newTask": "新規タスク",

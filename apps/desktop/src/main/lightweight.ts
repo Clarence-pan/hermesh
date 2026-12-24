@@ -124,8 +124,56 @@ export function exitLightweight(env: LightweightEnv, trigger: ExitTrigger, recre
   return snap;
 }
 
+/** 冷启动提示停留时间：够看见，又不挡操作。 */
+export const COLD_START_TIP_MS = 3500;
+
+export type ColdStartTipHost = {
+  show: () => void;
+  hide: () => void;
+  schedule: (fn: () => void, ms: number) => ReturnType<typeof setTimeout>;
+  cancel: (id: ReturnType<typeof setTimeout>) => void;
+};
+
+let tipTimer: ReturnType<typeof setTimeout> | undefined;
+let tipHost: ColdStartTipHost | undefined;
+
+/** 仅冷启动自动进入轻量模式时提示；手动开关不走这里。 */
+export function offerColdStartLightweightTip(coldStart: boolean, host: ColdStartTipHost): boolean {
+  dismissColdStartLightweightTip();
+  if (!coldStart || !active) return false;
+  tipHost = host;
+  host.show();
+  tipTimer = host.schedule(() => {
+    tipTimer = undefined;
+    host.hide();
+    tipHost = undefined;
+  }, COLD_START_TIP_MS);
+  return true;
+}
+
+export function dismissColdStartLightweightTip() {
+  if (tipTimer !== undefined && tipHost) tipHost.cancel(tipTimer);
+  tipTimer = undefined;
+  tipHost?.hide();
+  tipHost = undefined;
+}
+
+/** 托盘图标旁放提示；拿不到图标位置时贴在工作区右上角。 */
+export function tipPosition(
+  tray: WindowBounds | undefined,
+  tip: { width: number; height: number },
+  area: WindowBounds,
+): { x: number; y: number } {
+  const b = tray && tray.width > 0 ? tray : { x: area.x + area.width - 24, y: area.y, width: 24, height: 24 };
+  const x = Math.round(Math.min(Math.max(area.x + 8, b.x + b.width / 2 - tip.width / 2), area.x + area.width - tip.width - 8));
+  const below = b.y < area.y + area.height / 2;
+  const y = Math.round(below ? b.y + b.height + 6 : Math.min(b.y, area.y + area.height) - tip.height - 8);
+  return { x, y };
+}
+
 /** 测试用：丢掉内存态。 */
 export function resetLightweightForTest() {
+  dismissColdStartLightweightTip();
   active = false;
   epoch = 0;
   lastSnapshot = {};

@@ -10,6 +10,7 @@ import { i18n } from "../shared/i18n";
 import { activePalette, preferences, setPreferences } from "./notify";
 import { platform } from "./platform";
 import {
+  dismissColdStartLightweightTip,
   enterLightweight,
   exitLightweight,
   honorPersistedLightweight,
@@ -277,6 +278,29 @@ export function trayPanel(): BrowserWindow {
   return win;
 }
 
+/** 冷启动轻量模式的托盘旁提示：无边框小窗，点一下打开主界面。 */
+export function lightweightTipWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 248,
+    height: 40,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: true,
+    ...platform.frame("panel"),
+    webPreferences: webPreferences(),
+  });
+  secure(win);
+  void win.loadURL(page("#lightweight-tip"));
+  return win;
+}
+
 export const settingsWindow = () => settings;
 export const settingsVisible = () => !!settings && !settings.isDestroyed() && settings.isVisible();
 
@@ -500,6 +524,7 @@ export function leaveLightweightMode(trigger: ExitTrigger, recreate = true) {
   }
   applyingLightweight = true;
   try {
+    dismissColdStartLightweightTip();
     exitLightweight(lightweightEnv(), trigger, false);
   } finally {
     applyingLightweight = false;

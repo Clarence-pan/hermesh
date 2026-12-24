@@ -14,7 +14,7 @@ import { collectDesktopSnapshot, startPerfServer } from "./perf";
 import { platform } from "./platform";
 import { keepSignerRunning } from "./signer";
 import { receiveLink } from "./signin";
-import { showTray, trayState } from "./tray";
+import { coldStartTipVisible, showColdStartLightweightTip, showTray, trayState } from "./tray";
 import { startUpdater } from "./updater";
 import { applyLightweightAtStart, devURL, mainWindow, onLightweightPreference, ours, showMain, syncWindowsAppearance } from "./windows";
 import { isLightweight } from "./lightweight";
@@ -117,8 +117,10 @@ app.whenReady().then(async () => {
   if (url) receiveLink(url);
   pendingLinks.splice(0).forEach(receiveLink);
   // 冷启动且轻量模式已开：不创建主窗口，只留托盘。重新点开应用走 activate / second-instance，会退出轻量模式。
-  if (!applyLightweightAtStart() && !platform.openedAtLogin()) showMain();
+  const coldLightweight = applyLightweightAtStart();
+  if (!coldLightweight && !platform.openedAtLogin()) showMain();
   showTray();
+  if (coldLightweight) showColdStartLightweightTip();
   startUpdater();
   app.on("activate", () => showMain("activate"));
 });
@@ -135,7 +137,7 @@ Object.assign(globalThis, {
     mainWindow,
     notifications: () => posted,
     tray: trayState,
-    lightweight: () => ({ on: isLightweight() }),
+    lightweight: () => ({ on: isLightweight(), tip: coldStartTipVisible() }),
     daemon: () => ({ info: daemonInfo(), start: startBackgroundService, stop: stopBackgroundService }),
     perfSnapshot: collectDesktopSnapshot,
     frame: (kind: "main" | "onboarding" | "settings" | "auxiliary" | "panel") => platform.frame(kind),

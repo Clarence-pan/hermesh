@@ -632,6 +632,7 @@ html.blurred .ctitle-logo{opacity:.65}
 /* overview */
 .ov{padding:0 var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-4);max-width:980px;margin:0 auto}
 /* The title row is as high as ＋ and sits on the sidebar's first button's line (the toolbar above is 44 high, and the sidebar's first button centres at 72). */
+.ctool .ov-lw{margin-left:auto}
 .ov-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);height:32px;margin-top:12px;margin-bottom:calc(var(--sp-2) - var(--sp-4))}
 .ov-t{display:flex;align-items:baseline;gap:var(--sp-2);min-width:0}
 .ov-h h1{margin:0;font-size:26px;font-weight:700;letter-spacing:-.01em}

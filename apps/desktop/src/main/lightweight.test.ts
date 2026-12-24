@@ -4,16 +4,20 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
+  COLD_START_TIP_MS,
+  dismissColdStartLightweightTip,
   enterLightweight,
   exitLightweight,
   honorPersistedLightweight,
   isLightweight,
   lastMainSnapshot,
   mainRestoreHash,
+  offerColdStartLightweightTip,
   parseBounds,
   parseSnapshot,
   resetLightweightForTest,
   sendMainSafe,
+  tipPosition,
   type ExitTrigger,
   type LightweightEnv,
   type LightweightWindow,
@@ -198,6 +202,52 @@ test("non-mac enter does not require a Dock", async () => {
   assert.equal(h.recreates.length, 1);
 });
 
+test("cold start offers the tray tip and auto-dismisses it; manual enter does not", () => {
+  const shown: string[] = [];
+  let hidden = 0;
+  let scheduled: { fn: () => void; ms: number } | undefined;
+  const host = {
+    show: () => shown.push("tip"),
+    hide: () => {
+      hidden++;
+    },
+    schedule: (fn: () => void, ms: number) => {
+      scheduled = { fn, ms };
+      return 1 as unknown as ReturnType<typeof setTimeout>;
+    },
+    cancel: () => {
+      scheduled = undefined;
+    },
+  };
+  const cold = harness({ win: null, persisted: true });
+  honorPersistedLightweight(true, cold.env);
+  assert.equal(offerColdStartLightweightTip(true, host), true);
+  assert.deepEqual(shown, ["tip"]);
+  assert.equal(scheduled?.ms, COLD_START_TIP_MS);
+  scheduled?.fn();
+  assert.equal(hidden, 1);
+
+  resetLightweightForTest();
+  shown.length = 0;
+  hidden = 0;
+  const manual = harness();
+  return enterLightweight(manual.env).then(() => {
+    assert.equal(offerColdStartLightweightTip(false, host), false);
+    assert.deepEqual(shown, []);
+    honorPersistedLightweight(true, cold.env);
+    assert.equal(offerColdStartLightweightTip(true, host), true);
+    dismissColdStartLightweightTip();
+    assert.equal(hidden, 1);
+    assert.equal(scheduled, undefined);
+  });
+});
+
+test("tipPosition anchors to the tray icon, or the work-area corner when bounds are missing", () => {
+  const area = { x: 0, y: 0, width: 1440, height: 900 };
+  assert.deepEqual(tipPosition({ x: 1200, y: 0, width: 24, height: 24 }, { width: 220, height: 40 }, area), { x: 1102, y: 30 });
+  assert.deepEqual(tipPosition({ x: 0, y: 0, width: 0, height: 0 }, { width: 220, height: 40 }, area), { x: 1212, y: 30 });
+});
+
 test("desktop wiring destroys the window, keeps the app alive, and exits on the required triggers", () => {
   const root = path.join(import.meta.dirname);
   const windows = fs.readFileSync(path.join(root, "windows.ts"), "utf8");
@@ -211,11 +261,17 @@ test("desktop wiring destroys the window, keeps the app alive, and exits on the 
   assert.match(windows, /releaseMemory/);
   assert.match(windows, /closeSessionPage/);
   assert.match(windows, /clearCache/);
+  assert.match(windows, /lightweightTipWindow/);
+  assert.match(windows, /dismissColdStartLightweightTip/);
   assert.match(windows, /app\.dock\?\.hide\(\)/);
   assert.match(windows, /app\.dock\?\.show\(\)/);
   assert.match(index, /window-all-closed", \(\) => \{\}/);
   assert.match(index, /applyLightweightAtStart/);
+  assert.match(index, /showColdStartLightweightTip/);
   assert.match(index, /lightweightListeners\.add\(onLightweightPreference\)/);
+  const overview = fs.readFileSync(path.join(root, "../renderer/src/Overview.tsx"), "utf8");
+  assert.match(overview, /data-testid="overview-lightweight"/);
+  assert.match(overview, /enterLightweightFromOverview/);
   assert.match(index, /showMain\("activate"\)/);
   assert.match(index, /showMain\("second-instance"\)/);
   assert.match(tray, /tray\.lightweight/);
