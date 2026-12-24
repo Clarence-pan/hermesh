@@ -361,6 +361,30 @@ func TestSaveRoundTripOmitsSecrets(t *testing.T) {
 	}
 }
 
+func TestSaveKeepsWorkspaceSection(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hermeshd.toml")
+	initial := `
+[workspace]
+scratch_prefix = "~/.her/workspace"
+unique_dirs = false
+`
+	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, enforceCfg()); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	if !strings.Contains(text, "[workspace]") || !strings.Contains(text, "unique_dirs") {
+		t.Fatalf("auto-approval save dropped [workspace]:\n%s", raw)
+	}
+}
+
 func TestRetriesThenFallbackThenAsk(t *testing.T) {
 	var hits []string
 	srv1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -2,8 +2,10 @@ package kernel
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -46,7 +48,8 @@ func TestMakeGateAutoApproval(t *testing.T) {
 	repo := initGitProject(t)
 	data := t.TempDir()
 	cfgPath := filepath.Join(data, "hermeshd.toml")
-	if err := os.WriteFile(cfgPath, []byte(`
+	prefix := filepath.Join(data, "workspace")
+	body := fmt.Sprintf(`
 [auto_approval]
 mode = "enforce"
 threshold = 0.90
@@ -63,7 +66,12 @@ model = "fake"
 provider = "openai-compatible"
 base_url = "http://127.0.0.1:9"
 model = "fake-chat"
-`), 0o600); err != nil {
+
+[workspace]
+scratch_prefix = %s
+unique_dirs = true
+`, strconv.Quote(prefix))
+	if err := os.WriteFile(cfgPath, []byte(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("HERMESH_CONFIG", cfgPath)

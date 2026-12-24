@@ -84402,6 +84402,70 @@
           }
         }
       }
+    },
+    "Unique folder per session": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个会话使用独立目录" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "セッションごとに独立フォルダ" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "세션마다 독립 폴더" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Eigener Ordner pro Sitzung" } }
+      }
+    },
+    "Folder prefix": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "目录前缀" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "フォルダのプレフィックス" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "폴더 접두사" } },
+        "de": { "stringUnit": { "state": "translated", "value": "Ordnerpräfix" } }
+      }
+    },
+    "Default on. Default prefix ~/.her/workspace. Accepts ~, $HOME, or an absolute path. Leave empty and save to restore the default.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认开启。默认前缀 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "既定はオンです。既定のプレフィックスは ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 켜짐입니다. 기본 접두사는 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Standardmäßig an. Standardpräfix ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her." } }
+      }
+    },
+    "New temporary workspaces share the original scratch folder.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "新建临时工作区会共用原来的 scratch 目录。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "新しい一時ワークスペースは元の共有 scratch フォルダを使います。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "새 임시 작업 공간은 원래의 공유 scratch 폴더를 사용합니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Neue temporäre Arbeitsbereiche teilen sich den ursprünglichen Scratch-Ordner." } }
+      }
+    },
+    "Could not load temporary workspace settings.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取临时工作区设置。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一時ワークスペースの設定を読み取れませんでした。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "임시 작업 공간 설정을 불러오지 못했습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht geladen werden." } }
+      }
+    },
+    "Could not save temporary workspace settings.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法保存临时工作区设置。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "一時ワークスペースの設定を保存できませんでした。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "임시 작업 공간 설정을 저장하지 못했습니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht gespeichert werden." } }
+      }
+    },
+    "On by default. Turn off to reuse the original shared scratch folder.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认开启。关闭后，新建临时工作区会回到原来的共享 scratch 目录。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "既定はオンです。オフにすると、以前の共有 scratch フォルダに戻ります。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 켜짐입니다. 끄면 원래의 공유 scratch 폴더로 돌아갑니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Standardmäßig an. Ausgeschaltet wird wieder der ursprüngliche gemeinsame Scratch-Ordner verwendet." } }
+      }
+    },
+    "Default ~/.her/workspace. Accepts ~, $HOME, or an absolute path. Leave empty and save to restore the default.": {
+      "localizations": {
+        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认为 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。" } },
+        "ja": { "stringUnit": { "state": "translated", "value": "既定は ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。" } },
+        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다." } },
+        "de": { "stringUnit": { "state": "translated", "value": "Standard ist ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her." } }
+      }
     }
   },
   "version": "1.0"
