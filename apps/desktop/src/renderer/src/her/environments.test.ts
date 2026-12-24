@@ -45,11 +45,13 @@ test("the remembered environment is shown while it is one; else the first", () =
 
 test("a remembered environment that went offline gives way to a reached one; offline only when nothing is reached", () => {
   const gone = machine("m1", "off", { online: false, seen: 1_800_000_000, her: ready });
+  const gone2 = machine("m4", "off2", { online: false, seen: 1_800_000_000, her: ready });
   const far = machine("m2", "far", { her: ready });
   const here = machine("m3", "this", { local: true, online: false, her: ready });
   assert.equal(pickEnvironment([gone, far], "m1")?.machineId, "m2");
   assert.equal(pickEnvironment([far, gone], "m1")?.machineId, "m2");
   assert.equal(pickEnvironment([gone], "m1")?.machineId, "m1");
+  assert.equal(pickEnvironment([gone, gone2], "m4")?.machineId, "m4");
   assert.equal(pickEnvironment([gone, here], "m1")?.machineId, "m3");
   assert.equal(pickEnvironment([gone, far], undefined)?.machineId, "m2");
   // An explicit pick (the selection) is honoured even when offline: the page says she is offline there.
@@ -84,6 +86,7 @@ test("the uncached offline status view exposes the environment menu so the owner
   const far = machine("m2", "far", { her: ready });
   const gone = machine("m3", "off", { online: false, seen: 1_800_000_000, her: ready });
   const starting = machine("m4", "boot", { her: { enabled: true } });
+  const failed = machine("m5", "broken", { her: { enabled: true, error: "her exited: status 1" } });
 
   // Uncached offline page (single offline machine or multi-machine explicit offline pick): offers a way out.
   assert.equal(showEnvStatusPlace([gone], gone), true);
@@ -92,6 +95,7 @@ test("the uncached offline status view exposes the environment menu so the owner
   assert.equal(showEnvStatusPlace([gone, far], gone, true), false);
   assert.equal(showEnvStatusPlace([here], here), false);
   assert.equal(showEnvStatusPlace([starting, far], starting), false);
+  assert.equal(showEnvStatusPlace([failed, far], failed), false);
 });
 
 test("the sidebar's count is every environment's unread, as Watch brings it", () => {

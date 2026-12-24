@@ -1450,7 +1450,7 @@ button.pj-opt-h:focus-visible{outline:2px solid var(--accent);outline-offset:-2p
 @keyframes env-pulse-halo{0%,100%{transform:scale(1);opacity:.36}50%{transform:scale(1.85);opacity:0}}
 /* Not .mi:has(.env-badge.is-unlit)>span: with a bare tag as its subject, :has() made every node added anywhere on the
    page restyle every <span> there is, which a long reply with highlighted code has thousands of. */
-.mi>.env-badge.is-unlit~span:not(.ck):not(.bbadge):not(.val){color:var(--l2)}
+.mi>.env-badge.is-unlit~span:not(.ck):not(.bbadge):not(.val):not(.mi-off){color:var(--l2)}
 .row-off{display:inline-flex;align-items:center;color:var(--l3)}
 .row-off .ic{width:13px;height:13px}
 /* A project group's settings (sheets/ProjectGroup.tsx). */
