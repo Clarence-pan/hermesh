@@ -8,6 +8,7 @@ import { daemonInfo, quitForRelaunch, startBackgroundService, stopBackgroundServ
 import { cancelHerChatGpt, cancelHerConnector, herConsoleURL, herFilesKept, reopenHerChatGpt, reopenHerConnector, readHerFile, saveHerFile, shareHerFile, signInHerChatGpt, signInHerConnector } from "./her";
 import { preferences, resolveTerminalProxyEnv, setPreferences, world } from "./notify";
 import { sendScreenMessage, startScreenStream, stopScreenStream } from "./screen";
+import { captureAnnotations, clearAnnotations, setAnnotateMode, syncAnnotations } from "./htmlAnnotate";
 import { closeSessionPage, openCheckedFolder, openSessionFolder, openSessionPage, openSessionPageInBrowser, placeSessionPage, quickLookSessionFile, refOf, revealSessionFile, saveSessionFile } from "./sessionFiles";
 import { saveOfficeCopy } from "./officeSave";
 import { officeFonts } from "./officeFonts";
@@ -265,6 +266,22 @@ export function registerIPC() {
   });
   ipcMain.on("session-page-close", (e) => trusted(e) && closeSessionPage(e.sender));
   ipcMain.handle("session-page-browser", answer((file: unknown) => openSessionPageInBrowser(fileRef(file))));
+  ipcMain.handle("html-annotate-mode", (e, on: unknown) => {
+    if (!trusted(e)) return { value: false };
+    return setAnnotateMode(e.sender, on === true).then((value) => ({ value }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-clear", (e) => {
+    if (!trusted(e)) return { value: false };
+    return clearAnnotations(e.sender).then(() => ({ value: true }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-sync", (e, pins: unknown) => {
+    if (!trusted(e)) return { value: false };
+    return syncAnnotations(e.sender, pins).then(() => ({ value: true }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-capture", (e) => {
+    if (!trusted(e)) return { value: null };
+    return captureAnnotations(e.sender).then((value) => ({ value }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
   const her = process.platform === "win32" ? "her.exe" : "her";
   const fontBinary = app.isPackaged
     ? path.join(process.resourcesPath, "..", process.platform === "darwin" ? "Helpers" : "bin", her)
