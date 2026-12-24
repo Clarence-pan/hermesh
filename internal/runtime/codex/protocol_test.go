@@ -688,6 +688,36 @@ func TestSubagentThreadSettlesItsRowOnly(t *testing.T) {
 	}
 }
 
+// Multi-agent v2 reports a subagent's end on the parent's thread, just before
+// the subagent's own turn ends: the row settles once, with its final reply.
+func TestSubagentActivitySettlesWithReply(t *testing.T) {
+	sc := startScripted(t, identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED, sessionv1.InteractionMode_INTERACTION_MODE_UNSPECIFIED, "")
+	activity := func(method, kind string) map[string]any {
+		return notify(method, map[string]any{"threadId": "th_1", "item": map[string]any{
+			"id": "act_" + kind, "type": "subAgentActivity", "kind": kind, "agentThreadId": "sub_1", "agentPath": "/root/kid",
+		}})
+	}
+	childTurn := func(method, status string) map[string]any {
+		return notify(method, map[string]any{"threadId": "sub_1", "turn": map[string]any{"id": "sub_turn", "status": status}})
+	}
+	var got []runtime.Event
+	for _, ev := range sc.turn(
+		activity("item/completed", "started"),
+		childTurn("turn/started", "inProgress"),
+		notify("item/completed", map[string]any{"threadId": "sub_1", "item": map[string]any{"id": "m", "type": "agentMessage", "text": "verdict"}}),
+		activity("item/started", "completed"),
+		childTurn("turn/completed", "completed"),
+		activity("item/completed", "completed"),
+	) {
+		if ev.Kind == runtime.EventBackgroundTask {
+			got = append(got, ev)
+		}
+	}
+	if len(got) != 2 || got[1].BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED || got[1].Text != "verdict" {
+		t.Fatalf("want running, then completed with the reply; got %+v", got)
+	}
+}
+
 // TestRealCodexUnwaitedSubagentSettles drives the real Codex CLI end to end: a
 // parent spawns one child it never waits on, the turn ends, and the child
 // background row must settle with the child final reply.

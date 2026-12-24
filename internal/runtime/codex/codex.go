@@ -2434,11 +2434,13 @@ func (s *session) handleThreadNotification(method string, params json.RawMessage
 			case "completed":
 				if sub := s.bgSubagents[cid]; sub != nil && sub.running {
 					sub.running = false
+					text, _ := runtime.KeepOutput(sub.lastText)
 					subEv = &runtime.Event{
 						Kind:                runtime.EventBackgroundTask,
 						TaskID:              cid,
 						ItemID:              sub.itemID,
 						ToolName:            sub.title,
+						Text:                text,
 						BackgroundKind:      sessionv1.BackgroundTaskKind_BACKGROUND_TASK_KIND_SUBAGENT,
 						BackgroundStatus:    sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED,
 						BackgroundStopScope: sessionv1.BackgroundTaskStopScope_BACKGROUND_TASK_STOP_SCOPE_SESSION,
