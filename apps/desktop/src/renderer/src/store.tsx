@@ -172,6 +172,8 @@ type UI = {
   pinnedOrder: string[];
   activeOrder: string[];
   sectionOrder: Record<string, string[]>;
+  /** Colours chosen for projects no machine keeps an icon for (ProjectMark.tsx), by name. */
+  projectColors: Record<string, ProjectColor>;
   searching: boolean;
   renaming: string | null;
   searchFor: Partial<SessionFilter>;
@@ -260,7 +262,20 @@ export function save(key: string, v: boolean) {
   }
 }
 
-type SavedView = Pick<UI, "selection" | "sidebar" | "sidebarWidth" | "view" | "viewChosen" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder">;
+export interface ProjectColor {
+  color: number;
+  noLetter: boolean;
+}
+
+type SavedView = Pick<UI, "selection" | "sidebar" | "sidebarWidth" | "view" | "viewChosen" | "archived" | "collapsed" | "pinnedOrder" | "activeOrder" | "sectionOrder" | "projectColors">;
+function parseProjectColors(raw: unknown): Record<string, ProjectColor> | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const out: Record<string, ProjectColor> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, Partial<ProjectColor> | null>)) {
+    if (Number.isInteger(v?.color) && v!.color! >= 0) out[k] = { color: v!.color!, noLetter: v!.noLetter === true };
+  }
+  return out;
+}
 function parseSectionOrder(raw: unknown): Record<string, string[]> | undefined {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
   const out: Record<string, string[]> = {};
@@ -297,6 +312,7 @@ function savedView(): Partial<SavedView> {
       pinnedOrder: Array.isArray(v.pinnedOrder) ? v.pinnedOrder.filter((x): x is string => typeof x === "string") : undefined,
       activeOrder: Array.isArray(v.activeOrder) ? v.activeOrder.filter((x): x is string => typeof x === "string") : undefined,
       sectionOrder: parseSectionOrder(v.sectionOrder),
+      projectColors: parseProjectColors(v.projectColors),
     };
   } catch {
     return {};
@@ -357,6 +373,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     pinnedOrder: [],
     activeOrder: [],
     sectionOrder: {},
+    projectColors: {},
     searching: false,
     renaming: null,
     searchFor: {},
@@ -402,10 +419,11 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
           pinnedOrder: ui.pinnedOrder,
           activeOrder: ui.activeOrder,
           sectionOrder: ui.sectionOrder,
+          projectColors: ui.projectColors,
         }),
       );
     } catch { /* Main-window context is optional when storage is unavailable. */ }
-  }, [ui.selection, ui.sidebar, ui.sidebarWidth, ui.view, ui.viewChosen, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder]);
+  }, [ui.selection, ui.sidebar, ui.sidebarWidth, ui.view, ui.viewChosen, ui.archived, ui.collapsed, ui.pinnedOrder, ui.activeOrder, ui.sectionOrder, ui.projectColors]);
   const [width, setWidth] = useState(() => window.innerWidth);
   useEffect(() => {
     const resize = () => setWidth(window.innerWidth);

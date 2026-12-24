@@ -9,6 +9,7 @@ import {
 } from "@hermesh/core";
 import { i18n } from "../../shared/i18n";
 import { GitDeliveryBox } from "./GitDeliveryBox";
+import { AgentLogo } from "@hermesh/ui";
 import { SessionLogo } from "./her/ChannelMark";
 import { createHoverController, type HoverCardState, type HoverController, type Rect } from "./hoverIntent";
 import { buildSessionExcerpt } from "./searchModel";
@@ -985,9 +986,10 @@ function Sessions({ now }: { now: Date }) {
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", onKeyDown, true);
   };
+  const iconed = view.group === "project" || view.group === "agent" || view.group === "machine";
   return (
     <div className="side-list" ref={list} onScroll={() => hoverCtrl.current.dismiss()}>
-      <div className="side-sessions" role="list" aria-label={t("sidebar.sessions")} onPointerDown={onRowPointerDown}>
+      <div className={`side-sessions ${iconed ? "iconed" : ""}`} role="list" aria-label={t("sidebar.sessions")} onPointerDown={onRowPointerDown}>
         {rendered.map(({ sec, id, open, limit, slice }) => {
           const groupMachine = sec.grouping === "machine" ? machines.find((m) => m.machineId === sec.key) : undefined;
           // A shut group keeps its most pressing mark in sight, as a shut tree does; a ring while any of it runs.
@@ -1004,6 +1006,12 @@ function Sessions({ now }: { now: Date }) {
               >
                 {sec.grouping === "machine" && (
                   <EnvironmentBadge machine={groupMachine} size="sm" className="grp-dev" />
+                )}
+                {(sec.grouping === "agent" || (sec.grouping === "project" && sec.key === HER_SECTION)) && (
+                  <span className="slogo grp-logo" aria-hidden="true"><AgentLogo agent={sec.grouping === "agent" ? sec.key : HER_AGENT} size={16} /></span>
+                )}
+                {iconed && (sec.grouping === "pinned" || sec.grouping === "archived") && (
+                  <Icon name={sec.grouping === "pinned" ? "pin" : "archive"} className="grp-dev" />
                 )}
                 <span className="grp-t">{sectionTitle(st, sec)}</span>
                 <span className="grp-tail">
