@@ -9,7 +9,8 @@ import { copySessionId, focusAnswer, interrupt } from "./session/actions";
 import { frontRequest } from "./RequestCards";
 import { panelOf } from "./session/files/panel";
 import { archive, canArchive, grantLabel, listSections, unarchive } from "./Sidebar";
-import { useStore, type Store } from "./store";
+import { panesOf } from "./split/model";
+import { showsPanes, useStore, type Store } from "./store";
 
 // The app menu's and the menu bar's commands (main/menu.ts, main/tray.ts,
 // notifications), and what the menus need to know about the window.
@@ -37,11 +38,12 @@ export function useCommands() {
         }
       : null,
     sidebar: layoutOf(st).sidebar !== "hidden",
+    panes: showsPanes(st.selection) ? panesOf(st.split).length : 1,
     undo: st.toast?.undo !== undefined,
   };
   const key = JSON.stringify(state);
   useEffect(() => window.hermesh?.setMenuState(JSON.parse(key)), [key]);
-  useEffect(() => () => window.hermesh?.setMenuState({ main: false, her: false, session: null, sidebar: true, undo: false }), []);
+  useEffect(() => () => window.hermesh?.setMenuState({ main: false, her: false, session: null, sidebar: true, panes: 1, undo: false }), []);
 }
 
 /** The session the window shows. */
@@ -50,7 +52,7 @@ function selected(st: Store): Session | undefined {
   return sel.kind === "session" ? st.sessions.find((s) => s.sessionId === sel.id) : undefined;
 }
 
-function run(st: Store, c: Command) {
+function run(st: Store & { cardFloats?: boolean }, c: Command) {
   const s = selected(st);
   switch (c) {
     case "overview":
@@ -65,8 +67,8 @@ function run(st: Store, c: Command) {
     case "nextActive":
       return next(st, isActive);
     case "toggleInspector":
-      // Not while the side panel is open: the info card cannot show beside it.
-      return s && !panelOf(s.sessionId).open && setCard(st, layoutOf(st).card === "hidden" || st.background);
+      // Not while the side panel is open: the info card cannot show beside it, but for a split pane's, over the pane.
+      return s && (st.cardFloats || !panelOf(s.sessionId).open) && setCard(st, layoutOf(st).card === "hidden" || (st.background && !st.cardFloats));
     case "toggleSidebar":
       return setSidebar(st, layoutOf(st).sidebar === "hidden");
     case "newGrant":
@@ -93,6 +95,8 @@ function run(st: Store, c: Command) {
       }, i18n.t("settings:machines.diagnosticsCopied"));
     case "undo":
       return undo(st);
+    case "closePane":
+      return st.closePane(st.split.focus);
     case "upgrade":
       return st.status?.machineOnly && st.set({ upgrading: true });
   }

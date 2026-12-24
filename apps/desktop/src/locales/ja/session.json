@@ -361,5 +361,10 @@
     "dividerSyncAction": "同期する",
     "dividerSyncing": "同期中…",
     "dividerSynced": "ローカル設定を同期済み"
+  },
+  "split": {
+    "close": "ペインを閉じる",
+    "resize": "ペインのサイズを変更",
+    "putAway_other": "幅が足りないため、ほかの {{count}} 個のペインを一時的に隠しました。パネルを閉じると元に戻ります"
   }
 }

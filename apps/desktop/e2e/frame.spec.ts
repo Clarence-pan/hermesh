@@ -553,9 +553,9 @@ test("a row's ⋯ menu renames in place, archives, and deletes once confirmed, i
   await list.getByRole("button", { name: "隐藏已归档" }).click();
   await expect(idleRow).toBeVisible();
 
-  // ⋯ menu: pin, rename, archive, then delete after a line.
+  // ⋯ menu: its own window (beside too, while a session shows), then pin, rename, archive, then delete after a line.
   let menu = await more("改个名字");
-  await expect(menu.getByRole("menuitem")).toHaveText(["置顶", "重命名", "归档", "删除…"]);
+  await expect(menu.getByRole("menuitem").filter({ hasNotText: "在右侧分屏打开" })).toHaveText([`在独立窗口中打开${onMac ? "⌘" : "Ctrl"} 点按`, "置顶", "重命名", "归档", "删除…"]);
   await snap(page, "row-menu");
   await page.keyboard.press("Escape");
   await expect(menu).toHaveCount(0);

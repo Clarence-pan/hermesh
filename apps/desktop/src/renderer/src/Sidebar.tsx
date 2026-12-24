@@ -27,11 +27,13 @@ import { setSidebar } from "./layout";
 import { syncRunningAnimations, TitleShine } from "./runningMotion";
 import { unreadCount } from "./her/environments";
 import { expiringClients } from "./overview/Attention";
-import { keys, ownKeys } from "./platform";
+import { keys, ownKeys, platform } from "./platform";
 import { openRemoteDesktop } from "./screen/ScreenPanel";
 import { canShowRemoteDesktopInMenu } from "./screenModel";
 import { continueOnMenuEntry, continueOnNativeMenuItem, isMigrationActivePhase, migrationDropBadgeText, preflightForDesktop, type MigrationJob } from "./migration";
-import { useNow, useStore, type Store } from "./store";
+import { openBeside, overSidebar, sessionDrag, swallowClick } from "./split/dragSession";
+import { panesOf } from "./split/model";
+import { showsPanes, useNow, useStore, type Store } from "./store";
 import { SharedWithMe } from "./share/SharedList";
 import { canShare, sharedWithCount } from "./share/model";
 import { openSharePanel } from "./commands";
@@ -249,7 +251,7 @@ export function confirmDelete(st: Store, s: Session) {
         button: i18n.t("her:ch.clear"),
         run: () => sessionApi.deleteSession({ sessionId: s.sessionId }).then(() => {
           forgetSessionDraft(s.sessionId);
-          if (st.selection.kind === "session" && st.selection.id === s.sessionId) st.set({ selection: { kind: "overview" } });
+          st.leaveSession(s.sessionId);
         }),
         done: i18n.t("her:ch.cleared"),
       },
@@ -271,9 +273,7 @@ export function confirmDelete(st: Store, s: Session) {
       button: i18n.t("common:sessionMenu.deleteButton"),
       run: () => sessionApi.deleteSession({ sessionId: s.sessionId }).then(() => {
         forgetSessionDraft(s.sessionId);
-        if (st.selection.kind === "session" && st.selection.id === s.sessionId) {
-          st.set({ selection: { kind: "overview" } });
-        }
+        st.leaveSession(s.sessionId);
       }),
       done: i18n.t("common:sessionMenu.deleted", { title }),
     },
@@ -451,6 +451,8 @@ function Sessions({ now }: { now: Date }) {
   const limits = expanded.group === view.group ? expanded.limits : {};
   const sel = st.selection;
   const selectedId = sel.kind === "session" ? sel.id : null;
+  // What the panes show; the focused one's is the selected row.
+  const inPanes = new Set(showsPanes(sel) ? panesOf(st.split).flatMap((p) => (p.show.kind === "session" ? [p.show.id] : [])) : []);
   // All non-archived work sent from each conversation with Her, and the subset nested in the list.
   const allTrees = useMemo(() => herChildren(archived ? sessions : sessions.filter((x) => x.status !== SessionStatus.ARCHIVED)), [sessions, archived]);
   const trees = useMemo(() => (view.nest ? allTrees : new Map<string, Session[]>()), [allTrees, view.nest]);
@@ -479,6 +481,7 @@ function Sessions({ now }: { now: Date }) {
         key={s.sessionId}
         s={s}
         sel={sel.kind === "session" && sel.id === s.sessionId}
+        shown={inPanes.has(s.sessionId)}
         unread={st.unreadSessions.has(s.sessionId)}
         place={placeLine(st, s)}
         remote={!st.machines.find((m) => m.machineId === s.machineId)?.local}
@@ -646,7 +649,9 @@ function Sessions({ now }: { now: Date }) {
     const rowEl = (e.target as Element).closest<HTMLElement>(".srow[data-session-id]");
     const listEl = list.current;
     const container = rowEl?.closest<HTMLElement>(".side-sessions");
-    if (!rowEl || !listEl || !container || rowEl.classList.contains("arch") || rowEl.classList.contains("renaming") || rowEl.dataset.child) return;
+    if (!rowEl || !listEl || !container || rowEl.classList.contains("renaming")) return;
+    // An archived row, and work under a conversation with Her, have no other place in the list: they are only dragged out of it.
+    const placed = !rowEl.classList.contains("arch") && !rowEl.dataset.child;
     // A conversation with Her is dragged with the work under it (docs/her-conversations.md §3.7).
     const dragEl = rowEl.parentElement?.classList.contains("stree") ? rowEl.parentElement : rowEl;
     const id = rowEl.dataset.sessionId!;
@@ -661,6 +666,9 @@ function Sessions({ now }: { now: Date }) {
     let scrollRaf = 0;
     let ghost: HTMLElement | null = null;
     let ghostBadge: HTMLElement | null = null;
+    // Over the session area or outside the window, the drag is dragSession.ts's.
+    let outer: ReturnType<typeof sessionDrag> | null = null;
+    let away = false;
     let dropLine: HTMLElement | null = null;
     let pinDropEl: HTMLElement | null = null;
     let envHoverEl: HTMLElement | null = null;
@@ -833,7 +841,7 @@ function Sessions({ now }: { now: Date }) {
 
     const tickAutoScroll = () => {
       scrollRaf = 0;
-      if (!started) return;
+      if (!started || away || !placed) return;
       const lr = listEl.getBoundingClientRect();
       const edge = 34;
       let delta = 0;
@@ -852,13 +860,14 @@ function Sessions({ now }: { now: Date }) {
 
     const onMove = (ev: PointerEvent) => {
       lastClientY = ev.clientY;
+      away = !overSidebar(ev.clientX, ev.clientY);
       if (!started) {
-        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5) return;
+        if (Math.hypot(ev.clientX - startX, ev.clientY - startY) < 5 || (!placed && !away)) return;
         started = true;
         hoverCtrl.current.dismiss();
         document.body.classList.add("is-dragging");
         dragEl.classList.add("dragging-src");
-        if (!sObj.pinned && !container.querySelector('[data-sec-id="pinned:pinned"]')) {
+        if (placed && !sObj.pinned && !container.querySelector('[data-sec-id="pinned:pinned"]')) {
           pinDropEl = document.createElement("div");
           pinDropEl.className = "pin-dropzone";
           pinDropEl.style.top = `${listEl.scrollTop + 2}px`;
@@ -866,7 +875,7 @@ function Sessions({ now }: { now: Date }) {
           listEl.appendChild(pinDropEl);
         }
         ghost = dragEl.cloneNode(true) as HTMLElement;
-        ghost.classList.remove("dragging-src", "menu-open", "sel");
+        ghost.classList.remove("dragging-src", "menu-open", "sel", "shown");
         ghost.querySelectorAll(".rowacts").forEach((el) => el.remove());
         ghost.classList.add("drag-ghost");
         ghost.style.width = `${rect.width}px`;
@@ -882,8 +891,19 @@ function Sessions({ now }: { now: Date }) {
         dropLine.className = "drop-line";
         dropLine.style.display = "none";
         listEl.appendChild(dropLine);
+        outer = sessionDrag(latest, sObj, ghost, ghostBadge);
       }
 
+      if (away || !placed) {
+        hideIndicators();
+        ghost!.style.left = `${rect.left + (ev.clientX - startX)}px`;
+        ghost!.style.top = `${rect.top + (ev.clientY - startY)}px`;
+        if (away) outer!.over(ev.clientX, ev.clientY);
+        else outer!.rest();
+        return;
+      }
+      outer!.rest();
+      ghost!.style.left = `${rect.left}px`;
       updateTarget(ev.clientY);
       if (!scrollRaf) scrollRaf = requestAnimationFrame(tickAutoScroll);
     };
@@ -892,6 +912,7 @@ function Sessions({ now }: { now: Date }) {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", finish);
       window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("blur", cancel);
       window.removeEventListener("keydown", onKeyDown, true);
       if (scrollRaf) cancelAnimationFrame(scrollRaf);
       scrollRaf = 0;
@@ -902,6 +923,7 @@ function Sessions({ now }: { now: Date }) {
       ghost?.remove();
       dropLine?.remove();
       pinDropEl?.remove();
+      outer?.end();
     };
 
     const cancel = () => {
@@ -928,14 +950,10 @@ function Sessions({ now }: { now: Date }) {
         flyBackGhost.style.left = `${rect.left}px`;
         setTimeout(() => flyBackGhost.remove(), 220);
       }
+      if (wasStarted && away) outer?.drop();
       cleanup();
       if (!wasStarted) return;
-      const swallowClick = (ce: MouseEvent) => {
-        ce.stopPropagation();
-        ce.preventDefault();
-      };
-      window.addEventListener("click", swallowClick, true);
-      setTimeout(() => window.removeEventListener("click", swallowClick, true), 0);
+      swallowClick();
 
       const curSt = latest.current;
       const curSess = curSt.sessions.find((x) => x.sessionId === id);
@@ -985,6 +1003,7 @@ function Sessions({ now }: { now: Date }) {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", finish);
     window.addEventListener("pointercancel", cancel);
+    window.addEventListener("blur", cancel);
     window.addEventListener("keydown", onKeyDown, true);
   };
   const iconed = view.group === "project" || view.group === "agent" || view.group === "machine";
@@ -1337,8 +1356,8 @@ function sideListTrackerFor(scroller: Element): SideListRunTracker {
  * not this one, and the time. Quick archive/unarchive (when applicable) and ⋯ in the mark's place on hover;
  * right-click for the native menu.
  */
-export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remote, meta, renaming, store, hover, child, twist, treeRunning, treeMark, onTwist, migration }: {
-  s: Session; sel: boolean; unread?: boolean; place: string; remote: boolean; meta: boolean; renaming: boolean; store: RefObject<Store>; hover?: RefObject<RowHoverController>;
+export const SessionRow = memo(function SessionRow({ s, sel, shown, unread, place, remote, meta, renaming, store, hover, child, twist, treeRunning, treeMark, onTwist, migration }: {
+  s: Session; sel: boolean; /** In a pane, the focused one or another. */ shown?: boolean; unread?: boolean; place: string; remote: boolean; meta: boolean; renaming: boolean; store: RefObject<Store>; hover?: RefObject<RowHoverController>;
   /** Work under a conversation with Her: no pin of its own, and it goes where the conversation goes. */
   child?: boolean;
   /** A conversation with work under it: open or shut, with the tree's most urgent mark while shut (D12). */
@@ -1381,7 +1400,7 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
   return (
     <div
       ref={rowElRef}
-      className={`srow ${renaming ? "renaming" : "has-act"} ${sel ? "sel" : ""} ${menu ? "menu-open" : ""} ${archived ? "arch" : ""} ${twist ? "tree" : ""} ${migActive ? "migrating" : ""} ${migFailed ? "mig-failed" : ""}`}
+      className={`srow ${renaming ? "renaming" : "has-act"} ${sel ? "sel" : ""} ${shown ? "shown" : ""} ${menu ? "menu-open" : ""} ${archived ? "arch" : ""} ${twist ? "tree" : ""} ${migActive ? "migrating" : ""} ${migFailed ? "mig-failed" : ""}`}
       role="listitem"
       data-session-id={s.sessionId}
       data-child={child || undefined}
@@ -1390,13 +1409,15 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
       onMouseEnter={(e) => !renaming && !menu && hover?.current.enter(s.sessionId, e.currentTarget, { x: e.clientX, y: e.clientY })}
       onMouseMove={(e) => !renaming && !menu && hover?.current.move(s.sessionId, e.currentTarget, { x: e.clientX, y: e.clientY })}
       onMouseLeave={(e) => hover?.current.leave(s.sessionId, { x: e.clientX, y: e.clientY })}
-      onClick={() => {
+      onClick={(e) => {
         hover?.current.dismiss();
-        if (!renaming) store.current.select(s.sessionId);
+        if (renaming) return;
+        if (toNewWindow(e)) window.hermesh?.openSessionWindow(s.sessionId);
+        else store.current.select(s.sessionId);
       }}
-      onDoubleClick={() => {
+      onDoubleClick={(e) => {
         hover?.current.dismiss();
-        if (!renaming) store.current.set({ renaming: s.sessionId });
+        if (!renaming && !toNewWindow(e)) store.current.set({ renaming: s.sessionId });
       }}
       onKeyDown={(e) => !renaming && e.key === "Enter" && store.current.select(s.sessionId)}
       onContextMenu={(e) => {
@@ -1525,18 +1546,26 @@ export const SessionRow = memo(function SessionRow({ s, sel, unread, place, remo
   );
 });
 
-/** The session's context menu (native): open; invite, continue on, Remote Desktop; pin, rename, archive; copy its id; delete. */
+/** ⌘-click (Ctrl elsewhere) opens a session in a window of its own. */
+const toNewWindow = (e: { metaKey: boolean; ctrlKey: boolean }) => (platform === "mac" ? e.metaKey : e.ctrlKey);
+
+/** The session's context menu (native): open, here, beside or in its own window; invite, continue on, Remote Desktop; pin, rename, archive; copy its id; delete. */
 async function sessionMenu(st: Store, s: Session) {
   const archived = s.status === SessionStatus.ARCHIVED;
   const child = !!st.view.nest && [...childrenOf(st.sessions, st.view).values()].some((kids) => kids.includes(s));
   const m = st.machines.find((x) => x.machineId === s.machineId);
   const canRemote = canShowRemoteDesktopInMenu(m, Boolean(st.status?.initialized) && !st.status?.machineOnly);
   const continueOn = !archived && !child ? continueOnNativeMenuItem(s, st.machines, st.projects) : null;
+  const beside = showsPanes(st.selection) && openBeside(st, s.sessionId);
   // The order of the ⋯ menus (RowMenu, the session page's), with Open first and the id to copy before delete.
   const id = await window.hermesh?.popupMenu(
     menuGroups<NativeMenuItem>(
       [
-        [{ id: "open", label: i18n.t("common:sessionMenu.open") }],
+        [
+          { id: "open", label: i18n.t("common:sessionMenu.open") },
+          beside && { id: "openBeside", label: i18n.t("common:sessionMenu.openBeside"), enabled: beside.can },
+          { id: "openInWindow", label: i18n.t("common:sessionMenu.openInWindow") },
+        ],
         [
           canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share") },
           continueOn,
@@ -1556,6 +1585,10 @@ async function sessionMenu(st: Store, s: Session) {
   switch (id) {
     case "open":
       return st.select(s.sessionId);
+    case "openBeside":
+      return st.dropInPane(s.sessionId, st.split.focus, "right");
+    case "openInWindow":
+      return window.hermesh?.openSessionWindow(s.sessionId);
     case "remoteDesktop":
       return openRemoteDesktop(st, s.machineId);
     case "pin":
@@ -1581,7 +1614,7 @@ async function sessionMenu(st: Store, s: Session) {
 }
 
 /**
- * A row's ⋯ menu: invite, continue on, Remote Desktop; pin, rename, archive
+ * A row's ⋯ menu: open beside or in its own window; invite, continue on, Remote Desktop; pin, rename, archive
  * (or unarchive); and delete after a separator. Drawn like the view menu, right-aligned under its button;
  * clicks stay in the menu, not the row.
  */
@@ -1597,9 +1630,14 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
   const continueOn = !archived && !child
     ? continueOnMenuEntry(s, st.machines, st.projects, (targetId) => store.current.requestMigrateSession(s, targetId))
     : null;
-  // What moves the session on, then what tidies the list, then delete (the session page's ⋯ in the same order).
+  const beside = showsPanes(st.selection) && openBeside(st, s.sessionId);
+  // Where else to open it, what moves the session on, then what tidies the list, then delete (the session page's ⋯ in the same order).
   const items = menuGroups<MenuEntry | null>(
     [
+      [
+        beside && { id: "openBeside", label: t("sessionMenu.openBeside"), icon: "panelRight", disabled: !beside.can, title: beside.why, run: () => store.current.dropInPane(s.sessionId, store.current.split.focus, "right") },
+        { id: "openInWindow", label: t("sessionMenu.openInWindow"), icon: "ext", hint: t("sessionMenu.modClick", { key: platform === "mac" ? "⌘" : "Ctrl" }), run: () => window.hermesh?.openSessionWindow(s.sessionId) },
+      ],
       [
         canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) },
         continueOn,

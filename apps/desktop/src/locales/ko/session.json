@@ -361,5 +361,10 @@
     "dividerSyncAction": "동기화",
     "dividerSyncing": "동기화 중…",
     "dividerSynced": "로컬 설정 동기화 완료"
+  },
+  "split": {
+    "close": "분할 창 닫기",
+    "resize": "분할 창 크기 조절",
+    "putAway_other": "너비가 부족하여 다른 분할 창 {{count}}개를 잠시 숨겼습니다. 패널을 닫으면 다시 표시됩니다"
   }
 }

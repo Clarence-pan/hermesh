@@ -365,5 +365,11 @@
     "dividerSyncAction": "Synchronisieren",
     "dividerSyncing": "Synchronisiere…",
     "dividerSynced": "Lokale Konfiguration synchronisiert"
+  },
+  "split": {
+    "close": "Bereich schließen",
+    "resize": "Bereichsgröße ändern",
+    "putAway_one": "Nicht genug Breite: Der andere Bereich ist ausgeblendet, bis Sie die Seitenleiste schließen",
+    "putAway_other": "Nicht genug Breite: Die anderen {{count}} Bereiche sind ausgeblendet, bis Sie die Seitenleiste schließen"
   }
 }

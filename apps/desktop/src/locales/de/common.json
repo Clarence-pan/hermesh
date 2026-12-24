@@ -130,6 +130,10 @@
   },
   "sessionMenu": {
     "open": "Öffnen",
+    "openBeside": "Rechts geteilt öffnen",
+    "openInWindow": "In neuem Fenster öffnen",
+    "openInMain": "Im Hauptfenster öffnen",
+    "modClick": "{{key}}-Klick",
     "remoteDesktop": "Remote-Desktop",
     "pin": "Anpinnen",
     "unpin": "Lösen",
@@ -164,6 +168,23 @@
     "addRepo": "Repository hinzufügen",
     "addRepoIdle": "Repositorys werden hinzugefügt, wenn die Sitzung ruht",
     "addedRepo": "{{name}} hinzugefügt; der Agent erfährt es im nächsten Zug"
+  },
+  "sessionDrag": {
+    "openLeft": "Links geteilt öffnen",
+    "openRight": "Rechts geteilt öffnen",
+    "openTop": "Oben geteilt öffnen",
+    "openBottom": "Unten geteilt öffnen",
+    "moveLeft": "Nach links verschieben",
+    "moveRight": "Nach rechts verschieben",
+    "moveTop": "Nach oben verschieben",
+    "moveBottom": "Nach unten verschieben",
+    "openInPane": "In diesem Bereich öffnen",
+    "openHere": "Hier öffnen",
+    "swap": "Mit diesem Bereich tauschen",
+    "full": "Höchstens {{max}} Bereiche. Zum Öffnen aus dem Fenster ziehen",
+    "narrow": "Das Fenster ist zu schmal für eine weitere Spalte",
+    "rows": "Eine Spalte hat höchstens zwei Bereiche",
+    "short": "Das Fenster ist zu niedrig, um es oben und unten zu teilen"
   },
   "filter": {
     "grant": "Agent",

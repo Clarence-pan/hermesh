@@ -1,10 +1,11 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import path from "node:path";
-import type { Command, MenuItem, MenuState, PageRect, Preferences, TerminalCommand } from "../shared/bridge";
+import type { Command, MenuItem, MenuState, PageRect, Preferences, SessionDrag, TerminalCommand, WindowPanes } from "../shared/bridge";
 import { isExternalWebUrl } from "../shared/externalUrl";
 import { i18n } from "../shared/i18n";
 import { openComputerPermission } from "./computer";
 import { daemonInfo, quitForRelaunch, startBackgroundService, stopBackgroundService } from "./daemon";
+import { dragSession } from "./dragPicture";
 import { cancelHerChatGpt, cancelHerConnector, herConsoleURL, herFilesKept, reopenHerChatGpt, reopenHerConnector, readHerFile, saveHerFile, shareHerFile, signInHerChatGpt, signInHerConnector } from "./her";
 import { preferences, resolveTerminalProxyEnv, setPreferences, world } from "./notify";
 import { sendScreenMessage, startScreenStream, stopScreenStream } from "./screen";
@@ -16,7 +17,7 @@ import { cancelSignIn, completeResume, completeSignIn, connectURL, errorMessage,
 import { checkGitHubStar, starGitHubRepo } from "./star";
 import { refreshTrayLid } from "./tray";
 import { catchUp, check, download, install, openUpdates, returnToApproval, setAutoDownload, snooze, updateInfo } from "./updater";
-import { mainWindow, ours, setMode, setNoticeTarget, settingsWindow, showHerConsole, showMain, showScreenWindow, showSettings, showWhatsNew, sizeUpdates } from "./windows";
+import { bringForward, mainWindow, menuWindow, openSessionWindow, openSessionWindows, ours, sessionWindowOf, setMode, setNoticeTarget, settingsWindow, setWindowPanes, showHerConsole, showMain, showScreenWindow, showSettings, showWhatsNew, sizeUpdates } from "./windows";
 
 const allowedSFSymbols = new Set([
   "macbook",
@@ -50,9 +51,12 @@ function trusted(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
   return !!e.senderFrame && ours(e.senderFrame.url);
 }
 
-const noMenuState: MenuState = { main: false, her: false, session: null, sidebar: true, undo: false };
-let menuState = noMenuState;
-export const currentMenuState = () => menuState;
+const noMenuState: MenuState = { main: false, her: false, session: null, sidebar: true, panes: 1, undo: false };
+// What the main window's and sessions' own windows' pages report, each.
+const menuStates = new Map<WebContents, MenuState>();
+const menuStateOf = (w: BrowserWindow | undefined) => (w && menuStates.get(w.webContents)) ?? noMenuState;
+/** What the app menu is for: the window in front that shows sessions, or else the main window. */
+export const currentMenuState = () => menuStateOf(menuWindow());
 export const menuStateListeners = new Set<() => void>();
 const reporting = new WeakSet<WebContents>();
 let pending: Command | undefined;
@@ -64,9 +68,10 @@ const watched = new WeakSet<WebContents>();
  * Hands a command to the main window's page (app menu, menu bar,
  * notifications), opening the window first if needed; a page still loading
  * gets it once it reports its menu state. A pairing request's goes to the
- * page waiting for requests, if one is (the first run's included).
+ * page waiting for requests, if one is (the first run's included). A session
+ * with a window to itself opens there, unless the main window is asked for.
  */
-export function command(c: Command) {
+export function command(c: Command, inMain = false) {
   if (c.startsWith("pairing:") && waiting) {
     const win = BrowserWindow.fromWebContents(waiting);
     win?.show();
@@ -74,9 +79,18 @@ export function command(c: Command) {
     waiting.send("command", c);
     return;
   }
+  const own = !inMain && c.startsWith("open:") ? sessionWindowOf(c.slice("open:".length)) : undefined;
+  if (own) return bringForward(own);
   const win = showMain();
-  if (menuState.main) win.webContents.send("command", c);
+  if (menuStateOf(win).main) win.webContents.send("command", c);
   else pending = c;
+}
+
+/** Hands an app menu's command to the window the menu is for. */
+export function menuCommand(c: Command) {
+  const win = menuWindow();
+  if (win && win !== mainWindow()) win.webContents.send("command", c);
+  else command(c);
 }
 
 // Commands run in a terminal, by key: the page never passes command text.
@@ -113,29 +127,31 @@ export function registerIPC() {
               ? `her:${f.her}`
               : undefined;
     if (!c) return;
-    command(c);
+    // Asked for in a session's own window, the main window is meant.
+    command(c, BrowserWindow.fromWebContents(e.sender) !== settingsWindow());
   });
   ipcMain.on("show-upgrade", (e) => trusted(e) && command("upgrade"));
   ipcMain.on("relaunch", (e) => {
     if (!trusted(e)) return;
     quitForRelaunch();
   });
-  ipcMain.on("window-mode", (e, m) => trusted(e) && (m === "onboarding" || m === "main") && setMode(m));
+  ipcMain.on("window-mode", (e, m) => trusted(e) && BrowserWindow.fromWebContents(e.sender) === mainWindow() && (m === "onboarding" || m === "main") && setMode(m));
   ipcMain.on("open-external", (e, url: string) => {
     if (trusted(e) && typeof url === "string" && isExternalWebUrl(url)) shell.openExternal(url);
   });
   ipcMain.on("menu-state", (e, s: MenuState) => {
-    if (!trusted(e) || BrowserWindow.fromWebContents(e.sender) !== mainWindow()) return;
+    const win = BrowserWindow.fromWebContents(e.sender);
+    if (!trusted(e) || !win || (win !== mainWindow() && !openSessionWindows().includes(win))) return;
     // A closed window's page shows nothing any more.
     if (!reporting.has(e.sender)) {
       reporting.add(e.sender);
       e.sender.once("destroyed", () => {
-        menuState = noMenuState;
+        menuStates.delete(e.sender);
         menuStateListeners.forEach((f) => f());
       });
     }
-    menuState = s;
-    if (s.main && pending) {
+    menuStates.set(e.sender, s);
+    if (s.main && pending && win === mainWindow()) {
       e.sender.send("command", pending);
       pending = undefined;
     }
@@ -144,6 +160,21 @@ export function registerIPC() {
   ipcMain.on("notice-target", (e, target: unknown, visible: unknown) => {
     if (!trusted(e) || e.senderFrame !== e.sender.mainFrame) return;
     if (typeof target === "string" && typeof visible === "boolean") setNoticeTarget(e.sender, target, visible);
+  });
+  ipcMain.on("window-panes", (e, p: WindowPanes | null) => {
+    if (!trusted(e) || typeof p !== "object" || p === null) return;
+    const count = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 4;
+    if ((p.only === null || typeof p.only === "string") && count(p.cols) && count(p.rows)) setWindowPanes(e.sender, { only: p.only, cols: p.cols, rows: p.rows });
+  });
+  ipcMain.on("open-session-window", (e, sessionId: unknown, atPointer: unknown) => {
+    if (trusted(e) && typeof sessionId === "string" && sessionId) openSessionWindow(sessionId, atPointer === true);
+  });
+  ipcMain.on("drag-session", (e, d: SessionDrag | null) => {
+    if (!trusted(e)) return;
+    if (d === null) return dragSession(e.sender, null);
+    if (typeof d !== "object" || [d.sessionId, d.title, d.agent, d.where].some((x) => typeof x !== "string") || !Array.isArray(d.lines)) return;
+    const lines = d.lines.filter((l) => typeof l?.text === "string").map((l) => ({ own: l.own === true, text: l.text }));
+    dragSession(e.sender, { sessionId: d.sessionId, title: d.title, agent: d.agent, where: d.where, lines, out: d.out === true });
   });
   ipcMain.on("wait-pairings", (e, on: boolean) => {
     if (!trusted(e)) return;
@@ -459,6 +490,8 @@ export function registerIPC() {
 
   // Prevent app suspension while cross-environment session migration is actively transferring.
   let migrationPowerBlockerId: number | null = null;
+  // Each window tells of its own transfers.
+  const migrating = new Set<WebContents>();
   const releaseMigrationPowerHold = () => {
     if (migrationPowerBlockerId !== null && powerSaveBlocker.isStarted(migrationPowerBlockerId)) {
       powerSaveBlocker.stop(migrationPowerBlockerId);
@@ -469,11 +502,16 @@ export function registerIPC() {
   ipcMain.on("migration-power-hold", (e, active: unknown) => {
     if (!trusted(e)) return;
     if (active === true) {
+      if (!migrating.has(e.sender)) {
+        migrating.add(e.sender);
+        e.sender.once("destroyed", () => migrating.delete(e.sender) && migrating.size === 0 && releaseMigrationPowerHold());
+      }
       if (migrationPowerBlockerId === null || !powerSaveBlocker.isStarted(migrationPowerBlockerId)) {
         migrationPowerBlockerId = powerSaveBlocker.start("prevent-app-suspension");
       }
     } else {
-      releaseMigrationPowerHold();
+      migrating.delete(e.sender);
+      if (migrating.size === 0) releaseMigrationPowerHold();
     }
   });
 }

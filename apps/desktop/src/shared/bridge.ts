@@ -20,7 +20,7 @@ export type Command =
   | "newGrant" | "addMachine" | "addProject" | "enterCode"
   | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId" | "copyDiagnostics"
   | `open:${string}` | `pairing:${string}`
-  | `searchGrant:${string}` | `searchMachine:${string}` | "undo" | "upgrade"
+  | `searchGrant:${string}` | `searchMachine:${string}` | "undo" | "closePane" | "upgrade"
   /** The Her entry at an environment: `her:<machine id>` (a notification's). */
   | `her:${string}`
   /** A request to observe a session, answered in its share panel: `share:<session id>` (a notification's, docs/collaboration.md §3.1). */
@@ -92,6 +92,11 @@ export type SessionPageEvent = { kind: "link"; url: string } | { kind: "title"; 
 export type StarCheck = "starred" | "canStar" | "openWeb" | "offline";
 export type StarResult = "starred" | "opened";
 
+/** only: the session shown, when it is shown alone. */
+export type WindowPanes = { only: string | null; cols: number; rows: number };
+/** What a dragged session's picture shows. out: the pointer is outside the window. */
+export type SessionDrag = { sessionId: string; title: string; agent: string; where: string; lines: { own: boolean; text: string }[]; out: boolean };
+
 export type Bridge = {
   platform: string;
   /** The window's material shows through the sidebar (macOS's vibrancy, Windows 11's Mica). */
@@ -118,6 +123,17 @@ export type Bridge = {
   stopScreenStream(sessionKey: string): void;
   /** Receives frames and status updates from active Remote Desktop streams in this window. */
   onScreenStream(cb: (ev: ScreenStreamEvent) => void): () => void;
+  /**
+   * A session in a window of its own (#session/<id>), the window it is dragged from left as it is. One that already
+   * shows this session alone is brought forward instead; atPointer: opened, or moved, to where the pointer is.
+   */
+  openSessionWindow(sessionId: string, atPointer?: boolean): void;
+  /** What this window's session area shows: the window's least size follows it, and a session shown alone is found again. */
+  setWindowPanes(panes: WindowPanes): void;
+  /** A session being dragged: outside the window, a small picture of the window it would open follows the pointer. null: let go. */
+  dragSession(drag: SessionDrag | null): void;
+  /** The picture's own page: what it shows, as the drag goes on. */
+  onDragSession(cb: (drag: SessionDrag & { open: boolean }) => void): () => void;
   /** The settings window, on a tab ("grants"), optionally with an item in it selected ("env/<machine id>", "grants/<grant id>"; settingsRoute.ts). */
   openSettings(tab?: string): void;
   /** In the settings window: another tab was asked for while it is open ("grants", "env/<id>"). */
@@ -324,6 +340,8 @@ export type MenuState = {
     project: string;
   };
   sidebar: boolean;
+  /** How many panes the session area shows: ⌘W closes one while there are more. */
+  panes: number;
   /** The toast offers Undo (⌘Z undoes it rather than typing). */
   undo: boolean;
 };

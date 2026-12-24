@@ -130,6 +130,10 @@
   },
   "sessionMenu": {
     "open": "Open",
+    "openBeside": "Open in Split View on the Right",
+    "openInWindow": "Open in New Window",
+    "openInMain": "Open in Main Window",
+    "modClick": "{{key}}-Click",
     "remoteDesktop": "Remote Desktop",
     "pin": "Pin",
     "unpin": "Unpin",
@@ -164,6 +168,23 @@
     "addRepo": "Add Repository",
     "addRepoIdle": "Repositories are added while the session is idle",
     "addedRepo": "Added {{name}}; the agent hears of it on the next turn"
+  },
+  "sessionDrag": {
+    "openLeft": "Open in Split View on the Left",
+    "openRight": "Open in Split View on the Right",
+    "openTop": "Open in Split View at the Top",
+    "openBottom": "Open in Split View at the Bottom",
+    "moveLeft": "Move to the Left",
+    "moveRight": "Move to the Right",
+    "moveTop": "Move to the Top",
+    "moveBottom": "Move to the Bottom",
+    "openInPane": "Open in This Pane",
+    "openHere": "Open Here",
+    "swap": "Swap with This Pane",
+    "full": "Up to {{max}} panes. Drag outside the window to open it there",
+    "narrow": "The window is too narrow for another column",
+    "rows": "A column holds up to two panes",
+    "short": "The window is too short to split top and bottom"
   },
   "filter": {
     "grant": "Agent",

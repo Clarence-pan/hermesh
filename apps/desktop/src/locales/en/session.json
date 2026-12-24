@@ -365,5 +365,11 @@
     "dividerSyncAction": "Sync over",
     "dividerSyncing": "Syncing…",
     "dividerSynced": "Local config synced"
+  },
+  "split": {
+    "close": "Close Pane",
+    "resize": "Resize panes",
+    "putAway_one": "Not enough width: the other pane is put away until you close the panel",
+    "putAway_other": "Not enough width: the other {{count}} panes are put away until you close the panel"
   }
 }

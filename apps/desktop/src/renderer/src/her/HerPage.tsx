@@ -11,6 +11,7 @@ import type { Methods, Op } from "@hermesh/her-protocol";
 import type { Machine } from "@hermesh/proto/local";
 import type { Session } from "@hermesh/proto/session";
 import { Mark } from "@hermesh/ui";
+import { usePane } from "../split/pane";
 import { errorText, useStore, type ProgressTaskRef } from "../store";
 import type { SendOp } from "./Approval";
 import { AssistantPanel } from "./AssistantPanel";
@@ -197,13 +198,15 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   // the file has the window; else the sidebar gives way where the three don't fit.
   const [max, setMax] = useState(false);
   const readingOpen = shown?.kind === "reading";
-  const narrow = st.width < readingRoom.conversation + readingRoom.least;
-  useSidebarYield(st, sideYieldFor(st, readingOpen, max || narrow, readingRoom.conversation, readingRoom.panel));
+  // In one of several panes, by the pane's own width; the window's sidebar is then no matter of this page.
+  const pane = usePane();
+  const narrow = pane.split ? !pane.roomy : st.width < readingRoom.conversation + readingRoom.least;
+  useSidebarYield(st, sideYieldFor(st, readingOpen, max || narrow, readingRoom.conversation, readingRoom.panel), !pane.split);
   useEffect(() => {
     if (!readingOpen) setMax(false);
   }, [readingOpen]);
   const places = useReadingPlaces(call, id, bot?.id, bot?.reading_latest ?? 0);
-  const chatVisible = !progress && !sheet && !st.sheet && !st.searching && !st.peek && !!conv.view;
+  const chatVisible = !pane.away && !progress && !sheet && !st.sheet && !st.searching && !st.peek && !!conv.view;
   useNoticeTarget(chatVisible && bot ? (task ? `session:${task.sessionId}` : `her:${id}:${bot.id}`) : undefined);
   useEnvSwitching(envs, id, choose, !task && !progress && envs.length > 1);
   // Back to Her's page, from a page it opened.

@@ -6,6 +6,7 @@ import type { Checkpoint } from "@hermesh/proto/session";
 import { FileIcon, Icon } from "../../icons";
 import { machineName } from "../../Sidebar";
 import { sideYieldFor, useSidebarYield } from "../../layout";
+import { PanelOwner, usePane } from "../../split/pane";
 import { useStore } from "../../store";
 import { ChangesBar, ChangesBody, useChangesState } from "./ChangesView";
 import { FilesHomeContext, FilesRunContext, sizeText, type FilesHome } from "./files";
@@ -47,12 +48,13 @@ export function SidePanel({
   const { t } = useTranslation("session");
   const p = usePanel(home.session);
   const tab = p.tabs.find((x) => x.key === p.active) ?? null;
-  const { panel, width, resizing, style, grip } = usePanelWidth("hermesh.filePanelWidth", conversationRoom);
+  const pane = usePane();
+  const { panel, width, resizing, style, grip } = usePanelWidth("hermesh.filePanelWidth", () => (pane.split ? pane.room : conversationRoom()));
   const add = useRef<HTMLButtonElement>(null);
   const wasRunning = useRef(running);
   const st = useStore();
   // Enlarged, the window holds the panel alone; beside the conversation, the sidebar gives way where all three can't fit.
-  useSidebarYield(st, sideYieldFor(st, p.open, p.max, conversationRoom(), panelOpening));
+  useSidebarYield(st, sideYieldFor(st, p.open, p.max, conversationRoom(), panelOpening), !pane.split);
 
   // The folder read again when a turn ends, and when the window comes back (deferred while hidden or while a cold remote tunnel opens).
   useEffect(() => {
@@ -108,6 +110,7 @@ export function SidePanel({
       data-testid="side-panel"
     >
       <div className="sfp-strip drag">
+        <PanelOwner session={p.session} />
         <div className="sfp-tabs" role="tablist">
           {p.tabs.map((x) => {
             const label = tabLabel(x, t("files.tree"), t("files.changes"));

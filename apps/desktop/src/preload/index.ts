@@ -46,6 +46,14 @@ const bridge: Bridge = {
   sendScreenMessage: (sessionKey: string, kind: number, payload: Uint8Array) => ipcRenderer.send("screen-send", sessionKey, kind, payload),
   stopScreenStream: (sessionKey: string) => ipcRenderer.send("screen-stop", sessionKey),
   onScreenStream: (cb: (ev: ScreenStreamEvent) => void) => listen("screen-stream", cb),
+  openSessionWindow: (sessionId, atPointer) => ipcRenderer.send("open-session-window", sessionId, atPointer === true),
+  setWindowPanes: (panes) => ipcRenderer.send("window-panes", panes),
+  dragSession: (drag) => ipcRenderer.send("drag-session", drag),
+  onDragSession: (cb) => {
+    const off = listen("drag-session", cb);
+    ipcRenderer.send("drag-session-ready");
+    return off;
+  },
   openSettings: (tab?: string) => ipcRenderer.send("open-settings", tab),
   onSettingsTab: (cb: (tab: string) => void) => listen("settings-tab", cb),
   onWindowFocus: (cb: (focused: boolean) => void) => listen("window-focus", cb),
