@@ -142,7 +142,7 @@ struct LinkMapView: View {
                 }
             }
         case .environment:
-            let machine = model.machines.first { $0.machineID == n.id }
+            let machine = model.machines.first { LinkMap.environment($0.machineID) == n.id }
             let st = model.environmentState(machine)
             box(n) {
                 VStack(alignment: .leading, spacing: 4) {
