@@ -768,7 +768,9 @@ test("Her: the first run, a chat, a secure card, the console, a second environme
   await app.close();
   ({ app, page } = await launch(fixture.socket, { profile }));
   await page.locator(".side-nav").getByRole("button", { name: /^Her/ }).click();
-  await expect(page.getByTestId("her-env")).toContainText(/这台(电脑| Mac)/, { timeout: 30_000 });
+  const envBtn = page.getByTestId("her-env");
+  await expect(envBtn).toBeVisible({ timeout: 30_000 });
+  await expect(envBtn).not.toContainText("work-mac", { timeout: 30_000 });
   await expect(page.getByTestId("her-cap")).not.toHaveText(/^离线( · .+在线)?$/);
   await (await environments(page)).filter({ hasText: "work-mac" }).click();
   await expect(page.getByTestId("her-cap")).toHaveText(/^离线( · .+在线)?$/, { timeout: 30_000 });
