@@ -118,6 +118,7 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
     var adding by remember { mutableStateOf(false) }
     var pickingSkills by remember { mutableStateOf(false) }
     var pickingSnippets by remember { mutableStateOf(false) }
+    var pickingProjects by remember { mutableStateOf(false) }
     var citeSkills by remember { mutableStateOf(emptyList<io.hermesh.sessions.SkillHint>()) }
     var connectors by remember { mutableStateOf(false) }
     LaunchedEffect(chat, chat.live?.sessionID) {
@@ -195,6 +196,14 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
                     chat.draft = chat.draft.copy(text = io.hermesh.sessions.expandSnippet(chat.draft.text, snippetHit.start, chat.draft.text.length, snippet.content).first)
                 }
             }
+            val projectHit = if (slashQ == null && snippetHit == null) io.hermesh.sessions.projectQuery(draft.text) else null
+            val projectRefs = io.hermesh.android.session.citeProjects(model)
+            val projectHits = projectHit?.let { io.hermesh.sessions.filterProjectMentions(projectRefs, it.query) }.orEmpty()
+            if (projectHit != null && projectHits.isNotEmpty()) {
+                io.hermesh.android.session.ProjectSlashList(projectHits, projectRefs) { project ->
+                    chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertProjectMention(chat.draft.text, projectHit.start, chat.draft.text.length, io.hermesh.sessions.projectMention(project, projectRefs)).first)
+                }
+            }
             if (slashQ != null) {
                 io.hermesh.android.session.SkillSlashList(
                     io.hermesh.sessions.filterSlashHints(
@@ -260,6 +269,10 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
                             HerPopoverRow(L("Reference Skill…"), "book", "her-cite-skill") {
                                 adding = false
                                 pickingSkills = true
+                            }
+                            HerPopoverRow(L("Reference Project…"), "folder", "her-cite-project") {
+                                adding = false
+                                pickingProjects = true
                             }
                             HerPopoverRow(L("Insert Snippet…"), "text.quote", "her-insert-snippet") {
                                 adding = false
@@ -327,6 +340,13 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
         io.hermesh.android.session.SkillCiteList(citeSkills) { skill ->
             chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertMention(chat.draft.text, io.hermesh.sessions.skillMention("her", skill.name)))
             pickingSkills = false
+        }
+    }
+    io.hermesh.android.ui.PresentedSheet(pickingProjects, { pickingProjects = false }, id = "project-picker") {
+        val refs = io.hermesh.android.session.citeProjects(model)
+        io.hermesh.android.session.ProjectCiteList(refs) { project ->
+            chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertProjectMention(chat.draft.text, chat.draft.text.length, chat.draft.text.length, io.hermesh.sessions.projectMention(project, refs)).first)
+            pickingProjects = false
         }
     }
     io.hermesh.android.ui.PresentedSheet(pickingSnippets, { pickingSnippets = false }, id = "snippet-picker") {

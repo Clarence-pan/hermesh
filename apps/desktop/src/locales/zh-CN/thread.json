@@ -182,6 +182,9 @@
     "nextTurn": "将在下一轮处理",
     "addAttachment": "添加附件…",
     "citeSkill": "引用技能…",
+    "citeProject": "引用项目…",
+    "projectSearch": "搜索项目",
+    "projectEmpty": "没有匹配的项目",
     "skillSearch": "搜索技能",
     "skillEmpty": "没有匹配的技能",
     "skillSource": {

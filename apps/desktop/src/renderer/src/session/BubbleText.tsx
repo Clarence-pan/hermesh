@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { displayProjectMentions } from "@hermesh/core";
 import { Icon } from "../icons";
 import { BUBBLE_MAX_LINES, exceedsLineLimit, hasExplicitLineOverflow } from "./bubbleFold";
+import { useProjectRefs } from "./useProjectRefs";
 import { useRowState } from "./useRowState";
 
 const FALLBACK_LINE_RATIO = 1.625;
@@ -13,9 +15,12 @@ const FALLBACK_LINE_RATIO = 1.625;
  */
 export function BubbleText({ text, stateId }: { text: string; stateId?: string }) {
   const { t } = useTranslation("common");
+  const projects = useProjectRefs();
+  // 重名项目在气泡里带上环境，避免看起来像发出了所有同名项目。
+  const shown = displayProjectMentions(text, projects);
   const ref = useRef<HTMLSpanElement>(null);
   const [expanded, setExpanded] = useRowState<boolean>(stateId ? `bub-open:${stateId}` : undefined, false);
-  const [overflows, setOverflows] = useState<boolean>(() => hasExplicitLineOverflow(text, BUBBLE_MAX_LINES));
+  const [overflows, setOverflows] = useState<boolean>(() => hasExplicitLineOverflow(shown, BUBBLE_MAX_LINES));
 
   useLayoutEffect(() => {
     const el = ref.current;
@@ -30,7 +35,7 @@ export function BubbleText({ text, stateId }: { text: string; stateId?: string }
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [text]);
+  }, [shown]);
 
   const toggle = () => {
     const collapsing = expanded;
@@ -49,7 +54,7 @@ export function BubbleText({ text, stateId }: { text: string; stateId?: string }
   return (
     <>
       <span ref={ref} className={clamped ? "bub-t clamped" : "bub-t"}>
-        {text}
+        {shown}
       </span>
       {overflows && (
         <button

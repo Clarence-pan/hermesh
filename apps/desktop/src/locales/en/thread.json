@@ -183,6 +183,9 @@
     "nextTurn": "Handled in the next turn",
     "addAttachment": "Add Attachment…",
     "citeSkill": "Reference Skill…",
+    "citeProject": "Reference Project…",
+    "projectSearch": "Search projects",
+    "projectEmpty": "No matching projects",
     "skillSearch": "Search skills",
     "skillEmpty": "No matching skills",
     "skillSource": {

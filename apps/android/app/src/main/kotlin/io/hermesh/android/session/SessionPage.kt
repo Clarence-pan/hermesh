@@ -293,6 +293,13 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
     val pickers = rememberAttachPickers(st)
     PresentedSheet(st.attaching, { st.attaching = false }, height = io.hermesh.android.ui.SheetHeight.FITTED) { AttachSheet(st, pickers) }
     PresentedSheet(st.pickingSkills, { st.pickingSkills = false }, id = "skill-picker") { SkillCiteSheet(st) }
+    PresentedSheet(st.pickingProjects, { st.pickingProjects = false }, id = "project-picker") {
+        val refs = citeProjects(model)
+        ProjectCiteList(refs) { project ->
+            st.editDraft(io.hermesh.sessions.insertProjectMention(st.draft, st.draft.length, st.draft.length, io.hermesh.sessions.projectMention(project, refs)).first)
+            st.pickingProjects = false
+        }
+    }
     PresentedSheet(st.pickingSnippets, { st.pickingSnippets = false }, id = "snippet-picker") {
         SnippetCiteList(io.hermesh.android.SnippetChoices.list()) { snippet ->
             st.editDraft(insertSnippet(st.draft, st.draft.length, snippet.content).first)
@@ -1233,6 +1240,14 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
         if (snippetHit != null && snippetHits.isNotEmpty()) {
             SnippetSlashList(snippetHits) { snippet ->
                 st.editDraft(io.hermesh.sessions.expandSnippet(st.draft, snippetHit.start, st.draft.length, snippet.content).first)
+            }
+        }
+        val projectHit = if (slashQ == null && snippetHit == null) io.hermesh.sessions.projectQuery(st.draft) else null
+        val projectRefs = citeProjects(model)
+        val projectHits = projectHit?.let { io.hermesh.sessions.filterProjectMentions(projectRefs, it.query) }.orEmpty()
+        if (projectHit != null && projectHits.isNotEmpty()) {
+            ProjectSlashList(projectHits, projectRefs) { project ->
+                st.editDraft(io.hermesh.sessions.insertProjectMention(st.draft, projectHit.start, st.draft.length, io.hermesh.sessions.projectMention(project, projectRefs)).first)
             }
         }
         if (slashQ != null) {

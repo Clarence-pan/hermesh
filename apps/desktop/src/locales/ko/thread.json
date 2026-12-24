@@ -182,6 +182,9 @@
     "nextTurn": "다음 턴에 처리됩니다",
     "addAttachment": "첨부 파일 추가…",
     "citeSkill": "스킬 참조…",
+    "citeProject": "프로젝트 참조…",
+    "projectSearch": "프로젝트 검색",
+    "projectEmpty": "일치하는 프로젝트가 없습니다",
     "skillSearch": "스킬 검색",
     "skillEmpty": "일치하는 스킬이 없습니다",
     "skillSource": {
