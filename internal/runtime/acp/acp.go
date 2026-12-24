@@ -1400,6 +1400,7 @@ type session struct {
 	inPrompt             bool
 	awaitingMerge        bool
 	mergeTimer           *time.Timer
+	tasksAsOf            time.Time // when the prompt awaiting its merge was answered, or the wakeup began (runtime.Event)
 	wakeSteps            runtime.TurnStepTracker
 	outOfTurnTimer       *time.Timer
 	wakeTranscriptTimer  *time.Timer
@@ -1576,6 +1577,7 @@ func (s *session) beginWakeStepLocked() bool {
 		s.awaitingMerge = false
 	}
 	if !s.wakeSteps.Active() {
+		s.tasksAsOf = time.Now()
 		s.turnSeq++
 		if s.msgItemID == "" {
 			s.msgItemID = fmt.Sprintf("msg_%d", s.itemSeq.Add(1))
@@ -1686,6 +1688,7 @@ func (s *session) settleOutOfTurn() {
 	}
 	sawReply := s.wakeSteps.SawReply()
 	wokeTurn := s.turnSeq
+	asOf := s.tasksAsOf
 	s.wakeSteps.Reset()
 	s.outOfTurnTimer = nil
 
@@ -1699,7 +1702,7 @@ func (s *session) settleOutOfTurn() {
 		s.emit(ev)
 	}
 	s.flushAssistantSegment()
-	s.emit(runtime.Event{Kind: runtime.EventTurnCompleted})
+	s.emit(runtime.Event{Kind: runtime.EventTurnCompleted, TasksAsOf: asOf})
 }
 
 func (s *session) syncExternalTaskCompletionsLocked() []runtime.Event {
@@ -1756,6 +1759,7 @@ func (s *session) finishDeferredPrompt() {
 	}
 	s.awaitingMerge = false
 	s.mergeTimer = nil
+	asOf := s.tasksAsOf
 	settled := s.syncExternalTaskCompletionsLocked()
 	s.mu.Unlock()
 
@@ -1763,7 +1767,7 @@ func (s *session) finishDeferredPrompt() {
 		s.emit(ev)
 	}
 	s.flushAssistantSegment()
-	s.emit(runtime.Event{Kind: runtime.EventTurnCompleted})
+	s.emit(runtime.Event{Kind: runtime.EventTurnCompleted, TasksAsOf: asOf})
 }
 
 func (s *session) parseSessionConfigOptions(raw json.RawMessage) sessionOptions {
@@ -4057,6 +4061,7 @@ func (s *session) onPromptResult(r rpcRes) {
 		s.inPrompt = false
 		if hasAwaited {
 			s.awaitingMerge = true
+			s.tasksAsOf = time.Now()
 			s.mergeTimer = time.AfterFunc(s.drv.mergeWindow(), s.finishDeferredPrompt)
 			s.mu.Unlock()
 			return
