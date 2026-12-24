@@ -1363,5 +1363,30 @@
     "appId": "App ID",
     "appIdHint": "cli_…",
     "appSecret": "App Secret"
+  },
+  "reflect": {
+    "title": "ハーネス振り返り",
+    "readOnly": "読み取り専用：提案のみで、コードは変更しません",
+    "envs": "環境",
+    "allEnvs": "すべての環境",
+    "lastScan": "前回のスキャン {{time}}",
+    "neverScanned": "未スキャン",
+    "time": "期間",
+    "sinceLast": "前回のスキャン以降",
+    "sinceDate": "指定した日から",
+    "lastDays_other": "過去 {{count}} 日",
+    "start": "振り返りを開始",
+    "running": "振り返りを実行中…",
+    "reportReady": "レポートができました",
+    "copyAll": "Markdown レポートをコピー",
+    "copyItem": "コピー",
+    "copied": "コピーしました",
+    "followHint": "追加の指示。例：ツール失敗を重点的に",
+    "followSend": "送信",
+    "view": {
+      "markdown": "Markdown",
+      "html": "HTML",
+      "structured": "提案"
+    }
   }
 }

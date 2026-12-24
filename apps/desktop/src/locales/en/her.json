@@ -1398,5 +1398,31 @@
     "appId": "App ID",
     "appIdHint": "cli_…",
     "appSecret": "App Secret"
+  },
+  "reflect": {
+    "title": "Harness reflection",
+    "readOnly": "Read-only: suggestions only, no code changes",
+    "envs": "Environments",
+    "allEnvs": "All environments",
+    "lastScan": "Last scan {{time}}",
+    "neverScanned": "Not scanned yet",
+    "time": "Time range",
+    "sinceLast": "Since last scan",
+    "sinceDate": "Since a specific date",
+    "lastDays_one": "Last {{count}} day",
+    "lastDays_other": "Last {{count}} days",
+    "start": "Start reflection",
+    "running": "Reflection is running…",
+    "reportReady": "Report ready",
+    "copyAll": "Copy Markdown report",
+    "copyItem": "Copy",
+    "copied": "Copied",
+    "followHint": "Add a follow-up, e.g. focus on tool failures",
+    "followSend": "Send",
+    "view": {
+      "markdown": "Markdown",
+      "html": "HTML",
+      "structured": "Suggestions"
+    }
   }
 }

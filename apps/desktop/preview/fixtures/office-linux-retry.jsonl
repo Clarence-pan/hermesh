@@ -1,0 +1,4 @@
+{"type":"session","version":2,"id":"sess-retry","created_at":"2026-12-21T09:00:00Z","cwd":"/tmp/worker","her_version":"0"}
+{"id":"e1","parent":null,"ts":"2026-12-21T09:00:01Z","type":"title","title":"retry bash"}
+{"id":"e2","parent":"e1","ts":"2026-12-21T09:00:02Z","type":"message","message":{"role":"user","content":"run the worker"}}
+{"id":"e3","parent":"e2","ts":"2026-12-21T09:00:10Z","type":"message","message":{"role":"assistant","content":"tool failed twice with the same error"}}

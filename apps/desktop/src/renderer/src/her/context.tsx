@@ -15,7 +15,7 @@ export type RoutinesRoute = { routine?: string; run?: string };
  * The one place beside the conversation: Her's page (docs/her-panel-demo.html; "settings", for what it was), and the
  * pages her cards and rows open there, each with a way back: her memory, her routines, the files she sent, her
  * skills (one of them by its folder), web search, the browsers, her model (a provider's models by its id), her
- * environment and its storage, and her chat channels: adding one, an account, and one of its places. Progress is a page of its own, and the console a window.
+ * environment and its storage, and her chat channels: adding one, an account, and one of its places. Progress is a page of its own, harness reflection is a full page, and the console a window.
  */
 export type Panel =
   | null
@@ -35,7 +35,8 @@ export type Panel =
   | { kind: "channels" }
   | { kind: "channelAdd"; channel: "weixin" | "feishu" | "telegram" | "lark" | "feishuByHand" }
   | { kind: "channelAccount"; id: string }
-  | { kind: "channelPlace"; account: string; place: string };
+  | { kind: "channelPlace"; account: string; place: string }
+  | { kind: "reflection" };
 
 /** A sheet over the page: another environment, full access for Her, or browser / computer setup. */
 export type HerSheet =

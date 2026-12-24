@@ -2420,6 +2420,219 @@ public nonisolated struct Hermesh_Machine_V1_PunchDirectResponse: Sendable {
   public init() {}
 }
 
+/// ScanHerSessionsRequest is the time window and truncation for a read-only JSONL scan.
+public nonisolated struct Hermesh_Machine_V1_ScanHerSessionsRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Sessions updated before this time are left out. Empty means no lower bound.
+  public var since: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_since ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_since = newValue}
+  }
+  /// Returns true if `since` has been explicitly set.
+  public var hasSince: Bool {self._since != nil}
+  /// Clears the value of `since`. Subsequent reads from it will return its default value.
+  public mutating func clearSince() {self._since = nil}
+
+  /// Sessions updated after this time are left out. Empty means now.
+  public var until: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_until ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_until = newValue}
+  }
+  /// Returns true if `until` has been explicitly set.
+  public var hasUntil: Bool {self._until != nil}
+  /// Clears the value of `until`. Subsequent reads from it will return its default value.
+  public mutating func clearUntil() {self._until = nil}
+
+  /// Cap on returned sessions. 0 uses the scanner default.
+  public var maxSessions: Int32 = 0
+
+  /// Cap on each excerpt. 0 uses the scanner default.
+  public var maxExcerptBytes: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _since: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _until: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// HerSessionExcerpt is one redacted session log, not the raw JSONL.
+public nonisolated struct Hermesh_Machine_V1_HerSessionExcerpt: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Session id from the JSONL header.
+  public var id: String = String()
+
+  /// Path relative to her home.
+  public var path: String = String()
+
+  /// Title, or the session id when the log has none.
+  public var title: String = String()
+
+  /// Working directory recorded on the session.
+  public var cwd: String = String()
+
+  /// True when the session belongs to a Her bot.
+  public var bot: Bool = false
+
+  /// When the session started.
+  public var startedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_startedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_startedAt = newValue}
+  }
+  /// Returns true if `startedAt` has been explicitly set.
+  public var hasStartedAt: Bool {self._startedAt != nil}
+  /// Clears the value of `startedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearStartedAt() {self._startedAt = nil}
+
+  /// Last activity seen in the log.
+  public var updatedAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_updatedAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_updatedAt = newValue}
+  }
+  /// Returns true if `updatedAt` has been explicitly set.
+  public var hasUpdatedAt: Bool {self._updatedAt != nil}
+  /// Clears the value of `updatedAt`. Subsequent reads from it will return its default value.
+  public mutating func clearUpdatedAt() {self._updatedAt = nil}
+
+  /// Message rows counted in the log.
+  public var messageCount: Int32 = 0
+
+  /// How many messages looked like a tool failure.
+  public var toolFailures: Int32 = 0
+
+  /// How many messages looked like an approval.
+  public var approvals: Int32 = 0
+
+  /// Redacted, truncated transcript excerpt.
+  public var excerpt: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _startedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+  fileprivate var _updatedAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// ScanHerSessionsResponse is one machine's scan.
+public nonisolated struct Hermesh_Machine_V1_ScanHerSessionsResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Her data directory that was scanned.
+  public var herHome: String = String()
+
+  /// Sessions returned after the time filter and cap.
+  public var sessionCount: Int32 = 0
+
+  /// JSONL files walked, including those outside the window.
+  public var scannedFiles: Int32 = 0
+
+  /// Redacted excerpts in range, newest first.
+  public var sessions: [Hermesh_Machine_V1_HerSessionExcerpt] = []
+
+  /// True when more sessions matched than max_sessions.
+  public var truncated: Bool = false
+
+  /// This machine's last clean reflection scan, if any.
+  public var lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_lastScanAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastScanAt = newValue}
+  }
+  /// Returns true if `lastScanAt` has been explicitly set.
+  public var hasLastScanAt: Bool {self._lastScanAt != nil}
+  /// Clears the value of `lastScanAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastScanAt() {self._lastScanAt = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// GetHerReflectionWatermarkRequest asks for this machine's last clean scan.
+public nonisolated struct Hermesh_Machine_V1_GetHerReflectionWatermarkRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// GetHerReflectionWatermarkResponse is the stored watermark.
+public nonisolated struct Hermesh_Machine_V1_GetHerReflectionWatermarkResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// When the last clean scan finished. Empty if never scanned.
+  public var lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_lastScanAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastScanAt = newValue}
+  }
+  /// Returns true if `lastScanAt` has been explicitly set.
+  public var hasLastScanAt: Bool {self._lastScanAt != nil}
+  /// Clears the value of `lastScanAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastScanAt() {self._lastScanAt = nil}
+
+  /// How many sessions that scan returned.
+  public var lastSessionCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// SetHerReflectionWatermarkRequest records a clean scan.
+public nonisolated struct Hermesh_Machine_V1_SetHerReflectionWatermarkRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  /// Scan finish time.
+  public var lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp {
+    get {_lastScanAt ?? SwiftProtobuf.Google_Protobuf_Timestamp()}
+    set {_lastScanAt = newValue}
+  }
+  /// Returns true if `lastScanAt` has been explicitly set.
+  public var hasLastScanAt: Bool {self._lastScanAt != nil}
+  /// Clears the value of `lastScanAt`. Subsequent reads from it will return its default value.
+  public mutating func clearLastScanAt() {self._lastScanAt = nil}
+
+  /// Sessions returned by that scan.
+  public var lastSessionCount: Int32 = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _lastScanAt: SwiftProtobuf.Google_Protobuf_Timestamp? = nil
+}
+
+/// SetHerReflectionWatermarkResponse is empty on success.
+public nonisolated struct Hermesh_Machine_V1_SetHerReflectionWatermarkResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
 // MARK: - Code below here is support for the SwiftProtobuf runtime.
 
 fileprivate nonisolated let _protobuf_package = "hermesh.machine.v1"
@@ -6173,6 +6386,314 @@ nonisolated extension Hermesh_Machine_V1_PunchDirectResponse: SwiftProtobuf.Mess
 
   public static func ==(lhs: Hermesh_Machine_V1_PunchDirectResponse, rhs: Hermesh_Machine_V1_PunchDirectResponse) -> Bool {
     if lhs.directQuicAddrs != rhs.directQuicAddrs {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_ScanHerSessionsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ScanHerSessionsRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}since\0\u{1}until\0\u{3}max_sessions\0\u{3}max_excerpt_bytes\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._since) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._until) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.maxSessions) }()
+      case 4: try { try decoder.decodeSingularInt32Field(value: &self.maxExcerptBytes) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._since {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    try { if let v = self._until {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    if self.maxSessions != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxSessions, fieldNumber: 3)
+    }
+    if self.maxExcerptBytes != 0 {
+      try visitor.visitSingularInt32Field(value: self.maxExcerptBytes, fieldNumber: 4)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_ScanHerSessionsRequest, rhs: Hermesh_Machine_V1_ScanHerSessionsRequest) -> Bool {
+    if lhs._since != rhs._since {return false}
+    if lhs._until != rhs._until {return false}
+    if lhs.maxSessions != rhs.maxSessions {return false}
+    if lhs.maxExcerptBytes != rhs.maxExcerptBytes {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_HerSessionExcerpt: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".HerSessionExcerpt"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}id\0\u{1}path\0\u{1}title\0\u{1}cwd\0\u{1}bot\0\u{3}started_at\0\u{3}updated_at\0\u{3}message_count\0\u{3}tool_failures\0\u{1}approvals\0\u{1}excerpt\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.id) }()
+      case 2: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 3: try { try decoder.decodeSingularStringField(value: &self.title) }()
+      case 4: try { try decoder.decodeSingularStringField(value: &self.cwd) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.bot) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._startedAt) }()
+      case 7: try { try decoder.decodeSingularMessageField(value: &self._updatedAt) }()
+      case 8: try { try decoder.decodeSingularInt32Field(value: &self.messageCount) }()
+      case 9: try { try decoder.decodeSingularInt32Field(value: &self.toolFailures) }()
+      case 10: try { try decoder.decodeSingularInt32Field(value: &self.approvals) }()
+      case 11: try { try decoder.decodeSingularStringField(value: &self.excerpt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.id.isEmpty {
+      try visitor.visitSingularStringField(value: self.id, fieldNumber: 1)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 2)
+    }
+    if !self.title.isEmpty {
+      try visitor.visitSingularStringField(value: self.title, fieldNumber: 3)
+    }
+    if !self.cwd.isEmpty {
+      try visitor.visitSingularStringField(value: self.cwd, fieldNumber: 4)
+    }
+    if self.bot != false {
+      try visitor.visitSingularBoolField(value: self.bot, fieldNumber: 5)
+    }
+    try { if let v = self._startedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    try { if let v = self._updatedAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
+    } }()
+    if self.messageCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.messageCount, fieldNumber: 8)
+    }
+    if self.toolFailures != 0 {
+      try visitor.visitSingularInt32Field(value: self.toolFailures, fieldNumber: 9)
+    }
+    if self.approvals != 0 {
+      try visitor.visitSingularInt32Field(value: self.approvals, fieldNumber: 10)
+    }
+    if !self.excerpt.isEmpty {
+      try visitor.visitSingularStringField(value: self.excerpt, fieldNumber: 11)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_HerSessionExcerpt, rhs: Hermesh_Machine_V1_HerSessionExcerpt) -> Bool {
+    if lhs.id != rhs.id {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.title != rhs.title {return false}
+    if lhs.cwd != rhs.cwd {return false}
+    if lhs.bot != rhs.bot {return false}
+    if lhs._startedAt != rhs._startedAt {return false}
+    if lhs._updatedAt != rhs._updatedAt {return false}
+    if lhs.messageCount != rhs.messageCount {return false}
+    if lhs.toolFailures != rhs.toolFailures {return false}
+    if lhs.approvals != rhs.approvals {return false}
+    if lhs.excerpt != rhs.excerpt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_ScanHerSessionsResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ScanHerSessionsResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}her_home\0\u{3}session_count\0\u{3}scanned_files\0\u{1}sessions\0\u{1}truncated\0\u{3}last_scan_at\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.herHome) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.sessionCount) }()
+      case 3: try { try decoder.decodeSingularInt32Field(value: &self.scannedFiles) }()
+      case 4: try { try decoder.decodeRepeatedMessageField(value: &self.sessions) }()
+      case 5: try { try decoder.decodeSingularBoolField(value: &self.truncated) }()
+      case 6: try { try decoder.decodeSingularMessageField(value: &self._lastScanAt) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.herHome.isEmpty {
+      try visitor.visitSingularStringField(value: self.herHome, fieldNumber: 1)
+    }
+    if self.sessionCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.sessionCount, fieldNumber: 2)
+    }
+    if self.scannedFiles != 0 {
+      try visitor.visitSingularInt32Field(value: self.scannedFiles, fieldNumber: 3)
+    }
+    if !self.sessions.isEmpty {
+      try visitor.visitRepeatedMessageField(value: self.sessions, fieldNumber: 4)
+    }
+    if self.truncated != false {
+      try visitor.visitSingularBoolField(value: self.truncated, fieldNumber: 5)
+    }
+    try { if let v = self._lastScanAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 6)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_ScanHerSessionsResponse, rhs: Hermesh_Machine_V1_ScanHerSessionsResponse) -> Bool {
+    if lhs.herHome != rhs.herHome {return false}
+    if lhs.sessionCount != rhs.sessionCount {return false}
+    if lhs.scannedFiles != rhs.scannedFiles {return false}
+    if lhs.sessions != rhs.sessions {return false}
+    if lhs.truncated != rhs.truncated {return false}
+    if lhs._lastScanAt != rhs._lastScanAt {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_GetHerReflectionWatermarkRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetHerReflectionWatermarkRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_GetHerReflectionWatermarkRequest, rhs: Hermesh_Machine_V1_GetHerReflectionWatermarkRequest) -> Bool {
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_GetHerReflectionWatermarkResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetHerReflectionWatermarkResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}last_scan_at\0\u{3}last_session_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._lastScanAt) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.lastSessionCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._lastScanAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.lastSessionCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.lastSessionCount, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_GetHerReflectionWatermarkResponse, rhs: Hermesh_Machine_V1_GetHerReflectionWatermarkResponse) -> Bool {
+    if lhs._lastScanAt != rhs._lastScanAt {return false}
+    if lhs.lastSessionCount != rhs.lastSessionCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_SetHerReflectionWatermarkRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetHerReflectionWatermarkRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}last_scan_at\0\u{3}last_session_count\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularMessageField(value: &self._lastScanAt) }()
+      case 2: try { try decoder.decodeSingularInt32Field(value: &self.lastSessionCount) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    try { if let v = self._lastScanAt {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    } }()
+    if self.lastSessionCount != 0 {
+      try visitor.visitSingularInt32Field(value: self.lastSessionCount, fieldNumber: 2)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_SetHerReflectionWatermarkRequest, rhs: Hermesh_Machine_V1_SetHerReflectionWatermarkRequest) -> Bool {
+    if lhs._lastScanAt != rhs._lastScanAt {return false}
+    if lhs.lastSessionCount != rhs.lastSessionCount {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_SetHerReflectionWatermarkResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetHerReflectionWatermarkResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap()
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    // Load everything into unknown fields
+    while try decoder.nextFieldNumber() != nil {}
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_SetHerReflectionWatermarkResponse, rhs: Hermesh_Machine_V1_SetHerReflectionWatermarkResponse) -> Bool {
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

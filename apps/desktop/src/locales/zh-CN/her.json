@@ -1363,5 +1363,30 @@
     "appId": "App ID",
     "appIdHint": "cli_…",
     "appSecret": "App Secret"
+  },
+  "reflect": {
+    "title": "对话反思",
+    "readOnly": "只读：只出建议，不改代码",
+    "envs": "环境",
+    "allEnvs": "全部环境",
+    "lastScan": "上次扫描 {{time}}",
+    "neverScanned": "尚未扫描",
+    "time": "时间范围",
+    "sinceLast": "自上次扫描",
+    "sinceDate": "自指定日期",
+    "lastDays_other": "最近 {{count}} 天",
+    "start": "开始反思",
+    "running": "正在反思…",
+    "reportReady": "报告已出",
+    "copyAll": "复制 Markdown 报告",
+    "copyItem": "复制",
+    "copied": "已复制",
+    "followHint": "补充要求，例如重点看工具失败",
+    "followSend": "发送",
+    "view": {
+      "markdown": "Markdown",
+      "html": "HTML",
+      "structured": "建议"
+    }
   }
 }

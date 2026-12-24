@@ -89,6 +89,15 @@ const (
 	// MachineAdminServiceSetProjectIconProcedure is the fully-qualified name of the
 	// MachineAdminService's SetProjectIcon RPC.
 	MachineAdminServiceSetProjectIconProcedure = "/hermesh.machine.v1.MachineAdminService/SetProjectIcon"
+	// MachineAdminServiceScanHerSessionsProcedure is the fully-qualified name of the
+	// MachineAdminService's ScanHerSessions RPC.
+	MachineAdminServiceScanHerSessionsProcedure = "/hermesh.machine.v1.MachineAdminService/ScanHerSessions"
+	// MachineAdminServiceGetHerReflectionWatermarkProcedure is the fully-qualified name of the
+	// MachineAdminService's GetHerReflectionWatermark RPC.
+	MachineAdminServiceGetHerReflectionWatermarkProcedure = "/hermesh.machine.v1.MachineAdminService/GetHerReflectionWatermark"
+	// MachineAdminServiceSetHerReflectionWatermarkProcedure is the fully-qualified name of the
+	// MachineAdminService's SetHerReflectionWatermark RPC.
+	MachineAdminServiceSetHerReflectionWatermarkProcedure = "/hermesh.machine.v1.MachineAdminService/SetHerReflectionWatermark"
 )
 
 // MachineServiceClient is a client for the hermesh.machine.v1.MachineService service.
@@ -379,6 +388,12 @@ type MachineAdminServiceClient interface {
 	GetProjectPicture(context.Context, *v1.GetProjectPictureRequest) (*v1.ProjectPicture, error)
 	// Sets what is shown for a project, or lets it be found again.
 	SetProjectIcon(context.Context, *v1.SetProjectIconRequest) (*v1.SetProjectIconResponse, error)
+	// Her 对话 JSONL 扫描：只读列出时间范围内的会话摘录，供 Harness 反思使用。
+	ScanHerSessions(context.Context, *v1.ScanHerSessionsRequest) (*v1.ScanHerSessionsResponse, error)
+	// 该环境上次干净完成反思扫描的时间。
+	GetHerReflectionWatermark(context.Context, *v1.GetHerReflectionWatermarkRequest) (*v1.GetHerReflectionWatermarkResponse, error)
+	// 反思扫描干净完成后更新该环境的水位线。
+	SetHerReflectionWatermark(context.Context, *v1.SetHerReflectionWatermarkRequest) (*v1.SetHerReflectionWatermarkResponse, error)
 }
 
 // NewMachineAdminServiceClient constructs a client for the hermesh.machine.v1.MachineAdminService
@@ -470,24 +485,45 @@ func NewMachineAdminServiceClient(httpClient connect.HTTPClient, baseURL string,
 			connect.WithSchema(machineAdminServiceMethods.ByName("SetProjectIcon")),
 			connect.WithClientOptions(opts...),
 		),
+		scanHerSessions: connect.NewClient[v1.ScanHerSessionsRequest, v1.ScanHerSessionsResponse](
+			httpClient,
+			baseURL+MachineAdminServiceScanHerSessionsProcedure,
+			connect.WithSchema(machineAdminServiceMethods.ByName("ScanHerSessions")),
+			connect.WithClientOptions(opts...),
+		),
+		getHerReflectionWatermark: connect.NewClient[v1.GetHerReflectionWatermarkRequest, v1.GetHerReflectionWatermarkResponse](
+			httpClient,
+			baseURL+MachineAdminServiceGetHerReflectionWatermarkProcedure,
+			connect.WithSchema(machineAdminServiceMethods.ByName("GetHerReflectionWatermark")),
+			connect.WithClientOptions(opts...),
+		),
+		setHerReflectionWatermark: connect.NewClient[v1.SetHerReflectionWatermarkRequest, v1.SetHerReflectionWatermarkResponse](
+			httpClient,
+			baseURL+MachineAdminServiceSetHerReflectionWatermarkProcedure,
+			connect.WithSchema(machineAdminServiceMethods.ByName("SetHerReflectionWatermark")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
 // machineAdminServiceClient implements MachineAdminServiceClient.
 type machineAdminServiceClient struct {
-	applyAdminCommand   *connect.Client[v1.ApplyAdminCommandRequest, v1.ApplyAdminCommandResponse]
-	pushRevocations     *connect.Client[v1.PushRevocationsRequest, v1.PushRevocationsResponse]
-	pushShares          *connect.Client[v1.PushSharesRequest, v1.PushSharesResponse]
-	listRepos           *connect.Client[v1.ListReposRequest, v1.ListReposResponse]
-	listFolders         *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
-	testAgent           *connect.Client[v1.TestAgentRequest, v1.TestAgentResponse]
-	testNetworkProxy    *connect.Client[v1.TestNetworkProxyRequest, v1.TestNetworkProxyResponse]
-	setHerGrant         *connect.Client[v1.SetHerGrantRequest, v1.SetHerGrantResponse]
-	listWorkspaces      *connect.Client[v1.ListWorkspacesRequest, v1.ListWorkspacesResponse]
-	releaseWorkspaces   *connect.Client[v1.ReleaseWorkspacesRequest, v1.ReleaseWorkspacesResponse]
-	listProjectPictures *connect.Client[v1.ListProjectPicturesRequest, v1.ListProjectPicturesResponse]
-	getProjectPicture   *connect.Client[v1.GetProjectPictureRequest, v1.ProjectPicture]
-	setProjectIcon      *connect.Client[v1.SetProjectIconRequest, v1.SetProjectIconResponse]
+	applyAdminCommand         *connect.Client[v1.ApplyAdminCommandRequest, v1.ApplyAdminCommandResponse]
+	pushRevocations           *connect.Client[v1.PushRevocationsRequest, v1.PushRevocationsResponse]
+	pushShares                *connect.Client[v1.PushSharesRequest, v1.PushSharesResponse]
+	listRepos                 *connect.Client[v1.ListReposRequest, v1.ListReposResponse]
+	listFolders               *connect.Client[v1.ListFoldersRequest, v1.ListFoldersResponse]
+	testAgent                 *connect.Client[v1.TestAgentRequest, v1.TestAgentResponse]
+	testNetworkProxy          *connect.Client[v1.TestNetworkProxyRequest, v1.TestNetworkProxyResponse]
+	setHerGrant               *connect.Client[v1.SetHerGrantRequest, v1.SetHerGrantResponse]
+	listWorkspaces            *connect.Client[v1.ListWorkspacesRequest, v1.ListWorkspacesResponse]
+	releaseWorkspaces         *connect.Client[v1.ReleaseWorkspacesRequest, v1.ReleaseWorkspacesResponse]
+	listProjectPictures       *connect.Client[v1.ListProjectPicturesRequest, v1.ListProjectPicturesResponse]
+	getProjectPicture         *connect.Client[v1.GetProjectPictureRequest, v1.ProjectPicture]
+	setProjectIcon            *connect.Client[v1.SetProjectIconRequest, v1.SetProjectIconResponse]
+	scanHerSessions           *connect.Client[v1.ScanHerSessionsRequest, v1.ScanHerSessionsResponse]
+	getHerReflectionWatermark *connect.Client[v1.GetHerReflectionWatermarkRequest, v1.GetHerReflectionWatermarkResponse]
+	setHerReflectionWatermark *connect.Client[v1.SetHerReflectionWatermarkRequest, v1.SetHerReflectionWatermarkResponse]
 }
 
 // ApplyAdminCommand calls hermesh.machine.v1.MachineAdminService.ApplyAdminCommand.
@@ -607,6 +643,33 @@ func (c *machineAdminServiceClient) SetProjectIcon(ctx context.Context, req *v1.
 	return nil, err
 }
 
+// ScanHerSessions calls hermesh.machine.v1.MachineAdminService.ScanHerSessions.
+func (c *machineAdminServiceClient) ScanHerSessions(ctx context.Context, req *v1.ScanHerSessionsRequest) (*v1.ScanHerSessionsResponse, error) {
+	response, err := c.scanHerSessions.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// GetHerReflectionWatermark calls hermesh.machine.v1.MachineAdminService.GetHerReflectionWatermark.
+func (c *machineAdminServiceClient) GetHerReflectionWatermark(ctx context.Context, req *v1.GetHerReflectionWatermarkRequest) (*v1.GetHerReflectionWatermarkResponse, error) {
+	response, err := c.getHerReflectionWatermark.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// SetHerReflectionWatermark calls hermesh.machine.v1.MachineAdminService.SetHerReflectionWatermark.
+func (c *machineAdminServiceClient) SetHerReflectionWatermark(ctx context.Context, req *v1.SetHerReflectionWatermarkRequest) (*v1.SetHerReflectionWatermarkResponse, error) {
+	response, err := c.setHerReflectionWatermark.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // MachineAdminServiceHandler is an implementation of the hermesh.machine.v1.MachineAdminService
 // service.
 type MachineAdminServiceHandler interface {
@@ -648,6 +711,12 @@ type MachineAdminServiceHandler interface {
 	GetProjectPicture(context.Context, *v1.GetProjectPictureRequest) (*v1.ProjectPicture, error)
 	// Sets what is shown for a project, or lets it be found again.
 	SetProjectIcon(context.Context, *v1.SetProjectIconRequest) (*v1.SetProjectIconResponse, error)
+	// Her 对话 JSONL 扫描：只读列出时间范围内的会话摘录，供 Harness 反思使用。
+	ScanHerSessions(context.Context, *v1.ScanHerSessionsRequest) (*v1.ScanHerSessionsResponse, error)
+	// 该环境上次干净完成反思扫描的时间。
+	GetHerReflectionWatermark(context.Context, *v1.GetHerReflectionWatermarkRequest) (*v1.GetHerReflectionWatermarkResponse, error)
+	// 反思扫描干净完成后更新该环境的水位线。
+	SetHerReflectionWatermark(context.Context, *v1.SetHerReflectionWatermarkRequest) (*v1.SetHerReflectionWatermarkResponse, error)
 }
 
 // NewMachineAdminServiceHandler builds an HTTP handler from the service implementation. It returns
@@ -735,6 +804,24 @@ func NewMachineAdminServiceHandler(svc MachineAdminServiceHandler, opts ...conne
 		connect.WithSchema(machineAdminServiceMethods.ByName("SetProjectIcon")),
 		connect.WithHandlerOptions(opts...),
 	)
+	machineAdminServiceScanHerSessionsHandler := connect.NewUnaryHandlerSimple(
+		MachineAdminServiceScanHerSessionsProcedure,
+		svc.ScanHerSessions,
+		connect.WithSchema(machineAdminServiceMethods.ByName("ScanHerSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAdminServiceGetHerReflectionWatermarkHandler := connect.NewUnaryHandlerSimple(
+		MachineAdminServiceGetHerReflectionWatermarkProcedure,
+		svc.GetHerReflectionWatermark,
+		connect.WithSchema(machineAdminServiceMethods.ByName("GetHerReflectionWatermark")),
+		connect.WithHandlerOptions(opts...),
+	)
+	machineAdminServiceSetHerReflectionWatermarkHandler := connect.NewUnaryHandlerSimple(
+		MachineAdminServiceSetHerReflectionWatermarkProcedure,
+		svc.SetHerReflectionWatermark,
+		connect.WithSchema(machineAdminServiceMethods.ByName("SetHerReflectionWatermark")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.machine.v1.MachineAdminService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case MachineAdminServiceApplyAdminCommandProcedure:
@@ -763,6 +850,12 @@ func NewMachineAdminServiceHandler(svc MachineAdminServiceHandler, opts ...conne
 			machineAdminServiceGetProjectPictureHandler.ServeHTTP(w, r)
 		case MachineAdminServiceSetProjectIconProcedure:
 			machineAdminServiceSetProjectIconHandler.ServeHTTP(w, r)
+		case MachineAdminServiceScanHerSessionsProcedure:
+			machineAdminServiceScanHerSessionsHandler.ServeHTTP(w, r)
+		case MachineAdminServiceGetHerReflectionWatermarkProcedure:
+			machineAdminServiceGetHerReflectionWatermarkHandler.ServeHTTP(w, r)
+		case MachineAdminServiceSetHerReflectionWatermarkProcedure:
+			machineAdminServiceSetHerReflectionWatermarkHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -822,4 +915,16 @@ func (UnimplementedMachineAdminServiceHandler) GetProjectPicture(context.Context
 
 func (UnimplementedMachineAdminServiceHandler) SetProjectIcon(context.Context, *v1.SetProjectIconRequest) (*v1.SetProjectIconResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.machine.v1.MachineAdminService.SetProjectIcon is not implemented"))
+}
+
+func (UnimplementedMachineAdminServiceHandler) ScanHerSessions(context.Context, *v1.ScanHerSessionsRequest) (*v1.ScanHerSessionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.machine.v1.MachineAdminService.ScanHerSessions is not implemented"))
+}
+
+func (UnimplementedMachineAdminServiceHandler) GetHerReflectionWatermark(context.Context, *v1.GetHerReflectionWatermarkRequest) (*v1.GetHerReflectionWatermarkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.machine.v1.MachineAdminService.GetHerReflectionWatermark is not implemented"))
+}
+
+func (UnimplementedMachineAdminServiceHandler) SetHerReflectionWatermark(context.Context, *v1.SetHerReflectionWatermarkRequest) (*v1.SetHerReflectionWatermarkResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.machine.v1.MachineAdminService.SetHerReflectionWatermark is not implemented"))
 }
