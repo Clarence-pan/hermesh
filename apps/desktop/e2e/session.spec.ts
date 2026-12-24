@@ -1478,6 +1478,31 @@ test("single-dollar math and CJK bold/strikethrough next to punctuation render c
   }
 });
 
+test("a \\[ … \\] formula over several lines renders while it streams and after a reload", async () => {
+  const reply = ["密度定义为", "\\[", "\\rho = \\frac{m}{V}", "\\]", "其中 **m** 是质量。", "", "\\[", "a", "- b", "=", "c", "\\]", "", "结束。"].join("\\n");
+  const started = JSON.parse(await cli("session", "start", "--project", "demo", "--agent", "gemini", "--title", "多行公式", "--prompt", "say 准备好了", "--wait", "-o", "json"));
+  const { app, page } = await launch();
+  try {
+    await open(page, "多行公式");
+    const md = page.getByRole("log", { name: "对话" }).locator(".am .md").last();
+    await expect(md).toHaveText("准备好了");
+    await cli("session", "send", started.session.session_id, "--message", `stream ${reply}`);
+    const rendered = async () => {
+      await expect(md).toContainText("结束。");
+      await expect(md.locator(".katex-display")).toHaveCount(2);
+      await expect(md.locator(".katex-error")).toHaveCount(0);
+      await expect(md.locator("strong")).toHaveText("m");
+    };
+    await rendered();
+    await page.reload();
+    await open(page, "多行公式");
+    await rendered();
+    await snap(page, "session-multiline-math");
+  } finally {
+    await app.close();
+  }
+});
+
 test("a reply shows as the agent writes it, never as raw Markdown, and stays when the turn is interrupted", async () => {
   // Bold text and a table header long enough to stay open over several 100 ms updates.
   const reply = ["## 计划", "先看 **这一段很长很长的加粗文字会跨过好几次刷新** 的文件。", "", "| 文件名称写得很长很长 | 改动说明也写得很长很长 |", "|---|---|", "| a.go | 新增 |", "", "```go", "func main() {}", "```", "", "最后一段说明。"].join("\\n");

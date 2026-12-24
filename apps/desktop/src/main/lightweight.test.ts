@@ -273,7 +273,7 @@ test("desktop wiring destroys the window, keeps the app alive, and exits on the 
   assert.match(overview, /data-testid="overview-lightweight"/);
   assert.match(overview, /enterLightweightFromOverview/);
   assert.match(overview, /name="feather"/);
-  assert.match(overview, /ov-h-end/);
+  assert.match(overview, /ov-lw/);
   assert.match(index, /showMain\("activate"\)/);
   assert.match(index, /showMain\("second-instance"\)/);
   assert.match(tray, /tray\.lightweight/);

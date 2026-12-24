@@ -14,6 +14,8 @@ import (
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/local/v1/localv1connect"
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
+	publishv1 "github.com/hermeshai/hermesh/gen/go/hermesh/publish/v1"
+	"github.com/hermeshai/hermesh/gen/go/hermesh/publish/v1/publishv1connect"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/session/v1/sessionv1connect"
 	"github.com/hermeshai/hermesh/internal/localipc"
@@ -895,6 +897,34 @@ func (l *localService) ListSessionModels(ctx context.Context, req *machinev1.Lis
 
 func (l *localService) RevokeShare(ctx context.Context, req *localv1.RevokeShareRequest) (*localv1.RevokeShareResponse, error) {
 	return &localv1.RevokeShareResponse{}, l.o().RevokeShare(ctx, req.ShareId)
+}
+
+func (l *localService) PublishSession(ctx context.Context, req *localv1.PublishSessionRequest) (*localv1.PublishSessionResponse, error) {
+	s, err := l.o().PublishSession(ctx, req.SessionId, req.Mode)
+	if err != nil {
+		return nil, err
+	}
+	return &localv1.PublishSessionResponse{Session: s}, nil
+}
+
+func (l *localService) UnpublishSession(ctx context.Context, req *publishv1.UnpublishSessionRequest) (*publishv1.UnpublishSessionResponse, error) {
+	return askCenter(ctx, l.o(), req, publishv1connect.PublishServiceClient.UnpublishSession)
+}
+
+func (l *localService) SetPublishedSessionMode(ctx context.Context, req *publishv1.SetPublishedSessionModeRequest) (*publishv1.SetPublishedSessionModeResponse, error) {
+	return askCenter(ctx, l.o(), req, publishv1connect.PublishServiceClient.SetPublishedSessionMode)
+}
+
+func (l *localService) AddPublishedSessionViewer(ctx context.Context, req *publishv1.AddPublishedSessionViewerRequest) (*publishv1.AddPublishedSessionViewerResponse, error) {
+	return askCenter(ctx, l.o(), req, publishv1connect.PublishServiceClient.AddPublishedSessionViewer)
+}
+
+func (l *localService) RemovePublishedSessionViewer(ctx context.Context, req *publishv1.RemovePublishedSessionViewerRequest) (*publishv1.RemovePublishedSessionViewerResponse, error) {
+	return askCenter(ctx, l.o(), req, publishv1connect.PublishServiceClient.RemovePublishedSessionViewer)
+}
+
+func (l *localService) AnswerPublishedSessionRequest(ctx context.Context, req *publishv1.AnswerPublishedSessionRequestRequest) (*publishv1.AnswerPublishedSessionRequestResponse, error) {
+	return askCenter(ctx, l.o(), req, publishv1connect.PublishServiceClient.AnswerPublishedSessionRequest)
 }
 
 func (l *localService) PreviewShareInvite(ctx context.Context, req *localv1.PreviewShareInviteRequest) (*localv1.PreviewShareInviteResponse, error) {

@@ -91,7 +91,11 @@
     "linkOffline": "연결 안 됨",
     "localMode": "로컬 모드",
     "pinDrop": "여기에 놓아 고정",
+    "here": "이 Mac",
+    "here_win": "이 PC",
+    "here_linux": "이 컴퓨터",
     "otherMachine": "다른 환경",
+    "machineMenu": "{{machine}} 작업",
     "expand": "펼치기",
     "collapse": "접기",
     "herSection": "Her"
@@ -119,10 +123,16 @@
     "color7": "회색"
   },
   "accountMenu": {
+    "usage": "사용량 및 한도",
+    "usageLow": "{{agent}} {{left}}% 남음",
     "settings": "설정…"
   },
   "sessionMenu": {
     "open": "열기",
+    "openBeside": "오른쪽에 분할하여 열기",
+    "openInWindow": "새 창에서 열기",
+    "openInMain": "메인 창에서 열기",
+    "modClick": "{{key}} 클릭",
     "remoteDesktop": "원격 데스크톱",
     "pin": "고정",
     "unpin": "고정 해제",
@@ -155,6 +165,23 @@
     "addRepoIdle": "저장소는 세션이 유휴 상태일 때 추가할 수 있습니다",
     "addedRepo": "{{name}}을(를) 추가했습니다. 에이전트는 다음 턴에 안내를 받습니다"
   },
+  "sessionDrag": {
+    "openLeft": "왼쪽에 분할하여 열기",
+    "openRight": "오른쪽에 분할하여 열기",
+    "openTop": "위쪽에 분할하여 열기",
+    "openBottom": "아래쪽에 분할하여 열기",
+    "moveLeft": "왼쪽으로 이동",
+    "moveRight": "오른쪽으로 이동",
+    "moveTop": "위쪽으로 이동",
+    "moveBottom": "아래쪽으로 이동",
+    "openInPane": "이 창 영역에서 열기",
+    "openHere": "여기에서 열기",
+    "swap": "이 창 영역과 바꾸기",
+    "full": "최대 {{max}}개까지 나눌 수 있습니다. 창 밖으로 드래그하면 열 수 있습니다",
+    "narrow": "창 너비가 부족하여 열을 추가할 수 없습니다",
+    "rows": "한 열에는 위아래로 두 개까지만 나눌 수 있습니다",
+    "short": "창 높이가 부족하여 위아래로 분할할 수 없습니다"
+  },
   "filter": {
     "grant": "에이전트",
     "project": "프로젝트",
@@ -172,6 +199,7 @@
     "byAgent": "에이전트별",
     "byMachine": "환경별",
     "defaultSort": "기본 (진행 중은 생성순)",
+    "defaultSortActive": "기본 (최근 활동순)",
     "created": "생성일",
     "lastActive": "최근 활동",
     "resetOrder": "사용자 지정 순서 초기화",

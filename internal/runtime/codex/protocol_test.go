@@ -15,6 +15,7 @@ import (
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/runtime"
+	"github.com/hermeshai/hermesh/internal/runtime/codex/codextest"
 )
 
 // The messages below are Codex 0.173's app-server protocol
@@ -602,6 +603,204 @@ func TestWillRetryNoticeNormalizedAndSurfaced(t *testing.T) {
 	if notice := runtime.TransientNoticeFromStderr(got); !strings.Contains(notice, "Connection reset by peer") || !strings.Contains(notice, "retrying") {
 		t.Fatalf("expected plain willRetry message to gain retrying marker, got %q (notice=%q)", got, notice)
 	}
+}
+
+// A subagent's thread shares the pipe with the session's. One the parent never
+// waits on outlives the parent's turn, and Codex reports its end only on its
+// own thread: that settles its row, and none of it reads as the session's.
+func TestSubagentThreadSettlesItsRowOnly(t *testing.T) {
+	sc := startScripted(t, identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED, sessionv1.InteractionMode_INTERACTION_MODE_UNSPECIFIED, "")
+	s := sc.sess.(*session)
+	child := func(method string, params map[string]any) map[string]any {
+		params["threadId"] = "sub_1"
+		return notify(method, params)
+	}
+	childTurn := func(method, status string, more map[string]any) map[string]any {
+		turn := map[string]any{"id": "sub_turn", "status": status}
+		for k, v := range more {
+			turn[k] = v
+		}
+		return child(method, map[string]any{"turn": turn})
+	}
+	childSays := func(text string) map[string]any {
+		return child("item/completed", map[string]any{"item": map[string]any{"id": "m", "type": "agentMessage", "text": text}})
+	}
+	rows := func(evs []runtime.Event) []runtime.Event {
+		t.Helper()
+		var out []runtime.Event
+		for _, ev := range evs {
+			switch ev.Kind {
+			case runtime.EventBackgroundTask:
+				out = append(out, ev)
+			case runtime.EventAssistantMessage, runtime.EventAssistantDelta, runtime.EventUsage, runtime.EventFileChanged:
+				t.Errorf("the subagent's event reads as the session's: %+v", ev)
+			}
+		}
+		return out
+	}
+
+	// The parent's turn ends with the subagent still running.
+	patch := map[string]any{"id": "p1", "type": "fileChange", "status": "inProgress", "changes": []any{map[string]any{"path": "/elsewhere/x", "diff": "+x"}}}
+	got := rows(sc.turn(
+		notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{
+			"id": "call_spawn", "type": "collabAgentToolCall", "tool": "spawnAgent", "status": "completed", "prompt": "Review",
+			"receiverThreadIds": []string{"sub_1"}, "agentsStates": map[string]any{"sub_1": map[string]any{"status": "pendingInit"}},
+		}}),
+		childTurn("turn/started", "inProgress", nil),
+		child("item/agentMessage/delta", map[string]any{"itemId": "m", "delta": "look"}),
+		childSays("looking"),
+		child("thread/tokenUsage/updated", map[string]any{"turnId": "sub_turn", "tokenUsage": map[string]any{"last": map[string]any{"totalTokens": 77000}}}),
+		child("item/started", map[string]any{"item": patch}),
+		send(31, "item/fileChange/requestApproval", map[string]any{"threadId": "sub_1", "turnId": "sub_turn", "itemId": "p1"}),
+		await(31),
+	))
+	if len(got) != 1 || got[0].BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_RUNNING {
+		t.Fatalf("want the row running past the parent's turn, got %+v", got)
+	}
+	if p := sc.lastAsk().Approval.GetTargetPath(); p != "/elsewhere/x" {
+		t.Errorf("the subagent's file approval names %q", p)
+	}
+
+	// It ends, runs again on new input, and fails.
+	got = rows(sc.turn(
+		childSays("verdict"),
+		childTurn("turn/completed", "completed", map[string]any{"completedAt": 1798092590}),
+		childTurn("turn/started", "inProgress", nil),
+		childTurn("turn/completed", "failed", map[string]any{"error": map[string]any{"message": "no quota"}}),
+	))
+	if len(got) != 3 {
+		t.Fatalf("want completed, running, failed; got %+v", got)
+	}
+	if ev := got[0]; ev.BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED || ev.Text != "verdict" ||
+		!ev.HasExitCode || ev.ExitCode != 0 || ev.BackgroundCompletedAt.Unix() != 1798092590 || ev.TaskID != "sub_1" || ev.ItemID != "call_spawn" {
+		t.Errorf("completed row: %+v", ev)
+	}
+	if ev := got[1]; ev.BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_RUNNING || ev.HasExitCode {
+		t.Errorf("running again: %+v", ev)
+	}
+	if ev := got[2]; ev.BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_FAILED || ev.Text != "no quota" || ev.ExitCode != 1 {
+		t.Errorf("failed row: %+v", ev)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.bgSubagents["sub_1"].running {
+		t.Error("the row still counts as running")
+	}
+}
+
+// Multi-agent v2 reports a subagent's end on the parent's thread, just before
+// the subagent's own turn ends: the row settles once, with its final reply.
+func TestSubagentActivitySettlesWithReply(t *testing.T) {
+	sc := startScripted(t, identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED, sessionv1.InteractionMode_INTERACTION_MODE_UNSPECIFIED, "")
+	activity := func(method, kind string) map[string]any {
+		return notify(method, map[string]any{"threadId": "th_1", "item": map[string]any{
+			"id": "act_" + kind, "type": "subAgentActivity", "kind": kind, "agentThreadId": "sub_1", "agentPath": "/root/kid",
+		}})
+	}
+	childTurn := func(method, status string) map[string]any {
+		return notify(method, map[string]any{"threadId": "sub_1", "turn": map[string]any{"id": "sub_turn", "status": status}})
+	}
+	var got []runtime.Event
+	for _, ev := range sc.turn(
+		activity("item/completed", "started"),
+		childTurn("turn/started", "inProgress"),
+		notify("item/completed", map[string]any{"threadId": "sub_1", "item": map[string]any{"id": "m", "type": "agentMessage", "text": "verdict"}}),
+		activity("item/started", "completed"),
+		childTurn("turn/completed", "completed"),
+		activity("item/completed", "completed"),
+	) {
+		if ev.Kind == runtime.EventBackgroundTask {
+			got = append(got, ev)
+		}
+	}
+	if len(got) != 2 || got[1].BackgroundStatus != sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED || got[1].Text != "verdict" {
+		t.Fatalf("want running, then completed with the reply; got %+v", got)
+	}
+}
+
+// TestRealCodexUnwaitedSubagentSettles drives the real Codex CLI end to end: a
+// parent spawns one child it never waits on, the turn ends, and the child
+// background row must settle with the child final reply.
+// Opt-in: HERMESH_TEST_REAL_SUBAGENT=1 (spends model tokens on the users
+// own Codex login). Skipped otherwise.
+func TestRealCodexUnwaitedSubagentSettles(t *testing.T) {
+	if os.Getenv("HERMESH_TEST_REAL_SUBAGENT") != "1" {
+		t.Skip("set HERMESH_TEST_REAL_SUBAGENT=1 to run against the real codex CLI")
+	}
+	drv := NewDriver(os.Getenv("PATH"))
+	bin := drv.resolveBinary(nil)
+	exe, _ := os.Executable()
+	if !runtime.Exists(bin) || bin == exe {
+		t.Skip("real codex CLI not installed")
+	}
+	cleanup, err := codextest.IsolateHome()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(cleanup)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	sess, err := drv.StartSession(ctx, runtime.StartSpec{
+		SessionID:     "s_real_subagent",
+		Workdir:       t.TempDir(),
+		EffectiveMode: identityv1.RuntimeMode_RUNTIME_MODE_FULL_ACCESS,
+		Gate: func(context.Context, runtime.ToolGateRequest) (runtime.ToolGateResult, error) {
+			return runtime.ToolGateResult{Allowed: true}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("StartSession: %v", err)
+	}
+	t.Cleanup(func() { sess.Close() })
+	prompt := "Use the spawn_agent tool to start exactly one subagent with this task: Reply with exactly the word BANANA and nothing else; do not use any tools. Do NOT wait for the subagent, do NOT call any other tool, do NOT read any file. Immediately end your turn by replying exactly: SPAWNED."
+	if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r1", Prompt: prompt}); err != nil {
+		t.Fatalf("StartTurn: %v", err)
+	}
+	var childID string
+	var settled *runtime.Event
+	turnEnded := false
+	deadline := time.After(4 * time.Minute)
+loop:
+	for {
+		select {
+		case ev, ok := <-sess.Events():
+			if !ok {
+				break loop
+			}
+			if ev.Kind == runtime.EventBackgroundTask && ev.BackgroundKind == sessionv1.BackgroundTaskKind_BACKGROUND_TASK_KIND_SUBAGENT {
+				childID = ev.TaskID
+				t.Logf("subagent %s status=%v", ev.TaskID, ev.BackgroundStatus)
+				if ev.BackgroundStatus == sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED {
+					settled = &ev
+					if turnEnded {
+						break loop
+					}
+				}
+			}
+			if ev.Kind == runtime.EventTurnCompleted || ev.Kind == runtime.EventTurnFailed || ev.Kind == runtime.EventTurnInterrupted {
+				turnEnded = true
+				t.Logf("turn ended: %v", ev.Kind)
+				if settled != nil {
+					break loop
+				}
+			}
+		case <-deadline:
+			break loop
+		}
+	}
+	if childID == "" {
+		t.Fatalf("no subagent background task observed")
+	}
+	if settled == nil {
+		t.Fatalf("subagent %s never settled after turn end", childID)
+	}
+	if !strings.Contains(settled.Text, "BANANA") {
+		t.Fatalf("settle text missing child reply: %q", settled.Text)
+	}
+	if settled.BackgroundCompletedAt.IsZero() {
+		t.Fatalf("settle missing completion time")
+	}
+	t.Logf("settled: exit=%d completedAt=%s text=%q", settled.ExitCode, settled.BackgroundCompletedAt, settled.Text)
 }
 
 func TestBackgroundTaskLifecycleAndCollabStates(t *testing.T) {

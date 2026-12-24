@@ -25,7 +25,7 @@ func TestWithoutSeen(t *testing.T) {
 		{&sessionv1.GetSessionResponse{Projection: &sessionv1.SessionProjection{Session: s, Items: []*sessionv1.TurnItem{{ItemId: "i"}}}},
 			&sessionv1.GetSessionResponse{Projection: &sessionv1.SessionProjection{Session: want, Items: []*sessionv1.TurnItem{{ItemId: "i"}}}}},
 	} {
-		if got := withoutSeen(m.in); !proto.Equal(got, m.want) {
+		if got := hiddenSeen.without(m.in); !proto.Equal(got, m.want) {
 			t.Errorf("%T: %v\nwant %v", m.in, got, m.want)
 		}
 	}

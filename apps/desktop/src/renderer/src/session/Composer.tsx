@@ -54,6 +54,7 @@ import { ProjectPicker } from "./ProjectPicker";
 import { ProjectSuggest } from "./ProjectSuggest";
 import { useProjectRefs } from "./useProjectRefs";
 import { useSnippets } from "./useSnippets";
+import { usePane, usePaneActive } from "../split/pane";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -158,18 +159,21 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   const queueKeys = isMac ? "⌥↩" : "Alt+Enter";
   // Files dragged anywhere over the window come here, as to Her's box.
   const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()));
-  // Typing anywhere on the page (not in another field, no shortcut) goes into the box.
+  // Typing anywhere on the page (not in another field, no shortcut) goes into the box, of the current pane while split.
+  const { root } = usePane();
+  const active = usePaneActive();
   useEffect(() => {
     const type = (e: globalThis.KeyboardEvent) => {
+      if (!active.current) return;
       const el = document.activeElement;
       if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.isComposing) return;
-      if (/^[1-9]$/.test(e.key) && document.querySelector('[data-testid="pending-question-banner"]')) return;
+      if (/^[1-9]$/.test(e.key) && (root.current ?? document).querySelector('[data-testid="pending-question-banner"]')) return;
       if (el && el !== document.body && (el.closest("input,textarea,select,[contenteditable],[role=menu],[role=dialog]") || el.matches("input,textarea"))) return;
       area.current?.focus();
     };
     window.addEventListener("keydown", type, true);
     return () => window.removeEventListener("keydown", type, true);
-  }, []);
+  }, [active, root]);
   const sendLabel = offline
     ? t("composer.queueOffline")
     : running && !waitingInput && !shellShortcut

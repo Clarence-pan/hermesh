@@ -35468,66 +35468,226 @@
     },
     "No conversations in this period": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这段时间没有会话" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "この期間の会話はありません" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "이 기간의 대화가 없습니다" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Keine Unterhaltungen in diesem Zeitraum" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这段时间没有会话"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この期間の会話はありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 기간의 대화가 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Unterhaltungen in diesem Zeitraum"
+          }
+        }
       }
     },
     "Last 3 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近3天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "過去3日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "최근 3일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Letzte 3 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近3天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去3日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 3일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte 3 Tage"
+          }
+        }
       }
     },
     "Last 7 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近7天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "過去7日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "최근 7일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Letzte 7 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近7天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去7日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 7일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte 7 Tage"
+          }
+        }
       }
     },
     "Last 30 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "最近30天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "過去30日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "최근 30일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Letzte 30 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近30天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "過去30日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최근 30일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte 30 Tage"
+          }
+        }
       }
     },
     "3 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "3天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "3日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "3일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "3 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 Tage"
+          }
+        }
       }
     },
     "7 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "7天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "7日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "7일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "7 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7 Tage"
+          }
+        }
       }
     },
     "30 days": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "30天" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "30日間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "30일" } },
-        "de": { "stringUnit": { "state": "translated", "value": "30 Tage" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30天"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30日間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30일"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Tage"
+          }
+        }
       }
     },
     "Time": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "时间" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "期間" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "기간" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Zeitraum" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "期間"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기간"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeitraum"
+          }
+        }
       }
     },
     "No sign-in needed": {
@@ -82805,50 +82965,170 @@
     },
     "Code mode": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "代码编排" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "コード実行" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "코드 실행" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Code-Modus" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码编排"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "コード実行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "코드 실행"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Code-Modus"
+          }
+        }
       }
     },
     "Let a script call tools": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "允许脚本调用工具" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スクリプトからツールを呼ぶ" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스크립트에서 도구 호출" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Werkzeuge aus einem Skript aufrufen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许脚本调用工具"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリプトからツールを呼ぶ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크립트에서 도구 호출"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Werkzeuge aus einem Skript aufrufen"
+          }
+        }
       }
     },
     "Max tool calls": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单次最多调用次数" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "1回の最大呼び出し数" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "한 번에 최대 호출 수" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Maximale Aufrufe" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单次最多调用次数"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1回の最大呼び出し数"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번에 최대 호출 수"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Maximale Aufrufe"
+          }
+        }
       }
     },
     "More than 100 calls in one script is hard to review. The hard limit is 1000.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "一次脚本超过 100 次调用很难核对。硬上限是 1000。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "1つのスクリプトで100回を超える呼び出しは確認しにくいです。上限は1000です。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스크립트 한 번이 100회를 넘으면 검토하기 어렵습니다. 상한은 1000입니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Mehr als 100 Aufrufe in einem Skript sind schwer zu prüfen. Die harte Grenze ist 1000." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一次脚本超过 100 次调用很难核对。硬上限是 1000。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1つのスクリプトで100回を超える呼び出しは確認しにくいです。上限は1000です。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크립트 한 번이 100회를 넘으면 검토하기 어렵습니다. 상한은 1000입니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr als 100 Aufrufe in einem Skript sind schwer zu prüfen. Die harte Grenze ist 1000."
+          }
+        }
       }
     },
     "Each run times out at %llds by default, and at most %llds, the same as bash.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "单次默认 %lld 秒超时，最长 %lld 秒，与 bash 相同。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "1回の既定のタイムアウトは %lld 秒、最長 %lld 秒です。bash と同じです。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "한 번의 기본 제한 시간은 %lld초, 최대 %lld초이며 bash와 같습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Ein Lauf läuft nach %llds ab, höchstens nach %llds, wie bei bash." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单次默认 %lld 秒超时，最长 %lld 秒，与 bash 相同。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1回の既定のタイムアウトは %lld 秒、最長 %lld 秒です。bash と同じです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "한 번의 기본 제한 시간은 %lld초, 최대 %lld초이며 bash와 같습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Lauf läuft nach %llds ab, höchstens nach %llds, wie bei bash."
+          }
+        }
       }
     },
     "A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "脚本可以调用工具。聊天里只显示一条 run_code，里面的每次调用在日志页。不勾选任何模型之前，不会出现这个工具。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スクリプトはツールを呼べます。チャットには run_code が1行だけ出ます。中の呼び出しはログに出ます。モデルを選ぶまで、このツールは出ません。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스크립트가 도구를 호출할 수 있습니다. 채팅에는 run_code 한 줄만 보이고, 안의 호출은 로그에 나옵니다. 모델을 고르기 전에는 이 도구가 나오지 않습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Ein Skript kann Werkzeuge aufrufen. Der Chat zeigt eine run_code-Zeile; jeder Aufruf darin steht im Protokoll. Solange kein Modell ausgewählt ist, gibt es das Werkzeug nicht." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "脚本可以调用工具。聊天里只显示一条 run_code，里面的每次调用在日志页。不勾选任何模型之前，不会出现这个工具。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スクリプトはツールを呼べます。チャットには run_code が1行だけ出ます。中の呼び出しはログに出ます。モデルを選ぶまで、このツールは出ません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스크립트가 도구를 호출할 수 있습니다. 채팅에는 run_code 한 줄만 보이고, 안의 호출은 로그에 나옵니다. 모델을 고르기 전에는 이 도구가 나오지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Skript kann Werkzeuge aufrufen. Der Chat zeigt eine run_code-Zeile; jeder Aufruf darin steht im Protokoll. Solange kein Modell ausgewählt ist, gibt es das Werkzeug nicht."
+          }
+        }
       }
     },
     "Fallback models": {
@@ -83665,178 +83945,618 @@
     },
     "Reference Skill…": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "引用技能…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スキルを参照…" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스킬 참조…" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Skill zitieren…" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用技能…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキルを参照…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스킬 참조…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skill zitieren…"
+          }
+        }
       }
     },
     "Reference Project…": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "引用项目…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "プロジェクトを参照…" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "프로젝트 참조…" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Projekt zitieren…" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用项目…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを参照…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 참조…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekt zitieren…"
+          }
+        }
       }
     },
     "Search projects": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索项目" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "プロジェクトを検索" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "프로젝트 검색" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Projekte suchen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索项目"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロジェクトを検索"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로젝트 검색"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Projekte suchen"
+          }
+        }
       }
     },
     "No matching projects": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的项目" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "一致するプロジェクトがありません" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "일치하는 프로젝트가 없습니다" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Projekte" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的项目"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致するプロジェクトがありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치하는 프로젝트가 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Projekte"
+          }
+        }
       }
     },
     "Search skills": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索技能" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スキルを検索" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스킬 검색" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Skills suchen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索技能"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキルを検索"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스킬 검색"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skills suchen"
+          }
+        }
       }
     },
     "No matching skills": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的技能" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "一致するスキルがありません" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "일치하는 스킬이 없습니다" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Skills" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的技能"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致するスキルがありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치하는 스킬이 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Skills"
+          }
+        }
       }
     },
     "Summarize Progress": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "快速总结进展" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "進捗を要約" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "진행 요약" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Fortschritt zusammenfassen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快速总结进展"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進捗を要約"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진행 요약"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortschritt zusammenfassen"
+          }
+        }
       }
     },
     "Progress Summary": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进展总结" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "進捗の要約" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "진행 요약" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Fortschrittszusammenfassung" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进展总结"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進捗の要約"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진행 요약"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortschrittszusammenfassung"
+          }
+        }
       }
     },
     "Progress: %@": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "进展：%@" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "進捗: %@" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "진행: %@" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Fortschritt: %@" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进展：%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "進捗: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "진행: %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fortschritt: %@"
+          }
+        }
       }
     },
     "Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "只读：这段说明会随你的第一条消息一起发出。代理不会继续原任务，也不会改文件。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "読み取り専用: この指示は最初のメッセージと一緒に送られます。エージェントは元の作業を続けず、ファイルも変更しません。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读：这段说明会随你的第一条消息一起发出。代理不会继续原任务，也不会改文件。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "読み取り専用: この指示は最初のメッセージと一緒に送られます。エージェントは元の作業を続けず、ファイルも変更しません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien."
+          }
+        }
       }
     },
     "Insert Snippet…": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "插入常用语…" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文を挿入…" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "상용구 삽입…" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Textbaustein einfügen…" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插入常用语…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文を挿入…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상용구 삽입…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textbaustein einfügen…"
+          }
+        }
       }
     },
     "Search snippets": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "搜索常用语" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文を検索" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "상용구 검색" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Textbausteine suchen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索常用语"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文を検索"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상용구 검색"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textbausteine suchen"
+          }
+        }
       }
     },
     "No matching snippets": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "没有匹配的常用语" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "一致する定型文がありません" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "일치하는 상용구가 없습니다" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Keine passenden Textbausteine" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的常用语"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一致する定型文がありません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "일치하는 상용구가 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Textbausteine"
+          }
+        }
       }
     },
     "Snippets": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "常用语" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "상용구" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Textbausteine" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常用语"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상용구"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textbausteine"
+          }
+        }
       }
     },
     "No snippets yet.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "还没有常用语。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文はまだありません。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "아직 상용구가 없습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Noch keine Textbausteine." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有常用语。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文はまだありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "아직 상용구가 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Noch keine Textbausteine."
+          }
+        }
       }
     },
     "Short reusable instructions that are too small for a skill. Type $slug in a composer, or insert one from +.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "不适合做成技能的简短固定指令。在输入框键入 $slug，或从 + 菜单插入。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スキルにするほどではない短い定型指示です。入力欄で $slug と打つか、+ から挿入します。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "스킬로 만들기엔 짧은 고정 지시입니다. 입력창에 $slug를 치거나 + 메뉴에서 넣습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Kurze feste Anweisungen, die zu klein für einen Skill sind. Tippen Sie $slug oder fügen Sie einen über + ein." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不适合做成技能的简短固定指令。在输入框键入 $slug，或从 + 菜单插入。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スキルにするほどではない短い定型指示です。入力欄で $slug と打つか、+ から挿入します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "스킬로 만들기엔 짧은 고정 지시입니다. 입력창에 $slug를 치거나 + 메뉴에서 넣습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kurze feste Anweisungen, die zu klein für einen Skill sind. Tippen Sie $slug oder fügen Sie einen über + ein."
+          }
+        }
       }
     },
     "Slug": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标识" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "スラッグ" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "슬러그" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Kürzel" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标识"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "スラッグ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "슬러그"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kürzel"
+          }
+        }
       }
     },
     "Content": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "内容" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "本文" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "내용" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Inhalt" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本文"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "내용"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inhalt"
+          }
+        }
       }
     },
     "Add Snippet": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "添加常用语" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文を追加" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "상용구 추가" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Textbaustein hinzufügen" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加常用语"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文を追加"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상용구 추가"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Textbaustein hinzufügen"
+          }
+        }
       }
     },
     "Use letters, numbers, hyphens or underscores, and keep the slug unique.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "标识只能用文字、数字、连字符或下划线，并且不能重复。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "文字・数字・ハイフン・アンダースコアだけを使い、重複しないでください。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "문자, 숫자, 하이픈, 밑줄만 쓰고 슬러그는 겹치지 않아야 합니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Nur Buchstaben, Zahlen, Bindestriche oder Unterstriche, und das Kürzel muss eindeutig sein." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标识只能用文字、数字、连字符或下划线，并且不能重复。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文字・数字・ハイフン・アンダースコアだけを使い、重複しないでください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "문자, 숫자, 하이픈, 밑줄만 쓰고 슬러그는 겹치지 않아야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Buchstaben, Zahlen, Bindestriche oder Unterstriche, und das Kürzel muss eindeutig sein."
+          }
+        }
       }
     },
     "Enter the snippet text.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "请填写常用语内容。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "定型文の本文を入力してください。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "상용구 내용을 입력하세요." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Geben Sie den Text des Bausteins ein." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写常用语内容。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定型文の本文を入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상용구 내용을 입력하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geben Sie den Text des Bausteins ein."
+          }
+        }
       }
     },
     "That slug is already used.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "这个标识已经存在。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "そのスラッグはすでに使われています。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "이미 사용 중인 슬러그입니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Dieses Kürzel wird schon verwendet." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个标识已经存在。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのスラッグはすでに使われています。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 사용 중인 슬러그입니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Kürzel wird schon verwendet."
+          }
+        }
       }
     },
     "Enable Smart Voice Input": {
@@ -84513,66 +85233,1734 @@
     },
     "Unique folder per session": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "每个会话使用独立目录" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "セッションごとに独立フォルダ" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "세션마다 독립 폴더" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Eigener Ordner pro Sitzung" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每个会话使用独立目录"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションごとに独立フォルダ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션마다 독립 폴더"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigener Ordner pro Sitzung"
+          }
+        }
       }
     },
     "Folder prefix": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "目录前缀" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "フォルダのプレフィックス" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "폴더 접두사" } },
-        "de": { "stringUnit": { "state": "translated", "value": "Ordnerpräfix" } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录前缀"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダのプレフィックス"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "폴더 접두사"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordnerpräfix"
+          }
+        }
       }
     },
     "Default on. Default prefix ~/.her/workspace. Accepts ~, $HOME, or an absolute path. Leave empty and save to restore the default.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认开启。默认前缀 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "既定はオンです。既定のプレフィックスは ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 켜짐입니다. 기본 접두사는 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Standardmäßig an. Standardpräfix ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认开启。默认前缀 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定はオンです。既定のプレフィックスは ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값은 켜짐입니다. 기본 접두사는 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig an. Standardpräfix ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her."
+          }
+        }
       }
     },
     "New temporary workspaces share the original scratch folder.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "新建临时工作区会共用原来的 scratch 目录。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "新しい一時ワークスペースは元の共有 scratch フォルダを使います。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "새 임시 작업 공간은 원래의 공유 scratch 폴더를 사용합니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Neue temporäre Arbeitsbereiche teilen sich den ursprünglichen Scratch-Ordner." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建临时工作区会共用原来的 scratch 目录。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新しい一時ワークスペースは元の共有 scratch フォルダを使います。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "새 임시 작업 공간은 원래의 공유 scratch 폴더를 사용합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue temporäre Arbeitsbereiche teilen sich den ursprünglichen Scratch-Ordner."
+          }
+        }
       }
     },
     "Could not load temporary workspace settings.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法读取临时工作区设置。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "一時ワークスペースの設定を読み取れませんでした。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "임시 작업 공간 설정을 불러오지 못했습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht geladen werden." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取临时工作区设置。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ワークスペースの設定を読み取れませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 작업 공간 설정을 불러오지 못했습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht geladen werden."
+          }
+        }
       }
     },
     "Could not save temporary workspace settings.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "无法保存临时工作区设置。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "一時ワークスペースの設定を保存できませんでした。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "임시 작업 공간 설정을 저장하지 못했습니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht gespeichert werden." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法保存临时工作区设置。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一時ワークスペースの設定を保存できませんでした。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "임시 작업 공간 설정을 저장하지 못했습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einstellungen für den temporären Arbeitsbereich konnten nicht gespeichert werden."
+          }
+        }
       }
     },
     "On by default. Turn off to reuse the original shared scratch folder.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认开启。关闭后，新建临时工作区会回到原来的共享 scratch 目录。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "既定はオンです。オフにすると、以前の共有 scratch フォルダに戻ります。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 켜짐입니다. 끄면 원래의 공유 scratch 폴더로 돌아갑니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Standardmäßig an. Ausgeschaltet wird wieder der ursprüngliche gemeinsame Scratch-Ordner verwendet." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认开启。关闭后，新建临时工作区会回到原来的共享 scratch 目录。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定はオンです。オフにすると、以前の共有 scratch フォルダに戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값은 켜짐입니다. 끄면 원래의 공유 scratch 폴더로 돌아갑니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standardmäßig an. Ausgeschaltet wird wieder der ursprüngliche gemeinsame Scratch-Ordner verwendet."
+          }
+        }
       }
     },
     "Default ~/.her/workspace. Accepts ~, $HOME, or an absolute path. Leave empty and save to restore the default.": {
       "localizations": {
-        "zh-Hans": { "stringUnit": { "state": "translated", "value": "默认为 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。" } },
-        "ja": { "stringUnit": { "state": "translated", "value": "既定は ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。" } },
-        "ko": { "stringUnit": { "state": "translated", "value": "기본값은 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다." } },
-        "de": { "stringUnit": { "state": "translated", "value": "Standard ist ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her." } }
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认为 ~/.her/workspace。可填写 ~、$HOME 或绝对路径。清空后保存即可恢复默认值。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "既定は ~/.her/workspace です。~、$HOME、または絶対パスを使えます。空にして保存すると既定値に戻ります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본값은 ~/.her/workspace입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다. 비우고 저장하면 기본값으로 돌아갑니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard ist ~/.her/workspace. Erlaubt sind ~, $HOME oder ein absoluter Pfad. Leeren und speichern stellt den Standard wieder her."
+          }
+        }
+      }
+    },
+    "%@ %lld%% left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 剩 %lld%%"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 残り %lld%%"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %lld%% 남음"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: %lld %% übrig"
+          }
+        }
+      }
+    },
+    "Default (by Last Active)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认（按最后活跃）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "デフォルト（最終アクティブ順）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "기본(마지막 활동순)"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Standard (zuletzt aktiv)"
+          }
+        }
+      }
+    },
+    "Environment Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "环境设置"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "環境設定"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "환경 설정"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Umgebungseinstellungen"
+          }
+        }
+      }
+    },
+    "Actions for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的操作"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@の操作"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 작업"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktionen für %@"
+          }
+        }
+      }
+    },
+    "Usage and Limits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用量与额度"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用量と利用枠"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "사용량 및 한도"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nutzung und Kontingente"
+          }
+        }
+      }
+    },
+    "Optimize for Slow Networks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "弱网优化"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低速ネットワーク向けに最適化"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "느린 네트워크에 최적화"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für langsame Netzwerke optimieren"
+          }
+        }
+      }
+    },
+    "Shows the part you are looking at first and sharpens it as the network allows. While on Wi-Fi, also uses mobile data when Wi-Fi is slow or lost. Applies to this device, from the next connection.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先显示你正在看的区域，再随网络情况逐步变清晰。连接 Wi-Fi 时，如果 Wi-Fi 过慢或断开，也会使用移动数据。仅对本设备生效，下次连接时启用。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "見ている部分を先に表示し、ネットワークの状況に応じて鮮明にします。Wi-Fi 接続中でも、Wi-Fi が遅いときや切れたときはモバイルデータ通信も使用します。このデバイスにのみ適用され、次回の接続から有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보고 있는 부분을 먼저 표시하고 네트워크 상태에 따라 점점 선명하게 합니다. Wi-Fi에 연결되어 있어도 Wi-Fi가 느리거나 끊기면 모바일 데이터도 사용합니다. 이 기기에만 적용되며 다음 연결부터 사용됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt zuerst den Bereich, den du gerade ansiehst, und macht ihn schärfer, soweit es das Netzwerk zulässt. Nutzt im WLAN auch mobile Daten, wenn das WLAN langsam ist oder ausfällt. Gilt für dieses Gerät ab der nächsten Verbindung."
+          }
+        }
+      }
+    },
+    "Who can view": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "谁可以看"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閲覧できる人"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "볼 수 있는 사람"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer es ansehen kann"
+          }
+        }
+      }
+    },
+    "Specific people": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定的人"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "指定した人"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "지정한 사람"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bestimmte Personen"
+          }
+        }
+      }
+    },
+    "Anyone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有人"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全員"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 사람"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle"
+          }
+        }
+      }
+    },
+    "They sign in, and are on your list.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对方需要登录，并且在你的名单里。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "相手はサインインが必要で、リストに載っている必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "상대방이 로그인해야 하고, 내 목록에 있어야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie melden sich an und stehen auf deiner Liste."
+          }
+        }
+      }
+    },
+    "Anyone with the link can open it, without signing in.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有链接就能打开，不用登录。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクがあれば、サインインなしで開けます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크만 있으면 로그인 없이 열 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer den Link hat, kann es ohne Anmeldung öffnen."
+          }
+        }
+      }
+    },
+    "The conversation is stored on Hermesh’s servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话内容会保存到 Hermesh 服务器"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会話の内容は Hermesh のサーバーに保存されます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대화 내용이 Hermesh 서버에 저장됩니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Unterhaltung wird auf den Servern von Hermesh gespeichert"
+          }
+        }
+      }
+    },
+    "People on your list can view it, and Hermesh’s servers can read it. New messages aren’t added on their own. You can stop sharing at any time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名单里的人能查看，Hermesh 服务器也能读取。之后的新对话不会自动加入，你可以随时停止分享。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストの人が閲覧でき、Hermesh のサーバーも読み取れます。この後の会話は自動では追加されません。共有はいつでも停止できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록에 있는 사람이 볼 수 있고, Hermesh 서버도 읽을 수 있습니다. 이후의 새 대화는 자동으로 추가되지 않으며, 언제든지 공유를 중단할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen auf deiner Liste können sie ansehen, und die Server von Hermesh können sie lesen. Neue Nachrichten kommen nicht von selbst dazu. Du kannst das Teilen jederzeit beenden."
+          }
+        }
+      }
+    },
+    "Anyone with the link can view it, and Hermesh’s servers can read it. New messages aren’t added on their own. You can stop sharing at any time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有链接的任何人都能查看，Hermesh 服务器也能读取。之后的新对话不会自动加入，你可以随时停止分享。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている全員が閲覧でき、Hermesh のサーバーも読み取れます。この後の会話は自動では追加されません。共有はいつでも停止できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크가 있는 누구나 볼 수 있고, Hermesh 서버도 읽을 수 있습니다. 이후의 새 대화는 자동으로 추가되지 않으며, 언제든지 공유를 중단할 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle mit dem Link können sie ansehen, und die Server von Hermesh können sie lesen. Neue Nachrichten kommen nicht von selbst dazu. Du kannst das Teilen jederzeit beenden."
+          }
+        }
+      }
+    },
+    "Create Link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建链接"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを作成"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크 만들기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link erstellen"
+          }
+        }
+      }
+    },
+    "Link created and copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接已创建并拷贝"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを作成してコピーしました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크를 만들고 복사했습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link erstellt und kopiert"
+          }
+        }
+      }
+    },
+    "Added, and emailed %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加，并发送邮件到 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追加し、%@ にメールを送信しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "추가하고 %@(으)로 이메일을 보냈습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzugefügt und E-Mail an %@ gesendet"
+          }
+        }
+      }
+    },
+    "Added %@, but no email was sent. Send them the link yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %@，但邮件没有发出。请把链接发给对方"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ を追加しましたが、メールは送信されていません。リンクを直接送ってください"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@을(를) 추가했지만 이메일은 보내지 못했습니다. 링크를 직접 보내 주세요"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hinzugefügt, aber keine E-Mail gesendet. Schick den Link bitte selbst"
+          }
+        }
+      }
+    },
+    "This address is on the list already": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名单里已经有这个邮箱"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このメールアドレスはすでにリストにあります"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이미 목록에 있는 이메일입니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Adresse steht schon auf der Liste"
+          }
+        }
+      }
+    },
+    "Asks to view": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请查看"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "閲覧をリクエストしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "보기를 요청함"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Möchte es ansehen"
+          }
+        }
+      }
+    },
+    "Allow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erlauben"
+          }
+        }
+      }
+    },
+    "%@ can view it now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 可以查看了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が閲覧できるようになりました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 %@ 님이 볼 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann es jetzt ansehen"
+          }
+        }
+      }
+    },
+    "Let anyone view this?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让所有人都能查看？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全員が閲覧できるようにしますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 사람이 볼 수 있게 할까요?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle sichtbar machen?"
+          }
+        }
+      }
+    },
+    "Anyone with the link can open it without signing in, and the link can be passed on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有链接的任何人都能打开，不用登录，链接也可能被转发。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている全員がサインインなしで開けます。リンクが転送されることもあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크가 있는 누구나 로그인 없이 열 수 있고, 링크가 전달될 수도 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wer den Link hat, kann es ohne Anmeldung öffnen, und der Link kann weitergegeben werden."
+          }
+        }
+      }
+    },
+    "Let Anyone View": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有人可见"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全員に公開"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모두에게 공개"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Für alle freigeben"
+          }
+        }
+      }
+    },
+    "Anyone with the link can view it now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有链接的人都能查看了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクを知っている全員が閲覧できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 링크가 있는 누구나 볼 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle mit dem Link können es jetzt ansehen"
+          }
+        }
+      }
+    },
+    "Only people on your list can view it now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在只有名单里的人能查看"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストの人だけが閲覧できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이제 목록에 있는 사람만 볼 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur Personen auf deiner Liste können es jetzt ansehen"
+          }
+        }
+      }
+    },
+    "Stop Sharing…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止分享…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有を停止…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유 중단…"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beenden …"
+          }
+        }
+      }
+    },
+    "Stop sharing?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止分享？"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有を停止しますか？"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유를 중단할까요?"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen beenden?"
+          }
+        }
+      }
+    },
+    "The link stops working and the copy on the server is deleted. What people already saw or saved can’t be taken back. Sharing again makes a new link.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接会失效，服务器上的副本会删除。别人已经看过或保存的内容收不回。再次分享会生成新的链接。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リンクは無効になり、サーバー上のコピーは削除されます。すでに見られた、または保存された内容は取り戻せません。もう一度共有すると新しいリンクになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링크가 더 이상 작동하지 않고 서버의 사본이 삭제됩니다. 이미 보거나 저장한 내용은 되돌릴 수 없습니다. 다시 공유하면 새 링크가 만들어집니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link funktioniert nicht mehr, und die Kopie auf dem Server wird gelöscht. Was andere schon gesehen oder gespeichert haben, lässt sich nicht zurückholen. Beim nächsten Teilen entsteht ein neuer Link."
+          }
+        }
+      }
+    },
+    "Stopped sharing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止分享"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有を停止しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유를 중단했습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen beendet"
+          }
+        }
+      }
+    },
+    "As of %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内容截至%@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 時点の内容"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 기준 내용"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stand: %@"
+          }
+        }
+      }
+    },
+    "The conversation changed since": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后对话有改动"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その後、会話が変更されています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이후 대화가 변경됨"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Unterhaltung hat sich seitdem geändert"
+          }
+        }
+      }
+    },
+    "Updated to the latest": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新到最新内容"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新の内容に更新しました"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "최신 내용으로 업데이트했습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf den neuesten Stand gebracht"
+          }
+        }
+      }
+    },
+    "%@ asks to view “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 申请查看「%2$@」"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ が「%2$@」の閲覧をリクエストしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 님이 “%2$@” 보기를 요청합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ möchte „%2$@“ ansehen"
+          }
+        }
+      }
+    },
+    "Once you allow it, they can open the page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许后，对方就能打开这个页面。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "許可すると、相手がページを開けるようになります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "허용하면 상대방이 페이지를 열 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du es erlaubst, kann die Person die Seite öffnen."
+          }
+        }
+      }
+    },
+    "It also stops being shared, and its link stops working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个会话的分享也会停止，链接会失效。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このセッションの共有も停止し、リンクは無効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 세션의 공유도 중단되고 링크가 작동하지 않게 됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sie wird auch nicht mehr geteilt, und ihr Link funktioniert nicht mehr."
+          }
+        }
+      }
+    },
+    "This is more than you can share. Stop sharing another session first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享的内容超出上限。可以先停止分享别的会话。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有できる上限を超えています。先に別のセッションの共有を停止してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유할 수 있는 한도를 넘었습니다. 먼저 다른 세션의 공유를 중단하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ist mehr, als du teilen kannst. Beende zuerst das Teilen einer anderen Sitzung."
+          }
+        }
+      }
+    },
+    "The list is full.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名单已满，不能再添加。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストがいっぱいです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록이 가득 찼습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Liste ist voll."
+          }
+        }
+      }
+    },
+    "This address can’t be added. Enter someone else’s email address.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不能添加这个邮箱。请填一个别人的邮箱地址。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このメールアドレスは追加できません。ほかの人のアドレスを入力してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 이메일은 추가할 수 없습니다. 다른 사람의 이메일 주소를 입력하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Adresse lässt sich nicht hinzufügen. Gib die E-Mail-Adresse einer anderen Person ein."
+          }
+        }
+      }
+    },
+    "Hermesh on that computer is too old, or the session has nothing to share yet. Update it and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那台电脑上的 Hermesh 版本太旧，或者会话还没有可以分享的内容。更新后再试。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "そのコンピュータの Hermesh が古いか、共有できる内容がまだありません。更新してからもう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "해당 컴퓨터의 Hermesh가 오래되었거나 아직 공유할 내용이 없습니다. 업데이트한 뒤 다시 시도하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hermesh auf diesem Computer ist zu alt, oder es gibt noch nichts zu teilen. Aktualisiere es und versuche es erneut."
+          }
+        }
+      }
+    },
+    "That didn’t work. Check your network and the session’s computer, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时没有成功。请检查网络和会话所在的电脑，再试一次。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "うまくいきませんでした。ネットワークとセッションのあるコンピュータを確認して、もう一度お試しください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "완료하지 못했습니다. 네트워크와 세션이 있는 컴퓨터를 확인한 뒤 다시 시도하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das hat nicht geklappt. Prüfe dein Netzwerk und den Computer der Sitzung und versuche es erneut."
+          }
+        }
+      }
+    },
+    "This share or request is no longer there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个分享或申请已经不在了。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この共有またはリクエストはもうありません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 공유 또는 요청은 더 이상 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Freigabe oder Anfrage gibt es nicht mehr."
+          }
+        }
+      }
+    },
+    "publish.stop": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Stop Sharing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止分享"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有を停止"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유 중단"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen beenden"
+          }
+        }
+      }
+    },
+    "publish.update": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Update"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktualisieren"
+          }
+        }
+      }
+    },
+    "publish.decline": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Decline"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒否"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "거절"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ablehnen"
+          }
+        }
+      }
+    },
+    "%lld new turns since": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new turn since"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld new turns since"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后有 %lld 轮新对话"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "その後 %lld 件の新しいやり取り"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이후 새 대화 %lld개"
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Runde seitdem"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld neue Runden seitdem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld waiting requests will be closed.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld waiting request will be closed."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld waiting requests will be closed."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待的 %lld 个申请会一并关闭。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待機中のリクエスト %lld 件は閉じられます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "대기 중인 요청 %lld개는 함께 닫힙니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld wartende Anfrage wird geschlossen."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld wartende Anfragen werden geschlossen."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld people on your list are kept, and have access again when you go back to “Specific people”.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld person on your list is kept, and has access again when you go back to “Specific people”."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "The %lld people on your list are kept, and have access again when you go back to “Specific people”."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名单里的 %lld 人已保留，切回「指定的人」后继续有效。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リストの %lld 人は残っています。「指定した人」に戻すと再び有効になります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "목록의 %lld명은 그대로 유지되며, “지정한 사람”으로 되돌리면 다시 적용됩니다."
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Die %lld Person auf deiner Liste bleibt gespeichert und hat mit „Bestimmte Personen“ wieder Zugriff."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Die %lld Personen auf deiner Liste bleiben gespeichert und haben mit „Bestimmte Personen“ wieder Zugriff."
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

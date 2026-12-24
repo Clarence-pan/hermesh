@@ -11,6 +11,7 @@ import { local } from "../api";
 import { Problems } from "../health";
 import { herDataKept } from "../her/environments";
 import { EnvironmentBadge, Icon } from "../icons";
+import { openRemoteDesktop } from "../screen/ScreenPanel";
 import { machineAnswers } from "../skew";
 import { useNow, useStore, type Store } from "../store";
 import { EnvHer } from "./EnvHer";
@@ -79,7 +80,7 @@ export function Environment({ item, go, openGrants }: { item: string; go: (item:
   if (sub === "network") return <Network m={m} />;
   if (sub === "projects") return <Projects m={m} openGrants={openGrants} />;
   if (sub === "her") return <EnvHer m={m} go={(s) => go(`${id}/${s}`)} />;
-  if (sub === "screen") return <div className="form"><RemoteDesktop m={m} onOpenScreen={(mid) => window.hermesh?.openRemoteDesktop?.(mid)} /></div>;
+  if (sub === "screen") return <div className="form"><RemoteDesktop m={m} onOpenScreen={(mid) => openRemoteDesktop(st, mid)} /></div>;
   if (sub === "storage") return <Storage m={m} />;
   return <EnvironmentPage m={m} go={(s) => go(`${id}/${s}`)} />;
 }

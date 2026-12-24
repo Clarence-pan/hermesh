@@ -401,5 +401,10 @@
     "dividerSyncAction": "同步过来",
     "dividerSyncing": "正在同步…",
     "dividerSynced": "已同步本地配置"
+  },
+  "split": {
+    "close": "关闭这一格",
+    "resize": "调整各格大小",
+    "putAway_other": "宽度不够，已暂时收起另外 {{count}} 格，关闭面板后恢复"
   }
 }

@@ -152,6 +152,7 @@ import io.hermesh.sessions.SlashHint
 import io.hermesh.sessions.Step
 import io.hermesh.sessions.TranscriptItem
 import io.hermesh.sessions.agentTitle
+import io.hermesh.sessions.canPublish
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.failedWorkspaceSwitch
 import io.hermesh.sessions.filterSlashHints
@@ -568,6 +569,9 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
     // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
     if (!session.isHerConversation && model.canShare) {
         moves += MenuItem.Action(L("Invite to Collaborate…"), "person.badge.plus", id = "session-share") { model.sheet = SheetKind.Share(session.sessionId) }
+    }
+    if (model.published.canPublish(session)) {
+        moves += MenuItem.Action(L("Share…"), "square.and.arrow.up", id = "session-publish") { model.sheet = SheetKind.Publish(session.sessionId) }
     }
     if (!session.isHerConversation && session.progress.turnCount > 0) {
         val online = machine?.let { it.online || it.local } ?: true
