@@ -298,6 +298,7 @@ func isAllowedExecSeam(rel string) bool {
 	for _, prefix := range []string{
 		"internal/runtime/",
 		"internal/sandbox/",
+		"internal/unsandboxed/", // hermeshd 在 sandbox-exec 之外执行已批准的宿主命令
 		"internal/spawn/",
 		"internal/service/",
 		"internal/update/",

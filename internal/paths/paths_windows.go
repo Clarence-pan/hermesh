@@ -40,6 +40,11 @@ func Control(dataDir string) string { return filepath.Join(dataDir, "run", "cont
 // Tools is where the sessions of the machine machineID reach their tools.
 func Tools(dataDir, machineID string) string { return filepath.Join(dataDir, "run", "tools.pipe") }
 
+// Unsandboxed is the pipe sandboxed agents use to ask hermeshd to run a host command.
+func Unsandboxed(dataDir, machineID string) string {
+	return filepath.Join(dataDir, "run", "unsandboxed.pipe")
+}
+
 // Her is where the machine with this data directory reaches her
 // (docs/her-server.md): the file that names her's pipe, which her writes.
 func Her(dataDir string) string { return filepath.Join(dataDir, "her", "her.sock") }

@@ -200,6 +200,10 @@ pub struct ToolCtx {
     pub sandbox: Option<Arc<ExecSandbox>>,
 }
 
+/// Her 会话 id，给 run_unsandboxed_bash 绑到 Hermesh 审批会话。
+#[derive(Clone, Debug)]
+pub struct ConversationId(pub String);
+
 /// Per-session values of the kernel's tools, one per type.
 #[derive(Default)]
 pub struct SessionState {

@@ -251,6 +251,7 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
     let skill_roots =
         crate::protected::skill_locations(&launch.config.skills, &launch.home, launch.deps.env.cwd());
     let tool_state = Arc::new(her_tools::SessionState::default());
+    tool_state.insert(Arc::new(her_tools::ConversationId(launch.id.clone())));
     if let Some(tree) = &launch.agents {
         tool_state.insert(tree.clone());
     }

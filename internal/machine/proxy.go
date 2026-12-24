@@ -54,6 +54,10 @@ func (n *Machine) workloadEnviron() []string {
 	return n.proxy.ApplyEnv(shellenv.Environ(), "")
 }
 
+func (n *Machine) herEnviron() []string {
+	return n.appendUnsandboxedHerEnv(n.workloadEnviron())
+}
+
 func (n *Machine) probeEnvFor(agent string) []string {
 	base := rt.ProbeEnv(providerPath(n.cfg.DataDir))
 	if n.proxy == nil {

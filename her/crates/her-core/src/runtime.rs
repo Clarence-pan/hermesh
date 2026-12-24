@@ -252,14 +252,15 @@ pub fn kernel_deps(
     })
 }
 
-/// Key of a built-in tool set: the enabled tools and the bash timeouts.
-type ToolsKey = (Vec<String>, Duration, Duration);
+/// Key of a built-in tool set: the enabled tools, the bash timeouts, and whether the unsandboxed bridge is on.
+type ToolsKey = (Vec<String>, Duration, Duration, bool);
 
 /// Built-in tools hold no session state, so sessions with the same settings share one
 /// registry, including its tool definitions.
 fn shared_tools(config: &Config) -> Result<Arc<ToolRegistry>, RuntimeError> {
     static CACHE: OnceLock<Mutex<HashMap<ToolsKey, Arc<ToolRegistry>>>> = OnceLock::new();
-    let key = (config.enabled_tools.clone(), config.bash_default_timeout, config.bash_max_timeout);
+    let unsandboxed = her_tools::builtin::unsandboxed::available();
+    let key = (config.enabled_tools.clone(), config.bash_default_timeout, config.bash_max_timeout, unsandboxed);
     let cache = CACHE.get_or_init(Default::default);
     if let Some(tools) = cache.lock().get(&key) {
         return Ok(tools.clone());
@@ -268,7 +269,13 @@ fn shared_tools(config: &Config) -> Result<Arc<ToolRegistry>, RuntimeError> {
         default_timeout: config.bash_default_timeout,
         max_timeout: config.bash_max_timeout,
     });
-    let tools = Arc::new(all.subset(&config.enabled_tools)?);
+    let mut registry = all.subset(&config.enabled_tools)?;
+    if unsandboxed {
+        registry.register(std::sync::Arc::new(her_tools::Typed::new(
+            her_tools::builtin::UnsandboxedBashTool,
+        )))?;
+    }
+    let tools = Arc::new(registry);
     cache.lock().insert(key, tools.clone());
     Ok(tools)
 }

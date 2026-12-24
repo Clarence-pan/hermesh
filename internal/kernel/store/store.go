@@ -1258,6 +1258,19 @@ func (tx *Tx) ProviderSessions(sessionID string) ([]*sessionv1.ProviderSession, 
 	return out, rows.Err()
 }
 
+func (s *Store) GetProviderSession(psID string) (*sessionv1.ProviderSession, error) {
+	var b []byte
+	err := s.reader.QueryRow(`SELECT payload FROM provider_sessions WHERE provider_session_id = ?`, psID).Scan(&b)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	ps := &sessionv1.ProviderSession{}
+	return ps, proto.Unmarshal(b, ps)
+}
+
 func (s *Store) ProviderSessions(sessionID string) ([]*sessionv1.ProviderSession, error) {
 	rows, err := s.reader.Query(`SELECT payload FROM provider_sessions WHERE session_id = ? ORDER BY created_at ASC`, sessionID)
 	if err != nil {

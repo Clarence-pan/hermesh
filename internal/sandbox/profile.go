@@ -31,6 +31,18 @@ func GenerateProfile(cfg Config, home string) (string, error) {
 			b.WriteByte('\n')
 		}
 	}
+	// 黑名单之后再放行桥接 socket，避免用户把 data dir 整树 deny 后 Agent 连不上 hermeshd。
+	for _, line := range BridgeAllowLines(BridgeSocketPaths()...) {
+		b.WriteString(line)
+		b.WriteByte('\n')
+	}
+	for _, re := range BridgeShortSocketRegexes() {
+		if strings.Contains(re, "#") {
+			continue
+		}
+		b.WriteString(fmt.Sprintf("(allow file-read* file-write* (regex #\"%s\"))\n", re))
+		b.WriteString(fmt.Sprintf("(allow network-outbound (remote unix-socket (regex #\"%s\")))\n", re))
+	}
 	return b.String(), nil
 }
 
