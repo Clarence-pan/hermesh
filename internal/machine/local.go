@@ -70,6 +70,23 @@ func (l *Local) TestAgent(ctx context.Context, agent string) (*machinev1.TestAge
 	return l.n.TestAgent(ctx, agent)
 }
 
+// ScanHerSessions 只读扫描本机 Her JSONL。
+func (l *Local) ScanHerSessions(ctx context.Context, req *machinev1.ScanHerSessionsRequest) (*machinev1.ScanHerSessionsResponse, error) {
+	return l.n.ScanHerSessions(ctx, req)
+}
+
+func (l *Local) HerReflectionWatermark() (*machinev1.GetHerReflectionWatermarkResponse, error) {
+	return l.n.HerReflectionWatermark()
+}
+
+func (l *Local) SetHerReflectionWatermark(at time.Time, count int) error {
+	return l.n.SetHerReflectionWatermark(at, count)
+}
+
+func (l *Local) HerBin() string { return l.n.HerBin() }
+
+func (l *Local) HerHome() string { return l.n.herHome() }
+
 // TestNetworkProxy probes outbound connectivity through a draft or system proxy
 // configuration on this device's own machine.
 func (l *Local) TestNetworkProxy(ctx context.Context, agent string, cfg *identityv1.NetworkProxyConfig) (*machinev1.TestNetworkProxyResponse, error) {

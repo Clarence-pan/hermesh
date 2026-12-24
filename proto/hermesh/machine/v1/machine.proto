@@ -705,6 +705,18 @@ service MachineAdminService {
   rpc SetProjectIcon(SetProjectIconRequest) returns (SetProjectIconResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
+  // Her 对话 JSONL 扫描：只读列出时间范围内的会话摘录，供 Harness 反思使用。
+  rpc ScanHerSessions(ScanHerSessionsRequest) returns (ScanHerSessionsResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  // 该环境上次干净完成反思扫描的时间。
+  rpc GetHerReflectionWatermark(GetHerReflectionWatermarkRequest) returns (GetHerReflectionWatermarkResponse) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  // 反思扫描干净完成后更新该环境的水位线。
+  rpc SetHerReflectionWatermark(SetHerReflectionWatermarkRequest) returns (SetHerReflectionWatermarkResponse) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
 }
 
 // Why a session's checkout cannot be released now.
@@ -990,3 +1002,79 @@ message PunchDirectResponse {
   // Current direct QUIC host:port endpoints listening on this machine.
   repeated string direct_quic_addrs = 1;
 }
+
+// ScanHerSessionsRequest is the time window and truncation for a read-only JSONL scan.
+message ScanHerSessionsRequest {
+  // Sessions updated before this time are left out. Empty means no lower bound.
+  google.protobuf.Timestamp since = 1;
+  // Sessions updated after this time are left out. Empty means now.
+  google.protobuf.Timestamp until = 2;
+  // Cap on returned sessions. 0 uses the scanner default.
+  int32 max_sessions = 3;
+  // Cap on each excerpt. 0 uses the scanner default.
+  int32 max_excerpt_bytes = 4;
+}
+
+// HerSessionExcerpt is one redacted session log, not the raw JSONL.
+message HerSessionExcerpt {
+  // Session id from the JSONL header.
+  string id = 1;
+  // Path relative to her home.
+  string path = 2;
+  // Title, or the session id when the log has none.
+  string title = 3;
+  // Working directory recorded on the session.
+  string cwd = 4;
+  // True when the session belongs to a Her bot.
+  bool bot = 5;
+  // When the session started.
+  google.protobuf.Timestamp started_at = 6;
+  // Last activity seen in the log.
+  google.protobuf.Timestamp updated_at = 7;
+  // Message rows counted in the log.
+  int32 message_count = 8;
+  // How many messages looked like a tool failure.
+  int32 tool_failures = 9;
+  // How many messages looked like an approval.
+  int32 approvals = 10;
+  // Redacted, truncated transcript excerpt.
+  string excerpt = 11;
+}
+
+// ScanHerSessionsResponse is one machine's scan.
+message ScanHerSessionsResponse {
+  // Her data directory that was scanned.
+  string her_home = 1;
+  // Sessions returned after the time filter and cap.
+  int32 session_count = 2;
+  // JSONL files walked, including those outside the window.
+  int32 scanned_files = 3;
+  // Redacted excerpts in range, newest first.
+  repeated HerSessionExcerpt sessions = 4;
+  // True when more sessions matched than max_sessions.
+  bool truncated = 5;
+  // This machine's last clean reflection scan, if any.
+  google.protobuf.Timestamp last_scan_at = 6;
+}
+
+// GetHerReflectionWatermarkRequest asks for this machine's last clean scan.
+message GetHerReflectionWatermarkRequest {}
+
+// GetHerReflectionWatermarkResponse is the stored watermark.
+message GetHerReflectionWatermarkResponse {
+  // When the last clean scan finished. Empty if never scanned.
+  google.protobuf.Timestamp last_scan_at = 1;
+  // How many sessions that scan returned.
+  int32 last_session_count = 2;
+}
+
+// SetHerReflectionWatermarkRequest records a clean scan.
+message SetHerReflectionWatermarkRequest {
+  // Scan finish time.
+  google.protobuf.Timestamp last_scan_at = 1;
+  // Sessions returned by that scan.
+  int32 last_session_count = 2;
+}
+
+// SetHerReflectionWatermarkResponse is empty on success.
+message SetHerReflectionWatermarkResponse {}

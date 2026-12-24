@@ -4,9 +4,11 @@ import { foldGutter, foldKeymap, HighlightStyle, LanguageDescription, syntaxHigh
 import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search";
 import { Compartment, EditorSelection, EditorState, StateEffect, StateField, type Extension } from "@codemirror/state";
-import { Decoration, drawSelection, EditorView, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, type DecorationSet } from "@codemirror/view";
+import { Decoration, drawSelection, EditorView, highlightActiveLineGutter, highlightSpecialChars, keymap, lineNumbers, ViewPlugin, type DecorationSet } from "@codemirror/view";
 import { tags } from "@lezer/highlight";
 import { i18n } from "../../../../shared/i18n";
+import { annotatedLines, clickSourceLine, setSourceAnnotateFile, sourceAnnotateState, useSourceAnnotate } from "../../SourceAnnotateChat";
+import { relativeSourcePath } from "../../sourceAnnotations";
 
 // A file's text as code (docs/session-files.md §3.4): read-only CodeMirror viewer,
 // loaded the first time a file is opened. The lines a reply pointed at are marked and
@@ -33,8 +35,11 @@ const look = EditorView.theme({
   ".cm-scroller": { fontFamily: "var(--mono)", lineHeight: "1.6" },
   ".cm-content": { paddingBlock: "8px" },
   ".cm-gutters": { backgroundColor: "var(--win)", color: "var(--l3)", border: "none" },
-  ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 14px" },
+  ".cm-lineNumbers .cm-gutterElement": { padding: "0 16px 0 12px", cursor: "pointer", position: "relative" },
+  ".cm-lineNumbers .cm-gutterElement:hover": { color: "var(--accent-t)", backgroundColor: "var(--fill)" },
+  ".cm-lineNumbers .cm-gutterElement.cm-src-ann-n": { color: "var(--accent-t)", backgroundColor: "var(--accent-bg)" },
   ".cm-activeLineGutter": { backgroundColor: "transparent", color: "var(--l2)" },
+  ".cm-src-ann": { backgroundColor: "var(--accent-bg)" },
   "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, .cm-content ::selection": { backgroundColor: "var(--sel)" },
   ".cm-selectionMatch": { backgroundColor: "var(--fill2)" },
   ".cm-foldGutter .cm-gutterElement": { color: "var(--l3)", cursor: "pointer" },
@@ -82,9 +87,45 @@ const marked = StateField.define<DecorationSet>({
 
 const language = new Compartment();
 
-export default function CodeView({ text, name, line, endLine, wrap }: { text: string; name: string; line?: number; endLine?: number; wrap: boolean }) {
+/** 行号栏给已标注行上色；滚动后 gutter 节点会重建，所以每次更新都重画。 */
+function paintAnnGutter(view: EditorView) {
+  const want = new Set(annotatedLines(sourceAnnotateState().path).map(String));
+  view.dom.querySelectorAll(".cm-lineNumbers .cm-gutterElement").forEach((el) => {
+    el.classList.toggle("cm-src-ann-n", want.has((el.textContent ?? "").trim()));
+  });
+}
+const annGutter = ViewPlugin.define((view) => {
+  paintAnnGutter(view);
+  return { update: () => paintAnnGutter(view) };
+});
+
+/** 当前文件已标注的行，浅底标出。 */
+const markAnn = StateEffect.define<number[]>();
+const annotated = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(lines, tr) {
+    for (const e of tr.effects) {
+      if (!e.is(markAnn)) continue;
+      const ranges = [];
+      for (const n of e.value) {
+        if (n >= 1 && n <= tr.state.doc.lines) ranges.push(Decoration.line({ class: "cm-src-ann" }).range(tr.state.doc.line(n).from));
+      }
+      lines = Decoration.set(ranges, true);
+    }
+    return lines;
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+export default function CodeView({ text, name, line, endLine, wrap, path, folder }: { text: string; name: string; line?: number; endLine?: number; wrap: boolean; path?: string; folder?: string }) {
   const box = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
+  const annot = useSourceAnnotate();
+  const filePath = relativeSourcePath(path || name, folder);
+
+  useEffect(() => {
+    if (path || name) setSourceAnnotateFile(path || name, folder ?? "");
+  }, [path, name, folder]);
 
   useLayoutEffect(() => {
     const v = new EditorView({
@@ -92,7 +133,17 @@ export default function CodeView({ text, name, line, endLine, wrap }: { text: st
       state: EditorState.create({
         doc: text,
         extensions: [
-          lineNumbers(),
+          lineNumbers({
+            // 点行号即标注该行，快照点击当时的文本。
+            domEventHandlers: {
+              click(view, block, event) {
+                const docLine = view.state.doc.lineAt(block.from);
+                const ev = event as MouseEvent;
+                clickSourceLine(docLine.number, docLine.text, ev.clientX, ev.clientY);
+                return true;
+              },
+            },
+          }),
           highlightActiveLineGutter(),
           highlightSpecialChars(),
           foldGutter(),
@@ -106,6 +157,8 @@ export default function CodeView({ text, name, line, endLine, wrap }: { text: st
           language.of([]),
           wrap ? EditorView.lineWrapping : [],
           marked,
+          annotated,
+          annGutter,
           look,
           phrases(),
         ],
@@ -137,6 +190,13 @@ export default function CodeView({ text, name, line, endLine, wrap }: { text: st
     const to = doc.line(Math.min(Math.max(from.number, endLine ?? line), doc.lines));
     v.dispatch({ selection: EditorSelection.cursor(from.from), effects: [mark.of({ from: from.from, to: to.from }), EditorView.scrollIntoView(from.from, { y: "start", yMargin: 80 })] });
   }, [text, line, endLine]);
+
+  useEffect(() => {
+    const v = view.current;
+    if (!v) return;
+    v.dispatch({ effects: markAnn.of(annotatedLines(filePath)) });
+    paintAnnGutter(v);
+  }, [filePath, annot.parts, text]);
 
   return <div className="sfv-code" ref={box} data-testid="file-code" />;
 }

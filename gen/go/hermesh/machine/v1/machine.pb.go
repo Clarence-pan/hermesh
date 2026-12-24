@@ -5628,6 +5628,490 @@ func (x *PunchDirectResponse) GetDirectQuicAddrs() []string {
 	return nil
 }
 
+// ScanHerSessionsRequest is the time window and truncation for a read-only JSONL scan.
+type ScanHerSessionsRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Sessions updated before this time are left out. Empty means no lower bound.
+	Since *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=since,proto3" json:"since,omitempty"`
+	// Sessions updated after this time are left out. Empty means now.
+	Until *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=until,proto3" json:"until,omitempty"`
+	// Cap on returned sessions. 0 uses the scanner default.
+	MaxSessions int32 `protobuf:"varint,3,opt,name=max_sessions,json=maxSessions,proto3" json:"max_sessions,omitempty"`
+	// Cap on each excerpt. 0 uses the scanner default.
+	MaxExcerptBytes int32 `protobuf:"varint,4,opt,name=max_excerpt_bytes,json=maxExcerptBytes,proto3" json:"max_excerpt_bytes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ScanHerSessionsRequest) Reset() {
+	*x = ScanHerSessionsRequest{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[70]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanHerSessionsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanHerSessionsRequest) ProtoMessage() {}
+
+func (x *ScanHerSessionsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[70]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanHerSessionsRequest.ProtoReflect.Descriptor instead.
+func (*ScanHerSessionsRequest) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{70}
+}
+
+func (x *ScanHerSessionsRequest) GetSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Since
+	}
+	return nil
+}
+
+func (x *ScanHerSessionsRequest) GetUntil() *timestamppb.Timestamp {
+	if x != nil {
+		return x.Until
+	}
+	return nil
+}
+
+func (x *ScanHerSessionsRequest) GetMaxSessions() int32 {
+	if x != nil {
+		return x.MaxSessions
+	}
+	return 0
+}
+
+func (x *ScanHerSessionsRequest) GetMaxExcerptBytes() int32 {
+	if x != nil {
+		return x.MaxExcerptBytes
+	}
+	return 0
+}
+
+// HerSessionExcerpt is one redacted session log, not the raw JSONL.
+type HerSessionExcerpt struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Session id from the JSONL header.
+	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	// Path relative to her home.
+	Path string `protobuf:"bytes,2,opt,name=path,proto3" json:"path,omitempty"`
+	// Title, or the session id when the log has none.
+	Title string `protobuf:"bytes,3,opt,name=title,proto3" json:"title,omitempty"`
+	// Working directory recorded on the session.
+	Cwd string `protobuf:"bytes,4,opt,name=cwd,proto3" json:"cwd,omitempty"`
+	// True when the session belongs to a Her bot.
+	Bot bool `protobuf:"varint,5,opt,name=bot,proto3" json:"bot,omitempty"`
+	// When the session started.
+	StartedAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=started_at,json=startedAt,proto3" json:"started_at,omitempty"`
+	// Last activity seen in the log.
+	UpdatedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=updated_at,json=updatedAt,proto3" json:"updated_at,omitempty"`
+	// Message rows counted in the log.
+	MessageCount int32 `protobuf:"varint,8,opt,name=message_count,json=messageCount,proto3" json:"message_count,omitempty"`
+	// How many messages looked like a tool failure.
+	ToolFailures int32 `protobuf:"varint,9,opt,name=tool_failures,json=toolFailures,proto3" json:"tool_failures,omitempty"`
+	// How many messages looked like an approval.
+	Approvals int32 `protobuf:"varint,10,opt,name=approvals,proto3" json:"approvals,omitempty"`
+	// Redacted, truncated transcript excerpt.
+	Excerpt       string `protobuf:"bytes,11,opt,name=excerpt,proto3" json:"excerpt,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *HerSessionExcerpt) Reset() {
+	*x = HerSessionExcerpt{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[71]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *HerSessionExcerpt) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*HerSessionExcerpt) ProtoMessage() {}
+
+func (x *HerSessionExcerpt) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[71]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use HerSessionExcerpt.ProtoReflect.Descriptor instead.
+func (*HerSessionExcerpt) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{71}
+}
+
+func (x *HerSessionExcerpt) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *HerSessionExcerpt) GetPath() string {
+	if x != nil {
+		return x.Path
+	}
+	return ""
+}
+
+func (x *HerSessionExcerpt) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
+}
+
+func (x *HerSessionExcerpt) GetCwd() string {
+	if x != nil {
+		return x.Cwd
+	}
+	return ""
+}
+
+func (x *HerSessionExcerpt) GetBot() bool {
+	if x != nil {
+		return x.Bot
+	}
+	return false
+}
+
+func (x *HerSessionExcerpt) GetStartedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartedAt
+	}
+	return nil
+}
+
+func (x *HerSessionExcerpt) GetUpdatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.UpdatedAt
+	}
+	return nil
+}
+
+func (x *HerSessionExcerpt) GetMessageCount() int32 {
+	if x != nil {
+		return x.MessageCount
+	}
+	return 0
+}
+
+func (x *HerSessionExcerpt) GetToolFailures() int32 {
+	if x != nil {
+		return x.ToolFailures
+	}
+	return 0
+}
+
+func (x *HerSessionExcerpt) GetApprovals() int32 {
+	if x != nil {
+		return x.Approvals
+	}
+	return 0
+}
+
+func (x *HerSessionExcerpt) GetExcerpt() string {
+	if x != nil {
+		return x.Excerpt
+	}
+	return ""
+}
+
+// ScanHerSessionsResponse is one machine's scan.
+type ScanHerSessionsResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Her data directory that was scanned.
+	HerHome string `protobuf:"bytes,1,opt,name=her_home,json=herHome,proto3" json:"her_home,omitempty"`
+	// Sessions returned after the time filter and cap.
+	SessionCount int32 `protobuf:"varint,2,opt,name=session_count,json=sessionCount,proto3" json:"session_count,omitempty"`
+	// JSONL files walked, including those outside the window.
+	ScannedFiles int32 `protobuf:"varint,3,opt,name=scanned_files,json=scannedFiles,proto3" json:"scanned_files,omitempty"`
+	// Redacted excerpts in range, newest first.
+	Sessions []*HerSessionExcerpt `protobuf:"bytes,4,rep,name=sessions,proto3" json:"sessions,omitempty"`
+	// True when more sessions matched than max_sessions.
+	Truncated bool `protobuf:"varint,5,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	// This machine's last clean reflection scan, if any.
+	LastScanAt    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_scan_at,json=lastScanAt,proto3" json:"last_scan_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ScanHerSessionsResponse) Reset() {
+	*x = ScanHerSessionsResponse{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[72]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ScanHerSessionsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ScanHerSessionsResponse) ProtoMessage() {}
+
+func (x *ScanHerSessionsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[72]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ScanHerSessionsResponse.ProtoReflect.Descriptor instead.
+func (*ScanHerSessionsResponse) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{72}
+}
+
+func (x *ScanHerSessionsResponse) GetHerHome() string {
+	if x != nil {
+		return x.HerHome
+	}
+	return ""
+}
+
+func (x *ScanHerSessionsResponse) GetSessionCount() int32 {
+	if x != nil {
+		return x.SessionCount
+	}
+	return 0
+}
+
+func (x *ScanHerSessionsResponse) GetScannedFiles() int32 {
+	if x != nil {
+		return x.ScannedFiles
+	}
+	return 0
+}
+
+func (x *ScanHerSessionsResponse) GetSessions() []*HerSessionExcerpt {
+	if x != nil {
+		return x.Sessions
+	}
+	return nil
+}
+
+func (x *ScanHerSessionsResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
+func (x *ScanHerSessionsResponse) GetLastScanAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastScanAt
+	}
+	return nil
+}
+
+// GetHerReflectionWatermarkRequest asks for this machine's last clean scan.
+type GetHerReflectionWatermarkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetHerReflectionWatermarkRequest) Reset() {
+	*x = GetHerReflectionWatermarkRequest{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[73]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHerReflectionWatermarkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHerReflectionWatermarkRequest) ProtoMessage() {}
+
+func (x *GetHerReflectionWatermarkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[73]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHerReflectionWatermarkRequest.ProtoReflect.Descriptor instead.
+func (*GetHerReflectionWatermarkRequest) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{73}
+}
+
+// GetHerReflectionWatermarkResponse is the stored watermark.
+type GetHerReflectionWatermarkResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// When the last clean scan finished. Empty if never scanned.
+	LastScanAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_scan_at,json=lastScanAt,proto3" json:"last_scan_at,omitempty"`
+	// How many sessions that scan returned.
+	LastSessionCount int32 `protobuf:"varint,2,opt,name=last_session_count,json=lastSessionCount,proto3" json:"last_session_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *GetHerReflectionWatermarkResponse) Reset() {
+	*x = GetHerReflectionWatermarkResponse{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[74]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetHerReflectionWatermarkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetHerReflectionWatermarkResponse) ProtoMessage() {}
+
+func (x *GetHerReflectionWatermarkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[74]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetHerReflectionWatermarkResponse.ProtoReflect.Descriptor instead.
+func (*GetHerReflectionWatermarkResponse) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{74}
+}
+
+func (x *GetHerReflectionWatermarkResponse) GetLastScanAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastScanAt
+	}
+	return nil
+}
+
+func (x *GetHerReflectionWatermarkResponse) GetLastSessionCount() int32 {
+	if x != nil {
+		return x.LastSessionCount
+	}
+	return 0
+}
+
+// SetHerReflectionWatermarkRequest records a clean scan.
+type SetHerReflectionWatermarkRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Scan finish time.
+	LastScanAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_scan_at,json=lastScanAt,proto3" json:"last_scan_at,omitempty"`
+	// Sessions returned by that scan.
+	LastSessionCount int32 `protobuf:"varint,2,opt,name=last_session_count,json=lastSessionCount,proto3" json:"last_session_count,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
+}
+
+func (x *SetHerReflectionWatermarkRequest) Reset() {
+	*x = SetHerReflectionWatermarkRequest{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[75]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetHerReflectionWatermarkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetHerReflectionWatermarkRequest) ProtoMessage() {}
+
+func (x *SetHerReflectionWatermarkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[75]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetHerReflectionWatermarkRequest.ProtoReflect.Descriptor instead.
+func (*SetHerReflectionWatermarkRequest) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{75}
+}
+
+func (x *SetHerReflectionWatermarkRequest) GetLastScanAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastScanAt
+	}
+	return nil
+}
+
+func (x *SetHerReflectionWatermarkRequest) GetLastSessionCount() int32 {
+	if x != nil {
+		return x.LastSessionCount
+	}
+	return 0
+}
+
+// SetHerReflectionWatermarkResponse is empty on success.
+type SetHerReflectionWatermarkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetHerReflectionWatermarkResponse) Reset() {
+	*x = SetHerReflectionWatermarkResponse{}
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[76]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetHerReflectionWatermarkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetHerReflectionWatermarkResponse) ProtoMessage() {}
+
+func (x *SetHerReflectionWatermarkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_machine_v1_machine_proto_msgTypes[76]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetHerReflectionWatermarkResponse.ProtoReflect.Descriptor instead.
+func (*SetHerReflectionWatermarkResponse) Descriptor() ([]byte, []int) {
+	return file_hermesh_machine_v1_machine_proto_rawDescGZIP(), []int{76}
+}
+
 var File_hermesh_machine_v1_machine_proto protoreflect.FileDescriptor
 
 const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
@@ -6064,7 +6548,45 @@ const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
 	"\x12PunchDirectRequest\x12\x18\n" +
 	"\atargets\x18\x01 \x03(\tR\atargets\"A\n" +
 	"\x13PunchDirectResponse\x12*\n" +
-	"\x11direct_quic_addrs\x18\x01 \x03(\tR\x0fdirectQuicAddrs*\x89\x01\n" +
+	"\x11direct_quic_addrs\x18\x01 \x03(\tR\x0fdirectQuicAddrs\"\xcb\x01\n" +
+	"\x16ScanHerSessionsRequest\x120\n" +
+	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x120\n" +
+	"\x05until\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x05until\x12!\n" +
+	"\fmax_sessions\x18\x03 \x01(\x05R\vmaxSessions\x12*\n" +
+	"\x11max_excerpt_bytes\x18\x04 \x01(\x05R\x0fmaxExcerptBytes\"\xe9\x02\n" +
+	"\x11HerSessionExcerpt\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x04path\x18\x02 \x01(\tR\x04path\x12\x14\n" +
+	"\x05title\x18\x03 \x01(\tR\x05title\x12\x10\n" +
+	"\x03cwd\x18\x04 \x01(\tR\x03cwd\x12\x10\n" +
+	"\x03bot\x18\x05 \x01(\bR\x03bot\x129\n" +
+	"\n" +
+	"started_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\tstartedAt\x129\n" +
+	"\n" +
+	"updated_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\tupdatedAt\x12#\n" +
+	"\rmessage_count\x18\b \x01(\x05R\fmessageCount\x12#\n" +
+	"\rtool_failures\x18\t \x01(\x05R\ftoolFailures\x12\x1c\n" +
+	"\tapprovals\x18\n" +
+	" \x01(\x05R\tapprovals\x12\x18\n" +
+	"\aexcerpt\x18\v \x01(\tR\aexcerpt\"\x9d\x02\n" +
+	"\x17ScanHerSessionsResponse\x12\x19\n" +
+	"\bher_home\x18\x01 \x01(\tR\aherHome\x12#\n" +
+	"\rsession_count\x18\x02 \x01(\x05R\fsessionCount\x12#\n" +
+	"\rscanned_files\x18\x03 \x01(\x05R\fscannedFiles\x12A\n" +
+	"\bsessions\x18\x04 \x03(\v2%.hermesh.machine.v1.HerSessionExcerptR\bsessions\x12\x1c\n" +
+	"\ttruncated\x18\x05 \x01(\bR\ttruncated\x12<\n" +
+	"\flast_scan_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastScanAt\"\"\n" +
+	" GetHerReflectionWatermarkRequest\"\x8f\x01\n" +
+	"!GetHerReflectionWatermarkResponse\x12<\n" +
+	"\flast_scan_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastScanAt\x12,\n" +
+	"\x12last_session_count\x18\x02 \x01(\x05R\x10lastSessionCount\"\x8e\x01\n" +
+	" SetHerReflectionWatermarkRequest\x12<\n" +
+	"\flast_scan_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastScanAt\x12,\n" +
+	"\x12last_session_count\x18\x02 \x01(\x05R\x10lastSessionCount\"#\n" +
+	"!SetHerReflectionWatermarkResponse*\x89\x01\n" +
 	"\rHerLatestKind\x12\x1f\n" +
 	"\x1bHER_LATEST_KIND_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17HER_LATEST_KIND_MESSAGE\x10\x01\x12\x1c\n" +
@@ -6105,7 +6627,7 @@ const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
 	"\fListProjects\x12'.hermesh.machine.v1.ListProjectsRequest\x1a(.hermesh.machine.v1.ListProjectsResponse\"\x04\x88\xb5\x18\x01\x12X\n" +
 	"\x05Watch\x12 .hermesh.machine.v1.WatchRequest\x1a!.hermesh.machine.v1.WatchResponse\"\b\x88\xb5\x18\x01\x90\xb5\x18\x010\x01\x12[\n" +
 	"\bPullWork\x12#.hermesh.machine.v1.PullWorkRequest\x1a$.hermesh.machine.v1.PullWorkResponse\"\x04\x88\xb5\x18\x01\x12d\n" +
-	"\vPunchDirect\x12&.hermesh.machine.v1.PunchDirectRequest\x1a'.hermesh.machine.v1.PunchDirectResponse\"\x04\x88\xb5\x18\x012\xa4\v\n" +
+	"\vPunchDirect\x12&.hermesh.machine.v1.PunchDirectRequest\x1a'.hermesh.machine.v1.PunchDirectResponse\"\x04\x88\xb5\x18\x012\xb8\x0e\n" +
 	"\x13MachineAdminService\x12v\n" +
 	"\x11ApplyAdminCommand\x12,.hermesh.machine.v1.ApplyAdminCommandRequest\x1a-.hermesh.machine.v1.ApplyAdminCommandResponse\"\x04\x88\xb5\x18\x02\x12p\n" +
 	"\x0fPushRevocations\x12*.hermesh.machine.v1.PushRevocationsRequest\x1a+.hermesh.machine.v1.PushRevocationsResponse\"\x04\x88\xb5\x18\x02\x12a\n" +
@@ -6120,7 +6642,10 @@ const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
 	"\x11ReleaseWorkspaces\x12,.hermesh.machine.v1.ReleaseWorkspacesRequest\x1a-.hermesh.machine.v1.ReleaseWorkspacesResponse\"\x04\x88\xb5\x18\x02\x12|\n" +
 	"\x13ListProjectPictures\x12..hermesh.machine.v1.ListProjectPicturesRequest\x1a/.hermesh.machine.v1.ListProjectPicturesResponse\"\x04\x88\xb5\x18\x02\x12k\n" +
 	"\x11GetProjectPicture\x12,.hermesh.machine.v1.GetProjectPictureRequest\x1a\".hermesh.machine.v1.ProjectPicture\"\x04\x88\xb5\x18\x01\x12m\n" +
-	"\x0eSetProjectIcon\x12).hermesh.machine.v1.SetProjectIconRequest\x1a*.hermesh.machine.v1.SetProjectIconResponse\"\x04\x88\xb5\x18\x02B\xd2\x01\n" +
+	"\x0eSetProjectIcon\x12).hermesh.machine.v1.SetProjectIconRequest\x1a*.hermesh.machine.v1.SetProjectIconResponse\"\x04\x88\xb5\x18\x02\x12p\n" +
+	"\x0fScanHerSessions\x12*.hermesh.machine.v1.ScanHerSessionsRequest\x1a+.hermesh.machine.v1.ScanHerSessionsResponse\"\x04\x88\xb5\x18\x01\x12\x8e\x01\n" +
+	"\x19GetHerReflectionWatermark\x124.hermesh.machine.v1.GetHerReflectionWatermarkRequest\x1a5.hermesh.machine.v1.GetHerReflectionWatermarkResponse\"\x04\x88\xb5\x18\x01\x12\x8e\x01\n" +
+	"\x19SetHerReflectionWatermark\x124.hermesh.machine.v1.SetHerReflectionWatermarkRequest\x1a5.hermesh.machine.v1.SetHerReflectionWatermarkResponse\"\x04\x88\xb5\x18\x02B\xd2\x01\n" +
 	"\x16com.hermesh.machine.v1B\fMachineProtoP\x01Z@github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1;machinev1\xa2\x02\x03HMX\xaa\x02\x12Hermesh.Machine.V1\xca\x02\x12Hermesh\\Machine\\V1\xe2\x02\x1eHermesh\\Machine\\V1\\GPBMetadata\xea\x02\x14Hermesh::Machine::V1b\x06proto3"
 
 var (
@@ -6136,227 +6661,248 @@ func file_hermesh_machine_v1_machine_proto_rawDescGZIP() []byte {
 }
 
 var file_hermesh_machine_v1_machine_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_hermesh_machine_v1_machine_proto_msgTypes = make([]protoimpl.MessageInfo, 71)
+var file_hermesh_machine_v1_machine_proto_msgTypes = make([]protoimpl.MessageInfo, 78)
 var file_hermesh_machine_v1_machine_proto_goTypes = []any{
-	(HerLatestKind)(0),                  // 0: hermesh.machine.v1.HerLatestKind
-	(MachineProblemKind)(0),             // 1: hermesh.machine.v1.MachineProblemKind
-	(AgentProblem)(0),                   // 2: hermesh.machine.v1.AgentProblem
-	(WorkspaceBlock)(0),                 // 3: hermesh.machine.v1.WorkspaceBlock
-	(StorageCleanupPhase)(0),            // 4: hermesh.machine.v1.StorageCleanupPhase
-	(*WatchRequest)(nil),                // 5: hermesh.machine.v1.WatchRequest
-	(*WatchResponse)(nil),               // 6: hermesh.machine.v1.WatchResponse
-	(*SessionPresenceList)(nil),         // 7: hermesh.machine.v1.SessionPresenceList
-	(*SessionPresence)(nil),             // 8: hermesh.machine.v1.SessionPresence
-	(*SessionViewer)(nil),               // 9: hermesh.machine.v1.SessionViewer
-	(*PullWorkRequest)(nil),             // 10: hermesh.machine.v1.PullWorkRequest
-	(*PullWorkResponse)(nil),            // 11: hermesh.machine.v1.PullWorkResponse
-	(*WorkKey)(nil),                     // 12: hermesh.machine.v1.WorkKey
-	(*WorkSession)(nil),                 // 13: hermesh.machine.v1.WorkSession
-	(*WorkHour)(nil),                    // 14: hermesh.machine.v1.WorkHour
-	(*WorkPresence)(nil),                // 15: hermesh.machine.v1.WorkPresence
-	(*WorkMeasure)(nil),                 // 16: hermesh.machine.v1.WorkMeasure
-	(*GetInfoRequest)(nil),              // 17: hermesh.machine.v1.GetInfoRequest
-	(*GetInfoResponse)(nil),             // 18: hermesh.machine.v1.GetInfoResponse
-	(*MachineStatus)(nil),               // 19: hermesh.machine.v1.MachineStatus
-	(*MachineUpdateStatus)(nil),         // 20: hermesh.machine.v1.MachineUpdateStatus
-	(*ScreenStatus)(nil),                // 21: hermesh.machine.v1.ScreenStatus
-	(*HerStatus)(nil),                   // 22: hermesh.machine.v1.HerStatus
-	(*HerLatest)(nil),                   // 23: hermesh.machine.v1.HerLatest
-	(*MachineProblem)(nil),              // 24: hermesh.machine.v1.MachineProblem
-	(*ProviderMaintenance)(nil),         // 25: hermesh.machine.v1.ProviderMaintenance
-	(*ProviderOperation)(nil),           // 26: hermesh.machine.v1.ProviderOperation
-	(*AgentStatus)(nil),                 // 27: hermesh.machine.v1.AgentStatus
-	(*NetworkProxyStatus)(nil),          // 28: hermesh.machine.v1.NetworkProxyStatus
-	(*AgentLimits)(nil),                 // 29: hermesh.machine.v1.AgentLimits
-	(*LimitWindow)(nil),                 // 30: hermesh.machine.v1.LimitWindow
-	(*AgentModelCatalog)(nil),           // 31: hermesh.machine.v1.AgentModelCatalog
-	(*AgentModel)(nil),                  // 32: hermesh.machine.v1.AgentModel
-	(*ListProjectsRequest)(nil),         // 33: hermesh.machine.v1.ListProjectsRequest
-	(*RepoIdentity)(nil),                // 34: hermesh.machine.v1.RepoIdentity
-	(*Project)(nil),                     // 35: hermesh.machine.v1.Project
-	(*ProjectIcon)(nil),                 // 36: hermesh.machine.v1.ProjectIcon
-	(*ProjectPicture)(nil),              // 37: hermesh.machine.v1.ProjectPicture
-	(*ListProjectPicturesRequest)(nil),  // 38: hermesh.machine.v1.ListProjectPicturesRequest
-	(*ListProjectPicturesResponse)(nil), // 39: hermesh.machine.v1.ListProjectPicturesResponse
-	(*GetProjectPictureRequest)(nil),    // 40: hermesh.machine.v1.GetProjectPictureRequest
-	(*SetProjectIconRequest)(nil),       // 41: hermesh.machine.v1.SetProjectIconRequest
-	(*SetProjectIconResponse)(nil),      // 42: hermesh.machine.v1.SetProjectIconResponse
-	(*ListProjectsResponse)(nil),        // 43: hermesh.machine.v1.ListProjectsResponse
-	(*Workspace)(nil),                   // 44: hermesh.machine.v1.Workspace
-	(*StorageCleanupStatus)(nil),        // 45: hermesh.machine.v1.StorageCleanupStatus
-	(*ListWorkspacesRequest)(nil),       // 46: hermesh.machine.v1.ListWorkspacesRequest
-	(*MachineDataStorage)(nil),          // 47: hermesh.machine.v1.MachineDataStorage
-	(*ListWorkspacesResponse)(nil),      // 48: hermesh.machine.v1.ListWorkspacesResponse
-	(*ReleaseWorkspacesRequest)(nil),    // 49: hermesh.machine.v1.ReleaseWorkspacesRequest
-	(*WorkspaceRelease)(nil),            // 50: hermesh.machine.v1.WorkspaceRelease
-	(*ReleaseWorkspacesResponse)(nil),   // 51: hermesh.machine.v1.ReleaseWorkspacesResponse
-	(*ListReposRequest)(nil),            // 52: hermesh.machine.v1.ListReposRequest
-	(*ListReposResponse)(nil),           // 53: hermesh.machine.v1.ListReposResponse
-	(*Repo)(nil),                        // 54: hermesh.machine.v1.Repo
-	(*ListFoldersRequest)(nil),          // 55: hermesh.machine.v1.ListFoldersRequest
-	(*ListFoldersResponse)(nil),         // 56: hermesh.machine.v1.ListFoldersResponse
-	(*Folder)(nil),                      // 57: hermesh.machine.v1.Folder
-	(*TestAgentRequest)(nil),            // 58: hermesh.machine.v1.TestAgentRequest
-	(*TestAgentResponse)(nil),           // 59: hermesh.machine.v1.TestAgentResponse
-	(*TestNetworkProxyRequest)(nil),     // 60: hermesh.machine.v1.TestNetworkProxyRequest
-	(*TestNetworkProxyResponse)(nil),    // 61: hermesh.machine.v1.TestNetworkProxyResponse
-	(*ApplyAdminCommandRequest)(nil),    // 62: hermesh.machine.v1.ApplyAdminCommandRequest
-	(*ApplyAdminCommandResponse)(nil),   // 63: hermesh.machine.v1.ApplyAdminCommandResponse
-	(*PushRevocationsRequest)(nil),      // 64: hermesh.machine.v1.PushRevocationsRequest
-	(*PushRevocationsResponse)(nil),     // 65: hermesh.machine.v1.PushRevocationsResponse
-	(*PushSharesRequest)(nil),           // 66: hermesh.machine.v1.PushSharesRequest
-	(*PushSharesResponse)(nil),          // 67: hermesh.machine.v1.PushSharesResponse
-	(*ListSessionModelsRequest)(nil),    // 68: hermesh.machine.v1.ListSessionModelsRequest
-	(*ListSessionModelsResponse)(nil),   // 69: hermesh.machine.v1.ListSessionModelsResponse
-	(*SessionAgentModels)(nil),          // 70: hermesh.machine.v1.SessionAgentModels
-	(*SetHerGrantRequest)(nil),          // 71: hermesh.machine.v1.SetHerGrantRequest
-	(*SetHerGrantResponse)(nil),         // 72: hermesh.machine.v1.SetHerGrantResponse
-	(*PunchDirectRequest)(nil),          // 73: hermesh.machine.v1.PunchDirectRequest
-	(*PunchDirectResponse)(nil),         // 74: hermesh.machine.v1.PunchDirectResponse
-	nil,                                 // 75: hermesh.machine.v1.MachineStatus.SessionsEntry
-	(v1.SessionView)(0),                 // 76: hermesh.session.v1.SessionView
-	(*timestamppb.Timestamp)(nil),       // 77: google.protobuf.Timestamp
-	(*v1.Session)(nil),                  // 78: hermesh.session.v1.Session
-	(*v1.SessionCursor)(nil),            // 79: hermesh.session.v1.SessionCursor
-	(v11.ShareRole)(0),                  // 80: hermesh.identity.v1.ShareRole
-	(v1.SessionStatus)(0),               // 81: hermesh.session.v1.SessionStatus
-	(v11.RuntimeMode)(0),                // 82: hermesh.identity.v1.RuntimeMode
-	(*v11.MaintainProvider)(nil),        // 83: hermesh.identity.v1.MaintainProvider
-	(*v11.AgentDefaults)(nil),           // 84: hermesh.identity.v1.AgentDefaults
-	(v11.ProxyMode)(0),                  // 85: hermesh.identity.v1.ProxyMode
-	(v11.Workspace)(0),                  // 86: hermesh.identity.v1.Workspace
-	(*v11.ProjectGroupMember)(nil),      // 87: hermesh.identity.v1.ProjectGroupMember
-	(*v11.NetworkProxyConfig)(nil),      // 88: hermesh.identity.v1.NetworkProxyConfig
-	(*v11.Signed)(nil),                  // 89: hermesh.identity.v1.Signed
-	(*v11.AdminCommand)(nil),            // 90: hermesh.identity.v1.AdminCommand
-	(*v11.RevocationList)(nil),          // 91: hermesh.identity.v1.RevocationList
-	(*v11.RootChain)(nil),               // 92: hermesh.identity.v1.RootChain
-	(*v1.ModelCatalogEntry)(nil),        // 93: hermesh.session.v1.ModelCatalogEntry
+	(HerLatestKind)(0),                        // 0: hermesh.machine.v1.HerLatestKind
+	(MachineProblemKind)(0),                   // 1: hermesh.machine.v1.MachineProblemKind
+	(AgentProblem)(0),                         // 2: hermesh.machine.v1.AgentProblem
+	(WorkspaceBlock)(0),                       // 3: hermesh.machine.v1.WorkspaceBlock
+	(StorageCleanupPhase)(0),                  // 4: hermesh.machine.v1.StorageCleanupPhase
+	(*WatchRequest)(nil),                      // 5: hermesh.machine.v1.WatchRequest
+	(*WatchResponse)(nil),                     // 6: hermesh.machine.v1.WatchResponse
+	(*SessionPresenceList)(nil),               // 7: hermesh.machine.v1.SessionPresenceList
+	(*SessionPresence)(nil),                   // 8: hermesh.machine.v1.SessionPresence
+	(*SessionViewer)(nil),                     // 9: hermesh.machine.v1.SessionViewer
+	(*PullWorkRequest)(nil),                   // 10: hermesh.machine.v1.PullWorkRequest
+	(*PullWorkResponse)(nil),                  // 11: hermesh.machine.v1.PullWorkResponse
+	(*WorkKey)(nil),                           // 12: hermesh.machine.v1.WorkKey
+	(*WorkSession)(nil),                       // 13: hermesh.machine.v1.WorkSession
+	(*WorkHour)(nil),                          // 14: hermesh.machine.v1.WorkHour
+	(*WorkPresence)(nil),                      // 15: hermesh.machine.v1.WorkPresence
+	(*WorkMeasure)(nil),                       // 16: hermesh.machine.v1.WorkMeasure
+	(*GetInfoRequest)(nil),                    // 17: hermesh.machine.v1.GetInfoRequest
+	(*GetInfoResponse)(nil),                   // 18: hermesh.machine.v1.GetInfoResponse
+	(*MachineStatus)(nil),                     // 19: hermesh.machine.v1.MachineStatus
+	(*MachineUpdateStatus)(nil),               // 20: hermesh.machine.v1.MachineUpdateStatus
+	(*ScreenStatus)(nil),                      // 21: hermesh.machine.v1.ScreenStatus
+	(*HerStatus)(nil),                         // 22: hermesh.machine.v1.HerStatus
+	(*HerLatest)(nil),                         // 23: hermesh.machine.v1.HerLatest
+	(*MachineProblem)(nil),                    // 24: hermesh.machine.v1.MachineProblem
+	(*ProviderMaintenance)(nil),               // 25: hermesh.machine.v1.ProviderMaintenance
+	(*ProviderOperation)(nil),                 // 26: hermesh.machine.v1.ProviderOperation
+	(*AgentStatus)(nil),                       // 27: hermesh.machine.v1.AgentStatus
+	(*NetworkProxyStatus)(nil),                // 28: hermesh.machine.v1.NetworkProxyStatus
+	(*AgentLimits)(nil),                       // 29: hermesh.machine.v1.AgentLimits
+	(*LimitWindow)(nil),                       // 30: hermesh.machine.v1.LimitWindow
+	(*AgentModelCatalog)(nil),                 // 31: hermesh.machine.v1.AgentModelCatalog
+	(*AgentModel)(nil),                        // 32: hermesh.machine.v1.AgentModel
+	(*ListProjectsRequest)(nil),               // 33: hermesh.machine.v1.ListProjectsRequest
+	(*RepoIdentity)(nil),                      // 34: hermesh.machine.v1.RepoIdentity
+	(*Project)(nil),                           // 35: hermesh.machine.v1.Project
+	(*ProjectIcon)(nil),                       // 36: hermesh.machine.v1.ProjectIcon
+	(*ProjectPicture)(nil),                    // 37: hermesh.machine.v1.ProjectPicture
+	(*ListProjectPicturesRequest)(nil),        // 38: hermesh.machine.v1.ListProjectPicturesRequest
+	(*ListProjectPicturesResponse)(nil),       // 39: hermesh.machine.v1.ListProjectPicturesResponse
+	(*GetProjectPictureRequest)(nil),          // 40: hermesh.machine.v1.GetProjectPictureRequest
+	(*SetProjectIconRequest)(nil),             // 41: hermesh.machine.v1.SetProjectIconRequest
+	(*SetProjectIconResponse)(nil),            // 42: hermesh.machine.v1.SetProjectIconResponse
+	(*ListProjectsResponse)(nil),              // 43: hermesh.machine.v1.ListProjectsResponse
+	(*Workspace)(nil),                         // 44: hermesh.machine.v1.Workspace
+	(*StorageCleanupStatus)(nil),              // 45: hermesh.machine.v1.StorageCleanupStatus
+	(*ListWorkspacesRequest)(nil),             // 46: hermesh.machine.v1.ListWorkspacesRequest
+	(*MachineDataStorage)(nil),                // 47: hermesh.machine.v1.MachineDataStorage
+	(*ListWorkspacesResponse)(nil),            // 48: hermesh.machine.v1.ListWorkspacesResponse
+	(*ReleaseWorkspacesRequest)(nil),          // 49: hermesh.machine.v1.ReleaseWorkspacesRequest
+	(*WorkspaceRelease)(nil),                  // 50: hermesh.machine.v1.WorkspaceRelease
+	(*ReleaseWorkspacesResponse)(nil),         // 51: hermesh.machine.v1.ReleaseWorkspacesResponse
+	(*ListReposRequest)(nil),                  // 52: hermesh.machine.v1.ListReposRequest
+	(*ListReposResponse)(nil),                 // 53: hermesh.machine.v1.ListReposResponse
+	(*Repo)(nil),                              // 54: hermesh.machine.v1.Repo
+	(*ListFoldersRequest)(nil),                // 55: hermesh.machine.v1.ListFoldersRequest
+	(*ListFoldersResponse)(nil),               // 56: hermesh.machine.v1.ListFoldersResponse
+	(*Folder)(nil),                            // 57: hermesh.machine.v1.Folder
+	(*TestAgentRequest)(nil),                  // 58: hermesh.machine.v1.TestAgentRequest
+	(*TestAgentResponse)(nil),                 // 59: hermesh.machine.v1.TestAgentResponse
+	(*TestNetworkProxyRequest)(nil),           // 60: hermesh.machine.v1.TestNetworkProxyRequest
+	(*TestNetworkProxyResponse)(nil),          // 61: hermesh.machine.v1.TestNetworkProxyResponse
+	(*ApplyAdminCommandRequest)(nil),          // 62: hermesh.machine.v1.ApplyAdminCommandRequest
+	(*ApplyAdminCommandResponse)(nil),         // 63: hermesh.machine.v1.ApplyAdminCommandResponse
+	(*PushRevocationsRequest)(nil),            // 64: hermesh.machine.v1.PushRevocationsRequest
+	(*PushRevocationsResponse)(nil),           // 65: hermesh.machine.v1.PushRevocationsResponse
+	(*PushSharesRequest)(nil),                 // 66: hermesh.machine.v1.PushSharesRequest
+	(*PushSharesResponse)(nil),                // 67: hermesh.machine.v1.PushSharesResponse
+	(*ListSessionModelsRequest)(nil),          // 68: hermesh.machine.v1.ListSessionModelsRequest
+	(*ListSessionModelsResponse)(nil),         // 69: hermesh.machine.v1.ListSessionModelsResponse
+	(*SessionAgentModels)(nil),                // 70: hermesh.machine.v1.SessionAgentModels
+	(*SetHerGrantRequest)(nil),                // 71: hermesh.machine.v1.SetHerGrantRequest
+	(*SetHerGrantResponse)(nil),               // 72: hermesh.machine.v1.SetHerGrantResponse
+	(*PunchDirectRequest)(nil),                // 73: hermesh.machine.v1.PunchDirectRequest
+	(*PunchDirectResponse)(nil),               // 74: hermesh.machine.v1.PunchDirectResponse
+	(*ScanHerSessionsRequest)(nil),            // 75: hermesh.machine.v1.ScanHerSessionsRequest
+	(*HerSessionExcerpt)(nil),                 // 76: hermesh.machine.v1.HerSessionExcerpt
+	(*ScanHerSessionsResponse)(nil),           // 77: hermesh.machine.v1.ScanHerSessionsResponse
+	(*GetHerReflectionWatermarkRequest)(nil),  // 78: hermesh.machine.v1.GetHerReflectionWatermarkRequest
+	(*GetHerReflectionWatermarkResponse)(nil), // 79: hermesh.machine.v1.GetHerReflectionWatermarkResponse
+	(*SetHerReflectionWatermarkRequest)(nil),  // 80: hermesh.machine.v1.SetHerReflectionWatermarkRequest
+	(*SetHerReflectionWatermarkResponse)(nil), // 81: hermesh.machine.v1.SetHerReflectionWatermarkResponse
+	nil,                            // 82: hermesh.machine.v1.MachineStatus.SessionsEntry
+	(v1.SessionView)(0),            // 83: hermesh.session.v1.SessionView
+	(*timestamppb.Timestamp)(nil),  // 84: google.protobuf.Timestamp
+	(*v1.Session)(nil),             // 85: hermesh.session.v1.Session
+	(*v1.SessionCursor)(nil),       // 86: hermesh.session.v1.SessionCursor
+	(v11.ShareRole)(0),             // 87: hermesh.identity.v1.ShareRole
+	(v1.SessionStatus)(0),          // 88: hermesh.session.v1.SessionStatus
+	(v11.RuntimeMode)(0),           // 89: hermesh.identity.v1.RuntimeMode
+	(*v11.MaintainProvider)(nil),   // 90: hermesh.identity.v1.MaintainProvider
+	(*v11.AgentDefaults)(nil),      // 91: hermesh.identity.v1.AgentDefaults
+	(v11.ProxyMode)(0),             // 92: hermesh.identity.v1.ProxyMode
+	(v11.Workspace)(0),             // 93: hermesh.identity.v1.Workspace
+	(*v11.ProjectGroupMember)(nil), // 94: hermesh.identity.v1.ProjectGroupMember
+	(*v11.NetworkProxyConfig)(nil), // 95: hermesh.identity.v1.NetworkProxyConfig
+	(*v11.Signed)(nil),             // 96: hermesh.identity.v1.Signed
+	(*v11.AdminCommand)(nil),       // 97: hermesh.identity.v1.AdminCommand
+	(*v11.RevocationList)(nil),     // 98: hermesh.identity.v1.RevocationList
+	(*v11.RootChain)(nil),          // 99: hermesh.identity.v1.RootChain
+	(*v1.ModelCatalogEntry)(nil),   // 100: hermesh.session.v1.ModelCatalogEntry
 }
 var file_hermesh_machine_v1_machine_proto_depIdxs = []int32{
-	76, // 0: hermesh.machine.v1.WatchRequest.view:type_name -> hermesh.session.v1.SessionView
-	77, // 1: hermesh.machine.v1.WatchRequest.held_at:type_name -> google.protobuf.Timestamp
-	78, // 2: hermesh.machine.v1.WatchResponse.sessions:type_name -> hermesh.session.v1.Session
-	79, // 3: hermesh.machine.v1.WatchResponse.next:type_name -> hermesh.session.v1.SessionCursor
-	35, // 4: hermesh.machine.v1.WatchResponse.projects:type_name -> hermesh.machine.v1.Project
-	19, // 5: hermesh.machine.v1.WatchResponse.status:type_name -> hermesh.machine.v1.MachineStatus
-	77, // 6: hermesh.machine.v1.WatchResponse.sent_at:type_name -> google.protobuf.Timestamp
-	7,  // 7: hermesh.machine.v1.WatchResponse.presence:type_name -> hermesh.machine.v1.SessionPresenceList
-	8,  // 8: hermesh.machine.v1.SessionPresenceList.sessions:type_name -> hermesh.machine.v1.SessionPresence
-	9,  // 9: hermesh.machine.v1.SessionPresence.viewers:type_name -> hermesh.machine.v1.SessionViewer
-	77, // 10: hermesh.machine.v1.SessionViewer.last_seen:type_name -> google.protobuf.Timestamp
-	80, // 11: hermesh.machine.v1.SessionViewer.role:type_name -> hermesh.identity.v1.ShareRole
-	12, // 12: hermesh.machine.v1.PullWorkResponse.keys:type_name -> hermesh.machine.v1.WorkKey
-	13, // 13: hermesh.machine.v1.PullWorkResponse.sessions:type_name -> hermesh.machine.v1.WorkSession
-	14, // 14: hermesh.machine.v1.PullWorkResponse.hours:type_name -> hermesh.machine.v1.WorkHour
-	81, // 15: hermesh.machine.v1.WorkSession.status:type_name -> hermesh.session.v1.SessionStatus
-	15, // 16: hermesh.machine.v1.WorkHour.presence:type_name -> hermesh.machine.v1.WorkPresence
-	16, // 17: hermesh.machine.v1.WorkHour.measures:type_name -> hermesh.machine.v1.WorkMeasure
-	19, // 18: hermesh.machine.v1.GetInfoResponse.status:type_name -> hermesh.machine.v1.MachineStatus
-	27, // 19: hermesh.machine.v1.MachineStatus.agents:type_name -> hermesh.machine.v1.AgentStatus
-	75, // 20: hermesh.machine.v1.MachineStatus.sessions:type_name -> hermesh.machine.v1.MachineStatus.SessionsEntry
-	24, // 21: hermesh.machine.v1.MachineStatus.problems:type_name -> hermesh.machine.v1.MachineProblem
-	22, // 22: hermesh.machine.v1.MachineStatus.her:type_name -> hermesh.machine.v1.HerStatus
-	21, // 23: hermesh.machine.v1.MachineStatus.screen:type_name -> hermesh.machine.v1.ScreenStatus
-	82, // 24: hermesh.machine.v1.MachineStatus.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
-	25, // 25: hermesh.machine.v1.MachineStatus.provider_maintenance:type_name -> hermesh.machine.v1.ProviderMaintenance
-	26, // 26: hermesh.machine.v1.MachineStatus.provider_operations:type_name -> hermesh.machine.v1.ProviderOperation
-	28, // 27: hermesh.machine.v1.MachineStatus.network_proxy:type_name -> hermesh.machine.v1.NetworkProxyStatus
-	20, // 28: hermesh.machine.v1.MachineStatus.update:type_name -> hermesh.machine.v1.MachineUpdateStatus
-	45, // 29: hermesh.machine.v1.MachineStatus.storage_cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
-	23, // 30: hermesh.machine.v1.HerStatus.latest:type_name -> hermesh.machine.v1.HerLatest
-	77, // 31: hermesh.machine.v1.HerLatest.at:type_name -> google.protobuf.Timestamp
-	0,  // 32: hermesh.machine.v1.HerLatest.kind:type_name -> hermesh.machine.v1.HerLatestKind
-	1,  // 33: hermesh.machine.v1.MachineProblem.kind:type_name -> hermesh.machine.v1.MachineProblemKind
-	83, // 34: hermesh.machine.v1.ProviderOperation.request:type_name -> hermesh.identity.v1.MaintainProvider
-	32, // 35: hermesh.machine.v1.AgentStatus.models:type_name -> hermesh.machine.v1.AgentModel
-	84, // 36: hermesh.machine.v1.AgentStatus.defaults:type_name -> hermesh.identity.v1.AgentDefaults
-	84, // 37: hermesh.machine.v1.AgentStatus.own:type_name -> hermesh.identity.v1.AgentDefaults
-	2,  // 38: hermesh.machine.v1.AgentStatus.problem:type_name -> hermesh.machine.v1.AgentProblem
-	31, // 39: hermesh.machine.v1.AgentStatus.model_catalogs:type_name -> hermesh.machine.v1.AgentModelCatalog
-	29, // 40: hermesh.machine.v1.AgentStatus.limits:type_name -> hermesh.machine.v1.AgentLimits
-	28, // 41: hermesh.machine.v1.AgentStatus.network_proxy:type_name -> hermesh.machine.v1.NetworkProxyStatus
-	85, // 42: hermesh.machine.v1.NetworkProxyStatus.mode:type_name -> hermesh.identity.v1.ProxyMode
-	30, // 43: hermesh.machine.v1.AgentLimits.windows:type_name -> hermesh.machine.v1.LimitWindow
-	77, // 44: hermesh.machine.v1.AgentLimits.observed_at:type_name -> google.protobuf.Timestamp
-	77, // 45: hermesh.machine.v1.LimitWindow.resets_at:type_name -> google.protobuf.Timestamp
-	32, // 46: hermesh.machine.v1.AgentModelCatalog.models:type_name -> hermesh.machine.v1.AgentModel
-	86, // 47: hermesh.machine.v1.Project.workspace:type_name -> hermesh.identity.v1.Workspace
-	34, // 48: hermesh.machine.v1.Project.repo_identity:type_name -> hermesh.machine.v1.RepoIdentity
-	87, // 49: hermesh.machine.v1.Project.members:type_name -> hermesh.identity.v1.ProjectGroupMember
-	36, // 50: hermesh.machine.v1.Project.icon:type_name -> hermesh.machine.v1.ProjectIcon
-	77, // 51: hermesh.machine.v1.ProjectIcon.chosen_at:type_name -> google.protobuf.Timestamp
-	37, // 52: hermesh.machine.v1.ListProjectPicturesResponse.pictures:type_name -> hermesh.machine.v1.ProjectPicture
-	36, // 53: hermesh.machine.v1.SetProjectIconRequest.icon:type_name -> hermesh.machine.v1.ProjectIcon
-	36, // 54: hermesh.machine.v1.SetProjectIconResponse.icon:type_name -> hermesh.machine.v1.ProjectIcon
-	35, // 55: hermesh.machine.v1.ListProjectsResponse.projects:type_name -> hermesh.machine.v1.Project
-	81, // 56: hermesh.machine.v1.Workspace.status:type_name -> hermesh.session.v1.SessionStatus
-	77, // 57: hermesh.machine.v1.Workspace.last_active:type_name -> google.protobuf.Timestamp
-	3,  // 58: hermesh.machine.v1.Workspace.block:type_name -> hermesh.machine.v1.WorkspaceBlock
-	4,  // 59: hermesh.machine.v1.StorageCleanupStatus.phase:type_name -> hermesh.machine.v1.StorageCleanupPhase
-	44, // 60: hermesh.machine.v1.ListWorkspacesResponse.workspaces:type_name -> hermesh.machine.v1.Workspace
-	77, // 61: hermesh.machine.v1.ListWorkspacesResponse.scanned_at:type_name -> google.protobuf.Timestamp
-	47, // 62: hermesh.machine.v1.ListWorkspacesResponse.data:type_name -> hermesh.machine.v1.MachineDataStorage
-	45, // 63: hermesh.machine.v1.ListWorkspacesResponse.cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
-	3,  // 64: hermesh.machine.v1.WorkspaceRelease.block:type_name -> hermesh.machine.v1.WorkspaceBlock
-	50, // 65: hermesh.machine.v1.ReleaseWorkspacesResponse.results:type_name -> hermesh.machine.v1.WorkspaceRelease
-	45, // 66: hermesh.machine.v1.ReleaseWorkspacesResponse.cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
-	54, // 67: hermesh.machine.v1.ListReposResponse.repos:type_name -> hermesh.machine.v1.Repo
-	77, // 68: hermesh.machine.v1.Repo.last_commit:type_name -> google.protobuf.Timestamp
-	57, // 69: hermesh.machine.v1.ListFoldersResponse.folders:type_name -> hermesh.machine.v1.Folder
-	88, // 70: hermesh.machine.v1.TestNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
-	89, // 71: hermesh.machine.v1.ApplyAdminCommandRequest.command:type_name -> hermesh.identity.v1.Signed
-	90, // 72: hermesh.machine.v1.ApplyAdminCommandRequest.settings:type_name -> hermesh.identity.v1.AdminCommand
-	91, // 73: hermesh.machine.v1.PushRevocationsRequest.revocations:type_name -> hermesh.identity.v1.RevocationList
-	92, // 74: hermesh.machine.v1.PushRevocationsRequest.root_chain:type_name -> hermesh.identity.v1.RootChain
-	89, // 75: hermesh.machine.v1.PushSharesRequest.shares:type_name -> hermesh.identity.v1.Signed
-	70, // 76: hermesh.machine.v1.ListSessionModelsResponse.agents:type_name -> hermesh.machine.v1.SessionAgentModels
-	93, // 77: hermesh.machine.v1.SessionAgentModels.models:type_name -> hermesh.session.v1.ModelCatalogEntry
-	89, // 78: hermesh.machine.v1.SetHerGrantRequest.grant:type_name -> hermesh.identity.v1.Signed
-	92, // 79: hermesh.machine.v1.SetHerGrantRequest.root_chain:type_name -> hermesh.identity.v1.RootChain
-	17, // 80: hermesh.machine.v1.MachineService.GetInfo:input_type -> hermesh.machine.v1.GetInfoRequest
-	68, // 81: hermesh.machine.v1.MachineService.ListSessionModels:input_type -> hermesh.machine.v1.ListSessionModelsRequest
-	33, // 82: hermesh.machine.v1.MachineService.ListProjects:input_type -> hermesh.machine.v1.ListProjectsRequest
-	5,  // 83: hermesh.machine.v1.MachineService.Watch:input_type -> hermesh.machine.v1.WatchRequest
-	10, // 84: hermesh.machine.v1.MachineService.PullWork:input_type -> hermesh.machine.v1.PullWorkRequest
-	73, // 85: hermesh.machine.v1.MachineService.PunchDirect:input_type -> hermesh.machine.v1.PunchDirectRequest
-	62, // 86: hermesh.machine.v1.MachineAdminService.ApplyAdminCommand:input_type -> hermesh.machine.v1.ApplyAdminCommandRequest
-	64, // 87: hermesh.machine.v1.MachineAdminService.PushRevocations:input_type -> hermesh.machine.v1.PushRevocationsRequest
-	66, // 88: hermesh.machine.v1.MachineAdminService.PushShares:input_type -> hermesh.machine.v1.PushSharesRequest
-	52, // 89: hermesh.machine.v1.MachineAdminService.ListRepos:input_type -> hermesh.machine.v1.ListReposRequest
-	55, // 90: hermesh.machine.v1.MachineAdminService.ListFolders:input_type -> hermesh.machine.v1.ListFoldersRequest
-	58, // 91: hermesh.machine.v1.MachineAdminService.TestAgent:input_type -> hermesh.machine.v1.TestAgentRequest
-	60, // 92: hermesh.machine.v1.MachineAdminService.TestNetworkProxy:input_type -> hermesh.machine.v1.TestNetworkProxyRequest
-	71, // 93: hermesh.machine.v1.MachineAdminService.SetHerGrant:input_type -> hermesh.machine.v1.SetHerGrantRequest
-	46, // 94: hermesh.machine.v1.MachineAdminService.ListWorkspaces:input_type -> hermesh.machine.v1.ListWorkspacesRequest
-	49, // 95: hermesh.machine.v1.MachineAdminService.ReleaseWorkspaces:input_type -> hermesh.machine.v1.ReleaseWorkspacesRequest
-	38, // 96: hermesh.machine.v1.MachineAdminService.ListProjectPictures:input_type -> hermesh.machine.v1.ListProjectPicturesRequest
-	40, // 97: hermesh.machine.v1.MachineAdminService.GetProjectPicture:input_type -> hermesh.machine.v1.GetProjectPictureRequest
-	41, // 98: hermesh.machine.v1.MachineAdminService.SetProjectIcon:input_type -> hermesh.machine.v1.SetProjectIconRequest
-	18, // 99: hermesh.machine.v1.MachineService.GetInfo:output_type -> hermesh.machine.v1.GetInfoResponse
-	69, // 100: hermesh.machine.v1.MachineService.ListSessionModels:output_type -> hermesh.machine.v1.ListSessionModelsResponse
-	43, // 101: hermesh.machine.v1.MachineService.ListProjects:output_type -> hermesh.machine.v1.ListProjectsResponse
-	6,  // 102: hermesh.machine.v1.MachineService.Watch:output_type -> hermesh.machine.v1.WatchResponse
-	11, // 103: hermesh.machine.v1.MachineService.PullWork:output_type -> hermesh.machine.v1.PullWorkResponse
-	74, // 104: hermesh.machine.v1.MachineService.PunchDirect:output_type -> hermesh.machine.v1.PunchDirectResponse
-	63, // 105: hermesh.machine.v1.MachineAdminService.ApplyAdminCommand:output_type -> hermesh.machine.v1.ApplyAdminCommandResponse
-	65, // 106: hermesh.machine.v1.MachineAdminService.PushRevocations:output_type -> hermesh.machine.v1.PushRevocationsResponse
-	67, // 107: hermesh.machine.v1.MachineAdminService.PushShares:output_type -> hermesh.machine.v1.PushSharesResponse
-	53, // 108: hermesh.machine.v1.MachineAdminService.ListRepos:output_type -> hermesh.machine.v1.ListReposResponse
-	56, // 109: hermesh.machine.v1.MachineAdminService.ListFolders:output_type -> hermesh.machine.v1.ListFoldersResponse
-	59, // 110: hermesh.machine.v1.MachineAdminService.TestAgent:output_type -> hermesh.machine.v1.TestAgentResponse
-	61, // 111: hermesh.machine.v1.MachineAdminService.TestNetworkProxy:output_type -> hermesh.machine.v1.TestNetworkProxyResponse
-	72, // 112: hermesh.machine.v1.MachineAdminService.SetHerGrant:output_type -> hermesh.machine.v1.SetHerGrantResponse
-	48, // 113: hermesh.machine.v1.MachineAdminService.ListWorkspaces:output_type -> hermesh.machine.v1.ListWorkspacesResponse
-	51, // 114: hermesh.machine.v1.MachineAdminService.ReleaseWorkspaces:output_type -> hermesh.machine.v1.ReleaseWorkspacesResponse
-	39, // 115: hermesh.machine.v1.MachineAdminService.ListProjectPictures:output_type -> hermesh.machine.v1.ListProjectPicturesResponse
-	37, // 116: hermesh.machine.v1.MachineAdminService.GetProjectPicture:output_type -> hermesh.machine.v1.ProjectPicture
-	42, // 117: hermesh.machine.v1.MachineAdminService.SetProjectIcon:output_type -> hermesh.machine.v1.SetProjectIconResponse
-	99, // [99:118] is the sub-list for method output_type
-	80, // [80:99] is the sub-list for method input_type
-	80, // [80:80] is the sub-list for extension type_name
-	80, // [80:80] is the sub-list for extension extendee
-	0,  // [0:80] is the sub-list for field type_name
+	83,  // 0: hermesh.machine.v1.WatchRequest.view:type_name -> hermesh.session.v1.SessionView
+	84,  // 1: hermesh.machine.v1.WatchRequest.held_at:type_name -> google.protobuf.Timestamp
+	85,  // 2: hermesh.machine.v1.WatchResponse.sessions:type_name -> hermesh.session.v1.Session
+	86,  // 3: hermesh.machine.v1.WatchResponse.next:type_name -> hermesh.session.v1.SessionCursor
+	35,  // 4: hermesh.machine.v1.WatchResponse.projects:type_name -> hermesh.machine.v1.Project
+	19,  // 5: hermesh.machine.v1.WatchResponse.status:type_name -> hermesh.machine.v1.MachineStatus
+	84,  // 6: hermesh.machine.v1.WatchResponse.sent_at:type_name -> google.protobuf.Timestamp
+	7,   // 7: hermesh.machine.v1.WatchResponse.presence:type_name -> hermesh.machine.v1.SessionPresenceList
+	8,   // 8: hermesh.machine.v1.SessionPresenceList.sessions:type_name -> hermesh.machine.v1.SessionPresence
+	9,   // 9: hermesh.machine.v1.SessionPresence.viewers:type_name -> hermesh.machine.v1.SessionViewer
+	84,  // 10: hermesh.machine.v1.SessionViewer.last_seen:type_name -> google.protobuf.Timestamp
+	87,  // 11: hermesh.machine.v1.SessionViewer.role:type_name -> hermesh.identity.v1.ShareRole
+	12,  // 12: hermesh.machine.v1.PullWorkResponse.keys:type_name -> hermesh.machine.v1.WorkKey
+	13,  // 13: hermesh.machine.v1.PullWorkResponse.sessions:type_name -> hermesh.machine.v1.WorkSession
+	14,  // 14: hermesh.machine.v1.PullWorkResponse.hours:type_name -> hermesh.machine.v1.WorkHour
+	88,  // 15: hermesh.machine.v1.WorkSession.status:type_name -> hermesh.session.v1.SessionStatus
+	15,  // 16: hermesh.machine.v1.WorkHour.presence:type_name -> hermesh.machine.v1.WorkPresence
+	16,  // 17: hermesh.machine.v1.WorkHour.measures:type_name -> hermesh.machine.v1.WorkMeasure
+	19,  // 18: hermesh.machine.v1.GetInfoResponse.status:type_name -> hermesh.machine.v1.MachineStatus
+	27,  // 19: hermesh.machine.v1.MachineStatus.agents:type_name -> hermesh.machine.v1.AgentStatus
+	82,  // 20: hermesh.machine.v1.MachineStatus.sessions:type_name -> hermesh.machine.v1.MachineStatus.SessionsEntry
+	24,  // 21: hermesh.machine.v1.MachineStatus.problems:type_name -> hermesh.machine.v1.MachineProblem
+	22,  // 22: hermesh.machine.v1.MachineStatus.her:type_name -> hermesh.machine.v1.HerStatus
+	21,  // 23: hermesh.machine.v1.MachineStatus.screen:type_name -> hermesh.machine.v1.ScreenStatus
+	89,  // 24: hermesh.machine.v1.MachineStatus.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
+	25,  // 25: hermesh.machine.v1.MachineStatus.provider_maintenance:type_name -> hermesh.machine.v1.ProviderMaintenance
+	26,  // 26: hermesh.machine.v1.MachineStatus.provider_operations:type_name -> hermesh.machine.v1.ProviderOperation
+	28,  // 27: hermesh.machine.v1.MachineStatus.network_proxy:type_name -> hermesh.machine.v1.NetworkProxyStatus
+	20,  // 28: hermesh.machine.v1.MachineStatus.update:type_name -> hermesh.machine.v1.MachineUpdateStatus
+	45,  // 29: hermesh.machine.v1.MachineStatus.storage_cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
+	23,  // 30: hermesh.machine.v1.HerStatus.latest:type_name -> hermesh.machine.v1.HerLatest
+	84,  // 31: hermesh.machine.v1.HerLatest.at:type_name -> google.protobuf.Timestamp
+	0,   // 32: hermesh.machine.v1.HerLatest.kind:type_name -> hermesh.machine.v1.HerLatestKind
+	1,   // 33: hermesh.machine.v1.MachineProblem.kind:type_name -> hermesh.machine.v1.MachineProblemKind
+	90,  // 34: hermesh.machine.v1.ProviderOperation.request:type_name -> hermesh.identity.v1.MaintainProvider
+	32,  // 35: hermesh.machine.v1.AgentStatus.models:type_name -> hermesh.machine.v1.AgentModel
+	91,  // 36: hermesh.machine.v1.AgentStatus.defaults:type_name -> hermesh.identity.v1.AgentDefaults
+	91,  // 37: hermesh.machine.v1.AgentStatus.own:type_name -> hermesh.identity.v1.AgentDefaults
+	2,   // 38: hermesh.machine.v1.AgentStatus.problem:type_name -> hermesh.machine.v1.AgentProblem
+	31,  // 39: hermesh.machine.v1.AgentStatus.model_catalogs:type_name -> hermesh.machine.v1.AgentModelCatalog
+	29,  // 40: hermesh.machine.v1.AgentStatus.limits:type_name -> hermesh.machine.v1.AgentLimits
+	28,  // 41: hermesh.machine.v1.AgentStatus.network_proxy:type_name -> hermesh.machine.v1.NetworkProxyStatus
+	92,  // 42: hermesh.machine.v1.NetworkProxyStatus.mode:type_name -> hermesh.identity.v1.ProxyMode
+	30,  // 43: hermesh.machine.v1.AgentLimits.windows:type_name -> hermesh.machine.v1.LimitWindow
+	84,  // 44: hermesh.machine.v1.AgentLimits.observed_at:type_name -> google.protobuf.Timestamp
+	84,  // 45: hermesh.machine.v1.LimitWindow.resets_at:type_name -> google.protobuf.Timestamp
+	32,  // 46: hermesh.machine.v1.AgentModelCatalog.models:type_name -> hermesh.machine.v1.AgentModel
+	93,  // 47: hermesh.machine.v1.Project.workspace:type_name -> hermesh.identity.v1.Workspace
+	34,  // 48: hermesh.machine.v1.Project.repo_identity:type_name -> hermesh.machine.v1.RepoIdentity
+	94,  // 49: hermesh.machine.v1.Project.members:type_name -> hermesh.identity.v1.ProjectGroupMember
+	36,  // 50: hermesh.machine.v1.Project.icon:type_name -> hermesh.machine.v1.ProjectIcon
+	84,  // 51: hermesh.machine.v1.ProjectIcon.chosen_at:type_name -> google.protobuf.Timestamp
+	37,  // 52: hermesh.machine.v1.ListProjectPicturesResponse.pictures:type_name -> hermesh.machine.v1.ProjectPicture
+	36,  // 53: hermesh.machine.v1.SetProjectIconRequest.icon:type_name -> hermesh.machine.v1.ProjectIcon
+	36,  // 54: hermesh.machine.v1.SetProjectIconResponse.icon:type_name -> hermesh.machine.v1.ProjectIcon
+	35,  // 55: hermesh.machine.v1.ListProjectsResponse.projects:type_name -> hermesh.machine.v1.Project
+	88,  // 56: hermesh.machine.v1.Workspace.status:type_name -> hermesh.session.v1.SessionStatus
+	84,  // 57: hermesh.machine.v1.Workspace.last_active:type_name -> google.protobuf.Timestamp
+	3,   // 58: hermesh.machine.v1.Workspace.block:type_name -> hermesh.machine.v1.WorkspaceBlock
+	4,   // 59: hermesh.machine.v1.StorageCleanupStatus.phase:type_name -> hermesh.machine.v1.StorageCleanupPhase
+	44,  // 60: hermesh.machine.v1.ListWorkspacesResponse.workspaces:type_name -> hermesh.machine.v1.Workspace
+	84,  // 61: hermesh.machine.v1.ListWorkspacesResponse.scanned_at:type_name -> google.protobuf.Timestamp
+	47,  // 62: hermesh.machine.v1.ListWorkspacesResponse.data:type_name -> hermesh.machine.v1.MachineDataStorage
+	45,  // 63: hermesh.machine.v1.ListWorkspacesResponse.cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
+	3,   // 64: hermesh.machine.v1.WorkspaceRelease.block:type_name -> hermesh.machine.v1.WorkspaceBlock
+	50,  // 65: hermesh.machine.v1.ReleaseWorkspacesResponse.results:type_name -> hermesh.machine.v1.WorkspaceRelease
+	45,  // 66: hermesh.machine.v1.ReleaseWorkspacesResponse.cleanup:type_name -> hermesh.machine.v1.StorageCleanupStatus
+	54,  // 67: hermesh.machine.v1.ListReposResponse.repos:type_name -> hermesh.machine.v1.Repo
+	84,  // 68: hermesh.machine.v1.Repo.last_commit:type_name -> google.protobuf.Timestamp
+	57,  // 69: hermesh.machine.v1.ListFoldersResponse.folders:type_name -> hermesh.machine.v1.Folder
+	95,  // 70: hermesh.machine.v1.TestNetworkProxyRequest.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
+	96,  // 71: hermesh.machine.v1.ApplyAdminCommandRequest.command:type_name -> hermesh.identity.v1.Signed
+	97,  // 72: hermesh.machine.v1.ApplyAdminCommandRequest.settings:type_name -> hermesh.identity.v1.AdminCommand
+	98,  // 73: hermesh.machine.v1.PushRevocationsRequest.revocations:type_name -> hermesh.identity.v1.RevocationList
+	99,  // 74: hermesh.machine.v1.PushRevocationsRequest.root_chain:type_name -> hermesh.identity.v1.RootChain
+	96,  // 75: hermesh.machine.v1.PushSharesRequest.shares:type_name -> hermesh.identity.v1.Signed
+	70,  // 76: hermesh.machine.v1.ListSessionModelsResponse.agents:type_name -> hermesh.machine.v1.SessionAgentModels
+	100, // 77: hermesh.machine.v1.SessionAgentModels.models:type_name -> hermesh.session.v1.ModelCatalogEntry
+	96,  // 78: hermesh.machine.v1.SetHerGrantRequest.grant:type_name -> hermesh.identity.v1.Signed
+	99,  // 79: hermesh.machine.v1.SetHerGrantRequest.root_chain:type_name -> hermesh.identity.v1.RootChain
+	84,  // 80: hermesh.machine.v1.ScanHerSessionsRequest.since:type_name -> google.protobuf.Timestamp
+	84,  // 81: hermesh.machine.v1.ScanHerSessionsRequest.until:type_name -> google.protobuf.Timestamp
+	84,  // 82: hermesh.machine.v1.HerSessionExcerpt.started_at:type_name -> google.protobuf.Timestamp
+	84,  // 83: hermesh.machine.v1.HerSessionExcerpt.updated_at:type_name -> google.protobuf.Timestamp
+	76,  // 84: hermesh.machine.v1.ScanHerSessionsResponse.sessions:type_name -> hermesh.machine.v1.HerSessionExcerpt
+	84,  // 85: hermesh.machine.v1.ScanHerSessionsResponse.last_scan_at:type_name -> google.protobuf.Timestamp
+	84,  // 86: hermesh.machine.v1.GetHerReflectionWatermarkResponse.last_scan_at:type_name -> google.protobuf.Timestamp
+	84,  // 87: hermesh.machine.v1.SetHerReflectionWatermarkRequest.last_scan_at:type_name -> google.protobuf.Timestamp
+	17,  // 88: hermesh.machine.v1.MachineService.GetInfo:input_type -> hermesh.machine.v1.GetInfoRequest
+	68,  // 89: hermesh.machine.v1.MachineService.ListSessionModels:input_type -> hermesh.machine.v1.ListSessionModelsRequest
+	33,  // 90: hermesh.machine.v1.MachineService.ListProjects:input_type -> hermesh.machine.v1.ListProjectsRequest
+	5,   // 91: hermesh.machine.v1.MachineService.Watch:input_type -> hermesh.machine.v1.WatchRequest
+	10,  // 92: hermesh.machine.v1.MachineService.PullWork:input_type -> hermesh.machine.v1.PullWorkRequest
+	73,  // 93: hermesh.machine.v1.MachineService.PunchDirect:input_type -> hermesh.machine.v1.PunchDirectRequest
+	62,  // 94: hermesh.machine.v1.MachineAdminService.ApplyAdminCommand:input_type -> hermesh.machine.v1.ApplyAdminCommandRequest
+	64,  // 95: hermesh.machine.v1.MachineAdminService.PushRevocations:input_type -> hermesh.machine.v1.PushRevocationsRequest
+	66,  // 96: hermesh.machine.v1.MachineAdminService.PushShares:input_type -> hermesh.machine.v1.PushSharesRequest
+	52,  // 97: hermesh.machine.v1.MachineAdminService.ListRepos:input_type -> hermesh.machine.v1.ListReposRequest
+	55,  // 98: hermesh.machine.v1.MachineAdminService.ListFolders:input_type -> hermesh.machine.v1.ListFoldersRequest
+	58,  // 99: hermesh.machine.v1.MachineAdminService.TestAgent:input_type -> hermesh.machine.v1.TestAgentRequest
+	60,  // 100: hermesh.machine.v1.MachineAdminService.TestNetworkProxy:input_type -> hermesh.machine.v1.TestNetworkProxyRequest
+	71,  // 101: hermesh.machine.v1.MachineAdminService.SetHerGrant:input_type -> hermesh.machine.v1.SetHerGrantRequest
+	46,  // 102: hermesh.machine.v1.MachineAdminService.ListWorkspaces:input_type -> hermesh.machine.v1.ListWorkspacesRequest
+	49,  // 103: hermesh.machine.v1.MachineAdminService.ReleaseWorkspaces:input_type -> hermesh.machine.v1.ReleaseWorkspacesRequest
+	38,  // 104: hermesh.machine.v1.MachineAdminService.ListProjectPictures:input_type -> hermesh.machine.v1.ListProjectPicturesRequest
+	40,  // 105: hermesh.machine.v1.MachineAdminService.GetProjectPicture:input_type -> hermesh.machine.v1.GetProjectPictureRequest
+	41,  // 106: hermesh.machine.v1.MachineAdminService.SetProjectIcon:input_type -> hermesh.machine.v1.SetProjectIconRequest
+	75,  // 107: hermesh.machine.v1.MachineAdminService.ScanHerSessions:input_type -> hermesh.machine.v1.ScanHerSessionsRequest
+	78,  // 108: hermesh.machine.v1.MachineAdminService.GetHerReflectionWatermark:input_type -> hermesh.machine.v1.GetHerReflectionWatermarkRequest
+	80,  // 109: hermesh.machine.v1.MachineAdminService.SetHerReflectionWatermark:input_type -> hermesh.machine.v1.SetHerReflectionWatermarkRequest
+	18,  // 110: hermesh.machine.v1.MachineService.GetInfo:output_type -> hermesh.machine.v1.GetInfoResponse
+	69,  // 111: hermesh.machine.v1.MachineService.ListSessionModels:output_type -> hermesh.machine.v1.ListSessionModelsResponse
+	43,  // 112: hermesh.machine.v1.MachineService.ListProjects:output_type -> hermesh.machine.v1.ListProjectsResponse
+	6,   // 113: hermesh.machine.v1.MachineService.Watch:output_type -> hermesh.machine.v1.WatchResponse
+	11,  // 114: hermesh.machine.v1.MachineService.PullWork:output_type -> hermesh.machine.v1.PullWorkResponse
+	74,  // 115: hermesh.machine.v1.MachineService.PunchDirect:output_type -> hermesh.machine.v1.PunchDirectResponse
+	63,  // 116: hermesh.machine.v1.MachineAdminService.ApplyAdminCommand:output_type -> hermesh.machine.v1.ApplyAdminCommandResponse
+	65,  // 117: hermesh.machine.v1.MachineAdminService.PushRevocations:output_type -> hermesh.machine.v1.PushRevocationsResponse
+	67,  // 118: hermesh.machine.v1.MachineAdminService.PushShares:output_type -> hermesh.machine.v1.PushSharesResponse
+	53,  // 119: hermesh.machine.v1.MachineAdminService.ListRepos:output_type -> hermesh.machine.v1.ListReposResponse
+	56,  // 120: hermesh.machine.v1.MachineAdminService.ListFolders:output_type -> hermesh.machine.v1.ListFoldersResponse
+	59,  // 121: hermesh.machine.v1.MachineAdminService.TestAgent:output_type -> hermesh.machine.v1.TestAgentResponse
+	61,  // 122: hermesh.machine.v1.MachineAdminService.TestNetworkProxy:output_type -> hermesh.machine.v1.TestNetworkProxyResponse
+	72,  // 123: hermesh.machine.v1.MachineAdminService.SetHerGrant:output_type -> hermesh.machine.v1.SetHerGrantResponse
+	48,  // 124: hermesh.machine.v1.MachineAdminService.ListWorkspaces:output_type -> hermesh.machine.v1.ListWorkspacesResponse
+	51,  // 125: hermesh.machine.v1.MachineAdminService.ReleaseWorkspaces:output_type -> hermesh.machine.v1.ReleaseWorkspacesResponse
+	39,  // 126: hermesh.machine.v1.MachineAdminService.ListProjectPictures:output_type -> hermesh.machine.v1.ListProjectPicturesResponse
+	37,  // 127: hermesh.machine.v1.MachineAdminService.GetProjectPicture:output_type -> hermesh.machine.v1.ProjectPicture
+	42,  // 128: hermesh.machine.v1.MachineAdminService.SetProjectIcon:output_type -> hermesh.machine.v1.SetProjectIconResponse
+	77,  // 129: hermesh.machine.v1.MachineAdminService.ScanHerSessions:output_type -> hermesh.machine.v1.ScanHerSessionsResponse
+	79,  // 130: hermesh.machine.v1.MachineAdminService.GetHerReflectionWatermark:output_type -> hermesh.machine.v1.GetHerReflectionWatermarkResponse
+	81,  // 131: hermesh.machine.v1.MachineAdminService.SetHerReflectionWatermark:output_type -> hermesh.machine.v1.SetHerReflectionWatermarkResponse
+	110, // [110:132] is the sub-list for method output_type
+	88,  // [88:110] is the sub-list for method input_type
+	88,  // [88:88] is the sub-list for extension type_name
+	88,  // [88:88] is the sub-list for extension extendee
+	0,   // [0:88] is the sub-list for field type_name
 }
 
 func init() { file_hermesh_machine_v1_machine_proto_init() }
@@ -6370,7 +6916,7 @@ func file_hermesh_machine_v1_machine_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hermesh_machine_v1_machine_proto_rawDesc), len(file_hermesh_machine_v1_machine_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   71,
+			NumMessages:   78,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

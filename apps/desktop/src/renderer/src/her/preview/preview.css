@@ -129,6 +129,35 @@ html[data-platform=win] .noside .her.reading-whole .pdf-panel .fpv-head,html[dat
 .pdf-card b{font-weight:500;color:var(--l1)}
 .pdf-card img{height:34px;width:46px;border-radius:4px;object-fit:cover}
 .html-ann-overview{display:block;max-width:min(268px,100%);max-height:120px;border-radius:8px;object-fit:contain;border:1px solid var(--sep)}
+.source-ann-panel,.source-ann-list,.source-ann-sent{width:100%;box-sizing:border-box}
+.source-ann-panel{display:flex;flex-direction:column;gap:6px;padding:2px 0 4px}
+.source-ann-list{display:flex;flex-direction:column;gap:6px}
+.source-ann-list.scroll{max-height:240px;overflow-y:auto;padding-right:2px}
+.source-ann-card{display:flex;flex-direction:column;gap:4px;width:100%;box-sizing:border-box;padding:6px 8px;border:1px solid var(--sep);border-radius:var(--r-md);background:var(--fill);text-align:left}
+.source-ann-top{display:flex;align-items:center;gap:8px;min-width:0}
+.source-ann-path{flex:none;max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:12px;font-weight:600;line-height:18px;color:var(--l1)}
+.source-ann-snap{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:4px;background:var(--code);font-family:var(--mono);font-size:11px;line-height:18px;color:var(--l2)}
+.source-ann-x{flex:none;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:none;color:var(--l3);display:grid;place-items:center}
+.source-ann-x:hover{background:var(--fill2);color:var(--l1)}
+.source-ann-x .ic{width:10px;height:10px;stroke-width:2.4}
+.source-ann-note{box-sizing:border-box;width:100%;height:24px;border:1px solid var(--field-bd,var(--sep));border-radius:6px;padding:0 7px;background:var(--field,transparent);color:var(--l1);font:inherit;font-size:12px;line-height:22px}
+.source-ann-note:focus{outline:none;border-color:var(--accent)}
+.source-ann-h{display:flex;align-items:center;justify-content:space-between;padding:0 2px;font-size:12px;font-weight:600;color:var(--l2)}
+.source-ann-h button{border:0;background:none;font:inherit;font-weight:600;color:var(--accent-t);cursor:default}
+.source-ann-bar{display:flex;align-items:center;gap:7px;width:100%;box-sizing:border-box;height:28px;padding:0 8px;border:0;border-radius:var(--r-md);background:var(--fill);font:inherit;text-align:left;color:var(--l1);cursor:default}
+.source-ann-bar:hover{background:var(--fill2)}
+.source-ann-bar .ic{flex:none;width:12px;height:12px;color:var(--l2)}
+.source-ann-bar b{flex:none;font-size:12px;font-weight:600;line-height:18px}
+.source-ann-bar span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:11px;color:var(--l2)}
+.source-ann-chev{margin-left:auto;transform:rotate(180deg)}
+.source-ann-sent{display:flex;flex-direction:column;gap:0;margin:0 0 6px;padding:6px 8px;border:1px solid var(--sep);border-radius:var(--r-md);background:var(--fill)}
+.source-ann-sent-i{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:6px 0;text-align:left}
+.source-ann-sent-i + .source-ann-sent-i{border-top:.5px solid var(--sep)}
+.um-att:has(.source-ann-sent){align-self:stretch;width:100%}
+.um-att .source-ann-sent{align-self:stretch;width:100%;min-width:min(280px,100%)}
+.source-ann-tag{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 6px;border-radius:999px;background:var(--accent-bg);font-family:var(--mono);font-size:11px;line-height:18px;color:var(--accent-t)}
+.source-ann-quote{display:block;width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 0 1px 8px;border-left:2px solid var(--l3);font-family:var(--mono);font-size:11px;line-height:16px;color:var(--l2)}
+.source-ann-cmt{margin:0;font-size:12.5px;line-height:18px;color:var(--l1)}
 .html-ann-toggle{position:relative}
 .html-ann-toggle .n{position:absolute;top:-3px;right:-3px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--accent);color:var(--win);font-size:10px;line-height:14px;text-align:center}
 .pdf-detail{display:grid;gap:14px;padding:20px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;white-space:pre-wrap;max-height:70vh;overflow:auto}

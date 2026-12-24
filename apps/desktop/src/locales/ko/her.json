@@ -1363,5 +1363,30 @@
     "appId": "App ID",
     "appIdHint": "cli_…",
     "appSecret": "App Secret"
+  },
+  "reflect": {
+    "title": "하네스 회고",
+    "readOnly": "읽기 전용: 제안만 하고 코드는 바꾸지 않습니다",
+    "envs": "환경",
+    "allEnvs": "모든 환경",
+    "lastScan": "마지막 검사 {{time}}",
+    "neverScanned": "아직 검사하지 않음",
+    "time": "기간",
+    "sinceLast": "마지막 검사 이후",
+    "sinceDate": "지정한 날짜부터",
+    "lastDays_other": "최근 {{count}}일",
+    "start": "회고 시작",
+    "running": "회고 진행 중…",
+    "reportReady": "보고서 준비됨",
+    "copyAll": "Markdown 보고서 복사",
+    "copyItem": "복사",
+    "copied": "복사됨",
+    "followHint": "추가 요청. 예: 도구 실패를 중점적으로",
+    "followSend": "보내기",
+    "view": {
+      "markdown": "Markdown",
+      "html": "HTML",
+      "structured": "제안"
+    }
   }
 }
