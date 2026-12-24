@@ -99,7 +99,8 @@ html[data-theme=dark] {
 .md .fref.gone .ic{color:var(--l3)}
 
 .sfv-code{flex:1;min-height:0}
-.sfv-code .cm-lineNumbers .cm-gutterElement:hover::after{content:"+";position:absolute;right:1px;top:0;font-size:10px;line-height:1.6;color:var(--accent-t)}
+.sfv-code .cm-lineNumbers .cm-gutterElement::after{content:"+";position:absolute;right:3px;top:50%;transform:translateY(-50%);font-size:10px;line-height:1;color:var(--accent-t);opacity:0;pointer-events:none}
+.sfv-code .cm-lineNumbers .cm-gutterElement:hover::after{opacity:1}
 .sfv-pic{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:var(--sp-3);background:var(--code)}
 .sfv-pic img{max-width:100%;max-height:100%;object-fit:contain}
 .sfv-page{flex:1;min-width:0;min-height:0;background:#fff}

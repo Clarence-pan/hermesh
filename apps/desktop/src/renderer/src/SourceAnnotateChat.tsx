@@ -174,18 +174,24 @@ export function SourceAnnotateDraft() {
     if (!many) setOpen(false);
   }, [many]);
   if (!s.parts.length) return <SourceAnnotPopover />;
+  const last = s.parts[s.parts.length - 1]!;
+  const files = new Set(s.parts.map((p) => p.path)).size;
+  const summary = files > 1 ? `${files} · ${last.path}:${last.line}` : `${last.path}:${last.line}`;
   const chips = (
-    <div className="pdf-cards html-ann-cards source-ann-cards" data-testid="source-annotate-tray">
+    <div className={`source-ann-list${many ? " scroll" : ""}`} data-testid="source-annotate-tray">
       {s.parts.map((p) => (
-        <div className="pdf-card source-ann-card" key={p.id} data-testid="source-annotate-card">
-          <button type="button" title={`${p.path}:${p.line}`}>
-            <span>
-              <b>
-                {p.path}:{p.line}
-              </b>
-              <code className="source-ann-snap">{p.text || " "}</code>
-            </span>
-          </button>
+        <div className="source-ann-card" key={p.id} data-testid="source-annotate-card">
+          <div className="source-ann-top">
+            <b className="source-ann-path" title={`${p.path}:${p.line}`}>
+              {p.path}:{p.line}
+            </b>
+            <code className="source-ann-snap" title={p.text}>
+              {p.text || " "}
+            </code>
+            <button type="button" className="source-ann-x" aria-label={t("files.sourceAnnotRemove")} title={t("files.sourceAnnotRemove")} data-testid="source-annotate-remove" onClick={() => removeSourceAnnotation(p.id)}>
+              <Icon name="x" />
+            </button>
+          </div>
           <input
             className="source-ann-note"
             value={p.comment}
@@ -194,9 +200,6 @@ export function SourceAnnotateDraft() {
             data-testid="source-annotate-note"
             onChange={(e) => updateSourceAnnotation(p.id, e.target.value)}
           />
-          <button type="button" aria-label={t("files.sourceAnnotRemove")} data-testid="source-annotate-remove" onClick={() => removeSourceAnnotation(p.id)}>
-            <Icon name="x" />
-          </button>
         </div>
       ))}
     </div>
@@ -204,22 +207,16 @@ export function SourceAnnotateDraft() {
   return (
     <>
       {many && !open ? (
-        <button className="qtray-line" data-testid="source-annotate-summary" onClick={() => setOpen(true)}>
-          <span className="qtray-t">
-            <b>
-              <Icon name="mark" className="qmark-i" />
-              {t("files.sourceAnnotCount", { count: s.parts.length })}
-            </b>
-            <span>
-              {s.parts[s.parts.length - 1]!.path}:{s.parts[s.parts.length - 1]!.line}
-            </span>
-          </span>
-          <Icon name="chevD" className="qtray-up" />
+        <button className="source-ann-bar" data-testid="source-annotate-summary" onClick={() => setOpen(true)}>
+          <Icon name="mark" className="qmark-i" />
+          <b>{t("files.sourceAnnotCount", { count: s.parts.length })}</b>
+          <span>{summary}</span>
+          <Icon name="chevD" className="source-ann-chev" />
         </button>
       ) : (
-        <>
+        <div className="source-ann-panel">
           {many && (
-            <div className="qtray-h source-ann-h">
+            <div className="source-ann-h">
               <span>{t("files.sourceAnnotCount", { count: s.parts.length })}</span>
               <button type="button" data-testid="source-annotate-collapse" onClick={() => setOpen(false)}>
                 {t("files.sourceAnnotCollapse")}
@@ -227,7 +224,7 @@ export function SourceAnnotateDraft() {
             </div>
           )}
           {chips}
-        </>
+        </div>
       )}
       <SourceAnnotPopover />
     </>
@@ -236,17 +233,14 @@ export function SourceAnnotateDraft() {
 
 export function SourceAnnotateCards({ record }: { record: SourceAnnotRecord }) {
   return (
-    <div className="pdf-cards html-ann-cards source-ann-cards" data-testid="source-annotate-sent">
+    <div className="source-ann-sent" data-testid="source-annotate-sent">
       {record.annotations.map((a) => (
-        <div className="pdf-card source-ann-card" key={a.n} data-testid="source-annotate-sent-card">
-          <button type="button">
-            <span>
-              <b>
-                {a.ref} {a.comment}
-              </b>
-              <code className="source-ann-snap">{a.text}</code>
-            </span>
-          </button>
+        <div className="source-ann-sent-i" key={a.n} data-testid="source-annotate-sent-card">
+          <code className="source-ann-tag">
+            {a.path}:{a.line}
+          </code>
+          <code className="source-ann-quote">{a.text}</code>
+          {a.comment ? <p className="source-ann-cmt">{a.comment}</p> : null}
         </div>
       ))}
     </div>
