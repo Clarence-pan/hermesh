@@ -97,7 +97,7 @@ test("source line annotations: add and send, delete one of three, then cross-fil
     expect(first.annotations).toHaveLength(1);
     expect(first.annotations[0]).toMatchObject({ path: "src/lines.txt", line: 30, ref: "@src/lines.txt:30", text: "line 30", comment: "把这行改成 thirty" });
     await expect(log.getByTestId("source-annotate-sent")).toBeVisible({ timeout: 20_000 });
-    await expect(log.getByTestId("source-annotate-sent-card")).toHaveCount(1);
+    await expect(log.locator(".um").last().getByTestId("source-annotate-sent-card")).toHaveCount(1);
     await expect(log.getByText("[Source annotations v1]")).toHaveCount(0);
     await windowShot(app, "source-annotate-sent");
 
@@ -154,7 +154,7 @@ test("source line annotations: add and send, delete one of three, then cross-fil
     expect(third.annotations.map((a) => `${a.path}:${a.line}`)).toEqual(["src/lines.txt:1", "src/lines.txt:2", "docs/demo.js:1", "src/lines.txt:3"]);
     expect(third.annotations.map((a) => a.comment)).toEqual(["第一行", "第二行", "改脚本标题", "第三行"]);
     expect(third.annotations[2]?.text).toContain("document.title");
-    await expect(log.getByTestId("source-annotate-sent-card")).toHaveCount(4);
+    await expect(log.locator(".um").last().getByTestId("source-annotate-sent-card")).toHaveCount(4);
     await windowShot(app, "source-annotate-cross-sent");
     fs.mkdirSync(artifacts, { recursive: true });
     fs.writeFileSync(path.join(artifacts, "source-annotate-payload.json"), JSON.stringify({ first, second, third }, null, 2));
