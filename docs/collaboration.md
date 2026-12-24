@@ -303,6 +303,8 @@ message ShareRequest {
 | `SessionService.DownloadBlob` | 仅限共享会话引用的内容，见 §4.4.4 |
 | `SessionService.ResolveFiles`、`ReadFile`、`ReadFileBytes` | 仅限共享的会话，且只有对话展示的文件，见 §4.4.6 |
 
+以上所有回答和事件流，以及协作者的写接口返回的会话，都去掉会话工作的文件夹在 A 机器上的位置（`WorkspaceStrategy.worktree_path`、`WorkspaceStep.path`），由入口的拦截器统一处理（[seen.go](../internal/machine/seen.go) `hiddenFromVisitor`）。对话内容本身不改：agent 的回复、命令和工具调用里写出的绝对路径照原样显示。
+
 其余全部拒绝，包括所有写接口、列出文件夹（`ListFiles`）、终端、搜索、导入、迁移、模型账号、`MachineAdminService`、`HerService`、`ScreenService` 和 `/her/console/`。
 
 #### 4.4.3 内核
