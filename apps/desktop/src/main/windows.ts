@@ -7,8 +7,21 @@ import { usesSidebarMaterial, windowBackgroundOf } from "../shared/appearance";
 import { isExternalWebUrl } from "../shared/externalUrl";
 import { consoleURL, inConsole, opensOutside } from "../shared/herConsole";
 import { i18n } from "../shared/i18n";
-import { activePalette, preferences } from "./notify";
+import { activePalette, preferences, setPreferences } from "./notify";
 import { platform } from "./platform";
+import {
+  dismissColdStartLightweightTip,
+  enterLightweight,
+  exitLightweight,
+  honorPersistedLightweight,
+  isLightweight,
+  mainRestoreHash,
+  parseSnapshot,
+  type ExitTrigger,
+  type LightweightEnv,
+  type MainWindowSnapshot,
+  type WindowBounds,
+} from "./lightweight";
 
 export const origin = "app://hermesh";
 export const devURL = !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
@@ -24,12 +37,41 @@ const screens = new Map<string, BrowserWindow>();
 let mode: "onboarding" | "main" | undefined;
 const modeFile = () => path.join(app.getPath("userData"), "window.json");
 
+type WindowFile = { mode?: "onboarding" | "main" } & MainWindowSnapshot;
+
+function readWindowFile(): WindowFile {
+  try {
+    return JSON.parse(fs.readFileSync(modeFile(), "utf8")) as WindowFile;
+  } catch {
+    return {};
+  }
+}
+
+function writeWindowFile(patch: WindowFile) {
+  const next = { ...readWindowFile(), ...patch };
+  try {
+    fs.mkdirSync(path.dirname(modeFile()), { recursive: true });
+    fs.writeFileSync(modeFile(), JSON.stringify(next));
+  } catch {
+    // 写失败时下次仍按默认尺寸打开
+  }
+}
+
 function lastMode(): "onboarding" | "main" | undefined {
   try {
     return JSON.parse(fs.readFileSync(modeFile(), "utf8")).mode === "onboarding" ? "onboarding" : "main";
   } catch {
     return undefined;
   }
+}
+
+function clampBounds(bounds: WindowBounds): WindowBounds {
+  const area = screen.getDisplayMatching(bounds).workArea;
+  const width = Math.min(Math.max(bounds.width, 480), area.width);
+  const height = Math.min(Math.max(bounds.height, 320), area.height);
+  const x = Math.round(Math.min(Math.max(area.x, bounds.x), area.x + area.width - width));
+  const y = Math.round(Math.min(Math.max(area.y, bounds.y), area.y + area.height - height));
+  return { x, y, width, height };
 }
 // A first start doesn't know its size: the window waits (hidden) for its page to say, so that
 // a new install's first run doesn't open large and then shrink; hermeshd not answering, it shows
@@ -114,7 +156,16 @@ export function syncWindowsAppearance() {
 }
 
 export function mainWindow(): BrowserWindow | undefined {
-  return main;
+  return main && !main.isDestroyed() ? main : undefined;
+}
+
+/** 主窗口还在时才发 IPC；轻量模式下窗口已销毁，直接跳过。 */
+export function sendToMain(channel: string, payload?: unknown): boolean {
+  const win = mainWindow();
+  if (!win) return false;
+  if (payload === undefined) win.webContents.send(channel);
+  else win.webContents.send(channel, payload);
+  return true;
 }
 
 export function setNoticeTarget(contents: WebContents, target: string, visible: boolean) {
@@ -127,16 +178,20 @@ export function viewingNoticeTarget(target: string): boolean {
     w.isVisible() && !w.isMinimized() && w.isFocused() && noticeTargets.get(w.webContents) === target);
 }
 
-export function showMain(): BrowserWindow {
+export function showMain(trigger: ExitTrigger = "show-main"): BrowserWindow {
+  if (isLightweight() || preferences().lightweightMode) leaveLightweightMode(trigger, false);
   const notifyVisible = (w: BrowserWindow | undefined) => w && !w.isDestroyed() && w.webContents.send("window-visible", w.isVisible() && !w.isMinimized());
-  if (main) {
+  if (main && !main.isDestroyed()) {
     main.show();
     notifyVisible(main);
     main.focus();
     return main;
   }
+  main = undefined;
   const known = mode ?? lastMode();
   mode ??= known ?? "main";
+  const snap = parseSnapshot(readWindowFile());
+  const restored = snap.bounds ? clampBounds(snap.bounds) : undefined;
   main = new BrowserWindow({
     ...sizes[mode],
     show: false,
@@ -144,8 +199,17 @@ export function showMain(): BrowserWindow {
     ...platform.frame(mode),
     webPreferences: webPreferences(),
   });
+  if (restored) main.setBounds(restored);
   applyWindowMaterial(main);
   secure(main);
+  if (snap.mainView) {
+    const view = snap.mainView;
+    main.webContents.once("dom-ready", () => {
+      void main?.webContents.executeJavaScript(`try{if(!localStorage.getItem("main-view"))localStorage.setItem("main-view",${JSON.stringify(view)})}catch{}`).catch(() => {
+        // 页面还没起来时 localStorage 恢复失败，渲染进程自己会再读一次
+      });
+    });
+  }
   main.once("ready-to-show", () => {
     if (known || reported) {
       main?.show();
@@ -161,7 +225,7 @@ export function showMain(): BrowserWindow {
     };
   });
   main.on("closed", () => { main = undefined; });
-  main.loadURL(page());
+  main.loadURL(page(mainRestoreHash(snap.hash)));
   return main;
 }
 
@@ -170,9 +234,7 @@ export function setMode(m: "onboarding" | "main") {
   reported = true;
   if (m === mode) return void reveal?.();
   mode = m;
-  try {
-    fs.writeFileSync(modeFile(), JSON.stringify({ mode }));
-  } catch {} // it opens at the main window's size next time
+  writeWindowFile({ mode });
   if (!main) return;
   const s = sizes[m];
   platform.placeButtons(main, m);
@@ -213,6 +275,29 @@ export function trayPanel(): BrowserWindow {
   });
   secure(win);
   win.loadURL(page("#tray"));
+  return win;
+}
+
+/** 冷启动轻量模式的托盘旁提示：无边框小窗，点一下打开主界面。 */
+export function lightweightTipWindow(): BrowserWindow {
+  const win = new BrowserWindow({
+    width: 248,
+    height: 40,
+    show: false,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
+    alwaysOnTop: true,
+    focusable: true,
+    ...platform.frame("panel"),
+    webPreferences: webPreferences(),
+  });
+  secure(win);
+  void win.loadURL(page("#lightweight-tip"));
   return win;
 }
 
@@ -359,4 +444,105 @@ export function sizeUpdates(sender: WebContents, height: unknown) {
   if (bounds.height === next) return;
   const y = Math.max(area.y + 21, Math.min(bounds.y, area.y + area.height - next - 21));
   win.setBounds({ height: next, y });
+}
+
+let applyingLightweight = false;
+let dockHideRetry: ReturnType<typeof setTimeout> | undefined;
+
+function hideDockForLightweight() {
+  app.dock?.hide();
+  // Electron：一秒内再次 hide 可能无效，仍处于轻量模式时再藏一次。
+  clearTimeout(dockHideRetry);
+  dockHideRetry = setTimeout(() => {
+    if (isLightweight()) app.dock?.hide();
+  }, 1100);
+}
+
+async function snapshotMain(win: BrowserWindow): Promise<MainWindowSnapshot> {
+  const bounds = win.getBounds();
+  try {
+    const got = (await win.webContents.executeJavaScript(`({ hash: location.hash, mainView: localStorage.getItem("main-view") })`)) as { hash?: unknown; mainView?: unknown };
+    return {
+      bounds,
+      hash: typeof got?.hash === "string" ? got.hash : "",
+      mainView: typeof got?.mainView === "string" ? got.mainView : null,
+    };
+  } catch {
+    return { bounds };
+  }
+}
+
+async function cleanupMain(win: BrowserWindow) {
+  // 动态导入，避免 windows ↔ sessionFiles ↔ htmlAnnotate 循环依赖在启动时打架。
+  const { closeSessionPage } = await import("./sessionFiles");
+  closeSessionPage(win.webContents);
+  try {
+    await win.webContents.executeJavaScript("window.hermesh && window.hermesh.releaseMemory && window.hermesh.releaseMemory()");
+  } catch {
+    // 窗口即将销毁，清理失败也继续 destroy
+  }
+  try {
+    await win.webContents.session.clearCache();
+  } catch {
+    // 同上：缓存清不掉也不能留下渲染进程
+  }
+}
+
+function lightweightEnv(): LightweightEnv {
+  return {
+    mac: platform.token === "mac",
+    getMain: () => mainWindow(),
+    snapshot: (win) => snapshotMain(win as BrowserWindow),
+    cleanup: (win) => cleanupMain(win as BrowserWindow),
+    hideDock: hideDockForLightweight,
+    showDock: () => {
+      clearTimeout(dockHideRetry);
+      void app.dock?.show();
+    },
+    persistPreference: (on) => {
+      if (preferences().lightweightMode !== on) setPreferences({ lightweightMode: on });
+    },
+    persistSnapshot: (snapshot) => writeWindowFile(snapshot),
+    readSnapshot: () => parseSnapshot(readWindowFile()),
+    recreate: () => {
+      showMain("show-main");
+    },
+    sendToMain,
+  };
+}
+
+/** 进入轻量模式：快照、清理渲染缓存、destroy 主窗口、隐藏 Dock。 */
+export async function enterLightweightMode() {
+  await enterLightweight(lightweightEnv());
+}
+
+/** 退出轻量模式。recreate 为 false 时由调用方自己 showMain。 */
+export function leaveLightweightMode(trigger: ExitTrigger, recreate = true) {
+  if (!isLightweight() && !preferences().lightweightMode) {
+    if (recreate) showMain(trigger);
+    return;
+  }
+  applyingLightweight = true;
+  try {
+    dismissColdStartLightweightTip();
+    exitLightweight(lightweightEnv(), trigger, false);
+  } finally {
+    applyingLightweight = false;
+  }
+  if (recreate) showMain(trigger);
+}
+
+/** 冷启动：偏好为开则只留托盘，不创建主窗口。 */
+export function applyLightweightAtStart(): boolean {
+  return honorPersistedLightweight(preferences().lightweightMode, {
+    mac: platform.token === "mac",
+    hideDock: hideDockForLightweight,
+  });
+}
+
+/** 偏好开关变化时进出轻量模式。由 index 在模块加载完成后注册，避免 windows ↔ notify 循环依赖。 */
+export function onLightweightPreference(on: boolean) {
+  if (applyingLightweight) return;
+  if (on) void enterLightweightMode();
+  else leaveLightweightMode("settings", true);
 }

@@ -99,7 +99,7 @@ let watchedSettings: BrowserWindow | undefined;
 export function receiveLink(url: string) {
   const l = parseAppLink(url);
   // Any other hermesh: link (hermesh://open) brings the app forward, as opening it would.
-  if (!l) return void (app.isReady() && showMain());
+  if (!l) return void (app.isReady() && showMain("deep-link"));
   const p = l.kind === "wake" || l.kind === "share" ? undefined : current();
   if (l.kind === "link") {
     if (!p) return; // not ours, or not now
@@ -130,7 +130,7 @@ export function receiveLink(url: string) {
             moved = true;
           }
         }
-        if (moved && app.isReady()) showMain().webContents.send("link");
+        if (moved && app.isReady()) showMain("deep-link").webContents.send("link");
       });
     }
     settings.show();
@@ -138,7 +138,7 @@ export function receiveLink(url: string) {
     settings.webContents.send("link");
     return;
   }
-  const win = showMain();
+  const win = showMain("deep-link");
   win.webContents.send("link");
 }
 

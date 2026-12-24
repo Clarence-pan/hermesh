@@ -618,6 +618,10 @@
     "lidDesc": "Aufgaben laufen bei geschlossenem Deckel weiter; bei niedrigem Akku oder Hitze wechselt der Mac automatisch in den Ruhezustand.",
     "desc": "Hermesh öffnet sich, wenn du dich am Computer anmeldest."
   },
+  "lightweight": {
+    "title": "Leichtmodus",
+    "desc": "Schließt das Hauptfenster und blendet das Dock-Symbol aus, um Speicher freizugeben. Infobereich und Hintergrunddienste laufen weiter."
+  },
   "network": {
     "defaultHead": "Standardverbindung",
     "mode": "Modus",

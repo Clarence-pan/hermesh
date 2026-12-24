@@ -1,5 +1,6 @@
 {
   "title": "개요",
+  "lightweight": "경량 모드",
   "views": {
     "label": "보기",
     "live": "실시간",

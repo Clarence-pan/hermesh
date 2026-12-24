@@ -1,5 +1,6 @@
 {
   "title": "Overview",
+  "lightweight": "Lightweight Mode",
   "views": {
     "label": "View",
     "live": "Live",

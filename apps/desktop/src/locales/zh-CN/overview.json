@@ -1,5 +1,6 @@
 {
   "title": "概览",
+  "lightweight": "轻量模式",
   "views": {
     "label": "视图",
     "live": "实时",

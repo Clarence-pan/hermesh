@@ -7,6 +7,7 @@ import { Limits } from "./overview/Limits";
 import { LinkMap } from "./overview/Map";
 import { dayText, Usage, usageStart } from "./overview/Usage";
 import { Working } from "./overview/Working";
+import { enterLightweightFromOverview } from "./overview/lightweight";
 import { layoutOf, setSidebar } from "./layout";
 import { useNow, useStore } from "./store";
 import { notNow } from "./start";
@@ -81,13 +82,25 @@ export function Overview() {
               <h1>{t("title")}</h1>
               <span>{dayText(now)}</span>
             </div>
-            <div className="seg" role="tablist" aria-label={t("views.label")}>
-              {views.map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => openView(v)}>
-                  {t(`views.${v}`)}
-                  {v === "limits" && limitDot && <span className="dotc warn" data-testid="limits-low-dot" aria-hidden="true" />}
-                </button>
-              ))}
+            <div className="ov-h-end">
+              <div className="seg" role="tablist" aria-label={t("views.label")}>
+                {views.map((v) => (
+                  <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => openView(v)}>
+                    {t(`views.${v}`)}
+                    {v === "limits" && limitDot && <span className="dotc warn" data-testid="limits-low-dot" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="ov-lw"
+                data-testid="overview-lightweight"
+                aria-label={t("lightweight")}
+                title={t("lightweight")}
+                onClick={() => void enterLightweightFromOverview(window.hermesh?.setPreferences.bind(window.hermesh))}
+              >
+                <Icon name="feather" />
+              </button>
             </div>
           </div>
           {view === "live" ? (
