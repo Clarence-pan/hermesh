@@ -168,7 +168,7 @@ import { FilesHomeContext, type FilesHome } from "./session/files/files";
 import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
-import { canShare, personName, sharedSession } from "./share/model";
+import { offersShare, personName, sharedSession } from "./share/model";
 import { PublishedChip } from "./share/Publish";
 import { collaborates, personById, roleKey } from "./share/roles";
 import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
@@ -2829,14 +2829,14 @@ export function SessionPage() {
             narrowItems,
             [
               // Another person may observe it (docs/collaboration.md §3.1); not Her's conversations.
-              !isHerSession && canShare(st.sharing) && {
+              !isHerSession && offersShare(st.sharing, st.status) && {
                 id: "share",
                 label: tsh("menu.share"),
                 icon: "persons",
                 run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
               },
               // On the web, for others to read (docs/session-web-share.md).
-              canPublish(st.published, currentSession) && {
+              canPublish(st.published, currentSession, st.status?.selfHosted) && {
                 id: "publish",
                 label: tsh("web.menu"),
                 icon: "globe",

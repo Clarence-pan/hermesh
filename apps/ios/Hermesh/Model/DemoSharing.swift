@@ -27,6 +27,9 @@ extension DemoService {
     /// someone asks to see it.
     static var publishDemo: Bool { ProcessInfo.processInfo.arguments.contains("-DemoPublish") }
 
+    /// -DemoOwnServer: the relay is the owner's own, which has neither sharing nor web pages.
+    static var ownServerDemo: Bool { ProcessInfo.processInfo.arguments.contains("-DemoOwnServer") }
+
     /// -DemoShareNotice <offer id>: as if a share notice about it was tapped.
     static var shareNoticeOffer: String? { UserDefaults.standard.string(forKey: "DemoShareNotice") }
 

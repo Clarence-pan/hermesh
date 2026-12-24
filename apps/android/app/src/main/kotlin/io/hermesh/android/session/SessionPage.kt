@@ -493,10 +493,11 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
     }
     val moves = mutableListOf<MenuItem>()
     // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
-    if (!session.isHerConversation && model.canShare) {
+    // On an own server their panels say what they need (OfficialOnly).
+    if (!session.isHerConversation && (model.canShare || model.status.selfHosted)) {
         moves += MenuItem.Action(L("Invite to Collaborate…"), "person.badge.plus", id = "session-share") { model.sheet = SheetKind.Share(session.sessionId) }
     }
-    if (model.published.canPublish(session)) {
+    if (model.published.canPublish(session, model.status.selfHosted)) {
         moves += MenuItem.Action(L("Share…"), "square.and.arrow.up", id = "session-publish") { model.sheet = SheetKind.Publish(session.sessionId) }
     }
     if (!session.isHerConversation && session.progress.turnCount > 0) {

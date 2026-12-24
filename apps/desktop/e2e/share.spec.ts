@@ -450,6 +450,32 @@ test("a shared session deleted or archived: its owner is told who loses it, thos
   }
 });
 
+test("on the owner's own server both entries say what they need", async () => {
+  // The fixture's own hermeshd, whose relay is self-hosted: nothing stands in for it.
+  const { app, page } = await launch();
+  try {
+    await openWork(app, page);
+    const note = page.getByTestId("official-only");
+    for (const [entry, heading, words] of [["publish", "分享需要官方服务", "服务器能读取"], ["share", "邀请协作需要官方服务", "端到端加密"]]) {
+      await answerMenu(app, entry);
+      await page.locator(".srow").filter({ hasText: title }).first().click({ button: "right" });
+      await expect(note.getByRole("heading", { name: heading, exact: true })).toBeVisible();
+      await expect(note).toContainText(words);
+      await expect(note.getByTestId("official-learn")).toBeVisible();
+      await snap(page, `own-server-${entry}`);
+      await note.getByRole("button", { name: "好", exact: true }).click();
+      await expect(note).toHaveCount(0);
+    }
+    // The header's menu has them too.
+    await page.locator(".srow").filter({ hasText: title }).first().click();
+    await page.getByRole("button", { name: "更多操作" }).last().click();
+    await expect(page.getByRole("menuitem", { name: "邀请协作…" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "分享…" })).toBeVisible();
+  } finally {
+    await app.close();
+  }
+});
+
 /** The panel of a session's web page, from the session's menu in the sidebar. */
 async function openPagePanel(page: Page) {
   await page.locator(".srow").filter({ hasText: title }).first().click({ button: "right" });

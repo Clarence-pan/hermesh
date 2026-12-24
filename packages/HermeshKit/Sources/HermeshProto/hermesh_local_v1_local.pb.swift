@@ -1455,6 +1455,14 @@ public nonisolated struct Hermesh_Local_V1_GetStatusResponse: @unchecked Sendabl
     set {_uniqueStorage()._remoteControl = newValue}
   }
 
+  /// The relay is known to be a server of the owner's own. Not simply
+  /// hosted unset, which is so too until this device has heard from the
+  /// relay: the apps say on it that sharing needs the official service.
+  public var selfHosted: Bool {
+    get {_storage._selfHosted}
+    set {_uniqueStorage()._selfHosted = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -6923,7 +6931,7 @@ nonisolated extension Hermesh_Local_V1_GetStatusRequest: SwiftProtobuf.Message, 
 
 nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetStatusResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}initialized\0\u{3}owner_id\0\u{3}relay_url\0\u{3}relay_connected\0\u{3}local_machine_enabled\0\u{3}local_machine_id\0\u{3}local_machine_name\0\u{1}version\0\u{3}connect_address\0\u{1}hosted\0\u{3}console_url\0\u{3}device_key_id\0\u{1}removed\0\u{3}machine_only\0\u{3}signed_out\0\u{1}account\0\u{1}erased\0\u{3}mcp_url\0\u{1}signer\0\u{3}account_avatar_url\0\u{1}abilities\0\u{3}relay_health\0\u{3}mcp_allowed\0\u{3}mcp_inherited\0\u{3}remote_control\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}initialized\0\u{3}owner_id\0\u{3}relay_url\0\u{3}relay_connected\0\u{3}local_machine_enabled\0\u{3}local_machine_id\0\u{3}local_machine_name\0\u{1}version\0\u{3}connect_address\0\u{1}hosted\0\u{3}console_url\0\u{3}device_key_id\0\u{1}removed\0\u{3}machine_only\0\u{3}signed_out\0\u{1}account\0\u{1}erased\0\u{3}mcp_url\0\u{1}signer\0\u{3}account_avatar_url\0\u{1}abilities\0\u{3}relay_health\0\u{3}mcp_allowed\0\u{3}mcp_inherited\0\u{3}remote_control\0\u{3}self_hosted\0")
 
   fileprivate class _StorageClass {
     var _initialized: Bool = false
@@ -6951,6 +6959,7 @@ nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message,
     var _mcpAllowed: Bool = false
     var _mcpInherited: Bool = false
     var _remoteControl: Bool = false
+    var _selfHosted: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -6986,6 +6995,7 @@ nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message,
       _mcpAllowed = source._mcpAllowed
       _mcpInherited = source._mcpInherited
       _remoteControl = source._remoteControl
+      _selfHosted = source._selfHosted
     }
   }
 
@@ -7029,6 +7039,7 @@ nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message,
         case 23: try { try decoder.decodeSingularBoolField(value: &_storage._mcpAllowed) }()
         case 24: try { try decoder.decodeSingularBoolField(value: &_storage._mcpInherited) }()
         case 25: try { try decoder.decodeSingularBoolField(value: &_storage._remoteControl) }()
+        case 26: try { try decoder.decodeSingularBoolField(value: &_storage._selfHosted) }()
         default: break
         }
       }
@@ -7116,6 +7127,9 @@ nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message,
       if _storage._remoteControl != false {
         try visitor.visitSingularBoolField(value: _storage._remoteControl, fieldNumber: 25)
       }
+      if _storage._selfHosted != false {
+        try visitor.visitSingularBoolField(value: _storage._selfHosted, fieldNumber: 26)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -7150,6 +7164,7 @@ nonisolated extension Hermesh_Local_V1_GetStatusResponse: SwiftProtobuf.Message,
         if _storage._mcpAllowed != rhs_storage._mcpAllowed {return false}
         if _storage._mcpInherited != rhs_storage._mcpInherited {return false}
         if _storage._remoteControl != rhs_storage._remoteControl {return false}
+        if _storage._selfHosted != rhs_storage._selfHosted {return false}
         return true
       }
       if !storagesAreEqual {return false}
