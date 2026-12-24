@@ -81,7 +81,9 @@
     "ok": "好"
   },
   "tray": {
-    "open": "打开 Hermesh"
+    "open": "打开 Hermesh",
+    "lightweight": "轻量模式",
+    "startedLightweight": "已自动进入轻量模式"
   },
   "dock": {
     "newTask": "新建任务",

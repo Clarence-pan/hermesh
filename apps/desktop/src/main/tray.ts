@@ -11,7 +11,8 @@ import { command } from "./ipc";
 import { lidSleepListeners, preferences, setPreferences, world, worldListeners } from "./notify";
 import { platform } from "./platform";
 import { install, updateInfo, updateListeners } from "./updater";
-import { ours, showMain, showSettings, trayPanel } from "./windows";
+import { dismissColdStartLightweightTip, isLightweight, offerColdStartLightweightTip, tipPosition } from "./lightweight";
+import { lightweightTipWindow, ours, showMain, showSettings, trayPanel } from "./windows";
 
 // The menu bar extra: a panel under the icon with how many sessions need the
 // owner and how many run, whether agents can reach this Mac, which of the
@@ -29,6 +30,7 @@ let shownDockBadge = "";
 let shownView = "";
 // Set while the panel's window is made (it is announced before panel is assigned).
 let makingPanel = false;
+let coldTip: BrowserWindow | undefined;
 // Its renderer goes 30 s after it is hidden: opened again soon it shows at once, idle it costs nothing.
 let closing: NodeJS.Timeout | undefined;
 // When it last hid on losing the focus: on Windows a click on the icon takes the focus first.
@@ -60,9 +62,61 @@ export function showTray() {
   // windows so the user can see Hermesh is still running and right-click it.
   app.on("browser-window-created", () => {
     if (makingPanel) return;
+    if (isLightweight()) return; // 轻量模式只留托盘，设置窗打开也不把 Dock 叫回来
     app.dock?.show();
   });
   if (platform.openedAtLogin() && BrowserWindow.getAllWindows().length === 0) app.dock?.hide();
+}
+
+/** 冷启动自动进入轻量模式：托盘旁提示几秒，点一下打开主界面。 */
+export function showColdStartLightweightTip() {
+  offerColdStartLightweightTip(true, {
+    show: openColdTip,
+    hide: closeColdTip,
+    schedule: (fn, ms) => setTimeout(fn, ms),
+    cancel: (id) => clearTimeout(id),
+  });
+}
+
+export function coldStartTipVisible() {
+  return !!coldTip && !coldTip.isDestroyed() && coldTip.isVisible();
+}
+
+function openColdTip() {
+  if (!tray) return;
+  closeColdTip();
+  makingPanel = true;
+  coldTip = lightweightTipWindow();
+  makingPanel = false;
+  const placeTip = () => {
+    if (!coldTip || coldTip.isDestroyed() || !tray) return;
+    const b = tray.getBounds();
+    const area = screen.getDisplayMatching(b.width ? b : screen.getPrimaryDisplay().workArea).workArea;
+    const { width, height } = coldTip.getBounds();
+    const { x, y } = tipPosition(b.width ? b : undefined, { width, height }, area);
+    coldTip.setPosition(x, y);
+  };
+  coldTip.once("ready-to-show", () => {
+    placeTip();
+    coldTip?.showInactive();
+  });
+  coldTip.webContents.on("before-mouse-event", (_e, mouse) => {
+    if (mouse.type !== "mouseDown") return;
+    dismissColdStartLightweightTip();
+    showMain("tray-open");
+  });
+  coldTip.on("closed", () => {
+    coldTip = undefined;
+  });
+}
+
+function closeColdTip() {
+  if (!coldTip || coldTip.isDestroyed()) {
+    coldTip = undefined;
+    return;
+  }
+  coldTip.destroy();
+  coldTip = undefined;
 }
 
 /** For tests: what the panel shows, whether it is open, whether the icon shows its dot, and the native menus. */
@@ -296,8 +350,9 @@ function contextMenu(): Menu {
         ]
       : [{ id: "quit", label: t("menu.app.quit"), click: () => app.quit() }];
   return Menu.buildFromTemplate([
-    { id: "open", label: t("tray.open"), click: () => showMain() },
+    { id: "open", label: t("tray.open"), click: () => showMain("tray-open") },
     { id: "settings", label: t("menu.settings"), click: () => showSettings() },
+    { id: "lightweight", type: "checkbox", checked: preferences().lightweightMode, label: t("tray.lightweight"), click: (item) => setPreferences({ lightweightMode: item.checked }) },
     ...(manageable ? [{ type: "separator" as const }, ...daemonMenuItems()] : []),
     { type: "separator" as const },
     ...quitItems,
@@ -310,13 +365,13 @@ function act(a: TrayAction) {
     // A pairing request first (it times out), then the sessions in the sidebar's order.
     const p = world.pairings[0];
     const s = attention()[0];
-    return p ? command(`pairing:${p.code}`) : s ? command(`open:${s.sessionId}`) : showMain();
+    return p ? command(`pairing:${p.code}`) : s ? command(`open:${s.sessionId}`) : showMain("tray-open");
   }
   if (a === "running") {
     const s = running()[0];
-    return s ? command(`open:${s.sessionId}`) : showMain();
+    return s ? command(`open:${s.sessionId}`) : showMain("tray-open");
   }
-  if (a === "open") return showMain();
+  if (a === "open") return showMain("tray-open");
   if (a === "settings") return showSettings();
   if (a === "install") return install();
   if (a === "stopControl") return void stopScreen().catch(() => {});

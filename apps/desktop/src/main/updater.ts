@@ -124,7 +124,7 @@ function apply(e: UpdateEvent): Update {
 function changed() {
   updateListeners.forEach((f) => f());
   const info = updateInfo();
-  for (const w of BrowserWindow.getAllWindows()) w.webContents.send("update", info);
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("update", info);
 }
 
 let timer: NodeJS.Timeout | undefined;

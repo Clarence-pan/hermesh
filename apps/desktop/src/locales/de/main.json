@@ -81,7 +81,9 @@
     "ok": "OK"
   },
   "tray": {
-    "open": "Hermesh öffnen"
+    "open": "Hermesh öffnen",
+    "lightweight": "Leichtmodus",
+    "startedLightweight": "Im Leichtmodus gestartet"
   },
   "dock": {
     "newTask": "Neue Aufgabe",

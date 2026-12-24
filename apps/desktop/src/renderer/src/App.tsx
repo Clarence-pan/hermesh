@@ -9,11 +9,13 @@ import { MainWindow } from "./MainWindow";
 import { ScreenWindow } from "./screen/ScreenPanel";
 import { SettingsWindow } from "./Settings";
 import { HermeshProvider, useStore } from "./store";
+import { LightweightTip } from "./LightweightTip";
 import { TrayPanel } from "./TrayPanel";
 
 export function App() {
   // The menu bar panel gets what it shows from the main process, not from hermeshd.
   if (location.hash === "#tray") return <TrayPanel />;
+  if (location.hash === "#lightweight-tip") return <LightweightTip />;
   if (location.hash === "#updates") return <UpdatesWindow />;
   if (location.hash === "#about") return <AboutWindow />;
   if (location.hash === "#whats-new") return <WhatsNewWindow />;

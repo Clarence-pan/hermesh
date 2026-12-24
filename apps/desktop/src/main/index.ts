@@ -8,15 +8,18 @@ import { registerIPC } from "./ipc";
 import { chooseLanguage } from "./language";
 import { setAppMenu } from "./menu";
 import { watchActivity } from "./activity";
-import { applyAppearance, lidSleepListeners, launchAtLoginListeners, migrateLaunchAtLogin, posted, preferences, watch } from "./notify";
+import { applyAppearance, lidSleepListeners, launchAtLoginListeners, lightweightListeners, migrateLaunchAtLogin, posted, preferences, watch } from "./notify";
 import { dataDir, socketPath } from "./paths";
 import { collectDesktopSnapshot, startPerfServer } from "./perf";
 import { platform } from "./platform";
 import { keepSignerRunning } from "./signer";
 import { receiveLink } from "./signin";
-import { showTray, trayState } from "./tray";
+import { coldStartTipVisible, showColdStartLightweightTip, showTray, trayState } from "./tray";
 import { startUpdater } from "./updater";
-import { devURL, mainWindow, ours, showMain, syncWindowsAppearance } from "./windows";
+import { applyLightweightAtStart, devURL, mainWindow, onLightweightPreference, ours, showMain, syncWindowsAppearance } from "./windows";
+import { isLightweight } from "./lightweight";
+
+lightweightListeners.add(onLightweightPreference);
 
 const rendererDir = path.join(import.meta.dirname, "../renderer");
 // pdf.js (a PDF over the window) decodes some images with WebAssembly and draws some through blob: URLs.
@@ -77,7 +80,7 @@ app.on("open-url", (e, url) => {
 app.on("second-instance", (_e, argv) => {
   const url = linkArg(argv);
   if (url) openLink(url);
-  else if (started) showMain();
+  else if (started) showMain("second-instance");
 });
 
 app.whenReady().then(async () => {
@@ -113,13 +116,17 @@ app.whenReady().then(async () => {
   const url = linkArg(process.argv);
   if (url) receiveLink(url);
   pendingLinks.splice(0).forEach(receiveLink);
-  if (!platform.openedAtLogin()) showMain();
+  // 冷启动且轻量模式已开：不创建主窗口，只留托盘。重新点开应用走 activate / second-instance，会退出轻量模式。
+  const coldLightweight = applyLightweightAtStart();
+  if (!coldLightweight && !platform.openedAtLogin()) showMain();
   showTray();
+  if (coldLightweight) showColdStartLightweightTip();
   startUpdater();
-  app.on("activate", () => showMain());
+  app.on("activate", () => showMain("activate"));
 });
 
 // Hermesh stays in the menu bar or the notification area: notifications come from here.
+// 轻量模式销毁主窗口后同样不能退出。
 app.on("window-all-closed", () => {});
 
 // For end-to-end tests (evaluated in the main process by Playwright).
@@ -130,6 +137,7 @@ Object.assign(globalThis, {
     mainWindow,
     notifications: () => posted,
     tray: trayState,
+    lightweight: () => ({ on: isLightweight(), tip: coldStartTipVisible() }),
     daemon: () => ({ info: daemonInfo(), start: startBackgroundService, stop: stopBackgroundService }),
     perfSnapshot: collectDesktopSnapshot,
     frame: (kind: "main" | "onboarding" | "settings" | "auxiliary" | "panel") => platform.frame(kind),

@@ -355,6 +355,8 @@ export type Preferences = {
   launchAtLogin: boolean;
   /** Keep this MacBook awake when the lid is closed while the background service runs. */
   keepAwakeLidClosed: boolean;
+  /** 轻量模式：销毁主窗口并隐藏 Dock，托盘和后台服务继续运行。 */
+  lightweightMode: boolean;
 };
 
 /** needsApproval: macOS waits for the person to allow it in System Settings › Login Items. */

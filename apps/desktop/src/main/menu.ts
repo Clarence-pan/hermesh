@@ -257,7 +257,7 @@ function template(): MenuItemConstructorOptions[] {
         { role: "minimize", label: t("window.minimize") },
         ...(mac ? [{ role: "zoom", label: t("window.zoom") } as const] : []),
         sep,
-        { id: "mainWindow", label: "Hermesh", type: "checkbox", checked: !!mainWindow()?.isVisible(), click: () => (showMain(), setImmediate(() => build(true))) },
+        { id: "mainWindow", label: "Hermesh", type: "checkbox", checked: !!mainWindow()?.isVisible(), click: () => (showMain("tray-open"), setImmediate(() => build(true))) },
         { id: "settingsWindow", label: t("window.settings"), type: "checkbox", checked: settingsOpen, enabled: main || settingsOpen, click: () => (showSettings(), setImmediate(() => build(true))) },
       ],
     },
