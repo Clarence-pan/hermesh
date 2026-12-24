@@ -35,8 +35,10 @@
     "hidePanel": "사이드 패널 가리기"
   },
   "chat": {
-    "archived": "보관됨(읽기 전용): worktree는 해제되었으며 변경 사항은 브랜치에 보존되어 있습니다.",
-    "archivedKept": "보관됨(읽기 전용): 로컬 파일이 있어 worktree를 유지했습니다.",
+    "archived": "보관됨: 읽기 전용.",
+    "archivedKept": " 로컬 파일은 유지되었습니다.",
+    "archivedUncommitted_other": " 파일 {{count}}개가 커밋되지 않았습니다. 보관을 해제하면 복원됩니다.",
+    "archivedOnBranch": " 모든 코드가 브랜치에 있습니다.",
     "unarchive": "보관 해제",
     "log": "대화",
     "failed": "실패",
@@ -117,7 +119,22 @@
     "forked": "새 세션으로 포크했습니다",
     "readOnlyFork": "읽기 전용 리뷰",
     "readOnlyForked": "읽기 전용 리뷰를 열었습니다",
-    "readOnlyForkTitle": "리뷰: {{title}}"
+    "readOnlyForkTitle": "리뷰: {{title}}",
+    "progress": "진행 요약",
+    "progressOpened": "진행 요약을 열었습니다",
+    "progressTitle": "진행: {{title}}"
+  },
+  "sidecar": {
+    "title": "읽기 전용 사이드카",
+    "show": "읽기 전용 사이드카 표시",
+    "hide": "읽기 전용 사이드카 숨기기",
+    "closeTab": "{{name}} 닫기",
+    "resize": "사이드카 너비 조절",
+    "pendingPrompt": "읽기 전용: 이 안내는 첫 메시지와 함께 전송됩니다. 에이전트는 원래 작업을 이어가지 않고 파일도 바꾸지 않습니다.",
+    "placeholderIdle": "이 대화에 대해 묻기…",
+    "placeholderRunning": "이어서 묻기…",
+    "send": "보내기",
+    "stop": "중지"
   },
   "question": {
     "label": "질문",
@@ -244,6 +261,11 @@
     "saved": "‘다운로드’에 저장됨",
     "revealFinder": "Finder에서 보기",
     "openBrowser": "브라우저에서 열기",
+    "annotate": "주석",
+    "annotateClear": "주석 지우기",
+    "annotateEdit": "주석 편집",
+    "annotateRemove": "주석 삭제",
+    "annotateComment": "무엇을 바꿀까요?",
     "refresh": "새로고침",
     "source": "소스",
     "preview": "미리보기",

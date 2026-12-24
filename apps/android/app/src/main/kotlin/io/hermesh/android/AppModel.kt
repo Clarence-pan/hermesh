@@ -18,6 +18,7 @@ import hermesh.machine.v1.Machine.StorageCleanupPhase
 import hermesh.machine.v1.Machine.StorageCleanupStatus
 import hermesh.machine.v1.Machine.Workspace
 import hermesh.session.v1.SessionOuterClass.Answer
+import hermesh.session.v1.SessionOuterClass.ArchiveCheck
 import hermesh.session.v1.SessionOuterClass.ModelSelection
 import hermesh.session.v1.SessionOuterClass.SessionStatus
 import hermesh.session.v1.SessionOuterClass.StartSessionRequest
@@ -121,6 +122,9 @@ private fun <T> observed(initial: T, changed: (T, T) -> Unit = { _, _ -> }) = Ob
 
 /** What a new session used last, and what each machine had when last read, kept on this phone. */
 val SessionChoices: SessionChoiceStore by lazy { SessionChoiceStore(AppPrefs) }
+
+/** 本机常用语，与 composer 选项同一层偏好。 */
+val SnippetChoices: io.hermesh.sessions.SnippetStore by lazy { io.hermesh.sessions.SnippetStore(AppPrefs) }
 
 /**
  * Everything the app shows, kept current while it is in front: the owner's world as the in-process hermeshd pushes it
@@ -1426,7 +1430,7 @@ class AppModel(demo: DemoService? = null) {
             if (s.status == SessionStatus.SESSION_STATUS_ARCHIVED && !s.workspaceStrategy.archiveCleanupPending) {
                 val title = awaitingCleanupTitles[s.sessionId] ?: continue
                 awaitingCleanupTitles.remove(s.sessionId)
-                if (s.workspaceStrategy.worktreeKept) show(L("Archived “%@” (worktree kept for local files)", title))
+                if (s.workspaceStrategy.worktreeKept) show(L("Archived “%@”; local files kept", title))
             }
         }
     }
@@ -1531,11 +1535,23 @@ class AppModel(demo: DemoService? = null) {
         }
     }
 
-    suspend fun setArchived(s: Session, archived: Boolean, undoable: Boolean = true) {
-        setTreeArchived(if (archived) listOf(s) + sentFrom(s) else listOf(s), archived, s.displayTitle, undoable)
+    /** The local files the owner was asked about before archiving, and whether they are to be deleted. */
+    class AskedFiles(val files: List<String>, val remove: Boolean)
+
+    /**
+     * What archiving a session and what it sent would find in their worktrees. Without an answer in time archiving goes
+     * on: the machine then keeps what may matter.
+     */
+    suspend fun checkArchive(s: Session): List<ArchiveCheck> {
+        val api = api ?: return emptyList()
+        return runCatching { api.checkArchive((listOf(s) + sentFrom(s)).map { it.sessionId }) }.getOrDefault(emptyList())
     }
 
-    private suspend fun setTreeArchived(tree: List<Session>, archived: Boolean, title: String, undoable: Boolean) {
+    suspend fun setArchived(s: Session, archived: Boolean, undoable: Boolean = true, asked: AskedFiles? = null) {
+        setTreeArchived(if (archived) listOf(s) + sentFrom(s) else listOf(s), archived, s.displayTitle, undoable, asked)
+    }
+
+    private suspend fun setTreeArchived(tree: List<Session>, archived: Boolean, title: String, undoable: Boolean, asked: AskedFiles? = null) {
         val api = api ?: return
         if (tree.isEmpty()) return
         val at = Instant.now()
@@ -1548,7 +1564,9 @@ class AppModel(demo: DemoService? = null) {
         pendingArchived = pendingArchived + tree.associate { it.sessionId to PendingArchiveState(archived, at) }
         val rootID = tree[0].sessionId
         val childCount = tree.size - 1
-        if (archived) awaitingCleanupTitles[rootID] = title else awaitingCleanupTitles.remove(rootID)
+        // Files the owner chose to keep are said to be kept at once, not again after the cleanup.
+        val keeps = asked != null && !asked.remove
+        if (archived && !keeps) awaitingCleanupTitles[rootID] = title else awaitingCleanupTitles.remove(rootID)
         val undo: (() -> Unit)? = if (undoable) {
             { scope.launch { setTreeArchived(tree, !archived, title, undoable = false) } }
         } else null
@@ -1556,16 +1574,18 @@ class AppModel(demo: DemoService? = null) {
             !archived -> L("Unarchived “%@”", title)
             childCount == 1 -> L("Archived “%@” and %lld task", title, childCount)
             childCount > 1 -> L("Archived “%@” and %lld tasks", title, childCount)
+            keeps -> L("Archived “%@”; local files kept", title)
             else -> L("Archived “%@”", title)
         }
         show(immediateText, undo)
 
         val prev = archiveChain
         val grace = if (archived) ARCHIVE_UNDO_GRACE_SECONDS else 0
+        val deleteFiles = if (asked != null && asked.remove) asked.files else emptyList()
         val task = scope.launch {
             prev?.join()
             try {
-                val responses = coroutineScope { tree.map { item -> async { api.archive(item.sessionId, archived, grace) } }.awaitAll() }
+                val responses = coroutineScope { tree.map { item -> async { api.archive(item.sessionId, archived, grace, deleteFiles) } }.awaitAll() }
                 for ((item, res) in tree.zip(responses)) {
                     if (archiveOps[item.sessionId] == ops[item.sessionId]) {
                         if (res.hasSession()) replace(res.session)
@@ -1575,9 +1595,9 @@ class AppModel(demo: DemoService? = null) {
                 if (archived && responses.any { it.transitionApplied == "workspace_kept" } && archiveOps[rootID] == ops[rootID]) {
                     awaitingCleanupTitles.remove(rootID)
                     val keptText = when {
-                        childCount == 1 -> L("Archived “%@” and %lld task (worktree kept for local files)", title, childCount)
-                        childCount > 1 -> L("Archived “%@” and %lld tasks (worktree kept for local files)", title, childCount)
-                        else -> L("Archived “%@” (worktree kept for local files)", title)
+                        childCount == 1 -> L("Archived “%@” and %lld task; local files kept", title, childCount)
+                        childCount > 1 -> L("Archived “%@” and %lld tasks; local files kept", title, childCount)
+                        else -> L("Archived “%@”; local files kept", title)
                     }
                     show(keptText, undo)
                 }
@@ -2170,6 +2190,24 @@ class AppModel(demo: DemoService? = null) {
         val api = api ?: return
         attempt {
             api.checkAgents(machine)
+            refreshMachines()
+        }
+    }
+
+    /**
+     * When a page showing updates has that machine look up its providers' latest releases: once it opens, and
+     * again when the machine knows none (it restarted while the page is open).
+     */
+    fun releasesStamp(machine: String): String {
+        val m = machines.firstOrNull { it.machineId == machine }?.takeIf { it.online } ?: return ""
+        return if (m.status.providerMaintenanceList.any { it.targetVersion.isNotEmpty() }) "known" else "unknown"
+    }
+
+    /** That machine looks up its providers' latest releases, for a page showing updates: never in the background. */
+    suspend fun lookUpReleases(machine: String) {
+        val api = api ?: return
+        runCatching {
+            api.checkAgents(machine, updates = true)
             refreshMachines()
         }
     }

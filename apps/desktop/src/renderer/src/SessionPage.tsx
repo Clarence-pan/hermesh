@@ -1,8 +1,11 @@
 import { PdfContext, PdfDraft, usePdfWorkspace } from "./PdfChat";
 import { withPdf, type PdfPart } from "./pdfContext";
+import { bindHtmlAnnotate, captureHtmlAnnotParts, HtmlAnnotateDraft, listenHtmlAnnotate, restoreHtmlAnnotations, takeHtmlAnnotations, useHtmlAnnotate } from "./HtmlAnnotateChat";
+import { withHtmlAnnotations } from "./htmlAnnotations";
 import { useNoticeTarget } from "./useNoticeTarget";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { clone, create, equals, type MessageInitShape } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { RuntimeMode, ShareRole, Workspace } from "@hermesh/proto/identity";
@@ -28,6 +31,8 @@ import {
   type MessageProposal,
   type ModelSelection,
   type ProviderInstance,
+  type Session,
+  type SessionEvent,
   type SessionProjection,
   StartSessionRequestSchema,
   type StartSessionResponse,
@@ -64,10 +69,12 @@ import {
   parseTransientRetry,
   pendingRequestOf,
   pickAgentMachine,
+  sessionPullRequests,
   projectOnMachine,
   projectWorktree,
   providersForRole,
   providerUnusable,
+  progressSummaryMessage,
   readOnlyForkInteractionMode,
   readOnlyForkPrompt,
   queuedRunSender,
@@ -82,6 +89,7 @@ import {
   liveReasoningText,
   machineCan,
   sessionTranscript,
+  turnsFromTranscript,
   statusTitle,
   turnReplies,
   updatedDate,
@@ -90,8 +98,17 @@ import {
   type IndexedTodoStep,
   type TodoStepStatus,
   type TodoSpineWindow,
+  filterSlashHints,
+  insertMention,
+  skillAgentKey,
+  skillMention,
+  slashQuery,
+  type SkillHint,
+  type SlashHint,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
+import { SkillSuggest } from "./session/SkillSuggest";
+import { useRemoteHerSkills } from "./her/herSkills";
 import { menuGroups, PopMenu, type MenuEntry } from "./components";
 import { ConnectionLine } from "./ConnectionCapsule";
 import { GlassBar } from "./glass";
@@ -164,6 +181,8 @@ import { FilesHomeContext, type FilesHome } from "./session/files/files";
 import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
+import { SidecarPanel } from "./session/SidecarPanel";
+import { isSidecarSession, openSidecarTab, setSidecarOpen, sidecarOf, useSidecarOpen } from "./session/sidecar";
 import { canShare, personName, sharedSession } from "./share/model";
 import { collaborates, personById, roleKey } from "./share/roles";
 import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
@@ -294,6 +313,8 @@ function workspaceFor(place: Place | undefined, branches: Branches | undefined, 
 const keptProjections = new Map<string, SessionProjection>();
 const keepAtMost = 20;
 const PAGE_ITEM_LIMIT = 80;
+// Streamed text is put into the page this often at most: one render for the deltas of a window, not one per delta.
+const DELTA_BATCH_MS = 32;
 const purgedSessions = new Set<(id: string) => void>();
 
 export function forgetKeptProjection(id: string) {
@@ -426,6 +447,7 @@ export function SessionPage() {
   const [runtimeMode, setRuntimeMode] = useState<RuntimeMode>(RuntimeMode.AUTO);
   const [interactionMode, setInteractionMode] = useState<InteractionMode>(InteractionMode.CODE);
   const [slashOpenKey, setSlashOpenKey] = useState<string | null>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
   const [busySend, setBusySend] = useState<boolean>(false);
   const [dispatching, setDispatching] = useState<number>(0);
   const [starting, setStarting] = useState<Starting | null>(null);
@@ -1037,19 +1059,37 @@ export function SessionPage() {
           opened = setTimeout(() => {
             open = true;
           }, 1000);
-          for await (const ev of sessionApi.subscribeSession(
-            { sessionId: activeSessionId, afterSeq },
-            { signal: ctl.signal },
-          )) {
-            setFollowing(true);
-            open = true;
+          // Deltas wait for their window; any other event goes in at once, with the deltas before it.
+          let batch: SessionEvent[] = [];
+          let flushTimer: ReturnType<typeof setTimeout> | undefined;
+          const flush = () => {
+            clearTimeout(flushTimer);
+            flushTimer = undefined;
+            const evs = batch;
+            batch = [];
+            if (evs.length === 0 || ctl.signal.aborted) return;
             setProjection((prev) => {
-              const next = applySessionEvent(prev, ev);
+              const next = evs.reduce<SessionProjection | null>(applySessionEvent, prev);
               projectionRef.current = next;
-              rememberProjection(activeSessionId, next);
+              if (next) rememberProjection(activeSessionId, next);
               return next;
             });
-            if (ev.session?.interactionMode) setInteractionMode(ev.session.interactionMode);
+          };
+          try {
+            for await (const ev of sessionApi.subscribeSession(
+              { sessionId: activeSessionId, afterSeq },
+              { signal: ctl.signal },
+            )) {
+              setFollowing(true);
+              open = true;
+              batch.push(ev);
+              if (ev.type === "item.delta") flushTimer ??= setTimeout(flush, DELTA_BATCH_MS);
+              else flush();
+              if (ev.session?.interactionMode) setInteractionMode(ev.session.interactionMode);
+            }
+          } finally {
+            // What had arrived before the stream ended is the page's, before the next snapshot is read.
+            flush();
           }
         } catch (e) {
           if (e instanceof ConnectError && e.code === Code.NotFound) {
@@ -1244,16 +1284,28 @@ export function SessionPage() {
   // Messages to a session go out one after another, in the order sent: the box is free at once, and an
   // Enter while the last one is still on its way to the machine is not lost.
   const pdf = usePdfWorkspace(activeSessionId ?? "", effectiveMachineId);
+  const htmlAnn = useHtmlAnnotate();
   const sends = useRef<Promise<unknown>>(Promise.resolve());
-  const withRegions = async (sent: typeof attachments, parts: PdfPart[]) => {
+  useEffect(() => {
+    listenHtmlAnnotate();
+    bindHtmlAnnotate(activeSessionId ?? "");
+  }, [activeSessionId]);
+  const withRegions = async (sent: typeof attachments, parts: PdfPart[], html: { png?: string; overview?: string }[] = []) => {
     const files = [...sent];
-    for (const part of parts) {
-      if (!part.png) continue;
-      const data = Uint8Array.from(atob(part.png), c => c.charCodeAt(0));
-      const { attachment } = await sessionApi.uploadBlob({ machineId: effectiveMachineId, name: "pdf-region-" + files.length + ".png", mimeType: "image/png", data });
-      if (!attachment) throw new Error("PDF image upload failed");
+    const pushPng = async (png: string, name: string) => {
+      const data = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+      const { attachment } = await sessionApi.uploadBlob({ machineId: effectiveMachineId, name, mimeType: "image/png", data });
+      if (!attachment) throw new Error("image upload failed");
       keepAttachmentBlob(attachment.blobSha256, data, attachment.mimeType, attachment.name);
       files.push(attachment);
+    };
+    for (const part of parts) {
+      if (!part.png) continue;
+      await pushPng(part.png, "pdf-region-" + files.length + ".png");
+    }
+    if (html[0]?.overview) await pushPng(html[0].overview, "html-annotate-overview.png");
+    for (let i = 0; i < html.length; i++) {
+      if (html[i]?.png) await pushPng(html[i]!.png!, "html-annotate-" + (i + 1) + ".png");
     }
     return files;
   };
@@ -1265,6 +1317,7 @@ export function SessionPage() {
     sentQuotes: Quote[],
     explicitIntent?: DispatchIntent,
     parts: PdfPart[] = [],
+    html: { png?: string; overview?: string }[] = [],
   ) => {
     setSpoken((n) => n + 1);
     // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
@@ -1284,8 +1337,15 @@ export function SessionPage() {
       locale: language(),
     };
     const job = sends.current.then(async () => {
-      const attachments = await withRegions(sent, parts);
-      return sessionApi.dispatchMessage({ ...req, attachments });
+      const attachments = await withRegions(sent, parts, html);
+      const payload = { ...req, attachments };
+      (window as unknown as { __hermeshLastSend?: unknown }).__hermeshLastSend = {
+        text: payload.text,
+        overview: html[0]?.overview,
+        crops: html.map((p) => p.png).filter(Boolean),
+        attachments: attachments.map((a) => ({ name: a.name, mimeType: a.mimeType, sha: a.blobSha256, size: Number(a.sizeBytes) })),
+      };
+      return sessionApi.dispatchMessage(payload);
     });
     sends.current = job.catch(() => {});
     setDispatching((n) => n + 1);
@@ -1319,7 +1379,7 @@ export function SessionPage() {
   const submitMessage = async (explicitIntent?: DispatchIntent) => {
     const text = prompt.trim();
     const sentQuotes = activeSessionId ? (quotesBy[activeSessionId] ?? []) : [];
-    if (!text && attachments.length === 0 && !pdf.parts.length && !sendsAlone(sentQuotes)) return;
+    if (!text && attachments.length === 0 && !pdf.parts.length && htmlAnn.parts.length === 0 && !sendsAlone(sentQuotes)) return;
     if (activeSessionId && editingProposal) {
       // Saved as the next version of the same waiting message, where it was (§3.3).
       const p = editingProposal;
@@ -1371,16 +1431,22 @@ export function SessionPage() {
       const parts = pdf.parts;
       const viewing = /^[!/]/.test(text) ? undefined : pdf.viewing();
       pdf.update([]);
+      const htmlHeld = htmlAnn.parts;
       clearDraft(targetKey);
       setQuotesBy((m) => ({ ...m, [targetSessionId]: [] }));
       setSlashOpenKey(null);
       try {
-        const message = withPdf(text, parts, viewing, sent.filter(isImageAttachment).length);
-        await dispatchToSession(targetSessionId, message, sent, sentQuotes, explicitIntent, parts);
+        const captured = htmlHeld.length ? await captureHtmlAnnotParts() : null;
+        const html = captured?.parts ?? [];
+        takeHtmlAnnotations();
+        const imageCount = sent.filter(isImageAttachment).length + parts.filter((p) => p.png).length;
+        const message = withHtmlAnnotations(withPdf(text, parts, viewing, sent.filter(isImageAttachment).length), html, captured?.viewport ?? { w: 1, h: 1, dpr: 1 }, imageCount);
+        await dispatchToSession(targetSessionId, message, sent, sentQuotes, explicitIntent, parts, html);
       } catch (e) {
         st.show(errorText(e));
         restoreDraft(targetKey, { text, attachments: sent });
         parts.forEach(pdf.add);
+        restoreHtmlAnnotations(htmlHeld);
         setQuotesBy((m) => ({ ...m, [targetSessionId]: (m[targetSessionId] ?? []).reduce(addQuote, sentQuotes) }));
       }
       return;
@@ -1722,12 +1788,6 @@ export function SessionPage() {
       onNotice={(text) => st.show(text)}
     />
   );
-  const composerProps = {
-    mode: clampedMode,
-    maxCeiling,
-    onMode: (rm: RuntimeMode) => applyConfigUpdate({ rm }),
-    model: modelButtons,
-  };
   const placeRow = !activeSessionId && who === "agent" && !agentEmpty && groupProject ? (
     <GroupPlace
       members={groupProject.members.map((m) => m.projectId)}
@@ -1843,8 +1903,9 @@ export function SessionPage() {
   // The side panel, Remote Desktop, or the background tasks take the session's right, one at a time:
   // the info card steps aside while one is open and cannot be shown until it is put away.
   const filesOpen = usePanelOpen(activeSessionId ?? "");
+  const sidecarOpen = useSidecarOpen(activeSessionId ?? "");
   const screenOpen = Boolean(st.screenMachineId);
-  const splitOpen = filesOpen || screenOpen;
+  const splitOpen = filesOpen || screenOpen || sidecarOpen;
   // The side panel or Remote Desktop opening (a reply's file, the toolbar, a machine's screen) puts the background tasks away.
   useEffect(() => {
     if (splitOpen && st.background) st.set({ background: false, bgTask: null });
@@ -2277,9 +2338,9 @@ export function SessionPage() {
     [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineOnline, sessionMachineLabel, observing, running],
   );
   seedSessionGitStatus(currentSession?.gitStatus);
-  const sessionRepoUrl = currentSession?.gitStatus?.repoUrl ?? "";
-  const sessionPrUrl = currentSession?.gitStatus?.prUrl ?? "";
-  const sessionPrNumber = currentSession?.gitStatus?.prNumber ?? 0;
+  const currentGitStatus = currentSession?.gitStatus;
+  const sessionRepoUrl = currentGitStatus?.repoUrl ?? "";
+  const sessionPrUrl = currentGitStatus?.prUrl ?? "";
   const learnedPrsBySession = useRef(new Map<string, Map<number, string>>());
   const gitMarkdownCtx = useMemo<GitAutolinkContext | null>(() => {
     if (!activeSessionId) return null;
@@ -2293,10 +2354,12 @@ export function SessionPage() {
       learnedPrsBySession.current.set(activeSessionId, learned);
     }
     const repoInfo = parseGitRepoUrl(sessionRepoUrl) ?? parseGitRepoUrl(sessionPrUrl);
-    if (sessionPrNumber > 0 && sessionPrUrl) {
-      const prRepo = parseGitRepoUrl(sessionPrUrl);
-      if (prRepo) {
-        learned.set(sessionPrNumber, `https://${prRepo.host}/${prRepo.slug}/pull/${sessionPrNumber}`);
+    for (const pr of sessionPullRequests(currentGitStatus)) {
+      if (pr.number > 0 && pr.url) {
+        const prRepo = parseGitRepoUrl(pr.url);
+        if (prRepo) {
+          learned.set(pr.number, `https://${prRepo.host}/${prRepo.slug}/pull/${pr.number}`);
+        }
       }
     }
     return {
@@ -2306,7 +2369,7 @@ export function SessionPage() {
       knownHosts: knownGitHubHosts(),
       learnedPrs: learned,
     };
-  }, [activeSessionId, sessionRepoUrl, sessionPrUrl, sessionPrNumber]);
+  }, [activeSessionId, currentGitStatus, sessionRepoUrl, sessionPrUrl]);
   const rows = useMemo(
     () => rowsOf(steps, ends, failure).map((r) => (writing.has(r.it.seq) || (r.it.kind === "thinking" && r.it.streaming) ? { ...r, live: true } : r)),
     [steps, ends, failure?.message, writing],
@@ -2495,9 +2558,9 @@ export function SessionPage() {
     }, ts("actions.forked"));
   }, [activeSessionId, st, ts]);
 
-  // 从当前对话分出只读旁路：ForkSession 复制上下文，ACP 在声明了 session/fork 时复制代理会话，否则用已有 handoff；计划模式走现有 interactionMode。
+  // 从当前对话分出只读旁路：只 fork，不立刻发消息；说明留到用户第一条消息。
   const handleReadOnlyFork = useCallback(() => {
-    if (!activeSessionId || !currentSession) return;
+    if (!activeSessionId || !currentSession || isSidecarSession(activeSessionId)) return;
     const sid = activeSessionId;
     const sourceTitle = currentSession.title?.trim() ?? "";
     const sel = currentSession.modelSelection;
@@ -2512,55 +2575,130 @@ export function SessionPage() {
         title,
       });
       if (!res.session) return;
-      st.select(res.session.sessionId);
-      await sessionApi.dispatchMessage({
-        commandId: crypto.randomUUID(),
+      openSidecarTab(sid, {
         sessionId: res.session.sessionId,
-        text: readOnlyForkPrompt,
-        intent: DispatchIntent.AUTO,
-        // QwenPaw 拒绝 plan；不传则沿用当前模式，只靠只读提示约束。
-        ...(im !== undefined ? { interactionMode: im } : {}),
-        locale: language(),
+        kind: "review",
+        title,
+        pendingPrompt: readOnlyForkPrompt,
+        plan: im !== undefined,
       });
     }, ts("actions.readOnlyForked"));
   }, [activeSessionId, currentSession, providers, st, ts]);
 
+  // 进展总结：新开旁路 Tab，并立刻发出只读说明 + 汇报请求。
+  const handleProgressSummary = useCallback(() => {
+    if (!activeSessionId || !currentSession || isSidecarSession(activeSessionId)) return;
+    const sid = activeSessionId;
+    const sourceTitle = currentSession.title?.trim() ?? "";
+    const sel = currentSession.modelSelection;
+    const inst = providers.find((p) => p.instanceId === sel?.instanceId);
+    const im = readOnlyForkInteractionMode(inst?.driver ?? "", inst?.acpFlavor ?? "", inst?.instanceId ?? sel?.instanceId ?? "");
+    const title = sourceTitle ? ts("actions.progressTitle", { title: sourceTitle }) : ts("actions.progress");
+    void st.run(async () => {
+      const res = await sessionApi.forkSession({
+        commandId: crypto.randomUUID(),
+        sourceSessionId: sid,
+        locale: language(),
+        title,
+      });
+      if (!res.session) return;
+      openSidecarTab(sid, {
+        sessionId: res.session.sessionId,
+        kind: "progress",
+        title,
+        pendingPrompt: "",
+        plan: im !== undefined,
+      });
+      await sessionApi.dispatchMessage({
+        commandId: crypto.randomUUID(),
+        sessionId: res.session.sessionId,
+        text: progressSummaryMessage(),
+        intent: DispatchIntent.AUTO,
+        ...(im !== undefined ? { interactionMode: im } : {}),
+        locale: language(),
+      });
+    }, ts("actions.progressOpened"));
+  }, [activeSessionId, currentSession, providers, st, ts]);
+
+  const herSkillsOn = who === "her" || isHerSession;
+  const remoteHerSkills = useRemoteHerSkills(effectiveMachineId, projectPath ?? "", herSkillsOn);
+  const skillAgent = herSkillsOn ? "her" : skillAgentKey(activeInst);
+  const skillHints: SkillHint[] = useMemo(
+    () => herSkillsOn
+      ? remoteHerSkills
+      : (activeInst?.skills ?? []).filter((s) => s.name).map((s) => ({
+        name: s.name,
+        description: s.description || s.path,
+        path: s.path,
+        source: s.source,
+      })),
+    [activeInst, herSkillsOn, remoteHerSkills],
+  );
   const slashSuggestions = useMemo(() => {
-    if (!slashOpen) return [];
-    const q = prompt.startsWith("/") ? prompt.slice(1).toLowerCase() : "";
-    const builtins =
+    const q = slashQuery(prompt);
+    if (!slashOpen || q === null) return [];
+    const builtins: SlashHint[] =
       canRewindOrFork && rewindTurnChoices.length > 0
-        ? [{ label: "/rewind", desc: t("rewind.slashDesc", { ns: "sheets" }), builtin: "rewind" as const }]
+        ? [{ label: "/rewind", desc: t("rewind.slashDesc", { ns: "sheets" }), kind: "builtin", mention: "/rewind" }]
         : [];
-    const cmds = (activeInst?.slashCommands ?? []).map((c) => ({ label: c.name, desc: c.description, builtin: undefined }));
-    const skills = (activeInst?.skills ?? []).map((s) => ({ label: `/${s.name}`, desc: s.description || s.path, builtin: undefined }));
-    return [...builtins, ...cmds, ...skills].filter((x) => x.label.toLowerCase().includes(q));
-  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, t]);
+    const cmds: SlashHint[] = (activeInst?.slashCommands ?? []).map((c) => ({
+      label: c.name.startsWith("/") ? c.name : `/${c.name}`,
+      desc: c.description,
+      kind: "command",
+      mention: c.name.startsWith("/") ? c.name : `/${c.name}`,
+    }));
+    const skills: SlashHint[] = skillHints.map((s) => ({
+      label: s.name,
+      desc: s.description,
+      kind: "skill",
+      mention: skillMention(skillAgent, s.name),
+      source: s.source,
+    }));
+    return filterSlashHints([...builtins, ...cmds, ...skills], q);
+  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, t, skillHints, skillAgent]);
+
+  const pickSlash = (item: SlashHint) => {
+    if (item.kind === "builtin" && item.mention === "/rewind" && rewindTurnChoices.length > 0) {
+      clearDraft(draftKey);
+      setSlashOpenKey(null);
+      const latest = rewindTurnChoices[0]!;
+      openRewindSheet(latest.turn, latest.text, latest.attachments, rewindTurnChoices);
+      return;
+    }
+    setDraftText(draftKey, insertMention(prompt, item.mention));
+    setSlashOpenKey(null);
+  };
 
   const slashRow = slashSuggestions.length > 0 && (
-    <div className="th-slash">
-      {slashSuggestions.slice(0, 6).map((x) => (
-        <button
-          key={x.label}
-          type="button"
-          className="btn"
-          onClick={() => {
-            if (x.builtin === "rewind" && rewindTurnChoices.length > 0) {
-              clearDraft(draftKey);
-              setSlashOpenKey(null);
-              const latest = rewindTurnChoices[0]!;
-              openRewindSheet(latest.turn, latest.text, latest.attachments, rewindTurnChoices);
-              return;
-            }
-            setDraftText(draftKey, x.label + " ");
-            setSlashOpenKey(null);
-          }}
-        >
-          {x.label}
-        </button>
-      ))}
-    </div>
+    <SkillSuggest items={slashSuggestions} active={slashIndex} onActive={setSlashIndex} onPick={pickSlash} />
   );
+  const composerProps = {
+    mode: clampedMode,
+    maxCeiling,
+    onMode: (rm: RuntimeMode) => applyConfigUpdate({ rm }),
+    model: modelButtons,
+    skills: skillHints,
+    skillAgent,
+    slashHints: slashSuggestions,
+    slashOpen: slashSuggestions.length > 0,
+    slashIndex,
+    onSlashIndex: setSlashIndex,
+    onSlashClose: () => setSlashOpenKey(null),
+    onSlashPick: pickSlash,
+    voiceContext: () => ({
+      includeMeta: true,
+      includeTurns: true,
+      glossary: [],
+      project: project?.projectId,
+      branch: currentSession?.branch || branches?.current,
+      agent: currentSession?.agent || skillAgent,
+      workspace: project?.path,
+      title: currentSession?.title,
+      skills: skillHints.map((s) => s.name),
+      turns: turnsFromTranscript(sessionTranscript(activeProjection)),
+    }),
+  };
+
   const sendOutputToChat = (command: string, exitCode: number, output: string, stopped = false) => {
     if (!activeSessionId || archived) return;
     const cleanOut = stripTerminalEscapes(output).trim();
@@ -2715,6 +2853,18 @@ export function SessionPage() {
           <Icon name="more" />
         </button>
       )}
+      {activeSessionId && sidecarOf(activeSessionId).tabs.length > 0 && !sidecarOpen && (
+        <button
+          className="tb"
+          title={ts("sidecar.show")}
+          aria-label={ts("sidecar.title")}
+          aria-pressed={false}
+          data-testid="toolbar-sidecar-btn"
+          onClick={() => setSidecarOpen(activeSessionId, true)}
+        >
+          <Icon name="branch" />
+        </button>
+      )}
       {activeSessionId && !filesOpen && (
         <button
           className="tb"
@@ -2825,6 +2975,13 @@ export function SessionPage() {
                 disabled: !machineOnline,
                 run: handleReadOnlyFork,
               },
+              !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
+                id: "progressSummary",
+                label: t("sessionMenu.progressSummary", { ns: "common" }),
+                icon: "doc",
+                disabled: !machineOnline,
+                run: handleProgressSummary,
+              },
               continueOn,
               addRepo,
               canRemote && targetMachine && {
@@ -2914,7 +3071,8 @@ export function SessionPage() {
                     value={prompt}
                     onChange={(v) => {
                       setDraftText(draftKey, v);
-                      setSlashOpenKey(v.startsWith("/") && !v.includes(" ") ? draftKey : null);
+                      setSlashOpenKey(slashQuery(v) !== null ? draftKey : null);
+                      setSlashIndex(0);
                     }}
                     onSend={() => submitMessage()}
                     running={false}
@@ -3105,7 +3263,7 @@ export function SessionPage() {
                       {archived && session && (
                         <div className="anote" data-testid="archived-note">
                           <Icon name="archive" className="sm" />
-                          {observing ? tsh("observer.archived", { name: sharerName }) : ts(session.workspaceStrategy?.worktreeKept ? "chat.archivedKept" : "chat.archived")}
+                          {observing ? tsh("observer.archived", { name: sharerName }) : archivedNote(session, ts)}
                           {!observing && <button className="link" onClick={() => unarchive(st, session)}>{ts("chat.unarchive")}</button>}
                         </div>
                       )}
@@ -3189,7 +3347,8 @@ export function SessionPage() {
                             value={prompt}
                             onChange={(v) => {
                               setDraftText(draftKey, v);
-                              setSlashOpenKey(v.startsWith("/") && !v.includes(" ") ? draftKey : null);
+                              setSlashOpenKey(slashQuery(v) !== null ? draftKey : null);
+                              setSlashIndex(0);
                             }}
                             onSend={() => submitMessage()}
                             onSteer={() => submitMessage(DispatchIntent.STEER)}
@@ -3218,6 +3377,7 @@ export function SessionPage() {
                             note={editingProposal ? tsh("proposal.editing") : review ? tsh("proposal.waitsFor", { name: sharerName }) : undefined}
                             quoted={<>
                               <PdfDraft />
+                              <HtmlAnnotateDraft />
                               <QuotesTray
                                 quotes={quotes}
                                 onChange={setQuotes}
@@ -3226,7 +3386,7 @@ export function SessionPage() {
                                 onFocus={() => document.querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
                               />
                             </>}
-                            sendsAlone={pdf.parts.length > 0 || sendsAlone(quotes)}
+                            sendsAlone={pdf.parts.length > 0 || htmlAnn.parts.length > 0 || sendsAlone(quotes)}
                           />
                         )}
                       </ComposerZone>
@@ -3245,10 +3405,19 @@ export function SessionPage() {
         )}
       </div>
       {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
+      {activeSessionId && sidecarOpen && <SidecarPanel parentId={activeSessionId} providers={providers} />}
       {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} />}
     </div>
     </PdfContext.Provider>
   );
+}
+
+/** An archived session's line: what was not committed, and whether its worktree stays, once the cleanup has told. */
+function archivedNote(s: Session, t: TFunction<"session">): string {
+  const ws = s.workspaceStrategy;
+  if (!ws || ws.mode !== Workspace.WORKTREE || ws.archiveCleanupPending) return t("chat.archived");
+  const uncommitted = ws.archivedUncommittedFiles > 0 ? t("chat.archivedUncommitted", { count: ws.archivedUncommittedFiles }) : "";
+  return t("chat.archived") + uncommitted + (ws.worktreeKept ? t("chat.archivedKept") : uncommitted ? "" : t("chat.archivedOnBranch"));
 }
 
 /** The one row of a session starting: the owner's message. */

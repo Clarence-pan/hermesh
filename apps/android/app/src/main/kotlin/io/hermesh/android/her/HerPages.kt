@@ -237,7 +237,6 @@ fun HerModelChoicePage() {
     }
 }
 
-@Composable
 private data class FbDraft(val key: Int, val model: String, val thinking: String)
 
 /** 和主模型或其他降级项同一服务商时只提示。斜杠前是服务商。 */
@@ -283,7 +282,7 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
         s.fallbacks.joinToString("|") { "${it.model}\u0001${it.thinking}" } + "|${s.failoverThreshold}|${s.failoverCooldownSecs}"
     } ?: ""
     var drafts by remember(policyKey) {
-        mutableStateOf(livePolicy?.fallbacks.orEmpty().mapIndexed { i, it -> FbDraft(policyKey.hashCode() + i, it.model, it.thinking) })
+        mutableStateOf(livePolicy?.fallbacks.orEmpty().mapIndexed { i, fallback -> FbDraft(policyKey.hashCode() + i, fallback.model, fallback.thinking) })
     }
     if (adding != null) addingShown = adding
     val reachable = herReachable(machine)

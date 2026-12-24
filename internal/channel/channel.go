@@ -125,6 +125,14 @@ type Left struct {
 	Place Place
 }
 
+// PlaceUpdate is metadata learned about a place outside a regular chat message (e.g. a
+// Telegram forum topic created or renamed). Renamed is true when a user explicitly edited the
+// topic's name.
+type PlaceUpdate struct {
+	Place   Place
+	Renamed bool
+}
+
 // State is how an adapter's connection is.
 type State int
 
@@ -161,6 +169,7 @@ type Sink interface {
 	Click(Click) string
 	Joined(Joined)
 	Left(Left)
+	PlaceUpdated(PlaceUpdate)
 	Status(Status)
 }
 
@@ -293,6 +302,12 @@ type HistoryReader interface {
 // MemberLister is an optional capability for channels whose API can list a group's members.
 type MemberLister interface {
 	Members(ctx context.Context, group Place) ([]Person, error)
+}
+
+// TopicRenamer is an optional capability for channels whose API can rename a thread/topic
+// (e.g. Telegram's editForumTopic).
+type TopicRenamer interface {
+	RenameTopic(ctx context.Context, place Place, name string) error
 }
 
 // ErrUnauthorized is the channel refusing the credentials.

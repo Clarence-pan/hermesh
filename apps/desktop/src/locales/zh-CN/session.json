@@ -35,8 +35,10 @@
     "hidePanel": "收起侧边面板"
   },
   "chat": {
-    "archived": "已归档：只读，worktree 已释放，改动还在分支上。",
-    "archivedKept": "已归档：只读，含本地文件，工作目录已保留。",
+    "archived": "已归档：只读。",
+    "archivedKept": "本地文件已保留。",
+    "archivedUncommitted_other": "{{count}} 个文件没提交，取消归档即可恢复。",
+    "archivedOnBranch": "代码都在分支上。",
     "unarchive": "取消归档",
     "log": "对话",
     "failed": "出错了",
@@ -117,7 +119,22 @@
     "forked": "已分叉为新会话",
     "readOnlyFork": "只读旁路",
     "readOnlyForked": "已打开只读旁路",
-    "readOnlyForkTitle": "只读：{{title}}"
+    "readOnlyForkTitle": "只读：{{title}}",
+    "progress": "进展总结",
+    "progressOpened": "已打开进展总结",
+    "progressTitle": "进展：{{title}}"
+  },
+  "sidecar": {
+    "title": "只读旁路",
+    "show": "显示只读旁路",
+    "hide": "隐藏只读旁路",
+    "closeTab": "关闭 {{name}}",
+    "resize": "调整旁路宽度",
+    "pendingPrompt": "只读：这段说明会随你的第一条消息一起发出。代理不会继续原任务，也不会改文件。",
+    "placeholderIdle": "询问这段对话…",
+    "placeholderRunning": "继续追问…",
+    "send": "发送",
+    "stop": "停止"
   },
   "question": {
     "label": "问题",
@@ -244,6 +261,11 @@
     "saved": "已存储到“下载”",
     "revealFinder": "在访达中显示",
     "openBrowser": "在浏览器中打开",
+    "annotate": "标注",
+    "annotateClear": "清除标注",
+    "annotateEdit": "编辑标注",
+    "annotateRemove": "删除标注",
+    "annotateComment": "要改什么？",
     "refresh": "刷新",
     "source": "源码",
     "preview": "预览",

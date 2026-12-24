@@ -457,3 +457,12 @@ html[data-platform=linux] .m-dark{--m-side:#2a2a31;--m-filter:none;--m-side-hi:n
 .set-this-head{display:flex;align-items:center;gap:0}
 .set-this-head .set-pill{margin:0 0 0 auto;height:20px;font-weight:400}
 .set-this .health-list{margin-bottom:12px}
+.sandbox-page .sandbox-master .frow{min-height:56px}
+.sandbox-rule{border-top:.5px solid var(--sep);padding-top:4px}
+.sandbox-rule:first-child{border-top:0}
+.snippet-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-top:.5px solid var(--sep)}
+.snippet-row:first-child{border-top:0}
+.snippet-row .ft{flex:1;min-width:0}
+.snippet-content{display:flex;flex-direction:column;gap:6px;padding:10px 12px}
+.snippet-content textarea{width:100%;min-height:120px;resize:vertical;border:0;border-radius:8px;padding:8px;background:var(--fill);color:var(--l1);font:inherit;white-space:pre-wrap}
+.sandbox-profile{margin:0;padding:12px 14px;border-radius:12px;background:var(--fill);color:var(--l1);font-family:var(--mono);font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-all;max-height:320px;overflow:auto}

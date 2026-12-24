@@ -162,6 +162,10 @@ struct SessionPage: View {
     @State private var boxLightbox: SessionLightboxPresentation?
     @State private var uploading = 0
     @State private var attaching = false
+    @State private var pickingSkills = false
+    @State private var pickingSnippets = false
+    /// Her 对话的 skills/list 结果。
+    @State private var herListedSkills: [SkillHint] = []
     @State private var pickingPhotos = false
     @State private var pickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
@@ -188,6 +192,7 @@ struct SessionPage: View {
     private static let initialStepWindow = 24
     private static let earlierStepChunk = 24
     @State private var renaming = false
+    @State private var archiving = false
     /// Whose session this is while another owner shares it with this one, and the same once they stopped sharing
     /// it (docs/collaboration.md §3.2).
     @State private var sharer: String?
@@ -456,7 +461,7 @@ struct SessionPage: View {
         Group {
             if let gone = sharerGone {
                 SharedGoneView(name: gone) { model.leaveSession(sessionID) }
-                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                    .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             } else if isNew, let starting {
                 startingPage(starting)
             } else if isNew {
@@ -474,7 +479,7 @@ struct SessionPage: View {
                         if cur.isFailed { Haptic.error.play() } else if !cur.progress.hasLastFailure { Haptic.success.play() }
                     }
             } else {
-                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting)
+                PageLoader(text: "Reading the session…", bare: true).sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting)
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -505,6 +510,14 @@ struct SessionPage: View {
         .task(id: "\(isNew)/\(who == .her)/\(effectiveMachineID)") {
             await syncHerModeIfNeeded()
         }
+        .task(id: "\(who == .her)/\(effectiveMachineID)/\(effectiveProjectID)") {
+            guard who == .her, !effectiveMachineID.isEmpty else { herListedSkills = []; return }
+            let cwd = findProject(machine: effectiveMachineID, project: effectiveProjectID)?.path ?? ""
+            var params: [String: JSON] = [:]
+            if !cwd.isEmpty { params["cwd"] = .string(cwd) }
+            let chat = model.her.chat(effectiveMachineID, model: model)
+            if let j = try? await chat.callAlone("skills/list", params) { herListedSkills = herCiteSkills(j) }
+        }
         // Keep following while not background-paused; quick app switches (< 15 s) stay live with zero reconnect.
         .task(id: "\(sessionID)/\(!model.isBackgroundPaused)") {
             if !isNew && !model.isBackgroundPaused { await followSession() }
@@ -513,7 +526,7 @@ struct SessionPage: View {
             if reachable { earlierBlockedOffline = false }
             if reachable && !following { wakeRetry() }
         }
-        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(machine?.status.agents.map { "\($0.name):\($0.available ? 1 : 0):\($0.loggedIn ? 1 : 0):\($0.disabled ? 1 : 0)" }.joined(separator: ",") ?? "")") { await loadProviders() }
+        .task(id: "\(effectiveMachineID)/\(effectiveProjectID)/\(agentsStamp)") { await loadProviders() }
         .onChange(of: model.projects) {
             SessionChoices.keepProjects(model.projects, machines: model.machines)
             if isNew, let pr = model.projects.first(where: { $0.machineID == machineID && $0.projectID == projectID }) {
@@ -617,8 +630,17 @@ struct SessionPage: View {
         }
         .sheet(isPresented: $attaching) {
             AttachSheet(mode: clamped, ceiling: ceiling, modeTitle: modeTitle, modeHint: modeHint, onMode: setMode,
-                        modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") }) { photos in add(photos: photos) }
+                        modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") },
+                        onCite: { attaching = false; pickingSkills = true },
+                        onSnippet: { attaching = false; pickingSnippets = true }) { photos in add(photos: photos) }
         }
+        .modifier(SessionCiteSheets(
+            pickingSkills: $pickingSkills,
+            pickingSnippets: $pickingSnippets,
+            skills: composerSkills,
+            skillAgent: composerSkillAgent,
+            draft: draftBinding
+        ))
         .sheet(isPresented: $pickingBranch) {
             if let branches {
                 BranchSheet(
@@ -1168,7 +1190,7 @@ struct SessionPage: View {
         .safeAreaBar(edge: .bottom) {
             box.padding(.bottom, 4).readingColumn(ReadingWidth.composer)
         }
-        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(nil, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     starting: .init(title: firstLine(text),
                                     place: st.request.modelSelection.instanceID == herAgent ? "Her · \(machine?.machineName ?? "")" : "\(machine?.machineName ?? "")/\(projectID)"))
         .accessibilityIdentifier("session-starting")
@@ -1566,7 +1588,7 @@ struct SessionPage: View {
             default: break
             }
         }
-        .sessionBar(s, isRoot: isRoot, renaming: $renaming, deleting: $deleting,
+        .sessionBar(s, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     backgroundTasks: allBgTasks.isEmpty ? nil : .init(runningCount: activeBgTasks.count) {
                         presentBackgroundTasks()
                     })
@@ -1947,6 +1969,32 @@ struct SessionPage: View {
         return trimmed.first == "!"
     }
 
+    private var composerSkillAgent: String {
+        if who == .her || currentSession?.isHerConversation == true { return "her" }
+        return skillAgentKey(providers.first { $0.instanceID == selection.instanceID })
+    }
+
+    private var composerSkills: [SkillHint] {
+        if composerSkillAgent == "her" { return herListedSkills }
+        return skillHints(from: providers.first { $0.instanceID == selection.instanceID })
+    }
+
+    private var slashHints: [SlashHint] {
+        guard let q = slashQuery(draft) else { return [] }
+        var hints: [SlashHint] = []
+        if !isNew, currentSession?.isHerConversation != true, !rewindTurnChoices().isEmpty {
+            hints.append(SlashHint(label: "/rewind", desc: String(localized: "Rewind"), kind: "builtin", mention: "/rewind"))
+        }
+        hints += composerSkills.map {
+            SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: composerSkillAgent, name: $0.name), source: $0.source)
+        }
+        hints += (providers.first { $0.instanceID == selection.instanceID }?.slashCommands ?? []).map {
+            let label = $0.name.hasPrefix("/") ? $0.name : "/\($0.name)"
+            return SlashHint(label: label, desc: $0.description_p, kind: "command", mention: label)
+        }
+        return filterSlashHints(hints, query: q)
+    }
+
     private var canLiveSteer: Bool {
         guard let cur = currentSession, cur.status == .running, cur.pendingRequestID.isEmpty else { return false }
         let targetID = selection.instanceID.isEmpty ? cur.modelSelection.instanceID : selection.instanceID
@@ -2019,6 +2067,24 @@ struct SessionPage: View {
                 QuotesAbove(quotes: $quotes, name: agentLabel, wholeAsReply: false) { marking = $0 }
                     .padding(.trailing, 4)
             }
+            if slashHints.isEmpty {
+                SnippetSlashHost(text: draft) { snippet, hit in
+                    draft = expandSnippet(draft, start: hit.start, caret: draft.count, content: snippet.content).text
+                }
+            }
+            if !slashHints.isEmpty {
+                SkillSlashList(items: slashHints) { item in
+                    if item.kind == "builtin", item.mention == "/rewind" {
+                        draft = ""
+                        let choices = rewindTurnChoices()
+                        if let latest = choices.first {
+                            openRewindSheet(turn: latest.turn, text: latest.text, attachments: latest.attachments, turns: choices)
+                        }
+                    } else {
+                        draft = insertMention(draft, item.mention)
+                    }
+                }
+            }
             if !attached.isEmpty || uploading > 0 {
                 ScrollView(.horizontal) {
                     HStack(spacing: 6) {
@@ -2059,6 +2125,14 @@ struct SessionPage: View {
                 .accessibilityIdentifier("thread-attached")
             }
             VStack(alignment: .leading, spacing: 0) {
+                if !sessionID.isEmpty, ReadOnlyFork.pending(sessionID) != nil {
+                    Text("Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.top, 8)
+                        .accessibilityIdentifier("readonly-pending-prompt")
+                }
                 let emptyPlaceholder: String = if let id = signedOutAgentID {
                     String(localized: "Sign in to \(agentTitle(id)) to start a task…")
                 } else if agentEmpty {
@@ -2080,7 +2154,7 @@ struct SessionPage: View {
                     .clipped()
                     .accessibilityIdentifier("thread-composer")
                     .padding(.leading, open ? 10 : 44)
-                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44))
+                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44) + (VoiceStore.load().enabled ? 44 : 0))
 
                 Color.clear
                     .frame(height: open ? composerBarHeight + 6 : 0)
@@ -2102,6 +2176,9 @@ struct SessionPage: View {
                                 }
                             }
                             Spacer(minLength: 0)
+                            VoiceMicButton(context: { voiceContext() }, insert: { text in
+                                insertVoiceText(text, into: &composerState.text)
+                            })
                             ends
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
@@ -2207,6 +2284,28 @@ struct SessionPage: View {
         for ref in saved.attachments where isImageRef(ref) && store.pictures[ref.blobSha256] == nil {
             Task { await store.loadPicture(api: model.api, sessionID: sessionID, machineID: effectiveMachineID, ref: ref) }
         }
+    }
+
+    /// 语音识别带上的项目、分支和最近几轮对话。
+    private func voiceContext() -> VoiceContextInput {
+        let pr = findProject(machine: effectiveMachineID, project: effectiveProjectID)
+        let branch = {
+            if let b = displaySession?.branch, !b.isEmpty { return b }
+            if let b = branches?.current, !b.isEmpty { return b }
+            return place.on
+        }()
+        return VoiceContextInput(
+            includeMeta: true,
+            includeTurns: true,
+            glossary: [],
+            project: effectiveProjectID == scratchProject ? "" : effectiveProjectID,
+            branch: branch,
+            agent: currentSession?.agent ?? composerSkillAgent,
+            workspace: pr?.path ?? "",
+            title: currentSession?.title ?? "",
+            skills: composerSkills.map(\.name),
+            turns: turnsFromTranscript(sessionTranscript(activeProjection))
+        )
     }
 
     private func removeAttached(_ sha: String) {
@@ -3061,6 +3160,14 @@ struct SessionPage: View {
         }
     }
 
+    /// What the models to choose from depend on: an updated CLI may offer others.
+    private var agentsStamp: String {
+        machine?.status.agents.map { a in
+            let models = a.models.map { "\($0.id)=\($0.efforts.joined(separator: "/"))" }.joined(separator: " ")
+            return "\(a.name):\(a.available):\(a.loggedIn):\(a.disabled):\(a.version):\(models)"
+        }.joined(separator: ",") ?? ""
+    }
+
     private func loadProviders() async {
         let mid = effectiveMachineID
         let pid = effectiveProjectID
@@ -3249,7 +3356,8 @@ struct SessionPage: View {
         var r = Hermesh_Session_V1_DispatchMessageRequest()
         r.commandID = UUID().uuidString
         r.sessionID = sessionID
-        r.text = text
+        let pending = ReadOnlyFork.pending(sessionID)
+        r.text = pending == nil ? text : ReadOnlyFork.firstMessage(text)
         r.locale = AppLocale.current
         r.attachments = files.map(\.ref)
         r.quotes = sentQuotes.map(\.messageQuote)
@@ -3257,12 +3365,13 @@ struct SessionPage: View {
         if !selection.instanceID.isEmpty { r.modelSelection = selection }
         // The permission mode is the owner's: a collaborator's message runs with the session's (§3.3).
         r.runtimeMode = model.sharedSession(sessionID) != nil ? .unspecified : clamped
-        r.interactionMode = plan ? .plan : .code
+        r.interactionMode = (pending?.plan == true || plan) ? .plan : .code
         let before = lastSend
         lastSend = Task {
             await before?.value
             do {
                 let res = try await api.dispatchMessage(r)
+                if pending != nil { ReadOnlyFork.clear(sessionID) }
                 if res.queuedOffline || (res.hasRun && res.run.status == .queued) {
                     var next = projection ?? .init()
                     if res.hasSession { next.session = res.session }
@@ -4143,6 +4252,29 @@ struct SessionPlace: Equatable {
     }
 }
 
+/// 技能与常用语 sheet 从 SessionPage.body 拆出，避免修饰链类型检查超时。
+private struct SessionCiteSheets: ViewModifier {
+    @Binding var pickingSkills: Bool
+    @Binding var pickingSnippets: Bool
+    let skills: [SkillHint]
+    let skillAgent: String
+    @Binding var draft: String
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $pickingSkills) {
+                SkillCiteSheet(skills: skills) { skill in
+                    draft = insertMention(draft, skillMention(agent: skillAgent, name: skill.name))
+                }
+            }
+            .sheet(isPresented: $pickingSnippets) {
+                SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                    draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
+                }
+            }
+    }
+}
+
 private struct AttachSheet: View {
     @Environment(\.dismiss) private var dismiss
     let mode: Hermesh_Identity_V1_RuntimeMode
@@ -4152,6 +4284,8 @@ private struct AttachSheet: View {
     let onMode: (Hermesh_Identity_V1_RuntimeMode) -> Void
     /// In another owner's session: why the mode is not this person's to choose, in its place.
     var modeNote: String?
+    var onCite: (() -> Void)?
+    var onSnippet: (() -> Void)?
     let add: (_ photos: Bool) -> Void
 
     var body: some View {
@@ -4160,6 +4294,8 @@ private struct AttachSheet: View {
                 HStack(spacing: 10) {
                     tile("Photos", "photo.on.rectangle", id: "thread-attach-photos") { add(true) }
                     tile("Files", "folder", id: "thread-attach-files") { add(false) }
+                    tile("Reference Skill…", "book", id: "thread-cite-skill") { onCite?() }
+                    tile("Insert Snippet…", "text.quote", id: "thread-insert-snippet") { onSnippet?() }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

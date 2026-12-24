@@ -182,8 +182,20 @@
     "placeholderRunning": "Say more; it goes to the next turn…",
     "nextTurn": "Handled in the next turn",
     "addAttachment": "Add Attachment…",
+    "citeSkill": "Reference Skill…",
+    "skillSearch": "Search skills",
+    "skillEmpty": "No matching skills",
+    "skillSource": {
+      "project": "Project",
+      "user": "User",
+      "system": "Built-in",
+      "extra": "Extra"
+    },
     "shellBadge": "Shell",
-    "shellHint": "Runs the command after ! in this session’s workspace and hands the output to the agent"
+    "shellHint": "Runs the command after ! in this session’s workspace and hands the output to the agent",
+    "insertSnippet": "Insert Snippet…",
+    "snippetSearch": "Search snippets",
+    "snippetEmpty": "No matching snippets"
   },
   "queue": {
     "heading": "Queued Follow-ups ({{count}})",
@@ -284,5 +296,12 @@
     "ownDefaultHint": "Each repository starts from its own default base branch",
     "fallbackNote": "Repositories without the branch start from their own default base branch.",
     "onlyIn": "only {{repos}}"
+  },
+  "voice": {
+    "start": "Start voice input",
+    "stop": "Stop and transcribe",
+    "cancel": "Cancel",
+    "transcribing": "Transcribing…",
+    "micDenied": "Microphone access was denied."
   }
 }

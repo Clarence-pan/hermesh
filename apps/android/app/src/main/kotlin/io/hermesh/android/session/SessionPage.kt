@@ -148,11 +148,15 @@ import io.hermesh.sessions.EnvironmentConnectionState
 import io.hermesh.sessions.HER_AGENT
 import io.hermesh.sessions.SectionNewTarget
 import io.hermesh.sessions.Session
+import io.hermesh.sessions.SlashHint
 import io.hermesh.sessions.Step
 import io.hermesh.sessions.TranscriptItem
 import io.hermesh.sessions.agentTitle
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.failedWorkspaceSwitch
+import io.hermesh.sessions.filterSlashHints
+import io.hermesh.sessions.insertMention
+import io.hermesh.sessions.insertSnippet
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
 import io.hermesh.sessions.isSessionImage
@@ -164,6 +168,10 @@ import io.hermesh.sessions.queuedRuns
 import io.hermesh.sessions.reasoningOf
 import io.hermesh.sessions.sessionFailure
 import io.hermesh.sessions.sessionQuestion
+import io.hermesh.sessions.skillAgentKey
+import io.hermesh.sessions.skillHints
+import io.hermesh.sessions.skillMention
+import io.hermesh.sessions.slashQuery
 import io.hermesh.sessions.windowTodoSteps
 import kotlinx.coroutines.launch
 
@@ -200,7 +208,13 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
         if (st.reachable) st.earlierBlockedOffline = false
         if (st.reachable && !st.following) st.wakeRetry()
     }
-    val agentsKey = st.machine?.status?.agentsList?.joinToString(",") { "${it.name}:${it.available}:${it.loggedIn}:${it.disabled}" } ?: ""
+    // What the models to choose from depend on: an updated CLI may offer others.
+    val agents = st.machine?.status?.agentsList
+    val agentsKey = remember(agents) {
+        agents?.joinToString(",") { a ->
+            "${a.name}:${a.available}:${a.loggedIn}:${a.disabled}:${a.version}:${a.modelsList.joinToString(" ") { "${it.id}=${it.effortsList.joinToString("/")}" }}"
+        } ?: ""
+    }
     LaunchedEffect(st.effectiveMachineID, st.effectiveProjectID, agentsKey) { st.loadProviders() }
     LaunchedEffect(st.machineID, st.projectID, st.isNew) { st.loadBranches() }
     LaunchedEffect(st.groupKey) {
@@ -278,6 +292,13 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
     }
     val pickers = rememberAttachPickers(st)
     PresentedSheet(st.attaching, { st.attaching = false }, height = io.hermesh.android.ui.SheetHeight.FITTED) { AttachSheet(st, pickers) }
+    PresentedSheet(st.pickingSkills, { st.pickingSkills = false }, id = "skill-picker") { SkillCiteSheet(st) }
+    PresentedSheet(st.pickingSnippets, { st.pickingSnippets = false }, id = "snippet-picker") {
+        SnippetCiteList(io.hermesh.android.SnippetChoices.list()) { snippet ->
+            st.editDraft(insertSnippet(st.draft, st.draft.length, snippet.content).first)
+            st.pickingSnippets = false
+        }
+    }
     PresentedSheet(st.pickingBranch && st.branches != null, { st.pickingBranch = false }, id = "branch-sheet") {
         st.branches?.let { b -> BranchSheet(st, b) { st.pickingBranch = false } }
     }
@@ -469,13 +490,30 @@ private fun ObserverButtons(session: Session, shared: Local.SharedSession) {
 @Suppress("UNUSED_PARAMETER", "FunctionName")
 private fun st_sync(model: io.hermesh.android.AppModel) = false
 
-/** 与 packages/core readonlyFork.ts 同一段给代理的英文指令。 */
-private const val readOnlyForkPrompt =
-    "This is a read-only fork of the current conversation. Do not execute or continue the original task. Do not modify files, and do not run commands that change the workspace, git state, or any external system. You may only do read-only review, analysis, and answer questions."
-
 private suspend fun forkReadOnly(api: AppAPI, model: AppModel, st: SessionPageState, session: Session) {
     val sourceTitle = session.title.trim()
     val title = if (sourceTitle.isEmpty()) L("Read-only Review") else L("Review: %@", sourceTitle)
+    val inst = st.providers.firstOrNull { it.instanceId == session.modelSelection.instanceId }
+    val flavor = (inst?.acpFlavor?.takeIf { it.isNotEmpty() } ?: session.modelSelection.instanceId).lowercase()
+    val plan = inst?.driver != "acp" || flavor != "qwenpaw"
+    val res = api.forkSession(
+        ForkSessionRequest.newBuilder()
+            .setCommandId(java.util.UUID.randomUUID().toString())
+            .setSourceSessionId(session.sessionId)
+            .setTitle(title)
+            .setLocale(io.hermesh.android.AppLocale.current)
+            .build(),
+    )
+    if (!res.hasSession()) return
+    // 先停着：只读说明等用户第一条消息再发。
+    ReadOnlyFork.remember(res.session.sessionId, plan)
+    model.noteStarted(res.session)
+    model.open(io.hermesh.android.Root.Session(res.session.sessionId))
+}
+
+private suspend fun summarizeProgress(api: AppAPI, model: AppModel, st: SessionPageState, session: Session) {
+    val sourceTitle = session.title.trim()
+    val title = if (sourceTitle.isEmpty()) L("Progress Summary") else L("Progress: %@", sourceTitle)
     val inst = st.providers.firstOrNull { it.instanceId == session.modelSelection.instanceId }
     val flavor = (inst?.acpFlavor?.takeIf { it.isNotEmpty() } ?: session.modelSelection.instanceId).lowercase()
     val plan = inst?.driver != "acp" || flavor != "qwenpaw"
@@ -493,7 +531,7 @@ private suspend fun forkReadOnly(api: AppAPI, model: AppModel, st: SessionPageSt
     val msg = DispatchMessageRequest.newBuilder()
         .setCommandId(java.util.UUID.randomUUID().toString())
         .setSessionId(res.session.sessionId)
-        .setText(readOnlyForkPrompt)
+        .setText(ReadOnlyFork.summaryMessage())
         .setLocale(io.hermesh.android.AppLocale.current)
         .setIntent(DispatchIntent.DISPATCH_INTENT_AUTO)
     if (plan) msg.setInteractionMode(InteractionMode.INTERACTION_MODE_PLAN)
@@ -547,6 +585,18 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
                 val api = model.api ?: return@launch
                 try {
                     forkReadOnly(api, model, st, session)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    model.report(e)
+                }
+            }
+        }
+        moves += MenuItem.Action(L("Summarize Progress"), "doc.text", enabled = online, id = "session-progress-summary") {
+            model.scope.launch {
+                val api = model.api ?: return@launch
+                try {
+                    summarizeProgress(api, model, st, session)
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
@@ -1124,6 +1174,18 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
     LaunchedEffect(st.focusAsked) { if (st.focusAsked > 0) focus.requestFocus() }
     // The page lets go of the field (Send, a sheet opening): the box closes as on iOS.
     LaunchedEffect(st.focused) { if (!st.focused && hasFocus) focusManager.clearFocus() }
+    LaunchedEffect(st.who, st.effectiveMachineID, st.effectiveProjectID, st.selection.instanceId) {
+        val her = st.who == NewSessionWho.Her || st.selection.instanceId == HER_AGENT
+        if (!her || st.effectiveMachineID.isEmpty()) {
+            st.herCiteSkills = emptyList()
+            return@LaunchedEffect
+        }
+        val cwd = st.findProject(st.effectiveMachineID, st.effectiveProjectID)?.path.orEmpty()
+        val chat = st.model.her.chat(st.effectiveMachineID, model = st.model)
+        val params = if (cwd.isNotEmpty()) io.hermesh.her.JSON.obj("cwd" to cwd) else io.hermesh.her.JSON.obj()
+        val listed = runCatching { chat.callAlone("skills/list", params) }.getOrNull()
+        st.herCiteSkills = herCiteSkillsOf(listed)
+    }
     val agentEmpty = st.agentEmpty
     val ready = !st.sending && st.starting == null && !agentEmpty && st.uploading == 0 &&
         (st.draft.isNotBlank() || st.attached.isNotEmpty() || io.hermesh.android.quotesSendAlone(st.quotes))
@@ -1152,9 +1214,47 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
             .glass(shape).alpha(if (agentEmpty) 0.72f else 1f).padding(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (!st.isNew && ReadOnlyFork.pending(st.sessionID) != null) {
+            T(
+                L("Read-only: this instruction is sent with your first message. The agent will not continue the original task or change files."),
+                Modifier.padding(horizontal = 8.dp, vertical = 4.dp).testTag("readonly-pending-prompt"),
+                style = Type.footnote,
+                color = p.secondaryLabel,
+            )
+        }
         if (st.quotes.isNotEmpty() && !st.isNew) {
             Box(Modifier.padding(end = 4.dp)) {
                 io.hermesh.android.QuotesAbove(st.quotes, { st.quotes = it }, st.quoting.name, wholeAsReply = false) { st.marking = it }
+            }
+        }
+        val slashQ = slashQuery(st.draft)
+        val snippetHit = if (slashQ == null) io.hermesh.sessions.snippetQuery(st.draft) else null
+        val snippetHits = snippetHit?.let { io.hermesh.sessions.filterSnippets(io.hermesh.android.SnippetChoices.list(), it.query) }.orEmpty()
+        if (snippetHit != null && snippetHits.isNotEmpty()) {
+            SnippetSlashList(snippetHits) { snippet ->
+                st.editDraft(io.hermesh.sessions.expandSnippet(st.draft, snippetHit.start, st.draft.length, snippet.content).first)
+            }
+        }
+        if (slashQ != null) {
+            val inst = providerInstance(st.providers, st.selection.instanceId)
+            val her = st.who == NewSessionWho.Her || st.selection.instanceId == HER_AGENT
+            val agent = if (her) "her" else skillAgentKey(inst)
+            val listed = if (her) st.herCiteSkills else skillHints(inst)
+            val rewind = if (!st.isNew && st.currentSession?.isHerConversation != true && st.rewindTurnChoices().isNotEmpty()) {
+                listOf(SlashHint("/rewind", L("Rewind"), "builtin", "/rewind"))
+            } else emptyList()
+            val hints = rewind + listed.map { SlashHint(it.name, it.description, "skill", skillMention(agent, it.name), it.source) } +
+                inst?.slashCommandsList.orEmpty().map {
+                    val label = if (it.name.startsWith("/")) it.name else "/${it.name}"
+                    SlashHint(label, it.description, "command", label)
+                }
+            SkillSlashList(filterSlashHints(hints, slashQ)) { item ->
+                if (item.kind == "builtin" && item.mention == "/rewind") {
+                    st.editDraft("")
+                    st.rewindTurnChoices().firstOrNull()?.let { st.openRewindSheet(it.turn, it.text, it.attachments) }
+                } else {
+                    st.editDraft(insertMention(st.draft, item.mention))
+                }
             }
         }
         if (st.attached.isNotEmpty() || st.uploading > 0) {

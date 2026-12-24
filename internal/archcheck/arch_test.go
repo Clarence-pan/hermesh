@@ -297,6 +297,7 @@ func TestGOOSBranchingConfinedToPlatformSeamAllowlist(t *testing.T) {
 func isAllowedExecSeam(rel string) bool {
 	for _, prefix := range []string{
 		"internal/runtime/",
+		"internal/sandbox/",
 		"internal/spawn/",
 		"internal/service/",
 		"internal/update/",

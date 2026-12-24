@@ -34,6 +34,12 @@ type Her interface {
 	Keep(ctx context.Context, name string, r io.Reader) (string, error)
 }
 
+// PlaceRenamer is optionally implemented by Her to update a place session's title and
+// placeName when the channel explicitly renames a topic (e.g. Telegram forum_topic_edited).
+type PlaceRenamer interface {
+	RenamePlace(ctx context.Context, conv, title string, lock bool) error
+}
+
 // NewPlace is a conversation to make for a place.
 type NewPlace struct {
 	Account string
@@ -49,6 +55,9 @@ type NewPlace struct {
 	Scopes []string
 	// Key makes it once: the same key, the same conversation.
 	Key string
+	// AutoTitle asks the session layer to auto-generate a title from the first message
+	// instead of locking the initial placeholder title (used for unnamed DM topics).
+	AutoTitle bool
 }
 
 // Prompt is a message for Her.

@@ -436,12 +436,13 @@ func TestOfficeNetworkRelaySimulation(t *testing.T) {
 	wsBefore := wsDials.Load()
 
 	// 1. Phase 1: cachedOnly + compact + itemLimit=80 renders cached history in <50ms with zero network!
+	const tailLimit = 80
 	t0 := time.Now()
 	cachedRes, err := sc.GetSession(ctx, &sessionv1.GetSessionRequest{
 		SessionId:  sid,
 		CachedOnly: true,
 		Compact:    true,
-		ItemLimit:  80,
+		ItemLimit:  tailLimit,
 	})
 	cachedMs := time.Since(t0).Milliseconds()
 	if err != nil || !cachedRes.GetFromCache() || len(cachedRes.GetProjection().GetItems()) == 0 {
@@ -456,7 +457,7 @@ func TestOfficeNetworkRelaySimulation(t *testing.T) {
 	firstAttempt, err := sc.GetSession(ctx, &sessionv1.GetSessionRequest{
 		SessionId: sid,
 		Compact:   true,
-		ItemLimit: 80,
+		ItemLimit: tailLimit,
 	})
 	if err != nil {
 		t.Fatalf("cold GetSession returned error instead of cache fallback: %v", err)
@@ -474,13 +475,13 @@ func TestOfficeNetworkRelaySimulation(t *testing.T) {
 	}
 
 	// 3. Now tunnel is warm: tail-page GetSession(compact=true, itemLimit=80) + SubscribeSession completes in <2.5s
-	//    and transfers <25 KB instead of 860 KB!
+	//    with at most 40 KiB beyond the inline reasoning text.
 	rxBytes.Store(0)
 	tSync := time.Now()
 	liveRes, err := sc.GetSession(ctx, &sessionv1.GetSessionRequest{
 		SessionId: sid,
 		Compact:   true,
-		ItemLimit: 80,
+		ItemLimit: tailLimit,
 	})
 	if err != nil || liveRes.GetFromCache() {
 		t.Fatalf("warm GetSession failed or still fromCache: err=%v fromCache=%v", err, liveRes.GetFromCache())
@@ -506,8 +507,24 @@ func TestOfficeNetworkRelaySimulation(t *testing.T) {
 	if syncMs > 2500 {
 		t.Fatalf("tail sync + SubscribeSession over 300ms/1Mbps relay took %d ms, want <= 2500 ms", syncMs)
 	}
-	if syncRX > 40*1024 {
-		t.Fatalf("tail sync + SubscribeSession downloaded %d bytes, want <= 40 KB (full raw projection is %d bytes)", syncRX, len(fullBytes))
+	// Compact projections retain reasoning. Budget only the seeded tail's text,
+	// so extra history or inline tool bodies still count against the 40 KiB cap.
+	expected, _ := kernel.PaginateProjection(fullProj, tailLimit, 0)
+	tail := liveRes.GetProjection().GetItems()
+	if len(tail) != len(expected.Items) {
+		t.Fatalf("tail items = %d, want %d", len(tail), len(expected.Items))
+	}
+	var reasoningBytes int64
+	for i, item := range expected.Items {
+		if item.Kind == sessionv1.TurnItemKind_TURN_ITEM_KIND_REASONING {
+			if tail[i].GetText() != item.Text {
+				t.Fatalf("tail reasoning changed for %s", item.ItemId)
+			}
+			reasoningBytes += int64(len(item.Text))
+		}
+	}
+	if syncRX > reasoningBytes+40*1024 {
+		t.Fatalf("tail sync + SubscribeSession downloaded %d bytes, want <= 40 KiB plus %d reasoning bytes (full raw projection is %d bytes)", syncRX, reasoningBytes, len(fullBytes))
 	}
 	t.Logf("OFFICE_SIM | fullProjKB=%.1f cachedOnlyMs=%d tailSyncMs=%d tailRX_KB=%.1f wsDials=%d handshakes=%d",
 		float64(len(fullBytes))/1024.0, cachedMs, syncMs, float64(syncRX)/1024.0, wsDials.Load(), e2eHandshakes.Load())

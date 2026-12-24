@@ -35,8 +35,10 @@
     "hidePanel": "サイドパネルを隠す"
   },
   "chat": {
-    "archived": "アーカイブ済み（読み取り専用）：worktree は解放され、変更はブランチに保持されています。",
-    "archivedKept": "アーカイブ済み（読み取り専用）：ローカルファイルのため worktree を保持しています。",
+    "archived": "アーカイブ済み：読み取り専用。",
+    "archivedKept": "ローカルファイルは残しています。",
+    "archivedUncommitted_other": "{{count}} 個のファイルが未コミットです。アーカイブを解除すると元に戻ります。",
+    "archivedOnBranch": "コードはすべてブランチにあります。",
     "unarchive": "アーカイブを解除",
     "log": "会話",
     "failed": "失敗",
@@ -117,7 +119,22 @@
     "forked": "新しいセッションにフォークしました",
     "readOnlyFork": "読み取り専用でレビュー",
     "readOnlyForked": "読み取り専用のレビューを開きました",
-    "readOnlyForkTitle": "レビュー: {{title}}"
+    "readOnlyForkTitle": "レビュー: {{title}}",
+    "progress": "進捗の要約",
+    "progressOpened": "進捗の要約を開きました",
+    "progressTitle": "進捗: {{title}}"
+  },
+  "sidecar": {
+    "title": "読み取り専用サイドカー",
+    "show": "読み取り専用サイドカーを表示",
+    "hide": "読み取り専用サイドカーを隠す",
+    "closeTab": "{{name}} を閉じる",
+    "resize": "サイドカーの幅を変更",
+    "pendingPrompt": "読み取り専用: この指示は最初のメッセージと一緒に送られます。エージェントは元の作業を続けず、ファイルも変更しません。",
+    "placeholderIdle": "この会話について質問…",
+    "placeholderRunning": "続けて質問…",
+    "send": "送信",
+    "stop": "停止"
   },
   "question": {
     "label": "質問",
@@ -244,6 +261,11 @@
     "saved": "「ダウンロード」に保存しました",
     "revealFinder": "Finder に表示",
     "openBrowser": "ブラウザで開く",
+    "annotate": "注釈",
+    "annotateClear": "注釈を消去",
+    "annotateEdit": "注釈を編集",
+    "annotateRemove": "注釈を削除",
+    "annotateComment": "どこを直しますか？",
     "refresh": "再読み込み",
     "source": "ソース",
     "preview": "プレビュー",

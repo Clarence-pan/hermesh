@@ -1206,6 +1206,9 @@ message CheckAgentsRequest {
   // Also refresh out-of-band account rate limits (e.g. Antigravity's
   // `agy -p /usage`), subject to cooldown. Set only when viewing Limits.
   bool limits = 2;
+  // Look up the providers' latest releases instead of checking the agents
+  // again. Set only when viewing Agent Providers.
+  bool updates = 3;
 }
 
 message CheckAgentsResponse {}

@@ -1446,6 +1446,66 @@ func (s *ownerSessionService) SetAutoApproval(ctx context.Context, req *sessionv
 	return pm.Session.SetAutoApproval(ctx, req)
 }
 
+func (s *ownerSessionService) GetSandbox(ctx context.Context, req *sessionv1.GetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.GetSandboxSettings()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.GetSandbox(ctx, req)
+}
+
+func (s *ownerSessionService) SetSandbox(ctx context.Context, req *sessionv1.SetSandboxRequest) (*sessionv1.SandboxSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.SetSandboxSettings(req.GetSettings())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SetSandbox(ctx, req)
+}
+
+func (s *ownerSessionService) PreviewSandboxProfile(ctx context.Context, req *sessionv1.PreviewSandboxProfileRequest) (*sessionv1.PreviewSandboxProfileResponse, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.PreviewSandboxProfile()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.PreviewSandboxProfile(ctx, req)
+}
+
+func (s *ownerSessionService) TestSandboxPath(ctx context.Context, req *sessionv1.TestSandboxPathRequest) (*sessionv1.TestSandboxPathResponse, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.TestSandboxPath(ctx, req.GetPath(), req.GetOp())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.TestSandboxPath(ctx, req)
+}
+
 func (s *ownerSessionService) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
 	o := s.o()
 	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
@@ -3445,6 +3505,46 @@ func (s *ownerSessionService) RunCommand(ctx context.Context, req *sessionv1.Run
 		}
 	}
 	return rStream.Err()
+}
+
+// CheckArchive asks each session's machine. A session whose machine does not answer, or is of
+// an older version, is left out: its worktree is kept unless it proves safe to remove.
+func (s *ownerSessionService) CheckArchive(ctx context.Context, req *sessionv1.CheckArchiveRequest) (*sessionv1.CheckArchiveResponse, error) {
+	o := s.o()
+	var local *kernel.Engine
+	byMachine := map[string]*sessionv1.CheckArchiveRequest{}
+	for _, id := range req.SessionIds {
+		eng, machineID, err := o.resolveMachineForSession(ctx, id)
+		if err != nil {
+			continue
+		}
+		if eng != nil {
+			local, machineID = eng, ""
+		}
+		if byMachine[machineID] == nil {
+			byMachine[machineID] = &sessionv1.CheckArchiveRequest{MachineId: machineID}
+		}
+		byMachine[machineID].SessionIds = append(byMachine[machineID].SessionIds, id)
+	}
+	res := &sessionv1.CheckArchiveResponse{}
+	for machineID, r := range byMachine {
+		var part *sessionv1.CheckArchiveResponse
+		var err error
+		if machineID == "" {
+			part, err = local.CheckArchive(ctx, o.ownerPrincipal(), r)
+		} else {
+			rCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			var pm *peer.Machine
+			if pm, err = o.dialRemoteSessionMachine(rCtx, machineID); err == nil {
+				part, err = pm.Session.CheckArchive(rCtx, r)
+			}
+			cancel()
+		}
+		if err == nil {
+			res.Checks = append(res.Checks, part.Checks...)
+		}
+	}
+	return res, nil
 }
 
 func (s *ownerSessionService) RefreshGitStatus(ctx context.Context, req *sessionv1.RefreshGitStatusRequest) (*sessionv1.RefreshGitStatusResponse, error) {

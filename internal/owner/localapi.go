@@ -513,7 +513,7 @@ func (l *localService) ResolveTerminalProxyEnv(_ context.Context, req *localv1.R
 // to end, waiting for it; this device's own in the background.
 func (l *localService) CheckAgents(ctx context.Context, req *localv1.CheckAgentsRequest) (*localv1.CheckAgentsResponse, error) {
 	if req.MachineId != "" && (l.o().local() == nil || l.o().local().MachineID() != req.MachineId) {
-		err := l.o().RecheckAgents(ctx, req.MachineId, req.Limits)
+		err := l.o().RecheckAgents(ctx, req.MachineId, req.Limits, req.Updates)
 		l.o().wrote(ctx, err, false, req.MachineId)
 		return &localv1.CheckAgentsResponse{}, err
 	}
@@ -528,7 +528,9 @@ func (l *localService) CheckAgents(ctx context.Context, req *localv1.CheckAgents
 		return nil, err
 	}
 	var done <-chan struct{}
-	if req.Limits {
+	if req.Updates {
+		done = m.LookUpReleases()
+	} else if req.Limits {
 		done = m.CheckLimits()
 	} else {
 		done = m.CheckAgents()

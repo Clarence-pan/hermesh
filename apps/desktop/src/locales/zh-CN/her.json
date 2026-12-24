@@ -307,7 +307,8 @@
       "gone": "已删除",
       "count": "{{count}} 个文件",
       "clear": "看全部来源"
-    }
+    },
+    "readTo": "读到 {{pct}}%"
   },
   "pdf": {
     "at": "第 {{page}} 页",
@@ -358,11 +359,27 @@
     "wrongPassword": "密码不对，再试一次。",
     "unlock": "打开",
     "showPassword": "显示密码",
-    "hidePassword": "隐藏密码"
+    "hidePassword": "隐藏密码",
+    "share": "分享",
+    "shareTo": "分享…",
+    "enlarge": "放大",
+    "restore": "还原",
+    "showPanel": "展开侧边面板",
+    "hidePanel": "收起侧边面板"
   },
   "composer": {
     "label": "消息",
     "addFiles": "添加文件",
+    "addAttachment": "添加附件…",
+    "citeSkill": "引用技能…",
+    "skillSearch": "搜索技能",
+    "skillEmpty": "没有匹配的技能",
+    "skillSource": {
+      "project": "项目",
+      "user": "用户",
+      "system": "内置",
+      "extra": "额外"
+    },
     "send": "发送 ↩",
     "dropTitle": "松手添加到对话",
     "dropHint": "文件或图片",
@@ -370,7 +387,10 @@
     "view": "查看 {{name}}",
     "pasted": "{{n}} 个字符",
     "pastedAsText": "{{n}} 个字符 · 转为文本",
-    "asText": "转为文本"
+    "asText": "转为文本",
+    "insertSnippet": "插入常用语…",
+    "snippetSearch": "搜索常用语",
+    "snippetEmpty": "没有匹配的常用语"
   },
   "model": {
     "model": "模型",

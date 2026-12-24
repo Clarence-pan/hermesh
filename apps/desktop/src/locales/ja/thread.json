@@ -181,8 +181,20 @@
     "placeholderRunning": "追記すると次のターンで処理されます…",
     "nextTurn": "次のターンで処理されます",
     "addAttachment": "添付ファイルを追加…",
+    "citeSkill": "スキルを参照…",
+    "skillSearch": "スキルを検索",
+    "skillEmpty": "一致するスキルがありません",
+    "skillSource": {
+      "project": "プロジェクト",
+      "user": "ユーザー",
+      "system": "組み込み",
+      "extra": "追加"
+    },
     "shellBadge": "シェル",
-    "shellHint": "! に続くコマンドをこのセッションのワークスペースで実行し、出力をエージェントに渡します"
+    "shellHint": "! に続くコマンドをこのセッションのワークスペースで実行し、出力をエージェントに渡します",
+    "insertSnippet": "定型文を挿入…",
+    "snippetSearch": "定型文を検索",
+    "snippetEmpty": "一致する定型文がありません"
   },
   "queue": {
     "heading": "予約中のメッセージ（{{count}}）",
@@ -278,5 +290,12 @@
     "ownDefaultHint": "各リポジトリが自身の既定ベースブランチから始めます",
     "fallbackNote": "そのブランチがないリポジトリは、自身の既定ベースブランチから始めます。",
     "onlyIn": "{{repos}} のみ"
+  },
+  "voice": {
+    "start": "音声入力を開始",
+    "stop": "停止して認識",
+    "cancel": "キャンセル",
+    "transcribing": "認識中…",
+    "micDenied": "マイクへのアクセスが拒否されました。"
   }
 }

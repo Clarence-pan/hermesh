@@ -1,0 +1,288 @@
+package sandbox
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestMain(m *testing.M) {
+	if IsProbe() {
+		os.Exit(ProbeMain())
+	}
+	os.Exit(m.Run())
+}
+
+func TestExpandHome(t *testing.T) {
+	home := "/Users/me"
+	got, err := ExpandHome("~/.ssh", home)
+	if err != nil || got != "/Users/me/.ssh" {
+		t.Fatalf("~/.ssh: %q %v", got, err)
+	}
+	got, err = ExpandHome("~", home)
+	if err != nil || got != home {
+		t.Fatalf("~: %q %v", got, err)
+	}
+	got, err = ExpandHome("/etc/passwd", home)
+	if err != nil || got != "/etc/passwd" {
+		t.Fatalf("abs: %q %v", got, err)
+	}
+	if _, err := ExpandHome("~other/.ssh", home); err == nil {
+		t.Fatal("expected unsupported ~other")
+	}
+}
+
+func TestResolveRulePathKeepsGlob(t *testing.T) {
+	got, err := ResolveRulePath("~/Documents/private/*", "/Users/me")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "/Users/me/Documents/private/*" {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestGlobToRegex(t *testing.T) {
+	cases := []struct {
+		in, want string
+	}{
+		{"/Users/me/Documents/private/*", `^/Users/me/Documents/private/[^/]*$`},
+		{"/tmp/file?.txt", `^/tmp/file[^/]\.txt$`},
+		{"/opt/**/secret", `^/opt/(?:.*/)?secret$`},
+		{"/data/[ab].pem", `^/data/[ab]\.pem$`},
+	}
+	for _, c := range cases {
+		got, err := globToRegex(c.in)
+		if err != nil {
+			t.Fatalf("%s: %v", c.in, err)
+		}
+		if got != c.want {
+			t.Fatalf("%s: got %s want %s", c.in, got, c.want)
+		}
+	}
+	if _, err := globToRegex("/tmp/[abc"); err == nil {
+		t.Fatal("expected unclosed class")
+	}
+}
+
+func TestGenerateProfileDenyKinds(t *testing.T) {
+	home := t.TempDir()
+	cfg := Config{Rules: []Rule{
+		{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW},
+		{Path: "~/notes.txt", Match: MatchFile, Deny: DenyWrite},
+		{Path: "~/Documents/private/*", Match: MatchGlob, Deny: DenyRW},
+	}}
+	profile, err := GenerateProfile(cfg, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(profile, "(version 1)") || !strings.Contains(profile, "(allow default)") {
+		t.Fatalf("header: %s", profile)
+	}
+	ssh := filepath.Join(home, ".ssh")
+	if !strings.Contains(profile, `(deny file-read* file-write* (subpath "`+ssh+`")`) {
+		t.Fatalf("deny rw tree missing:\n%s", profile)
+	}
+	notes := filepath.Join(home, "notes.txt")
+	if !strings.Contains(profile, `(deny file-write* (literal "`+notes+`")`) {
+		t.Fatalf("deny write file missing:\n%s", profile)
+	}
+	if !strings.Contains(profile, `(deny file-read* file-write* (regex #"^`+regexpEscapePath(filepath.Join(home, "Documents/private"))+`/[^/]*$"))`) {
+		t.Fatalf("glob deny missing:\n%s", profile)
+	}
+	if strings.Contains(profile, "~") {
+		t.Fatalf("profile still has ~:\n%s", profile)
+	}
+}
+
+func regexpEscapePath(p string) string {
+	return strings.ReplaceAll(p, `\`, `\\`)
+}
+
+func TestGenerateProfileEscapesQuotes(t *testing.T) {
+	home := t.TempDir()
+	weird := filepath.Join(home, `a"b`)
+	cfg := Config{Rules: []Rule{{Path: weird, Match: MatchFile, Deny: DenyWrite}}}
+	profile, err := GenerateProfile(cfg, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(profile, `a\"b`) {
+		t.Fatalf("quote not escaped:\n%s", profile)
+	}
+}
+
+func TestPathFormsIncludeSymlink(t *testing.T) {
+	dir := t.TempDir()
+	real := filepath.Join(dir, "real")
+	link := filepath.Join(dir, "link")
+	if err := os.Mkdir(real, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(real, link); err != nil {
+		t.Fatal(err)
+	}
+	forms := pathForms(link)
+	foundReal, foundLink := false, false
+	for _, f := range forms {
+		if f == real {
+			foundReal = true
+		}
+		if f == link {
+			foundLink = true
+		}
+	}
+	if !foundReal || !foundLink {
+		t.Fatalf("forms %v", forms)
+	}
+}
+
+func TestDarwinAliases(t *testing.T) {
+	got := darwinAliases("/tmp/secret")
+	if len(got) != 1 || got[0] != "/private/tmp/secret" {
+		t.Fatalf("%v", got)
+	}
+	got = darwinAliases("/private/var/folders/x")
+	if len(got) != 1 || got[0] != "/var/folders/x" {
+		t.Fatalf("%v", got)
+	}
+}
+
+func TestCommandLine(t *testing.T) {
+	bin, args := CommandLine("/usr/bin/true", []string{"--flag"}, "/tmp/agents.sb")
+	if bin != sandboxExec {
+		t.Fatalf("bin %s", bin)
+	}
+	want := []string{"-f", "/tmp/agents.sb", "--", "/usr/bin/true", "--flag"}
+	if strings.Join(args, "\x00") != strings.Join(want, "\x00") {
+		t.Fatalf("args %v", args)
+	}
+}
+
+func TestWrapDisabledIsNoop(t *testing.T) {
+	t.Setenv("HERMESH_CONFIG", filepath.Join(t.TempDir(), "missing.toml"))
+	Invalidate()
+	bin, args, err := Wrap("/bin/echo", []string{"hi"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bin != "/bin/echo" || len(args) != 1 || args[0] != "hi" {
+		t.Fatalf("%s %v", bin, args)
+	}
+}
+
+func TestConfigRoundTripKeepsTildeAndAutoApproval(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hermeshd.toml")
+	initial := `
+[auto_approval]
+mode = "shadow"
+threshold = 0.91
+`
+	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Enabled: true, Rules: []Rule{{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW}}}
+	if err := Save(path, cfg); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "[auto_approval]") || !strings.Contains(string(raw), `path = "~/.ssh"`) && !strings.Contains(string(raw), `path = '~/.ssh'`) {
+		// BurntSushi may quote with double quotes.
+		if !strings.Contains(string(raw), "~/.ssh") || !strings.Contains(string(raw), "auto_approval") {
+			t.Fatalf("saved file:\n%s", raw)
+		}
+	}
+	got, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.Enabled || len(got.Rules) != 1 || got.Rules[0].Path != "~/.ssh" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestLoadMissingIsOff(t *testing.T) {
+	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Enabled || len(cfg.Rules) != 0 {
+		t.Fatalf("%+v", cfg)
+	}
+}
+
+func TestCheckPathUnsupportedOffDarwin(t *testing.T) {
+	if Supported() {
+		t.Skip("darwin has sandbox-exec")
+	}
+	got, err := CheckPath(t.Context(), Config{Rules: []Rule{{Path: "/etc/passwd", Match: MatchFile, Deny: DenyRW}}}, "/etc/passwd", "read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Supported || got.Allowed || got.Denied {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestProbeReadWrite(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "a.txt")
+	if err := os.WriteFile(file, []byte("hello"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := RunProbe("read", file); code != ProbeOK {
+		t.Fatalf("read %d", code)
+	}
+	if code := RunProbe("write", file); code != ProbeOK {
+		t.Fatalf("write existing %d", code)
+	}
+	raw, _ := os.ReadFile(file)
+	if string(raw) != "hello" {
+		t.Fatalf("write probe mutated file: %q", raw)
+	}
+	if code := RunProbe("write", dir); code != ProbeOK {
+		t.Fatalf("write dir %d", code)
+	}
+	missing := filepath.Join(dir, "new.txt")
+	if code := RunProbe("write", missing); code != ProbeOK {
+		t.Fatalf("write missing %d", code)
+	}
+	if _, err := os.Stat(missing); !os.IsNotExist(err) {
+		t.Fatal("missing-path write probe left a file behind")
+	}
+}
+
+func TestCheckPathLiveDarwin(t *testing.T) {
+	if !Supported() {
+		t.Skip("sandbox-exec is macOS only")
+	}
+	dir := t.TempDir()
+	secret := filepath.Join(dir, "secret.txt")
+	if err := os.WriteFile(secret, []byte("classified"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	open := filepath.Join(dir, "open.txt")
+	if err := os.WriteFile(open, []byte("ok"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg := Config{Enabled: true, Rules: []Rule{{Path: secret, Match: MatchFile, Deny: DenyRW}}}
+	denied, err := CheckPath(t.Context(), cfg, secret, "read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !denied.Denied || denied.Allowed {
+		t.Fatalf("secret should be denied: %+v", denied)
+	}
+	allowed, err := CheckPath(t.Context(), cfg, open, "read")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !allowed.Allowed {
+		t.Fatalf("open file should be allowed: %+v", allowed)
+	}
+}

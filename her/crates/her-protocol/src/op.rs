@@ -532,6 +532,10 @@ mod tests {
                 "set_fallbacks",
                 r#"{"type":"set_fallbacks","models":[{"model":"other/m","thinking":"low"}],"threshold":3,"cooldown_secs":3600}"#,
             ),
+            (
+                "set_code_mode",
+                r#"{"type":"set_code_mode","enabled":true,"max_calls":10,"models":["p/m"]}"#,
+            ),
             ("set_permission_mode", r#"{"type":"set_permission_mode","mode":"manual"}"#),
             ("set_title", r#"{"type":"set_title","title":"t"}"#),
             ("set_archived", r#"{"type":"set_archived","archived":true}"#),

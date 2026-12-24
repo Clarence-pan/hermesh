@@ -6422,7 +6422,7 @@ func (s *session) handleServerRequest(id json.RawMessage, method string, params 
 			done:    make(chan struct{}),
 		}
 		lw := &lockedTermWriter{s: s, mt: mt}
-		tp, err := runtime.StartTerminal(p.Command, p.Args, cwd, termEnv, lw)
+		tp, err := runtime.StartAgentTerminal(p.Command, p.Args, cwd, termEnv, lw)
 		if err != nil {
 			replyErr(-32603, err.Error())
 			return

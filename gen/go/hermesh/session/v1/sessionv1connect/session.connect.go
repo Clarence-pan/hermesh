@@ -148,6 +148,9 @@ const (
 	// SessionServiceRefreshGitStatusProcedure is the fully-qualified name of the SessionService's
 	// RefreshGitStatus RPC.
 	SessionServiceRefreshGitStatusProcedure = "/hermesh.session.v1.SessionService/RefreshGitStatus"
+	// SessionServiceCheckArchiveProcedure is the fully-qualified name of the SessionService's
+	// CheckArchive RPC.
+	SessionServiceCheckArchiveProcedure = "/hermesh.session.v1.SessionService/CheckArchive"
 	// SessionServiceResolvePullRequestsProcedure is the fully-qualified name of the SessionService's
 	// ResolvePullRequests RPC.
 	SessionServiceResolvePullRequestsProcedure = "/hermesh.session.v1.SessionService/ResolvePullRequests"
@@ -187,6 +190,18 @@ const (
 	// SessionServiceRememberAskRuleProcedure is the fully-qualified name of the SessionService's
 	// RememberAskRule RPC.
 	SessionServiceRememberAskRuleProcedure = "/hermesh.session.v1.SessionService/RememberAskRule"
+	// SessionServiceGetSandboxProcedure is the fully-qualified name of the SessionService's GetSandbox
+	// RPC.
+	SessionServiceGetSandboxProcedure = "/hermesh.session.v1.SessionService/GetSandbox"
+	// SessionServiceSetSandboxProcedure is the fully-qualified name of the SessionService's SetSandbox
+	// RPC.
+	SessionServiceSetSandboxProcedure = "/hermesh.session.v1.SessionService/SetSandbox"
+	// SessionServicePreviewSandboxProfileProcedure is the fully-qualified name of the SessionService's
+	// PreviewSandboxProfile RPC.
+	SessionServicePreviewSandboxProfileProcedure = "/hermesh.session.v1.SessionService/PreviewSandboxProfile"
+	// SessionServiceTestSandboxPathProcedure is the fully-qualified name of the SessionService's
+	// TestSandboxPath RPC.
+	SessionServiceTestSandboxPathProcedure = "/hermesh.session.v1.SessionService/TestSandboxPath"
 )
 
 // SessionServiceClient is a client for the hermesh.session.v1.SessionService service.
@@ -254,6 +269,9 @@ type SessionServiceClient interface {
 	// Cancelling the stream terminates the command's process group immediately.
 	RunCommand(context.Context, *v1.RunCommandRequest) (*connect.ServerStreamForClient[v1.RunCommandEvent], error)
 	RefreshGitStatus(context.Context, *v1.RefreshGitStatusRequest) (*v1.RefreshGitStatusResponse, error)
+	// What archiving each session would take with its worktree, to ask the owner
+	// first. Nothing is changed.
+	CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error)
 	ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error)
 	// Cross-environment session migration RPCs (owner-only, docs/session-migration.md).
 	PrepareMigrationSnapshot(context.Context, *v1.PrepareMigrationSnapshotRequest) (*v1.PrepareMigrationSnapshotResponse, error)
@@ -270,6 +288,11 @@ type SessionServiceClient interface {
 	SetAutoApproval(context.Context, *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
 	// RememberAskRule records that this class of tool approval should keep asking the human.
 	RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error)
+	// macOS sandbox-exec settings for Her and coding agents. Default off.
+	GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.SandboxSettings, error)
+	SetSandbox(context.Context, *v1.SetSandboxRequest) (*v1.SandboxSettings, error)
+	PreviewSandboxProfile(context.Context, *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error)
+	TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error)
 }
 
 // NewSessionServiceClient constructs a client for the hermesh.session.v1.SessionService service. By
@@ -517,6 +540,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("RefreshGitStatus")),
 			connect.WithClientOptions(opts...),
 		),
+		checkArchive: connect.NewClient[v1.CheckArchiveRequest, v1.CheckArchiveResponse](
+			httpClient,
+			baseURL+SessionServiceCheckArchiveProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("CheckArchive")),
+			connect.WithClientOptions(opts...),
+		),
 		resolvePullRequests: connect.NewClient[v1.ResolvePullRequestsRequest, v1.ResolvePullRequestsResponse](
 			httpClient,
 			baseURL+SessionServiceResolvePullRequestsProcedure,
@@ -595,6 +624,30 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("RememberAskRule")),
 			connect.WithClientOptions(opts...),
 		),
+		getSandbox: connect.NewClient[v1.GetSandboxRequest, v1.SandboxSettings](
+			httpClient,
+			baseURL+SessionServiceGetSandboxProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("GetSandbox")),
+			connect.WithClientOptions(opts...),
+		),
+		setSandbox: connect.NewClient[v1.SetSandboxRequest, v1.SandboxSettings](
+			httpClient,
+			baseURL+SessionServiceSetSandboxProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("SetSandbox")),
+			connect.WithClientOptions(opts...),
+		),
+		previewSandboxProfile: connect.NewClient[v1.PreviewSandboxProfileRequest, v1.PreviewSandboxProfileResponse](
+			httpClient,
+			baseURL+SessionServicePreviewSandboxProfileProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("PreviewSandboxProfile")),
+			connect.WithClientOptions(opts...),
+		),
+		testSandboxPath: connect.NewClient[v1.TestSandboxPathRequest, v1.TestSandboxPathResponse](
+			httpClient,
+			baseURL+SessionServiceTestSandboxPathProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("TestSandboxPath")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -639,6 +692,7 @@ type sessionServiceClient struct {
 	readFileBytes             *connect.Client[v1.ReadFileBytesRequest, v1.ReadFileBytesResponse]
 	runCommand                *connect.Client[v1.RunCommandRequest, v1.RunCommandEvent]
 	refreshGitStatus          *connect.Client[v1.RefreshGitStatusRequest, v1.RefreshGitStatusResponse]
+	checkArchive              *connect.Client[v1.CheckArchiveRequest, v1.CheckArchiveResponse]
 	resolvePullRequests       *connect.Client[v1.ResolvePullRequestsRequest, v1.ResolvePullRequestsResponse]
 	prepareMigrationSnapshot  *connect.Client[v1.PrepareMigrationSnapshotRequest, v1.PrepareMigrationSnapshotResponse]
 	prepareMigrationTarget    *connect.Client[v1.PrepareMigrationTargetRequest, v1.PrepareMigrationTargetResponse]
@@ -652,6 +706,10 @@ type sessionServiceClient struct {
 	getAutoApproval           *connect.Client[v1.GetAutoApprovalRequest, v1.AutoApprovalSettings]
 	setAutoApproval           *connect.Client[v1.SetAutoApprovalRequest, v1.AutoApprovalSettings]
 	rememberAskRule           *connect.Client[v1.RememberAskRuleRequest, v1.RememberAskRuleResponse]
+	getSandbox                *connect.Client[v1.GetSandboxRequest, v1.SandboxSettings]
+	setSandbox                *connect.Client[v1.SetSandboxRequest, v1.SandboxSettings]
+	previewSandboxProfile     *connect.Client[v1.PreviewSandboxProfileRequest, v1.PreviewSandboxProfileResponse]
+	testSandboxPath           *connect.Client[v1.TestSandboxPathRequest, v1.TestSandboxPathResponse]
 }
 
 // ListProviders calls hermesh.session.v1.SessionService.ListProviders.
@@ -993,6 +1051,15 @@ func (c *sessionServiceClient) RefreshGitStatus(ctx context.Context, req *v1.Ref
 	return nil, err
 }
 
+// CheckArchive calls hermesh.session.v1.SessionService.CheckArchive.
+func (c *sessionServiceClient) CheckArchive(ctx context.Context, req *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error) {
+	response, err := c.checkArchive.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ResolvePullRequests calls hermesh.session.v1.SessionService.ResolvePullRequests.
 func (c *sessionServiceClient) ResolvePullRequests(ctx context.Context, req *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error) {
 	response, err := c.resolvePullRequests.CallUnary(ctx, connect.NewRequest(req))
@@ -1094,6 +1161,42 @@ func (c *sessionServiceClient) RememberAskRule(ctx context.Context, req *v1.Reme
 	return nil, err
 }
 
+// GetSandbox calls hermesh.session.v1.SessionService.GetSandbox.
+func (c *sessionServiceClient) GetSandbox(ctx context.Context, req *v1.GetSandboxRequest) (*v1.SandboxSettings, error) {
+	response, err := c.getSandbox.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// SetSandbox calls hermesh.session.v1.SessionService.SetSandbox.
+func (c *sessionServiceClient) SetSandbox(ctx context.Context, req *v1.SetSandboxRequest) (*v1.SandboxSettings, error) {
+	response, err := c.setSandbox.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// PreviewSandboxProfile calls hermesh.session.v1.SessionService.PreviewSandboxProfile.
+func (c *sessionServiceClient) PreviewSandboxProfile(ctx context.Context, req *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error) {
+	response, err := c.previewSandboxProfile.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// TestSandboxPath calls hermesh.session.v1.SessionService.TestSandboxPath.
+func (c *sessionServiceClient) TestSandboxPath(ctx context.Context, req *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error) {
+	response, err := c.testSandboxPath.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SessionServiceHandler is an implementation of the hermesh.session.v1.SessionService service.
 type SessionServiceHandler interface {
 	ListProviders(context.Context, *v1.ListProvidersRequest) (*v1.ListProvidersResponse, error)
@@ -1159,6 +1262,9 @@ type SessionServiceHandler interface {
 	// Cancelling the stream terminates the command's process group immediately.
 	RunCommand(context.Context, *v1.RunCommandRequest, *connect.ServerStream[v1.RunCommandEvent]) error
 	RefreshGitStatus(context.Context, *v1.RefreshGitStatusRequest) (*v1.RefreshGitStatusResponse, error)
+	// What archiving each session would take with its worktree, to ask the owner
+	// first. Nothing is changed.
+	CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error)
 	ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error)
 	// Cross-environment session migration RPCs (owner-only, docs/session-migration.md).
 	PrepareMigrationSnapshot(context.Context, *v1.PrepareMigrationSnapshotRequest) (*v1.PrepareMigrationSnapshotResponse, error)
@@ -1175,6 +1281,11 @@ type SessionServiceHandler interface {
 	SetAutoApproval(context.Context, *v1.SetAutoApprovalRequest) (*v1.AutoApprovalSettings, error)
 	// RememberAskRule records that this class of tool approval should keep asking the human.
 	RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error)
+	// macOS sandbox-exec settings for Her and coding agents. Default off.
+	GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.SandboxSettings, error)
+	SetSandbox(context.Context, *v1.SetSandboxRequest) (*v1.SandboxSettings, error)
+	PreviewSandboxProfile(context.Context, *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error)
+	TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1418,6 +1529,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("RefreshGitStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceCheckArchiveHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceCheckArchiveProcedure,
+		svc.CheckArchive,
+		connect.WithSchema(sessionServiceMethods.ByName("CheckArchive")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sessionServiceResolvePullRequestsHandler := connect.NewUnaryHandlerSimple(
 		SessionServiceResolvePullRequestsProcedure,
 		svc.ResolvePullRequests,
@@ -1494,6 +1611,30 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		SessionServiceRememberAskRuleProcedure,
 		svc.RememberAskRule,
 		connect.WithSchema(sessionServiceMethods.ByName("RememberAskRule")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceGetSandboxHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceGetSandboxProcedure,
+		svc.GetSandbox,
+		connect.WithSchema(sessionServiceMethods.ByName("GetSandbox")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceSetSandboxHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceSetSandboxProcedure,
+		svc.SetSandbox,
+		connect.WithSchema(sessionServiceMethods.ByName("SetSandbox")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServicePreviewSandboxProfileHandler := connect.NewUnaryHandlerSimple(
+		SessionServicePreviewSandboxProfileProcedure,
+		svc.PreviewSandboxProfile,
+		connect.WithSchema(sessionServiceMethods.ByName("PreviewSandboxProfile")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceTestSandboxPathHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceTestSandboxPathProcedure,
+		svc.TestSandboxPath,
+		connect.WithSchema(sessionServiceMethods.ByName("TestSandboxPath")),
 		connect.WithHandlerOptions(opts...),
 	)
 	return "/hermesh.session.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -1576,6 +1717,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceRunCommandHandler.ServeHTTP(w, r)
 		case SessionServiceRefreshGitStatusProcedure:
 			sessionServiceRefreshGitStatusHandler.ServeHTTP(w, r)
+		case SessionServiceCheckArchiveProcedure:
+			sessionServiceCheckArchiveHandler.ServeHTTP(w, r)
 		case SessionServiceResolvePullRequestsProcedure:
 			sessionServiceResolvePullRequestsHandler.ServeHTTP(w, r)
 		case SessionServicePrepareMigrationSnapshotProcedure:
@@ -1602,6 +1745,14 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceSetAutoApprovalHandler.ServeHTTP(w, r)
 		case SessionServiceRememberAskRuleProcedure:
 			sessionServiceRememberAskRuleHandler.ServeHTTP(w, r)
+		case SessionServiceGetSandboxProcedure:
+			sessionServiceGetSandboxHandler.ServeHTTP(w, r)
+		case SessionServiceSetSandboxProcedure:
+			sessionServiceSetSandboxHandler.ServeHTTP(w, r)
+		case SessionServicePreviewSandboxProfileProcedure:
+			sessionServicePreviewSandboxProfileHandler.ServeHTTP(w, r)
+		case SessionServiceTestSandboxPathProcedure:
+			sessionServiceTestSandboxPathHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1767,6 +1918,10 @@ func (UnimplementedSessionServiceHandler) RefreshGitStatus(context.Context, *v1.
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.RefreshGitStatus is not implemented"))
 }
 
+func (UnimplementedSessionServiceHandler) CheckArchive(context.Context, *v1.CheckArchiveRequest) (*v1.CheckArchiveResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.CheckArchive is not implemented"))
+}
+
 func (UnimplementedSessionServiceHandler) ResolvePullRequests(context.Context, *v1.ResolvePullRequestsRequest) (*v1.ResolvePullRequestsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.ResolvePullRequests is not implemented"))
 }
@@ -1817,4 +1972,20 @@ func (UnimplementedSessionServiceHandler) SetAutoApproval(context.Context, *v1.S
 
 func (UnimplementedSessionServiceHandler) RememberAskRule(context.Context, *v1.RememberAskRuleRequest) (*v1.RememberAskRuleResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.RememberAskRule is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) GetSandbox(context.Context, *v1.GetSandboxRequest) (*v1.SandboxSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.GetSandbox is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) SetSandbox(context.Context, *v1.SetSandboxRequest) (*v1.SandboxSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetSandbox is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) PreviewSandboxProfile(context.Context, *v1.PreviewSandboxProfileRequest) (*v1.PreviewSandboxProfileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.PreviewSandboxProfile is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) TestSandboxPath(context.Context, *v1.TestSandboxPathRequest) (*v1.TestSandboxPathResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.TestSandboxPath is not implemented"))
 }

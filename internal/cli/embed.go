@@ -140,6 +140,32 @@ func (p *Peer) Close() {
 	}
 }
 
+// forget 丢掉已经断掉的那条连接。调用方已经 Close 过它，这里只从 peer 上摘掉，
+// 下一次 open 才会重新拨号。别的命令若还握着同一个 client，不受影响。
+func (p *Peer) forget(c *peer.Client) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.client == c {
+		p.client = nil
+		p.machines = nil
+	}
+}
+
+// held 是 open 会直接拿来用的那条连接。Done 已经关上的不算，open 会重新拨号。
+func (p *Peer) held() *peer.Client {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.client == nil || p.relayURL == "" {
+		return nil
+	}
+	select {
+	case <-p.client.Done():
+		return nil
+	default:
+		return p.client
+	}
+}
+
 // open returns the kept relay connection for a's command, connecting it
 // with a's credentials first. The command closes it when done; it stays
 // open for the next one.

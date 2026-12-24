@@ -312,7 +312,8 @@
       "count_one": "{{count}} file",
       "count_other": "{{count}} files",
       "clear": "Show All Sources"
-    }
+    },
+    "readTo": "Read {{pct}}%"
   },
   "pdf": {
     "at": "Page {{page}}",
@@ -363,11 +364,27 @@
     "wrongPassword": "Wrong password. Try again.",
     "unlock": "Open",
     "showPassword": "Show Password",
-    "hidePassword": "Hide Password"
+    "hidePassword": "Hide Password",
+    "share": "Share",
+    "shareTo": "Share…",
+    "enlarge": "Expand",
+    "restore": "Restore",
+    "showPanel": "Show Side Panel",
+    "hidePanel": "Hide Side Panel"
   },
   "composer": {
     "label": "Message",
     "addFiles": "Add Files",
+    "addAttachment": "Add Attachment…",
+    "citeSkill": "Reference Skill…",
+    "skillSearch": "Search skills",
+    "skillEmpty": "No matching skills",
+    "skillSource": {
+      "project": "Project",
+      "user": "User",
+      "system": "Built-in",
+      "extra": "Extra"
+    },
     "send": "Send ↩",
     "dropTitle": "Drop to add to the chat",
     "dropHint": "Files or pictures",
@@ -375,7 +392,10 @@
     "view": "View {{name}}",
     "pasted": "{{n}} characters",
     "pastedAsText": "{{n}} characters · Insert as Text",
-    "asText": "Insert as Text"
+    "asText": "Insert as Text",
+    "insertSnippet": "Insert Snippet…",
+    "snippetSearch": "Search snippets",
+    "snippetEmpty": "No matching snippets"
   },
   "model": {
     "model": "Model",

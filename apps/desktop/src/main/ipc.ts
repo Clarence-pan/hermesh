@@ -1,12 +1,14 @@
 import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, powerSaveBlocker, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
 import path from "node:path";
 import type { Command, MenuItem, MenuState, PageRect, Preferences, TerminalCommand } from "../shared/bridge";
+import { isExternalWebUrl } from "../shared/externalUrl";
 import { i18n } from "../shared/i18n";
 import { openComputerPermission } from "./computer";
 import { daemonInfo, quitForRelaunch, startBackgroundService, stopBackgroundService } from "./daemon";
-import { cancelHerChatGpt, cancelHerConnector, herConsoleURL, herFilesKept, reopenHerChatGpt, reopenHerConnector, readHerFile, saveHerFile, signInHerChatGpt, signInHerConnector } from "./her";
+import { cancelHerChatGpt, cancelHerConnector, herConsoleURL, herFilesKept, reopenHerChatGpt, reopenHerConnector, readHerFile, saveHerFile, shareHerFile, signInHerChatGpt, signInHerConnector } from "./her";
 import { preferences, resolveTerminalProxyEnv, setPreferences, world } from "./notify";
 import { sendScreenMessage, startScreenStream, stopScreenStream } from "./screen";
+import { captureAnnotations, clearAnnotations, setAnnotateMode, syncAnnotations } from "./htmlAnnotate";
 import { closeSessionPage, openCheckedFolder, openSessionFolder, openSessionPage, openSessionPageInBrowser, placeSessionPage, quickLookSessionFile, refOf, revealSessionFile, saveSessionFile } from "./sessionFiles";
 import { saveOfficeCopy } from "./officeSave";
 import { officeFonts } from "./officeFonts";
@@ -15,6 +17,8 @@ import { cancelSignIn, completeResume, completeSignIn, connectURL, errorMessage,
 import { checkGitHubStar, starGitHubRepo } from "./star";
 import { refreshTrayLid } from "./tray";
 import { catchUp, check, download, install, openUpdates, returnToApproval, setAutoDownload, snooze, updateInfo } from "./updater";
+import { ensureMicAccess, getVoiceSettings, setVoiceSettings, testVoiceConnection, transcribeVoice, type VoiceSettingsPatch } from "./voice";
+import type { VoiceContextInput } from "@hermesh/core";
 import { mainWindow, ours, setMode, setNoticeTarget, settingsWindow, showHerConsole, showMain, showScreenWindow, showSettings, showWhatsNew, sizeUpdates } from "./windows";
 
 const allowedSFSymbols = new Set([
@@ -122,7 +126,7 @@ export function registerIPC() {
   });
   ipcMain.on("window-mode", (e, m) => trusted(e) && (m === "onboarding" || m === "main") && setMode(m));
   ipcMain.on("open-external", (e, url: string) => {
-    if (trusted(e) && typeof url === "string" && url.startsWith("https://")) shell.openExternal(url);
+    if (trusted(e) && typeof url === "string" && isExternalWebUrl(url)) shell.openExternal(url);
   });
   ipcMain.on("menu-state", (e, s: MenuState) => {
     if (!trusted(e) || BrowserWindow.fromWebContents(e.sender) !== mainWindow()) return;
@@ -262,6 +266,22 @@ export function registerIPC() {
   });
   ipcMain.on("session-page-close", (e) => trusted(e) && closeSessionPage(e.sender));
   ipcMain.handle("session-page-browser", answer((file: unknown) => openSessionPageInBrowser(fileRef(file))));
+  ipcMain.handle("html-annotate-mode", (e, on: unknown) => {
+    if (!trusted(e)) return { value: false };
+    return setAnnotateMode(e.sender, on === true).then((value) => ({ value }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-clear", (e) => {
+    if (!trusted(e)) return { value: false };
+    return clearAnnotations(e.sender).then(() => ({ value: true }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-sync", (e, pins: unknown) => {
+    if (!trusted(e)) return { value: false };
+    return syncAnnotations(e.sender, pins).then(() => ({ value: true }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
+  ipcMain.handle("html-annotate-capture", (e) => {
+    if (!trusted(e)) return { value: null };
+    return captureAnnotations(e.sender).then((value) => ({ value }), (err: unknown) => ({ error: errorMessage(err) }));
+  });
   const her = process.platform === "win32" ? "her.exe" : "her";
   const fontBinary = app.isPackaged
     ? path.join(process.resourcesPath, "..", process.platform === "darwin" ? "Helpers" : "bin", her)
@@ -320,6 +340,18 @@ export function registerIPC() {
     }),
   );
   ipcMain.handle(
+    "her-share-file",
+    (e: IpcMainInvokeEvent, machineId: unknown, botId: unknown, file: unknown, sha: unknown, at: unknown) =>
+      answer(async () => {
+        const [m, b, p] = [id(machineId), id(botId), id(file)];
+        if (!m || !b || !p) throw new Error("no file");
+        if (process.platform !== "darwin") return;
+        const point = at as { x?: unknown; y?: unknown } | null;
+        const where = point && typeof point.x === "number" && typeof point.y === "number" ? { x: point.x, y: point.y } : undefined;
+        await shareHerFile(BrowserWindow.fromWebContents(e.sender), m, b, p, id(sha) ?? undefined, where);
+      })(e),
+  );
+  ipcMain.handle(
     "her-read-file",
     answer((machineId: unknown, botId: unknown, file: unknown, sha: unknown) => {
       const [m, b, p] = [id(machineId), id(botId), id(file)];
@@ -373,6 +405,28 @@ export function registerIPC() {
   ipcMain.handle("sf-symbol", (e, name: unknown) => (trusted(e) && typeof name === "string" ? renderSFSymbol(name) : ""));
   ipcMain.handle("preferences", (e) => (trusted(e) ? preferences() : null));
   ipcMain.handle("set-preferences", (e, p: Partial<Preferences>) => (trusted(e) && typeof p === "object" && p !== null ? setPreferences(p) : null));
+  ipcMain.handle("voice-settings", (e) => (trusted(e) ? getVoiceSettings() : null));
+  ipcMain.handle("voice-settings-set", (e, p: unknown) => (trusted(e) && typeof p === "object" && p !== null ? setVoiceSettings(p as VoiceSettingsPatch) : null));
+  ipcMain.handle("voice-transcribe", async (e, wav: unknown, context: unknown) => {
+    if (!trusted(e)) return { error: "untrusted" };
+    try {
+      const bytes = wav instanceof Uint8Array ? wav : wav instanceof ArrayBuffer ? new Uint8Array(wav) : null;
+      if (!bytes) return { error: "audio is required" };
+      const text = await transcribeVoice(bytes, (context && typeof context === "object" ? context : { includeMeta: true, includeTurns: true, glossary: [] }) as VoiceContextInput);
+      return { value: text };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle("voice-test", async (e) => {
+    if (!trusted(e)) return { error: "untrusted" };
+    try {
+      return { value: await testVoiceConnection() };
+    } catch (err) {
+      return { error: err instanceof Error ? err.message : String(err) };
+    }
+  });
+  ipcMain.handle("voice-mic", async (e) => (trusted(e) ? ensureMicAccess() : false));
   ipcMain.handle("login-item", (e) => (trusted(e) ? platform.loginItem() : null));
   ipcMain.handle("set-login-item", (e, on: unknown) => (trusted(e) && typeof on === "boolean" ? platform.setLoginItem(on) : null));
   ipcMain.handle("lid-sleep", (e) => {

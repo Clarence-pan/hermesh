@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/kernel/skills"
 	"github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/runtime/acp"
 )
@@ -335,10 +336,17 @@ func (s *Service) ResolveInstance(ctx context.Context, cfg *sessionv1.ProviderIn
 	}
 
 	if workdir != "" {
-		wsCmds, wsSkills := scanWorkspaceCustomizations(workdir)
-		inst.SlashCommands = append(inst.SlashCommands, wsCmds...)
-		inst.Skills = append(inst.Skills, wsSkills...)
+		inst.SlashCommands = append(inst.SlashCommands, scanWorkspaceCommands(workdir)...)
 	}
+	// 按当前 agent 发现项目级与用户全局 skills，带短时缓存，避免每次打开输入框都扫盘。
+	home, _ := os.UserHomeDir()
+	found := skills.List(skills.Query{
+		Agent:   skills.AgentKey(cfg.Driver, cfg.AcpFlavor, cfg.InstanceId),
+		Workdir: workdir,
+		Home:    home,
+		Refresh: refresh,
+	})
+	inst.Skills = mergeSkillEntries(inst.Skills, found)
 
 	s.mu.Lock()
 	s.cache[cacheKey] = cachedSnapshot{at: time.Now(), inst: proto.Clone(inst).(*sessionv1.ProviderInstance)}
@@ -449,10 +457,8 @@ func redactEnv(env map[string]string) map[string]string {
 	return out
 }
 
-func scanWorkspaceCustomizations(workdir string) ([]*sessionv1.SlashCommand, []*sessionv1.SkillEntry) {
+func scanWorkspaceCommands(workdir string) []*sessionv1.SlashCommand {
 	var cmds []*sessionv1.SlashCommand
-	var skills []*sessionv1.SkillEntry
-
 	cmdDir := filepath.Join(workdir, ".claude", "commands")
 	if entries, err := os.ReadDir(cmdDir); err == nil {
 		for _, e := range entries {
@@ -465,27 +471,20 @@ func scanWorkspaceCustomizations(workdir string) ([]*sessionv1.SlashCommand, []*
 			}
 		}
 	}
-	for _, rel := range []string{"skills", filepath.Join(".claude", "skills"), filepath.Join(".agents", "skills")} {
-		dir := filepath.Join(workdir, rel)
-		entries, err := os.ReadDir(dir)
-		if err != nil {
+	return cmds
+}
+
+func mergeSkillEntries(have, more []*sessionv1.SkillEntry) []*sessionv1.SkillEntry {
+	seen := map[string]bool{}
+	var out []*sessionv1.SkillEntry
+	for _, s := range append(append([]*sessionv1.SkillEntry{}, have...), more...) {
+		if s == nil || s.Name == "" || seen[s.Name] {
 			continue
 		}
-		for _, e := range entries {
-			if !e.IsDir() {
-				continue
-			}
-			skillFile := filepath.Join(dir, e.Name(), "SKILL.md")
-			if st, sErr := os.Stat(skillFile); sErr == nil && !st.IsDir() {
-				skills = append(skills, &sessionv1.SkillEntry{
-					Name:          e.Name(),
-					Path:          skillFile,
-					UserInvocable: true,
-				})
-			}
-		}
+		seen[s.Name] = true
+		out = append(out, s)
 	}
-	return cmds, skills
+	return out
 }
 
 // DefaultSelection picks a valid default ModelSelection for an instance.

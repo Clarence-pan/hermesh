@@ -231,8 +231,10 @@ func TestBirthdayAdoptionPreservesWebRTCMediaAndInput(t *testing.T) {
 		birthdayWebRTCCheck(t, pc.SetLocalDescription(description))
 		select {
 		case <-done:
-		case <-time.After(5 * time.Second):
-			t.Fatal("virtual candidate gathering timed out")
+		// TURN's nonce challenge and authenticated allocation can each
+		// retransmit. Allow both retry windows plus scheduling headroom.
+		case <-time.After(20 * time.Second):
+			t.Fatalf("virtual candidate gathering timed out for %s", description.Type)
 		}
 		return *pc.LocalDescription()
 	}

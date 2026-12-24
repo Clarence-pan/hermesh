@@ -181,8 +181,20 @@
     "placeholderRunning": "추가로 입력하면 다음 턴에 전달됩니다…",
     "nextTurn": "다음 턴에 처리됩니다",
     "addAttachment": "첨부 파일 추가…",
+    "citeSkill": "스킬 참조…",
+    "skillSearch": "스킬 검색",
+    "skillEmpty": "일치하는 스킬이 없습니다",
+    "skillSource": {
+      "project": "프로젝트",
+      "user": "사용자",
+      "system": "기본 제공",
+      "extra": "추가"
+    },
     "shellBadge": "셸",
-    "shellHint": "! 뒤의 명령어를 이 세션의 워크스페이스에서 실행하고 출력을 에이전트에 전달합니다"
+    "shellHint": "! 뒤의 명령어를 이 세션의 워크스페이스에서 실행하고 출력을 에이전트에 전달합니다",
+    "insertSnippet": "상용구 삽입…",
+    "snippetSearch": "상용구 검색",
+    "snippetEmpty": "일치하는 상용구가 없습니다"
   },
   "queue": {
     "heading": "대기 중인 후속 메시지 ({{count}})",
@@ -278,5 +290,12 @@
     "ownDefaultHint": "각 저장소가 자체 기본 기준 브랜치에서 시작합니다",
     "fallbackNote": "그 브랜치가 없는 저장소는 자체 기본 기준 브랜치에서 시작합니다.",
     "onlyIn": "{{repos}}만"
+  },
+  "voice": {
+    "start": "음성 입력 시작",
+    "stop": "중지하고 인식",
+    "cancel": "취소",
+    "transcribing": "인식 중…",
+    "micDenied": "마이크 권한이 거부되었습니다."
   }
 }

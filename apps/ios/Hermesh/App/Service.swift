@@ -318,7 +318,7 @@ extension AppAPI {
         let _: Hermesh_Session_V1_MarkSessionsSeenResponse = try await call("\(sessionSvc)/MarkSessionsSeen", r, timeout: 15)
     }
 
-    func archive(_ sessionID: String, _ archived: Bool, graceSeconds: UInt32 = 0) async throws -> Hermesh_Session_V1_UpdateSessionResponse {
+    func archive(_ sessionID: String, _ archived: Bool, graceSeconds: UInt32 = 0, deleteFiles: [String] = []) async throws -> Hermesh_Session_V1_UpdateSessionResponse {
         var r = Hermesh_Session_V1_UpdateSessionRequest()
         r.commandID = UUID().uuidString
         r.sessionID = sessionID
@@ -327,7 +327,16 @@ extension AppAPI {
         if archived && graceSeconds > 0 {
             r.archiveGraceSeconds = graceSeconds
         }
+        r.archiveDeleteFiles = deleteFiles
         return try await call("\(sessionSvc)/UpdateSession", r, timeout: archived && graceSeconds > 0 ? 15 : 60)
+    }
+
+    /// What archiving these would find in their worktrees; one its machine didn't tell of is left out.
+    func checkArchive(_ sessionIDs: [String]) async throws -> [Hermesh_Session_V1_ArchiveCheck] {
+        var r = Hermesh_Session_V1_CheckArchiveRequest()
+        r.sessionIds = sessionIDs
+        let res: Hermesh_Session_V1_CheckArchiveResponse = try await call("\(sessionSvc)/CheckArchive", r, timeout: 3)
+        return res.checks
     }
 
     func delete(_ sessionID: String) async throws {
@@ -613,10 +622,11 @@ extension AppAPI {
     }
 
     /// Check Again on a machine: it looks at its coding agents now.
-    func checkAgents(machine: String, limits: Bool = false) async throws {
+    func checkAgents(machine: String, limits: Bool = false, updates: Bool = false) async throws {
         var r = Hermesh_Local_V1_CheckAgentsRequest()
         r.machineID = machine
         r.limits = limits
+        r.updates = updates
         let _: Hermesh_Local_V1_CheckAgentsResponse = try await call("CheckAgents", r, timeout: 60)
     }
 

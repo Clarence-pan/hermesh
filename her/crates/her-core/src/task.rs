@@ -729,6 +729,10 @@ async fn run_task(session: &Arc<Session>, task: &TaskCtx, input: Option<Input>) 
         session.apply_pending_model();
         // 降级：冷却到期则回到更靠前的模型，解析不了的槽位跳过。
         session.prepare_call_model();
+        // 换模型后，未入选的模型不能再带着 run_code。系统设置没变时 prepare_system 不会重装工具表。
+        if session.sync_run_code() {
+            session.record_system_prompt();
+        }
         // System connectors' and MCP tools join or change only here, between requests.
         session.prepare_system();
         if let Err(error) = session.prepare_mcp(&task.cancel, turn == 0).await {

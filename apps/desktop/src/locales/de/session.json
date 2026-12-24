@@ -35,8 +35,11 @@
     "hidePanel": "Seitenleiste ausblenden"
   },
   "chat": {
-    "archived": "Archiviert: schreibgeschützt. Worktree freigegeben, Änderungen auf dem Branch bleiben erhalten.",
-    "archivedKept": "Archiviert: schreibgeschützt. Worktree wegen lokaler Dateien behalten.",
+    "archived": "Archiviert: schreibgeschützt.",
+    "archivedKept": " Lokale Dateien behalten.",
+    "archivedUncommitted_one": " {{count}} Datei war nicht committet; aus dem Archiv holen stellt sie wieder her.",
+    "archivedUncommitted_other": " {{count}} Dateien waren nicht committet; aus dem Archiv holen stellt sie wieder her.",
+    "archivedOnBranch": " Der gesamte Code ist auf dem Branch.",
     "unarchive": "Dearchivieren",
     "log": "Unterhaltung",
     "failed": "Fehlgeschlagen",
@@ -119,7 +122,22 @@
     "forked": "In neue Aufgabe abgezweigt",
     "readOnlyFork": "Nur lesen",
     "readOnlyForked": "Schreibgeschützte Prüfung geöffnet",
-    "readOnlyForkTitle": "Prüfung: {{title}}"
+    "readOnlyForkTitle": "Prüfung: {{title}}",
+    "progress": "Fortschritt zusammenfassen",
+    "progressOpened": "Fortschrittszusammenfassung geöffnet",
+    "progressTitle": "Fortschritt: {{title}}"
+  },
+  "sidecar": {
+    "title": "Schreibgeschützte Seitenleiste",
+    "show": "Schreibgeschützte Seitenleiste zeigen",
+    "hide": "Schreibgeschützte Seitenleiste ausblenden",
+    "closeTab": "{{name}} schließen",
+    "resize": "Seitenleiste in der Breite ändern",
+    "pendingPrompt": "Nur lesen: Diese Anweisung geht mit Ihrer ersten Nachricht. Der Agent setzt die ursprüngliche Aufgabe nicht fort und ändert keine Dateien.",
+    "placeholderIdle": "Zu diesem Gespräch fragen…",
+    "placeholderRunning": "Nachfrage stellen…",
+    "send": "Senden",
+    "stop": "Stopp"
   },
   "question": {
     "label": "Frage",
@@ -246,6 +264,11 @@
     "saved": "Unter „Downloads“ gesichert",
     "revealFinder": "Im Finder zeigen",
     "openBrowser": "Im Browser öffnen",
+    "annotate": "Markieren",
+    "annotateClear": "Markierungen löschen",
+    "annotateEdit": "Markierung bearbeiten",
+    "annotateRemove": "Markierung entfernen",
+    "annotateComment": "Was soll geändert werden?",
     "refresh": "Aktualisieren",
     "source": "Quelltext",
     "preview": "Vorschau",

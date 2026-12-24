@@ -370,7 +370,16 @@ func Save(path string, cfg Config) error {
 	buf.WriteString("# hermeshd auto-approval. Secrets stay in the environment.\n")
 	buf.WriteString("# HERMESH_AUTO_APPROVAL=off forces this off.\n\n")
 	enc := toml.NewEncoder(&buf)
-	root := fileRoot{AutoApproval: &sec}
+	root := map[string]any{"auto_approval": sec}
+	// 同一份 hermeshd.toml 里可能还有 [sandbox]，保存自动审批时不能把它抹掉。
+	if raw, err := os.ReadFile(path); err == nil {
+		var keep map[string]any
+		if _, err := toml.Decode(string(raw), &keep); err == nil {
+			if sb, ok := keep["sandbox"]; ok {
+				root["sandbox"] = sb
+			}
+		}
+	}
 	if err := enc.Encode(root); err != nil {
 		return err
 	}

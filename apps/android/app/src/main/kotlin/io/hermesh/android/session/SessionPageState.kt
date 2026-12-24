@@ -131,6 +131,10 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
     var loadedDraftKey by mutableStateOf<String?>(null)
     var uploading by mutableIntStateOf(0)
     var attaching by mutableStateOf(false)
+    var pickingSkills by mutableStateOf(false)
+    var pickingSnippets by mutableStateOf(false)
+    /** Her 对话的 skills/list 结果，30 秒内复用。 */
+    var herCiteSkills by mutableStateOf(emptyList<io.hermesh.sessions.SkillHint>())
     var projection by mutableStateOf<SessionProjection?>(null)
     var initialized by mutableStateOf(false)
     var following by mutableStateOf(false)
@@ -728,19 +732,22 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
         io.hermesh.android.Haptic.SENT.play()
         // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
         val queueByDefault = !online || (running && cur?.status != SessionStatus.SESSION_STATUS_WAITING_INPUT && !canLiveSteer)
+        val pending = ReadOnlyFork.pending(sessionID)
+        val payload = if (pending == null) text else ReadOnlyFork.firstMessage(text)
         val r = DispatchMessageRequest.newBuilder()
-            .setCommandId(UUID.randomUUID().toString()).setSessionId(sessionID).setText(text).setLocale(io.hermesh.android.AppLocale.current)
+            .setCommandId(UUID.randomUUID().toString()).setSessionId(sessionID).setText(payload).setLocale(io.hermesh.android.AppLocale.current)
             .addAllAttachments(files.map { it.ref }).addAllQuotes(sentQuotes.map { it.messageQuote })
             .setIntent(explicitIntent ?: if (queueByDefault) DispatchIntent.DISPATCH_INTENT_QUEUE else DispatchIntent.DISPATCH_INTENT_AUTO)
             // The permission mode is the owner's: a collaborator's message runs with the session's (§3.3).
             .setRuntimeMode(if (model.sharedSession(sessionID) != null) RuntimeMode.RUNTIME_MODE_UNSPECIFIED else clamped)
-            .setInteractionMode(if (plan) InteractionMode.INTERACTION_MODE_PLAN else InteractionMode.INTERACTION_MODE_CODE)
+            .setInteractionMode(if (plan || pending?.plan == true) InteractionMode.INTERACTION_MODE_PLAN else InteractionMode.INTERACTION_MODE_CODE)
         if (selection.instanceId.isNotEmpty()) r.setModelSelection(selection)
         val before = lastSend
         lastSend = scope.launch {
             before?.join()
             try {
                 val res = api.dispatchMessage(r.build())
+                if (pending != null) ReadOnlyFork.clear(sessionID)
                 noteQueued(res.queuedOffline, if (res.hasRun()) res.run else null, if (res.hasSession()) res.session else null)
             } catch (e: CancellationException) {
                 throw e

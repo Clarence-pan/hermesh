@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hermeshai/hermesh/internal/sandbox"
 	"github.com/hermeshai/hermesh/internal/spawn"
 	"github.com/hermeshai/hermesh/pkg/metrics"
 	"io"
@@ -66,6 +67,11 @@ func StartProc(ctx context.Context, bin string, args []string, dir string, env [
 
 func startProc(bin string, args []string, dir string, env []string) (*Proc, error) {
 	bin, args, err := startable(bin, args)
+	if err != nil {
+		return nil, err
+	}
+	// 仅包装 Her / Coding agents 的 StartProc；hermeshd 与 spawn-helper 不走这里。
+	bin, args, err = wrapSandbox(bin, args)
 	if err != nil {
 		return nil, err
 	}
@@ -704,9 +710,35 @@ func Command(ctx context.Context, bin string, args ...string) *exec.Cmd {
 		cmd.Err = err
 		return cmd
 	}
+	b, a, err = wrapSandbox(b, a)
+	if err != nil {
+		cmd := exec.CommandContext(ctx, b, a...)
+		cmd.Err = err
+		hideWindow(cmd)
+		return cmd
+	}
 	cmd := exec.CommandContext(ctx, b, a...)
 	hideWindow(cmd)
 	return cmd
+}
+
+// wrapSandbox 在 macOS 沙箱开启时把 agent 命令改写成 sandbox-exec。
+func wrapSandbox(bin string, args []string) (string, []string, error) {
+	return sandbox.Wrap(bin, args)
+}
+
+// StartAgentTerminal 启动 Coding agent 的终端命令，并套上与 StartProc 相同的沙箱。
+func StartAgentTerminal(bin string, args []string, dir string, env []string, out io.Writer) (*TerminalProc, error) {
+	var err error
+	bin, args, err = startable(bin, args)
+	if err != nil {
+		return nil, err
+	}
+	bin, args, err = wrapSandbox(bin, args)
+	if err != nil {
+		return nil, err
+	}
+	return startTerminal(bin, args, dir, env, out)
 }
 
 // LookPath finds bin on PATH, then in extra locations.

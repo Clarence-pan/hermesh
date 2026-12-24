@@ -24,7 +24,7 @@ import {
   type SessionTimeFilter,
   type SessionView,
 } from "@hermesh/core";
-import { clampSidebarWidth, sidebarWidth as defaultSidebarWidth, type Peek } from "./layout";
+import { clampSidebarWidth, sidebarWidth as defaultSidebarWidth, type Peek, type SideYield } from "./layout";
 import { useFirstRunDone, useProgress } from "./firstrun/progress";
 import { notNow, setNotNow, startPage } from "./start";
 import { useWorld } from "./useWorld";
@@ -116,6 +116,7 @@ export type Sheet =
   | { kind: "providerProxy"; machineId: string; agent: string }
   | { kind: "erase" }
   | { kind: "herOff"; machineId: string; machineName: string }
+  | { kind: "archive"; title: string; uncommitted: number; files: string[]; run: (deleteFiles: boolean) => void }
   // Without an account (docs/cold-start-prd.md §6.2): what needs one says so first; then signing in.
   | { kind: "needSignIn"; what: "newGrant" | "addMachine" | "enterCode" }
   | { kind: "signIn"; way: "official" | "own" | "join" | "another"; link?: string; then?: "addDevice" }
@@ -160,6 +161,12 @@ type UI = {
   sidebar: boolean;
   sidebarWidth: number;
   peek: Peek;
+  /** A panel beside the conversation wants the sidebar's room (layout.ts `useSidebarYield`): beside it, or enlarged. */
+  sideYield: SideYield;
+  /** The person brought the sidebar back while a panel beside the conversation had it give way, for as long as the panel is open. */
+  sideKept: boolean;
+  /** The person brought the sidebar back while a panel was enlarged: every enlarged panel keeps it, until they put it away there. */
+  sideInMax: boolean;
   view: SessionView;
   viewChosen: boolean;
   /** 会话列表的时间筛选，和 view 一起写进 main-view。 */
@@ -359,6 +366,9 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     sidebar: true,
     sidebarWidth: defaultSidebarWidth,
     peek: null,
+    sideYield: null,
+    sideKept: false,
+    sideInMax: saved("sideInMax", false),
     view: defaultView(),
     viewChosen: false,
     timeFilter: "all",
@@ -429,6 +439,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
 
   const set = useCallback((patch: Partial<UI>) => {
     if (patch.inspector !== undefined) save("inspector", patch.inspector);
+    if (patch.sideInMax !== undefined) save("sideInMax", patch.sideInMax);
     setUI((u) => ({ ...u, ...patch }));
   }, []);
 

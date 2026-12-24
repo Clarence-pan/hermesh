@@ -104,7 +104,7 @@ var windowsSpecs = map[string]bool{"windows": true, "shell": true, "motion": tru
 // linuxSpecs are the specs that run on Linux too (docs/linux.md §7.1), under
 // a display such as Xvfb's and an init that reaps orphans (docker --init).
 var linuxSpecs = map[string]bool{"shell": true, "motion": true, "search": true, "overview": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true,
-	"conversation": true, "model-catalogs": true, "onboarding": true, "language": true, "menus": true, "frame": true, "health": true, "team": true, "thread-v2": true, "title-i18n": true}
+	"conversation": true, "model-catalogs": true, "onboarding": true, "language": true, "menus": true, "frame": true, "health": true, "team": true, "thread-v2": true, "title-i18n": true, "sidecar": true, "html-annotate": true}
 
 // These specs read back what they copied. The clipboard is the whole
 // computer's, so they run one at a time, before the specs that run side by
@@ -182,7 +182,7 @@ func TestDesktop(t *testing.T) {
 			if name == "thread-composer" {
 				f.OtherMac = otherMacThreads(t, f)
 			}
-			if name == "session-files" {
+			if name == "session-files" || name == "html-annotate" {
 				f.OtherMac = otherMacFiles(t, f)
 			}
 			if name == "project-icons" {
@@ -520,9 +520,9 @@ func TestDesktopRemoteDesktop(t *testing.T) {
 	herSpec(t, f, "remote-desktop.spec.ts")
 }
 
-// Managed npm providers whose installed version is already ahead of the
-// approved recipe target must not advertise a downgrade or show an Update
-// button in Settings, while genuinely older versions still offer updates.
+// Opening Agent Providers looks up the latest releases: a CLI that is older offers an
+// update, from npm or with its official installer's own command; one ahead of the
+// latest release never offers a downgrade.
 func TestDesktopProviderVersions(t *testing.T) {
 	if testing.Short() || runtime.GOOS == "windows" {
 		t.Skip("e2e on macOS/Linux")
@@ -576,12 +576,30 @@ func TestDesktopProviderVersions(t *testing.T) {
 fi`, qoderReady)
 	installFakeNpmCLI("@qoder-ai/qodercli", "qodercli", "1.1.101", qoderACP)
 	installFakeNpmCLI("@opencode/cli", "opencode", "2.4.1", "")
+	// Qoder CN comes from its official installer, and updates itself: its new version
+	// offers one more model, though its executable looks the same (size and time).
+	native := filepath.Join(prefix, ".qoder-cn", "bin", "qoderclicn", "qoderclicn-1.1.104")
+	version := filepath.Join(prefix, "qoder-cn-version")
+	if err := os.MkdirAll(filepath.Dir(native), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(version, []byte("1.1.104\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	nativeACP := strings.NewReplacer(fmt.Sprintf("[ -f %q ]", qoderReady), fmt.Sprintf("grep -q 1.2.3 %q", version), `"options":[]`, `"options":[{"value":"auto","name":"Auto"}]`).Replace(qoderACP)
+	if err := os.WriteFile(native, fmt.Appendf(nil, "#!/bin/sh\ncase \"$1\" in --version) cat %q; exit 0;; update) sleep 1; echo 1.2.3 > %q; exit 0;; esac\n%s\nexit 1\n", version, version, nativeACP), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(native, filepath.Join(prefix, "bin", "qoderclicn")); err != nil {
+		t.Fatal(err)
+	}
+	releases := newNpmReleases(t, map[string]string{"@qoder-ai/qodercli": "1.1.100", "@opencode/cli": "2.4.2", "@qodercn-ai/qoderclicn": "1.2.3"})
 
 	missing := filepath.Join(t.TempDir(), "not-installed")
-	env := []string{"NPM_CONFIG_PREFIX=" + prefix}
+	env := []string{"NPM_CONFIG_PREFIX=" + prefix, releases.env()}
 	for _, id := range machine.AgentNames() {
 		k := "HERMESH_" + strings.ToUpper(id) + "_BIN="
-		if id == "qoder" || id == "opencode" {
+		if id == "qoder" || id == "opencode" || id == "qoder-cn" {
 			env = append(env, k)
 		} else {
 			env = append(env, k+missing)
@@ -603,16 +621,19 @@ fi`, qoderReady)
 					return false
 				}
 			}
-			var qoderOK, opencodeOK bool
+			var qoderOK, opencodeOK, nativeOK bool
 			for _, c := range m.Status.GetProviderMaintenance() {
-				if c.Provider == "qoder" && c.ManagedVersion == "1.1.101" && c.TargetVersion == "1.1.100" {
+				if c.Provider == "qoder" && c.ManagedVersion == "1.1.101" && c.TargetVersion == "" {
 					qoderOK = true
 				}
-				if c.Provider == "opencode" && c.ManagedVersion == "2.4.1" && c.TargetVersion == "2.4.2" {
+				if c.Provider == "opencode" && c.ManagedVersion == "2.4.1" && c.TargetVersion == "" {
 					opencodeOK = true
 				}
+				if c.Provider == "qoder-cn" && c.ManagedVersion == "1.1.104" && c.Native {
+					nativeOK = true
+				}
 			}
-			return qoderOK && opencodeOK
+			return qoderOK && opencodeOK && nativeOK
 		}
 		return false
 	})
@@ -712,7 +733,9 @@ exit 1
 	}
 
 	missing := filepath.Join(t.TempDir(), "not-installed")
+	releases := newNpmReleases(t, map[string]string{"@qoder-ai/qodercli": "1.1.100"})
 	env := []string{
+		releases.env(),
 		"HOME=" + home,
 		"SHELL=" + loginShell,
 		"NPM_CONFIG_PREFIX=" + prefix,
@@ -738,7 +761,7 @@ exit 1
 				continue
 			}
 			for _, c := range m.Status.GetProviderMaintenance() {
-				if c.Provider == "qoder" && c.ManagedVersion == "" && c.TargetVersion == "1.1.100" {
+				if c.Provider == "qoder" && c.ManagedVersion == "" && c.Package != "" {
 					return true
 				}
 			}

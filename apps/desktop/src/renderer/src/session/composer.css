@@ -143,6 +143,14 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-br b{color:var(--l1)}
 .th-slash{display:flex;gap:6px;flex-wrap:wrap;padding:6px 2px 0}
 .cmp-float .th-slash .btn{background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.08)}
+.th-skill-suggest,.th-skill-picker{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:6px 0 0;padding:6px;border-radius:12px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 8px 24px rgba(0,0,0,.12)}
+.th-skill-search{width:100%;height:28px;border:0;border-radius:8px;padding:0 8px;background:var(--fill);color:var(--l1);font:inherit}
+.th-skill-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;border:0;border-radius:8px;padding:6px 8px;background:none;color:var(--l1);text-align:left;cursor:pointer}
+.th-skill-row.on,.th-skill-row:hover{background:var(--fill)}
+.th-skill-name{font-weight:600;font-size:13px}
+.th-skill-desc{grid-column:1;color:var(--l2);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.th-skill-src{grid-column:2;grid-row:1 / span 2;align-self:center;color:var(--l3);font-size:11px}
+.th-skill-empty{padding:8px;color:var(--l3);font-size:12px}
 
 /* ---------- Canvas-integrated workspace footer pill at the tail of the conversation (GitCapsule.tsx) ---------- */
 .gc-row{position:relative;display:flex;align-items:center;max-width:100%;margin-top:12px;animation:gc-in .18s cubic-bezier(.22,1,.36,1) both}
@@ -163,6 +171,7 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .gc-ic.muted{color:var(--l3)}
 .gc-left{max-width:324px}
 .gc-pr{font-family:var(--mono);font-size:12.5px;font-weight:var(--font-weight-medium);color:var(--l1);font-variant-numeric:tabular-nums;white-space:nowrap}
+.gc-pr-more{font-family:var(--mono);font-size:11px;font-weight:var(--font-weight-medium);line-height:16px;padding:0 4.5px;margin-left:-1px;border-radius:999px;background:var(--fill2);color:var(--l2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .gc-br-t{font-family:var(--mono);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .gc-br-mid{display:inline-flex;align-items:baseline;min-width:0;max-width:280px;font-family:var(--mono);font-size:12.5px}
 .gc-br-head{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -187,7 +196,7 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .gc-pop>.shover-git.merged{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--gh-merge) 22%,transparent)}
 .gc-pop>.shover-git.unpushed{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--gh-ahead) 22%,transparent)}
 .gc-pop>.shover-git.dirty{box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--gh-dirty) 22%,transparent)}
-.gc-pop>.shover-git.clean,.gc-pop>.shover-git.shover-group{box-shadow:inset 0 0 0 .5px var(--sep)}
+.gc-pop>.shover-git.clean,.gc-pop>.shover-git.shover-group,.gc-pop>.shover-git.shover-multi-pr{box-shadow:inset 0 0 0 .5px var(--sep)}
 .gc-pop-tools{margin:-2px -2px -2px auto;display:inline-flex;align-items:center;gap:2px;flex:none}
 .gc-tbtn{width:20px;height:20px;padding:0;border:0;border-radius:4px;background:none;color:var(--l2);opacity:.68;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:opacity .12s,background .12s,color .12s}
 .shover-git:hover .gc-tbtn{opacity:.85}
@@ -239,7 +248,6 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-effort{padding:10px 10px 11px;border-bottom:.5px solid var(--sep)}
 .th-effort-h{display:flex;align-items:center;gap:6px;margin:0 3px 8px;font-size:11.5px;font-weight:var(--font-weight-semibold);color:var(--l2)}
 .th-effort-h .ic{width:13px;height:13px}
-.th-effort-keys{margin-left:auto;font-weight:var(--font-weight-normal);color:var(--l3);letter-spacing:.08em}
 .th-seg{position:relative;display:grid;grid-template-columns:repeat(var(--n),1fr);padding:2px;border-radius:8px;background:var(--fill2);touch-action:none;user-select:none}
 /* At rest the plate sits on its level; dragged (--at, Composer.tsx) it follows the pointer, swollen a little, and lets go
    with a small bounce onto the level. */

@@ -8,6 +8,7 @@ import { ImportSessionsSheet } from "./sheets/ImportSessions";
 import { NeedSignInSheet } from "./sheets/NeedSignIn";
 import { SignInFlow, type Way } from "./firstrun/SignInFlow";
 import { EraseSheet } from "./sheets/Erase";
+import { ArchiveSheet } from "./sheets/Archive";
 import { HerOffSheet } from "./sheets/HerOff";
 import { McpOnSheet } from "./sheets/McpOn";
 import { MigrateSheet } from "./sheets/Migrate";
@@ -27,7 +28,7 @@ import "./sheets/sheets.css";
 // pairing approval, scope, an agent's wake, confirm, erase everything, turning Her off. One at a time, in st.sheet (the app
 // menu's commands open them through commands.ts).
 
-const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420 };
+const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, archive: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420 };
 
 /** Whether this computer belongs to an owner and is signed in. */
 export function signedIn(st: Store): boolean {
@@ -101,6 +102,8 @@ function Body({ sheet }: { sheet: Sheet }) {
       return <ProviderProxySheet machineId={sheet.machineId} agent={sheet.agent} />;
     case "erase":
       return <EraseSheet />;
+    case "archive":
+      return <ArchiveSheet sheet={sheet} />;
     case "herOff":
       return <HerOffSheet sheet={sheet} />;
     case "needSignIn":

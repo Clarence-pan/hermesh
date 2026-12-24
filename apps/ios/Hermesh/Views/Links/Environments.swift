@@ -648,7 +648,7 @@ struct ProvidersView: View {
                                                     agent: a,
                                                     kind: .fixManaged,
                                                     docURL: url?.absoluteString,
-                                                    packageSpec: cap.map { "\($0.package)@\($0.targetVersion)" },
+                                                    packageSpec: cap.map(providerPackageSpec),
                                                     failureDetail: job?.detail,
                                                     loginCmd: providerLoginCommands[a]
                                                 )
@@ -721,7 +721,7 @@ struct ProvidersView: View {
                                     } else if let linked, linked.phase == .done {
                                         Text("Her conversation ended · CLI not detected yet").font(.caption).foregroundStyle(.secondary)
                                     } else if let cap, canManage {
-                                        Text("npm · \(cap.package)@\(cap.targetVersion)").font(.caption.monospaced()).foregroundStyle(.secondary)
+                                        Text(verbatim: "npm · \(providerPackageSpec(cap))").font(.caption.monospaced()).foregroundStyle(.secondary)
                                     } else if canAskHerExternal {
                                         Text("Her can install this from the official guide").font(.caption).foregroundStyle(.secondary)
                                     } else {
@@ -773,6 +773,7 @@ struct ProvidersView: View {
         }
         .navigationTitle("Agent Providers")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: model.releasesStamp(machine: id)) { await model.lookUpReleases(machine: id) }
         .onAppear { prevHerActiveAgents = activeHerAgents }
         .onChange(of: activeHerAgents) { _, next in
             let finished = prevHerActiveAgents.subtracting(next)

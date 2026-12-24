@@ -246,7 +246,8 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
         starting.groups.extend(mesh.groups());
     }
     let deferred: crate::deferred::DeferredCell = Arc::new(Mutex::new(Arc::new(starting)));
-    let base_tools = crate::code_mode::with_run_code(mcp::base_tools(&launch.deps.tools, launch.mcp.as_ref(), &deferred, &shown));
+    // run_code 不进 core：系统刷新会从 core 重装工具表，先注册会把顺序打乱并多记一条 system_prompt。
+    let base_tools = mcp::base_tools(&launch.deps.tools, launch.mcp.as_ref(), &deferred, &shown);
     let skill_roots =
         crate::protected::skill_locations(&launch.config.skills, &launch.home, launch.deps.env.cwd());
     let tool_state = Arc::new(her_tools::SessionState::default());
@@ -301,7 +302,7 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
         id: launch.id.clone(),
         llm: launch.deps.llm,
         tools: Mutex::new(base_tools.clone()),
-        core_tools: crate::code_mode::with_run_code(launch.deps.tools.clone()),
+        core_tools: launch.deps.tools.clone(),
         base_tools: Mutex::new(base_tools),
         // The first request after a start or a resume brings the prompt up to the tools.
         system_applied: AtomicU64::new(u64::MAX),
@@ -365,6 +366,8 @@ fn launch(launch: Launch) -> (Kernel, Arc<Session>) {
     if let Some(desktop) = session.tool_state.get::<crate::desktop::DesktopHandle>() {
         desktop.set_judge(make_judge());
     }
+    // 启动时的工具表就要和当前模型是否入选一致，否则第一条 system_prompt 会和随后的刷新对不上。
+    session.sync_run_code();
     let handle = tokio::spawn(submission_loop(session.clone(), op_rx, internal_rx));
     let kernel = Kernel {
         ops: op_tx,

@@ -116,6 +116,8 @@ struct SessionOrHerPage: View {
     case .sharing: SharingSettingsView()
     case .appearance: AppearanceView()
     case .autoApproval: AutoApprovalSettingsView()
+    case .snippets: SnippetsSettingsView()
+    case .voiceInput: VoiceSettingsView()
     case .notifications: NotificationsView()
     case .herSettings: HerSettings()
     case .herConnectors: HerConnectorsPage()
@@ -137,6 +139,7 @@ struct SessionOrHerPage: View {
     case .routineRun(let routine, let run): RoutineRunPage(routineID: routine, runID: run)
     case .herMemory: HerEnvironmentPage { chat, machine in HerMemoryRoute(chat: chat, machine: machine) }
     case .herModel: HerModelPage()
+    case .herModelChoice: HerModelChoicePage()
     case .herProvider(let id): HerProviderPage(id: id)
     case .herEnvironment: HerEnvironmentSettings()
     case .herStorage: HerStoragePage()

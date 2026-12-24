@@ -191,22 +191,29 @@ const powershell = (script: string, timeout = 20_000) =>
 const installedSigner = () =>
   path.join((!app.isPackaged && process.env.HERMESH_TEST_SIGNER_DIR) || path.join(process.env.ProgramFiles || "C:\\Program Files", "Hermesh Signer"), "hermesh-signer.exe");
 
+let settingUpSigner = false;
+
 /**
  * Sets the app's signer up, elevated (one UAC prompt): it copies itself
  * over the installed one, if any, keeping the keys, and starts its task.
  */
 async function setUpSigner() {
-  const { stdout } = await powershell("[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value");
-  const bin = program("hermesh-signer.exe").replace(/'/g, "''");
-  const script = `try { $p = Start-Process -FilePath '${bin}' -ArgumentList 'setup','--user','${stdout.trim()}' -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }`;
-  let status = 0;
+  settingUpSigner = true;
   try {
-    await powershell(script, 5 * 60_000);
-  } catch (e) {
-    status = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 1;
+    const { stdout } = await powershell("[System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value");
+    const bin = program("hermesh-signer.exe").replace(/'/g, "''");
+    const script = `try { $p = Start-Process -FilePath '${bin}' -ArgumentList 'setup','--user','${stdout.trim()}' -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $p.ExitCode } catch { exit 1223 }`;
+    let status = 0;
+    try {
+      await powershell(script, 5 * 60_000);
+    } catch (e) {
+      status = typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 1;
+    }
+    if (status) throw new Error(i18n.t(signerRefusals[status as keyof typeof signerRefusals] ?? "main:signer.failed", { code: status }));
+    if (!(await signerWatching(20_000))) throw new Error(i18n.t("main:signer.notRunning"));
+  } finally {
+    settingUpSigner = false;
   }
-  if (status) throw new Error(i18n.t(signerRefusals[status as keyof typeof signerRefusals] ?? "main:signer.failed", { code: status }));
-  if (!(await signerWatching(20_000))) throw new Error(i18n.t("main:signer.notRunning"));
 }
 
 /** Whether a signer watches hermeshd's requests, within wait ms. */
@@ -346,6 +353,13 @@ export const win: Platform = {
       // Not set up yet.
     }
     await setUpSigner();
+  },
+
+  startSigner() {
+    if (!installed || settingUpSigner || !fs.existsSync(installedSigner())) return;
+    execFile("schtasks.exe", ["/Run", "/TN", signerTask()], { windowsHide: true }, (err) => {
+      if (err) console.warn("starting the signer:", err);
+    });
   },
 
   async signerUpdate() {

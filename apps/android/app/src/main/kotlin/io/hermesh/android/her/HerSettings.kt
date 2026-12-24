@@ -84,8 +84,8 @@ import io.hermesh.android.ui.section
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.tap
 import io.hermesh.her.HerAbilityCalls
-import io.hermesh.her.HerRPCError
 import io.hermesh.her.HerMachine
+import io.hermesh.her.HerRPCError
 import io.hermesh.her.HerRoutineDot
 import io.hermesh.her.JSON
 import io.hermesh.her.herAnswers

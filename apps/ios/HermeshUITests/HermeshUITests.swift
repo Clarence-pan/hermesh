@@ -432,25 +432,18 @@ final class HermeshUITests: XCTestCase {
         tap("env-providers")
         reach("install-opencode")
         tap("install-opencode")
+        reach("maintenance-install") // below the fold of the half-height sheet
         tap("maintenance-install")
         XCTAssertTrue(app.buttons["agent-opencode"].waitForExistence(timeout: 180))
         tap("agent-opencode")
-        let auto = app.switches["maintenance-auto"]
-        XCTAssertTrue(auto.waitForExistence(timeout: 30))
         _ = try control("provider-release", method: "POST")
         XCTAssertTrue(app.buttons["maintenance-update"].waitForExistence(timeout: 90))
         tap("maintenance-update")
         XCTAssertTrue(app.descendants(matching: .any)["installed-version-2.4.2"].firstMatch.waitForExistence(timeout: 120))
-        let enabled = NSPredicate(format: "enabled == true")
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: enabled, object: auto)], timeout: 120), .completed)
-        auto.switches.firstMatch.tap()
-        XCTAssertEqual(auto.value as? String, "1")
-        auto.switches.firstMatch.tap()
-        XCTAssertEqual(auto.value as? String, "0")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         reach("provider-history")
         tap("provider-history")
-        for action in ["install", "update", "enable_auto", "disable_auto"] {
+        for action in ["install", "update"] {
             reach("history-opencode-\(action)-succeeded")
         }
     }

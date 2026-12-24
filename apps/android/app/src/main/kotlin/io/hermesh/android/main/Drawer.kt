@@ -118,8 +118,8 @@ import io.hermesh.sessions.isArchivable
 import io.hermesh.sessions.isChannelPlace
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
-import io.hermesh.sessions.isRoutineSession
 import io.hermesh.sessions.isQueuePaused
+import io.hermesh.sessions.isRoutineSession
 import io.hermesh.sessions.listTime
 import io.hermesh.sessions.machineDeviceKind
 import io.hermesh.sessions.needsAttention
@@ -974,8 +974,7 @@ fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> 
     if (s.status != SessionStatus.SESSION_STATUS_ARCHIVED && !isChild) {
         out += MenuItem.Action(if (s.pinned) L("Unpin") else L("Pin"), if (s.pinned) "pin.slash" else "pin") { model.scope.launch { model.setPinned(s, !s.pinned) } }
     }
-    // A chat place's conversation is named after the place.
-    if (!s.isChannelPlace) out += MenuItem.Action(L("Rename"), "pencil", action = rename)
+    out += MenuItem.Action(L("Rename"), "pencil", action = rename)
     if (s.status == SessionStatus.SESSION_STATUS_ARCHIVED) {
         out += MenuItem.Action(L("Unarchive"), "tray.and.arrow.up") { model.scope.launch { model.setArchived(s, false) } }
     } else {
@@ -985,9 +984,7 @@ fun sessionActions(model: AppModel, s: Session, isChild: Boolean, rename: () -> 
         if (s.isArchivable && !archivable) {
             out += MenuItem.Action(title, "archivebox", L("Tasks are still running"), enabled = false, id = "archive-still-running") {}
         } else {
-            out += MenuItem.Action(title, "archivebox", enabled = archivable, id = "session-archive") {
-                if (children > 0) archive() else model.scope.launch { model.setArchived(s, true) }
-            }
+            out += MenuItem.Action(title, "archivebox", enabled = archivable, id = "session-archive", action = archive)
         }
     }
     return menuGroups(
@@ -1040,17 +1037,7 @@ fun SessionDialogs(
             AlertButton(L("Rename"), id = "rename-confirm") { model.scope.launch { model.rename(s, title) } },
         ))
     }
-    if (archiving) {
-        val n = model.sentFrom(s).size
-        Alert(
-            if (n == 1) L("Archive “%@” and %lld task?", s.displayTitle, n) else L("Archive “%@” and %lld tasks?", s.displayTitle, n),
-            if (n == 1) L("The %lld task it sent will be archived too, releasing its worktree while keeping changes on its branch. You can unarchive them later.", n)
-            else L("The %lld tasks it sent will be archived too, releasing their worktrees while keeping changes on their branches. You can unarchive them later.", n),
-            dismiss = endArchive,
-            buttons = listOf(AlertButton(L("Archive All"), id = "archive-confirm") { model.scope.launch { model.setArchived(s, true) } }, AlertButton(L("Cancel"), AlertButton.Role.CANCEL)),
-            from = from,
-        )
-    }
+    if (archiving) ArchiveDialogs(s, endArchive, from)
     if (deleting && s.isChannelPlace) {
         // Deleting a chat place's conversation is clearing it: Her stays there, and the next message starts anew.
         val kind = io.hermesh.her.HerChannelKind.of(s.herSource.channel)

@@ -5,10 +5,12 @@ import { fileView, pageTabTitle } from "@hermesh/her-client";
 import type { Checkpoint } from "@hermesh/proto/session";
 import { FileIcon, Icon } from "../../icons";
 import { machineName } from "../../Sidebar";
+import { sideYieldFor, useSidebarYield } from "../../layout";
 import { useStore } from "../../store";
 import { ChangesBar, ChangesBody, useChangesState } from "./ChangesView";
 import { FilesHomeContext, FilesRunContext, sizeText, type FilesHome } from "./files";
 import { AttachmentBody, Card, fileError, Loading, PageBody, BinaryBody, preloadCodeView, TextBody, VersionBar } from "./FileView";
+import { clearHtmlAnnotations, listenHtmlAnnotate, setHtmlAnnotateFile, toggleHtmlAnnotate, useHtmlAnnotate } from "../../HtmlAnnotateChat";
 import { fileMenu } from "./open";
 import { activate, closeTab, markOrRefreshTree, openChanges, openProject, refreshTab, refreshTree, setMax, setOpen, setPageTitle, setPreview, setTree, switchRun, usePanel, type Panel, type Tab } from "./panel";
 import { usePanelWidth } from "./panelWidth";
@@ -22,6 +24,8 @@ import { Tree } from "./Tree";
 
 /** What the conversation keeps beside the panel at least. */
 const conversationRoom = () => 320;
+/** The panel's own least width as it opens (files.css): the sidebar gives way where the three would not fit. */
+const panelOpening = 420;
 
 const isPageTab = (x: Tab) => x.kind === "page" || (x.kind === "attachment" && fileView(x.file.path) === "page");
 const tabLabel = (x: Tab, treeLabel: string, changesLabel: string) =>
@@ -47,6 +51,9 @@ export function SidePanel({
   const { panel, width, resizing, style, grip } = usePanelWidth("hermesh.filePanelWidth", conversationRoom);
   const add = useRef<HTMLButtonElement>(null);
   const wasRunning = useRef(running);
+  const st = useStore();
+  // Enlarged, the window holds the panel alone; beside the conversation, the sidebar gives way where all three can't fit.
+  useSidebarYield(st, sideYieldFor(st, p.open, p.max, conversationRoom(), panelOpening));
 
   // The folder read again when a turn ends, and when the window comes back (deferred while hidden or while a cold remote tunnel opens).
   useEffect(() => {
@@ -209,6 +216,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
   const st = useStore();
   const path = tab.file.path;
   const folder = p.dirs.get("")?.list?.folder ?? "";
+  const annot = useHtmlAnnotate();
   if (!path) {
     return (
       <div className="sfp-bar">
@@ -220,6 +228,30 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
     );
   }
   const view = fileView(path);
+  const annotateBtn = (view === "page" || tab.kind === "page") && (
+    <>
+      <button
+        className={`tb html-ann-toggle ${annot.on ? "on" : ""}`}
+        aria-label={t("files.annotate")}
+        title={t("files.annotate")}
+        aria-pressed={annot.on}
+        data-testid="html-annotate-toggle"
+        onClick={() => {
+          listenHtmlAnnotate();
+          setHtmlAnnotateFile(tab.file.path, tab.file.run);
+          void toggleHtmlAnnotate();
+        }}
+      >
+        <Icon name="mark" />
+        {annot.parts.length > 0 && <span className="n">{annot.parts.length}</span>}
+      </button>
+      {annot.parts.length > 0 && (
+        <button className="tb" aria-label={t("files.annotateClear")} title={t("files.annotateClear")} data-testid="html-annotate-clear" onClick={() => void clearHtmlAnnotations()}>
+          <Icon name="x" />
+        </button>
+      )}
+    </>
+  );
   if (tab.kind === "attachment") {
     return (
       <div className="sfp-bar">
@@ -231,6 +263,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
             <Icon name="web" />
           </button>
         )}
+        {annotateBtn}
         <button
           className="tb"
           aria-label={t("files.more")}
@@ -267,6 +300,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
       <div className="sfp-bar">
         <span className="sfp-addr" title={path}>{where}</span>
         {refresh}
+        {annotateBtn}
         <button className="tb" aria-label={t("files.openBrowser")} title={t("files.openBrowser")} onClick={() => void window.hermesh?.openSessionPageInBrowser(tab.file)}>
           <Icon name="web" />
         </button>

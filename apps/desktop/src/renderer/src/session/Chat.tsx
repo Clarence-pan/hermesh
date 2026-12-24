@@ -1,5 +1,7 @@
 import { PdfCards } from "../PdfChat";
 import { splitPdf, type PdfQuote } from "../pdfContext";
+import { HtmlAnnotateCards } from "../HtmlAnnotateChat";
+import { splitHtmlAnnotations, type HtmlAnnotRecord } from "../htmlAnnotations";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Client, Machine, SharePerson } from "@hermesh/proto/local";
@@ -725,7 +727,7 @@ function MigrationDivider({ row, sessionId }: { row: MigrationRow; sessionId: st
   );
 }
 
-function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQuote[]; attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
+function UserAttachments({ attachments, sessionId, machineId, pdf, html }: { pdf: PdfQuote[]; html?: HtmlAnnotRecord; attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
   const urls = useSyncExternalStore(subscribeAttachments, attachmentSnapshot);
   useEffect(() => {
     for (const a of attachments) {
@@ -737,7 +739,7 @@ function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQ
     }
   }, [attachments.map((a) => a.blobSha256).join("\0"), sessionId, machineId]);
   const allPictures = attachments.filter(isImageAttachment);
-  const region = (a: AttachmentRef) => pdf.some(q => q.image && allPictures[q.image - 1] === a);
+  const region = (a: AttachmentRef) => pdf.some(q => q.image && allPictures[q.image - 1] === a) || (!!html && (allPictures[html.overview_image - 1] === a || html.annotations.some(q => allPictures[q.image - 1] === a)));
   const pictures = allPictures.filter(a => !region(a));
   const files = attachments.filter(a => !region(a));
   // A picture, the Lightbox (one that could not be read too: it says why there, and tries again); a page, Markdown,
@@ -754,6 +756,7 @@ function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQ
       const picture = quote.image && allPictures[quote.image - 1];
       return { quote, url: picture ? urls[picture.blobSha256] ?? undefined : undefined };
     })} />
+    {html && <HtmlAnnotateCards record={html} attachments={allPictures} urls={urls} />}
     {files.length > 0 && <div className="um-att" data-testid="user-attachments">
       {files.map((a) => {
         const img = isImageAttachment(a);
@@ -810,14 +813,15 @@ export function UserBubble({ byline, tone = "self", fromName, text, itemId, stat
   const { t } = useTranslation("session");
   const show = useContext(QuoteShow);
   const pdf = splitPdf(text);
-  text = pdf.text;
-  const hasAtt = (!!attachments && attachments.length > 0) || pdf.quotes.length > 0;
+  const html = splitHtmlAnnotations(pdf.text);
+  text = html.text;
+  const hasAtt = (!!attachments && attachments.length > 0) || pdf.quotes.length > 0 || !!html.record;
   const hasText = text !== "" || !hasAtt || !!quotes?.length;
   const toneClass = tone === "self" ? "" : tone === "agent" ? "from from-agent" : "from";
   return (
     <div className={`um ${toneClass} ${waiting ? "waiting" : ""}`} data-reply-key={itemId && text ? itemId : undefined} data-reply-own="">
       {byline}
-      {hasAtt && <UserAttachments pdf={pdf.quotes} attachments={attachments ?? []} sessionId={sessionId} machineId={machineId} />}
+      {hasAtt && <UserAttachments pdf={pdf.quotes} html={html.record} attachments={attachments ?? []} sessionId={sessionId} machineId={machineId} />}
       {hasText && (
         <div className="bub sel-text">
           {quotes?.map((q, i) => (

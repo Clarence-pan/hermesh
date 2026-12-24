@@ -58,7 +58,17 @@ export default defineConfig({
   },
   preload: {
     // A sandboxed preload must be CommonJS.
-    build: { outDir: path.join(out, "preload"), rollupOptions: { output: { format: "cjs", entryFileNames: "[name].cjs" } } },
+    build: {
+      outDir: path.join(out, "preload"),
+      rollupOptions: {
+        input: {
+          index: path.join(import.meta.dirname, "src/preload/index.ts"),
+          annotateProbe: path.join(import.meta.dirname, "src/preload/annotateProbe.ts"),
+          annotateOverlay: path.join(import.meta.dirname, "src/preload/annotateOverlay.ts"),
+        },
+        output: { format: "cjs", entryFileNames: "[name].cjs" },
+      },
+    },
   },
   renderer: {
     plugins: [react(), tailwindcss(), desktopAssets()],
@@ -68,6 +78,14 @@ export default defineConfig({
     // hermesh-cloud workspace installs the package too).
     resolve: { dedupe: ["react", "react-dom"] },
     define: { __HERMESH_COMMIT__: JSON.stringify(gitCommit()) },
-    build: { outDir: path.join(out, "renderer") },
+    build: {
+      outDir: path.join(out, "renderer"),
+      rollupOptions: {
+        input: {
+          index: path.join(import.meta.dirname, "src/renderer/index.html"),
+          annotateOverlay: path.join(import.meta.dirname, "src/renderer/annotate-overlay.html"),
+        },
+      },
+    },
   },
 });

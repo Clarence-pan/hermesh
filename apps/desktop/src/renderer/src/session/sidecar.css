@@ -1,0 +1,11 @@
+/* 只读旁路：沿用文件侧栏的分栏和 Tab，下面是一条可提问的对话。 */
+.sfp.sidecar{width:clamp(360px,42%,720px)}
+.sc-thread{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--win)}
+.sc-thread .dwrap,.sc-thread .th{flex:1;min-height:0;border-top:0}
+.sc-thread .dbody{padding-top:var(--sp-3)}
+.sc-compose{flex:none;display:flex;flex-direction:column;gap:8px;padding:10px 12px 12px;border-top:.5px solid var(--sep)}
+.sc-note{margin:0;font-size:12px;line-height:1.4;color:var(--l2)}
+.sc-box{display:flex;flex-direction:column;gap:8px;padding:8px 10px;border-radius:12px;background:var(--fill);box-shadow:inset 0 0 0 .5px var(--sep)}
+.sc-in{width:100%;min-height:52px;resize:none;border:0;background:transparent;color:var(--l1);font:13.5px/1.45 var(--font);outline:none}
+.sc-actions{display:flex;justify-content:flex-end;gap:8px}
+.sc-title{display:none}

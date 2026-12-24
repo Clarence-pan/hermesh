@@ -451,7 +451,9 @@ private struct MessageCopyDetail: View {
                             Text("Summary only").font(.caption).foregroundStyle(.orange)
                         }
                         Text(detail.text).font(.body)
-                        ForEach(Array(detail.attachments.enumerated()), id: \.offset) { _, file in
+                        // 附件按序号定位，避免 id: \.offset 被当成不稳定身份。
+                        ForEach(detail.attachments.indices, id: \.self) { i in
+                            let file = detail.attachments[i]
                             let note = file.contentOmitted ? "content omitted, over 4 KiB" : file.contentType
                             Text("\(file.filename) · \(file.sizeBytes) bytes · \(note)")
                                 .font(.caption)

@@ -39,13 +39,14 @@ class UnreadTest {
     @Test fun aChannelPlacesConversationIsNamedAfterThePlaceAndNeverUnread() {
         val boot = reconcileSessionReadState(null, emptyList(), NOW, foreground = true).state
         val place = session("place", IDLE, 10.0, agent = HER_AGENT) {
-            title = "Telegram 群「前端组」"
+            title = ""
             progress = progress.toBuilder().setTurnCount(1).build()
             herSource = HerSource.newBuilder().setChannel("telegram").setPlaceKind("group").setPlaceName("前端组").build()
         }
         val done = unreadSession("done", IDLE, 10.0, 1)
         assertTrue(place.isChannelPlace && !done.isChannelPlace)
         assertEquals("前端组", place.displayTitle)
+        assertEquals("排查昨日报错日志", place.toBuilder().setTitle("排查昨日报错日志").build().displayTitle)
         assertEquals(setOf("done"), unreadCompletedSessionIds(listOf(place, done), boot))
     }
 

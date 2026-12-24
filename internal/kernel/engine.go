@@ -371,8 +371,10 @@ type Config struct {
 	ExtraEnv         func(sessionID string) map[string]string
 	WorkloadEnv      func() []string
 	ResolveSelection func(instanceID string, sel *sessionv1.ModelSelection) (*sessionv1.ModelSelection, error)
-	ReleaseOnArchive func(ctx context.Context, sess *sessionv1.Session) (kept bool)
-	OnNotice         NoticeHook
+	ReleaseOnArchive func(ctx context.Context, sess *sessionv1.Session) ArchiveRelease
+	// CheckArchive is what archiving sess would take with its worktree.
+	CheckArchive func(ctx context.Context, sess *sessionv1.Session) (*sessionv1.ArchiveCheck, error)
+	OnNotice     NoticeHook
 	// PersonCollaborates reports whether a person may still work in a
 	// session (their share's role, on the machine): the owner cannot send a
 	// message waiting from one who no longer may. Nil: everyone may.
@@ -1377,7 +1379,57 @@ func (e *Engine) recoverOrphans() error {
 			e.scheduleArchiveCleanup(s.SessionId, rem)
 		}
 	}
+	e.backfillLegacySessionPRs(sessions)
 	return nil
+}
+
+func (e *Engine) backfillLegacySessionPRs(sessions []*sessionv1.Session) {
+	type backfillPatch struct {
+		sessionID string
+		prs       []*sessionv1.SessionPullRequest
+	}
+	var patches []backfillPatch
+	for _, s := range sessions {
+		if s == nil || s.ActiveRunId != "" || IsGroupSession(s) {
+			continue
+		}
+		gs := s.GetGitStatus()
+		if gs == nil || len(gs.GetPullRequests()) > 0 || (gs.GetPrUrl() == "" && gs.GetPrNumber() == 0) {
+			continue
+		}
+		prevPRs := trackedPullRequestsFromStatus(gs)
+		detected := e.detectSessionPRsFromItems(e.bgCtx, s.SessionId)
+		mergedPRs := mergeSessionPullRequests(prevPRs, true, detected, false)
+		if len(mergedPRs) > 0 {
+			patches = append(patches, backfillPatch{sessionID: s.SessionId, prs: mergedPRs})
+		}
+	}
+	if len(patches) == 0 {
+		return
+	}
+	var syncCandidates []*sessionv1.Session
+	_, _ = e.st.Mutate(func(tx *store.Tx) error {
+		for _, pt := range patches {
+			cur, err := tx.GetSession(pt.sessionID)
+			if err != nil || cur.ActiveRunId != "" || len(cur.GetGitStatus().GetPullRequests()) > 0 {
+				continue
+			}
+			stratBranch := cmp.Or(cur.GetWorkspaceStrategy().GetBranch(), cur.Branch)
+			next := mergePRsIntoGitStatus(cur.GitStatus, pt.prs, stratBranch)
+			if proto.Equal(cur.GitStatus, next) {
+				continue
+			}
+			cur.GitStatus = next
+			if pErr := tx.PutSessionPreserveUpdatedAt(cur); pErr != nil {
+				return pErr
+			}
+			syncCandidates = append(syncCandidates, proto.Clone(cur).(*sessionv1.Session))
+		}
+		return nil
+	})
+	if len(syncCandidates) > 0 {
+		e.maybeTriggerGitHubPRSync(syncCandidates)
+	}
 }
 
 func (e *Engine) lockSession(sessionID string) func() {
@@ -1549,44 +1601,34 @@ func (e *Engine) inspectSessionGitStatusBatch(ctx context.Context, sess *session
 		return nil
 	}
 	prevGS := sess.GetGitStatus()
+	strat := sess.GetWorkspaceStrategy()
+	stratBranch := cmp.Or(strat.GetBranch(), sess.Branch)
+	prevPRs := trackedPullRequestsFromStatus(prevGS)
+	legacyBackfill := prevGS != nil && len(prevGS.GetPullRequests()) == 0 && len(prevPRs) > 0
+	prs := prevPRs
+	if cp != nil || prevGS == nil || legacyBackfill {
+		detected := e.detectSessionPRsFromItems(ctx, sess.SessionId)
+		prs = mergeSessionPullRequests(prevPRs, prevGS == nil || legacyBackfill, detected, cp != nil)
+	}
+
 	ws, err := e.st.Workspace(sess.ProjectId)
 	if err != nil {
-		if cp == nil && prevGS.GetState() == sessionv1.GitState_GIT_STATE_MERGED {
+		if cp == nil && prevGS.GetState() == sessionv1.GitState_GIT_STATE_MERGED && len(prevGS.GetPullRequests()) > 0 {
 			return proto.Clone(prevGS).(*sessionv1.GitStatus)
 		}
-		return mergePRIntoGitStatus(&sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}, prevGS.GetPrUrl(), prevGS.GetPrNumber(), prevGS.GetPrState(), prevGS.GetTargetRef(), prevGS.GetBranch())
+		return mergePRsIntoGitStatus(&sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}, prs, stratBranch)
 	}
-	strat := sess.GetWorkspaceStrategy()
 	mode := strat.GetMode()
 	if mode == identityv1.Workspace_WORKSPACE_UNSPECIFIED {
 		mode = sess.Workspace
 	}
-	sessionBranch := cmp.Or(strat.GetBranch(), sess.Branch)
+	sessionBranch := stratBranch
 	if cp == nil && prevGS.GetBranch() != "" {
 		sessionBranch = prevGS.GetBranch()
 	}
 	workdir := ws.Path
 	if mode == identityv1.Workspace_WORKSPACE_WORKTREE {
 		workdir = strat.GetWorktreePath()
-	}
-
-	prURL := prevGS.GetPrUrl()
-	prNum := prevGS.GetPrNumber()
-	prState := prevGS.GetPrState()
-	prTitle := prevGS.GetPrTitle()
-	if cp != nil || prevGS == nil {
-		if ref, ok := e.detectSessionPRFromItems(ctx, sess.SessionId); ok {
-			if ref.URL != prURL || (cp != nil && prState == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED) {
-				if ref.URL != prURL {
-					prTitle = ""
-				}
-				prURL = ref.URL
-				prNum = ref.Number
-				prState = sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN
-			}
-		} else if cp != nil && prState == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
-			prState = sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN
-		}
 	}
 
 	if IsGroupSession(sess) {
@@ -1599,9 +1641,7 @@ func (e *Engine) inspectSessionGitStatusBatch(ctx context.Context, sess *session
 			gs = &sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}
 		}
 		carryMemberPRs(gs, prevGS)
-		if prURL != "" {
-			attachMemberPR(gs, prURL, prNum)
-		}
+		attachMemberPRs(gs, prs)
 		rollUpGroup(gs)
 		return gs
 	}
@@ -1640,18 +1680,14 @@ func (e *Engine) inspectSessionGitStatusBatch(ctx context.Context, sess *session
 	// 2. If its own turns neither modified files in ws.Path nor executed git ref mutations,
 	//    keep it CLEAN (with an empty branch so unrelated shared-folder branches do not bleed onto its card).
 	if mode != identityv1.Workspace_WORKSPACE_WORKTREE {
-		if cp == nil && prevGS.GetState() == sessionv1.GitState_GIT_STATE_CLEAN && !hasChangesHint && prURL == "" {
+		if cp == nil && prevGS.GetState() == sessionv1.GitState_GIT_STATE_CLEAN && !hasChangesHint && len(prs) == 0 {
 			return &sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}
 		}
 		unchangedCheckpoints := initialTreeOID != "" && latestCp != nil &&
 			latestCp.GitTreeOid == initialTreeOID && latestCp.HeadOid == initialHeadOID && !hasChangesHint
 		if unchangedCheckpoints || !e.inPlaceSessionMutatedRepo(sess.SessionId, ws.Path, initialHeadOID, latestCp) {
-			if prURL != "" {
-				out := mergePRIntoGitStatus(&sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}, prURL, prNum, prState, prevGS.GetTargetRef(), prevGS.GetBranch())
-				if prTitle != "" && out != nil {
-					out.PrTitle = prTitle
-				}
-				return out
+			if len(prs) > 0 {
+				return mergePRsIntoGitStatus(&sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}, prs, stratBranch)
 			}
 			return &sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}
 		}
@@ -1684,11 +1720,7 @@ func (e *Engine) inspectSessionGitStatusBatch(ctx context.Context, sess *session
 			localGS = &sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}
 		}
 	}
-	out := mergePRIntoGitStatus(localGS, prURL, prNum, prState, prevGS.GetTargetRef(), prevGS.GetBranch())
-	if prTitle != "" && out != nil && out.PrTitle == "" {
-		out.PrTitle = prTitle
-	}
-	return out
+	return mergePRsIntoGitStatus(localGS, prs, stratBranch)
 }
 
 var (
@@ -1697,67 +1729,421 @@ var (
 	prMutateToolNameRE   = regexp.MustCompile(`(^|[^a-z0-9])((create|open|edit|update|merge|reopen)[_-]?(pr|pull[_-]?request)|(pr|pull[_-]?request)[_-]?(create|open|edit|update|merge|reopen))([^a-z0-9]|$)`)
 )
 
+func prCanonicalKey(rawURL string, num uint32) string {
+	if ref, ok := vcs.ParseGitHubPRURL(rawURL); ok {
+		return fmt.Sprintf("%s/%s/%s#%d", ref.Repo.Host, strings.ToLower(ref.Repo.Owner), strings.ToLower(ref.Repo.Name), ref.Number)
+	}
+	if u := strings.ToLower(strings.TrimSpace(rawURL)); u != "" {
+		return u
+	}
+	if num > 0 {
+		return fmt.Sprintf("#%d", num)
+	}
+	return ""
+}
+
+func prRepoWebURL(rawURL, fallback string) string {
+	if ref, ok := vcs.ParseGitHubPRURL(rawURL); ok {
+		if u := ref.Repo.WebURL(); u != "" {
+			return u
+		}
+	}
+	return fallback
+}
+
+func trackedPullRequestsFromStatus(gs *sessionv1.GitStatus) []*sessionv1.SessionPullRequest {
+	if gs == nil {
+		return nil
+	}
+	if list := gs.GetPullRequests(); len(list) > 0 {
+		out := make([]*sessionv1.SessionPullRequest, 0, len(list))
+		seen := make(map[string]bool, len(list))
+		for _, item := range list {
+			if item == nil || (item.Url == "" && item.Number == 0) {
+				continue
+			}
+			key := prCanonicalKey(item.Url, item.Number)
+			if key == "" || seen[key] {
+				continue
+			}
+			seen[key] = true
+			cp := proto.Clone(item).(*sessionv1.SessionPullRequest)
+			cp.RepoUrl = prRepoWebURL(cp.Url, cp.RepoUrl)
+			out = append(out, cp)
+		}
+		return out
+	}
+	if gs.GetPrUrl() == "" && gs.GetPrNumber() == 0 {
+		return nil
+	}
+	return []*sessionv1.SessionPullRequest{{
+		Url:     gs.GetPrUrl(),
+		Number:  gs.GetPrNumber(),
+		State:   gs.GetPrState(),
+		Title:   gs.GetPrTitle(),
+		BaseRef: gs.GetTargetRef(),
+		HeadRef: gs.GetBranch(),
+		RepoUrl: prRepoWebURL(gs.GetPrUrl(), ""),
+	}}
+}
+
+func mergeSessionPullRequests(prev []*sessionv1.SessionPullRequest, legacyBackfill bool, detected []vcs.GitHubPRRef, onNewTurn bool) []*sessionv1.SessionPullRequest {
+	if len(prev) == 0 && len(detected) == 0 {
+		return nil
+	}
+	prevByKey := make(map[string]*sessionv1.SessionPullRequest, len(prev))
+	for _, p := range prev {
+		if k := prCanonicalKey(p.GetUrl(), p.GetNumber()); k != "" {
+			prevByKey[k] = p
+		}
+	}
+	detectedSet := make(map[string]vcs.GitHubPRRef, len(detected))
+	for _, r := range detected {
+		if k := prCanonicalKey(r.URL, r.Number); k != "" {
+			detectedSet[k] = r
+		}
+	}
+	buildFromRef := func(ref vcs.GitHubPRRef) *sessionv1.SessionPullRequest {
+		key := prCanonicalKey(ref.URL, ref.Number)
+		if existing, ok := prevByKey[key]; ok {
+			cp := proto.Clone(existing).(*sessionv1.SessionPullRequest)
+			cp.Url = ref.URL
+			cp.Number = ref.Number
+			cp.RepoUrl = prRepoWebURL(ref.URL, cp.RepoUrl)
+			if onNewTurn && cp.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+				cp.State = sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN
+			}
+			return cp
+		}
+		return &sessionv1.SessionPullRequest{
+			Url:     ref.URL,
+			Number:  ref.Number,
+			State:   sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN,
+			RepoUrl: ref.Repo.WebURL(),
+		}
+	}
+
+	out := make([]*sessionv1.SessionPullRequest, 0, len(prev)+len(detected))
+	seen := make(map[string]bool, len(prev)+len(detected))
+	if legacyBackfill {
+		for _, ref := range detected {
+			k := prCanonicalKey(ref.URL, ref.Number)
+			if k == "" || seen[k] {
+				continue
+			}
+			seen[k] = true
+			out = append(out, buildFromRef(ref))
+		}
+		for _, p := range prev {
+			k := prCanonicalKey(p.GetUrl(), p.GetNumber())
+			if k == "" || seen[k] {
+				continue
+			}
+			seen[k] = true
+			cp := proto.Clone(p).(*sessionv1.SessionPullRequest)
+			if onNewTurn && len(detected) == 0 && cp.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+				cp.State = sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN
+			}
+			out = append(out, cp)
+		}
+		return out
+	}
+
+	for i, p := range prev {
+		k := prCanonicalKey(p.GetUrl(), p.GetNumber())
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		if ref, touched := detectedSet[k]; touched {
+			out = append(out, buildFromRef(ref))
+			continue
+		}
+		cp := proto.Clone(p).(*sessionv1.SessionPullRequest)
+		if onNewTurn && len(detected) == 0 && i == len(prev)-1 && cp.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+			cp.State = sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN
+		}
+		out = append(out, cp)
+	}
+	for _, ref := range detected {
+		k := prCanonicalKey(ref.URL, ref.Number)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, buildFromRef(ref))
+	}
+	return out
+}
+
+func upsertPRInfo(prs []*sessionv1.SessionPullRequest, info vcs.PRInfo) []*sessionv1.SessionPullRequest {
+	if info.URL == "" && info.Number == 0 {
+		return prs
+	}
+	targetKey := prCanonicalKey(info.URL, info.Number)
+	out := make([]*sessionv1.SessionPullRequest, 0, len(prs)+1)
+	matched := false
+	for _, p := range prs {
+		cp := proto.Clone(p).(*sessionv1.SessionPullRequest)
+		k := prCanonicalKey(cp.Url, cp.Number)
+		if !matched && (k == targetKey || (cp.Url == "" && cp.Number > 0 && cp.Number == info.Number)) {
+			matched = true
+			if info.URL != "" {
+				cp.Url = info.URL
+			}
+			if info.Number > 0 {
+				cp.Number = info.Number
+			}
+			cp.State = info.State
+			if info.Title != "" {
+				cp.Title = info.Title
+			}
+			if info.BaseRefName != "" {
+				cp.BaseRef = info.BaseRefName
+			}
+			if info.HeadRefName != "" {
+				cp.HeadRef = info.HeadRefName
+			}
+			cp.RepoUrl = prRepoWebURL(cp.Url, cp.RepoUrl)
+		}
+		out = append(out, cp)
+	}
+	if !matched {
+		out = append(out, &sessionv1.SessionPullRequest{
+			Url:     info.URL,
+			Number:  info.Number,
+			State:   info.State,
+			Title:   info.Title,
+			BaseRef: info.BaseRefName,
+			HeadRef: info.HeadRefName,
+			RepoUrl: prRepoWebURL(info.URL, ""),
+		})
+	}
+	return out
+}
+
+func combineTrackedPullRequests(prefer, base []*sessionv1.SessionPullRequest) []*sessionv1.SessionPullRequest {
+	if len(prefer) == 0 {
+		return base
+	}
+	if len(base) == 0 {
+		return prefer
+	}
+	preferByKey := make(map[string]*sessionv1.SessionPullRequest, len(prefer))
+	for _, p := range prefer {
+		if k := prCanonicalKey(p.GetUrl(), p.GetNumber()); k != "" {
+			preferByKey[k] = p
+		}
+	}
+	out := make([]*sessionv1.SessionPullRequest, 0, len(base)+len(prefer))
+	seen := make(map[string]bool, len(base)+len(prefer))
+	for _, b := range base {
+		k := prCanonicalKey(b.GetUrl(), b.GetNumber())
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		if p, ok := preferByKey[k]; ok {
+			out = append(out, proto.Clone(p).(*sessionv1.SessionPullRequest))
+		} else {
+			out = append(out, proto.Clone(b).(*sessionv1.SessionPullRequest))
+		}
+	}
+	for _, p := range prefer {
+		k := prCanonicalKey(p.GetUrl(), p.GetNumber())
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, proto.Clone(p).(*sessionv1.SessionPullRequest))
+	}
+	return out
+}
+
+func prStatePriority(st sessionv1.PullRequestState) int {
+	switch st {
+	case sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED:
+		return 1
+	case sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED:
+		return 2
+	case sessionv1.PullRequestState_PULL_REQUEST_STATE_DRAFT:
+		return 3
+	default:
+		return 4
+	}
+}
+
+func pickPrimaryPullRequest(prs []*sessionv1.SessionPullRequest) *sessionv1.SessionPullRequest {
+	var best *sessionv1.SessionPullRequest
+	bestRank := 0
+	for _, p := range prs {
+		if p == nil {
+			continue
+		}
+		r := prStatePriority(p.State)
+		if best == nil || r >= bestRank {
+			best = p
+			bestRank = r
+		}
+	}
+	return best
+}
+
+func hasPRForBranch(prs []*sessionv1.SessionPullRequest, branch string) bool {
+	if branch == "" {
+		return false
+	}
+	for _, p := range prs {
+		if p == nil {
+			continue
+		}
+		if p.HeadRef == "" || p.HeadRef == branch {
+			return true
+		}
+	}
+	return false
+}
+
 func mergePRIntoGitStatus(local *sessionv1.GitStatus, prURL string, prNum uint32, prState sessionv1.PullRequestState, baseRef, headRef string) *sessionv1.GitStatus {
 	if prURL == "" && prNum == 0 {
 		return local
 	}
+	return mergePRsIntoGitStatus(local, []*sessionv1.SessionPullRequest{{
+		Url:     prURL,
+		Number:  prNum,
+		State:   prState,
+		BaseRef: baseRef,
+		HeadRef: headRef,
+		RepoUrl: prRepoWebURL(prURL, ""),
+	}}, "")
+}
+
+func mergePRsIntoGitStatus(local *sessionv1.GitStatus, rawPRs []*sessionv1.SessionPullRequest, stratBranch string) *sessionv1.GitStatus {
+	prs := make([]*sessionv1.SessionPullRequest, 0, len(rawPRs))
+	seen := make(map[string]bool, len(rawPRs))
+	for _, p := range rawPRs {
+		if p == nil || (p.Url == "" && p.Number == 0) {
+			continue
+		}
+		k := prCanonicalKey(p.Url, p.Number)
+		if k == "" || seen[k] {
+			continue
+		}
+		seen[k] = true
+		cp := proto.Clone(p).(*sessionv1.SessionPullRequest)
+		cp.RepoUrl = prRepoWebURL(cp.Url, cp.RepoUrl)
+		prs = append(prs, cp)
+	}
+	if len(prs) == 0 {
+		return local
+	}
+
 	var gs *sessionv1.GitStatus
 	if local != nil {
 		gs = proto.Clone(local).(*sessionv1.GitStatus)
 	} else {
 		gs = &sessionv1.GitStatus{State: sessionv1.GitState_GIT_STATE_CLEAN}
 	}
-	gs.PrUrl = prURL
-	gs.PrNumber = prNum
-	if gs.State == sessionv1.GitState_GIT_STATE_MERGED && prState != sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
-		prState = sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED
-	}
-	gs.PrState = prState
-	if gs.Branch == "" && headRef != "" {
-		gs.Branch = headRef
-	}
-	if gs.State != sessionv1.GitState_GIT_STATE_DIRTY && gs.State != sessionv1.GitState_GIT_STATE_UNPUSHED {
-		if headRef != "" {
-			gs.Branch = headRef
-		}
-		if ref, ok := vcs.ParseGitHubPRURL(prURL); ok {
-			if u := ref.Repo.WebURL(); u != "" {
-				gs.RepoUrl = u
+
+	if gs.State == sessionv1.GitState_GIT_STATE_MERGED {
+		for _, p := range prs {
+			if p.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+				continue
+			}
+			if (p.HeadRef != "" && p.HeadRef == gs.Branch) || (len(prs) == 1 && p.HeadRef == "") {
+				p.State = sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED
 			}
 		}
-		switch prState {
+	}
+
+	gs.PullRequests = prs
+	primary := pickPrimaryPullRequest(prs)
+	if primary == nil {
+		return gs
+	}
+
+	// When the agent switches to a new feature branch and pushes commits after earlier PRs have
+	// already merged or closed, keep the workspace state PUSHED on that new branch rather than
+	// masking it as MERGED under an older PR.
+	untrackedPushedBranch := gs.State == sessionv1.GitState_GIT_STATE_PUSHED &&
+		gs.Branch != "" &&
+		(stratBranch == "" || gs.Branch != stratBranch) &&
+		!hasPRForBranch(prs, gs.Branch)
+	if untrackedPushedBranch &&
+		(primary.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED ||
+			primary.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED) {
+		gs.PrUrl = ""
+		gs.PrNumber = 0
+		gs.PrState = sessionv1.PullRequestState_PULL_REQUEST_STATE_UNSPECIFIED
+		gs.PrTitle = ""
+		return gs
+	}
+
+	gs.PrUrl = primary.Url
+	gs.PrNumber = primary.Number
+	gs.PrState = primary.State
+	gs.PrTitle = primary.Title
+	if gs.Branch == "" && primary.HeadRef != "" {
+		gs.Branch = primary.HeadRef
+	}
+	if gs.State != sessionv1.GitState_GIT_STATE_DIRTY && gs.State != sessionv1.GitState_GIT_STATE_UNPUSHED {
+		if !untrackedPushedBranch {
+			if primary.HeadRef != "" {
+				gs.Branch = primary.HeadRef
+			}
+			if primary.RepoUrl != "" {
+				gs.RepoUrl = primary.RepoUrl
+			}
+		}
+		switch primary.State {
 		case sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED:
 			gs.State = sessionv1.GitState_GIT_STATE_MERGED
-			if baseRef != "" {
-				gs.TargetRef = baseRef
+			if primary.BaseRef != "" {
+				gs.TargetRef = primary.BaseRef
 			}
 		case sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED:
 			if gs.State == sessionv1.GitState_GIT_STATE_UNSPECIFIED {
 				gs.State = sessionv1.GitState_GIT_STATE_CLEAN
 			}
-			if baseRef != "" && (gs.TargetRef == "" || strings.HasPrefix(gs.TargetRef, "origin/")) {
-				gs.TargetRef = baseRef
+			if primary.BaseRef != "" && (gs.TargetRef == "" || strings.HasPrefix(gs.TargetRef, "origin/")) {
+				gs.TargetRef = primary.BaseRef
 			}
 		default:
-			if gs.State == sessionv1.GitState_GIT_STATE_CLEAN || gs.State == sessionv1.GitState_GIT_STATE_UNSPECIFIED {
+			if gs.State == sessionv1.GitState_GIT_STATE_CLEAN ||
+				gs.State == sessionv1.GitState_GIT_STATE_UNSPECIFIED ||
+				gs.State == sessionv1.GitState_GIT_STATE_MERGED {
 				gs.State = sessionv1.GitState_GIT_STATE_PUSHED
 			}
-			if baseRef != "" && gs.TargetRef == "" {
-				gs.TargetRef = baseRef
+			if primary.BaseRef != "" && (gs.TargetRef == "" || strings.HasPrefix(gs.TargetRef, "origin/")) {
+				gs.TargetRef = primary.BaseRef
 			}
 		}
 	}
 	return gs
 }
 
-func (e *Engine) detectSessionPRFromItems(_ context.Context, sessionID string) (vcs.GitHubPRRef, bool) {
+func (e *Engine) detectSessionPRsFromItems(_ context.Context, sessionID string) []vcs.GitHubPRRef {
 	items, err := e.st.TurnItems(sessionID)
 	if err != nil || len(items) == 0 {
-		return vcs.GitHubPRRef{}, false
+		return nil
 	}
 
-	for i := len(items) - 1; i >= 0; i-- {
-		it := items[i]
+	var out []vcs.GitHubPRRef
+	indexByKey := make(map[string]int)
+	record := func(ref vcs.GitHubPRRef) {
+		key := prCanonicalKey(ref.URL, ref.Number)
+		if key == "" {
+			return
+		}
+		if idx, exists := indexByKey[key]; exists {
+			out[idx] = ref
+			return
+		}
+		indexByKey[key] = len(out)
+		out = append(out, ref)
+	}
+
+	for _, it := range items {
 		if it.ExitCode != 0 || it.Status == "failed" || it.Status == "error" {
 			continue
 		}
@@ -1771,7 +2157,7 @@ func (e *Engine) detectSessionPRFromItems(_ context.Context, sessionID string) (
 				refs = vcs.ExtractGitHubPRURLs(it.Command)
 			}
 			if len(refs) > 0 {
-				return refs[len(refs)-1], true
+				record(refs[len(refs)-1])
 			}
 		case sessionv1.TurnItemKind_TURN_ITEM_KIND_TOOL_CALL:
 			isPRCmd := ghPRCreateOrMutateRE.MatchString(it.Input)
@@ -1787,11 +2173,19 @@ func (e *Engine) detectSessionPRFromItems(_ context.Context, sessionID string) (
 				refs = vcs.ExtractGitHubPRURLs(it.Input)
 			}
 			if len(refs) > 0 {
-				return refs[len(refs)-1], true
+				record(refs[len(refs)-1])
 			}
 		}
 	}
-	return vcs.GitHubPRRef{}, false
+	return out
+}
+
+func (e *Engine) detectSessionPRFromItems(ctx context.Context, sessionID string) (vcs.GitHubPRRef, bool) {
+	refs := e.detectSessionPRsFromItems(ctx, sessionID)
+	if len(refs) == 0 {
+		return vcs.GitHubPRRef{}, false
+	}
+	return refs[len(refs)-1], true
 }
 
 func (e *Engine) inPlaceSessionMutatedRepo(sessionID, repoPath, initialHeadOID string, latestCp *sessionv1.Checkpoint) bool {
@@ -1920,10 +2314,10 @@ func (e *Engine) startRemoteGitSync(projectID string, force bool) <-chan struct{
 					continue
 				}
 				merged := pt.gitStatus
-				if curGS := cur.GetGitStatus(); (curGS.GetPrUrl() != "" || curGS.GetPrNumber() > 0) && merged.GetPrUrl() == "" {
-					merged = mergePRIntoGitStatus(merged, curGS.GetPrUrl(), curGS.GetPrNumber(), curGS.GetPrState(), curGS.GetTargetRef(), curGS.GetBranch())
-					if curGS.GetPrTitle() != "" && merged != nil {
-						merged.PrTitle = curGS.GetPrTitle()
+				if curGS := cur.GetGitStatus(); curGS != nil && !IsGroupSession(cur) {
+					if curPRs := trackedPullRequestsFromStatus(curGS); len(curPRs) > 0 {
+						combined := combineTrackedPullRequests(curPRs, trackedPullRequestsFromStatus(merged))
+						merged = mergePRsIntoGitStatus(merged, combined, cmp.Or(cur.GetWorkspaceStrategy().GetBranch(), cur.Branch))
 					}
 				}
 				if proto.Equal(cur.GitStatus, merged) {
@@ -1973,7 +2367,7 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 		if gs == nil {
 			continue
 		}
-		if prSyncWanted(gs) || IsGroupSession(s) && slices.ContainsFunc(gs.Members, func(m *sessionv1.MemberGitStatus) bool { return prSyncWanted(m.Status) }) {
+		if prSyncWantedFor(gs, force) || IsGroupSession(s) && slices.ContainsFunc(gs.Members, func(m *sessionv1.MemberGitStatus) bool { return prSyncWantedFor(m.Status, force) }) {
 			if batchDone == nil {
 				batchDone = make(chan struct{})
 				waits = append(waits, batchDone)
@@ -2010,22 +2404,26 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 
 		for _, s := range pending {
 			if IsGroupSession(s) {
-				lookups = append(lookups, e.memberPRLookups(syncCtx, s, knownHosts)...)
+				lookups = append(lookups, e.memberPRLookupsWithForce(syncCtx, s, knownHosts, force)...)
 				continue
 			}
 			gs := s.GetGitStatus()
-			if gs.GetPrUrl() != "" {
-				if ref, ok := vcs.ParseGitHubPRURL(gs.GetPrUrl()); ok && isAllowedPRHost(ref.Repo.Host, knownHosts) {
+			prs := trackedPullRequestsFromStatus(gs)
+			for i, pr := range prs {
+				if !force && (pr.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED ||
+					pr.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED) {
+					continue
+				}
+				if ref, ok := vcs.ParseGitHubPRURL(pr.Url); ok && isAllowedPRHost(ref.Repo.Host, knownHosts) {
 					lookups = append(lookups, vcs.PRLookup{
-						Key:    s.SessionId,
+						Key:    fmt.Sprintf("%s\x01pr:%d", s.SessionId, i),
 						Repo:   ref.Repo,
 						Number: ref.Number,
 					})
 				}
-				continue
 			}
 			br := gs.GetBranch()
-			if br == "" || br == gs.GetTargetRef() {
+			if br == "" || br == gs.GetTargetRef() || (len(prs) > 0 && (gs.GetState() != sessionv1.GitState_GIT_STATE_PUSHED || hasPRForBranch(prs, br))) {
 				continue
 			}
 			repo, seen := repoByProject[s.ProjectId]
@@ -2039,7 +2437,7 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 			}
 			if ok {
 				lookups = append(lookups, vcs.PRLookup{
-					Key:    s.SessionId,
+					Key:    s.SessionId + "\x01br",
 					Repo:   repo,
 					Branch: br,
 				})
@@ -2053,59 +2451,83 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 		if len(results) == 0 || e.bgCtx.Err() != nil {
 			return
 		}
-		memberResults := map[string]map[string]vcs.PRInfo{}
-		for key, info := range results {
-			if sid, pid, ok := strings.Cut(key, memberPRKeySep); ok {
-				if memberResults[sid] == nil {
-					memberResults[sid] = map[string]vcs.PRInfo{}
-				}
-				memberResults[sid][pid] = info
-				delete(results, key)
+		var sessionOrder []string
+		sessionResults := map[string][]vcs.PRInfo{}
+		var memberOrder []string
+		memberResults := map[string]map[string][]vcs.PRInfo{}
+		for _, lk := range lookups {
+			info, ok := results[lk.Key]
+			if !ok {
+				continue
 			}
+			baseKey, _, _ := strings.Cut(lk.Key, "\x01")
+			if sid, pid, isMember := strings.Cut(baseKey, memberPRKeySep); isMember {
+				if memberResults[sid] == nil {
+					memberResults[sid] = map[string][]vcs.PRInfo{}
+					memberOrder = append(memberOrder, sid)
+				}
+				memberResults[sid][pid] = append(memberResults[sid][pid], info)
+				continue
+			}
+			if _, seen := sessionResults[baseKey]; !seen {
+				sessionOrder = append(sessionOrder, baseKey)
+			}
+			sessionResults[baseKey] = append(sessionResults[baseKey], info)
 		}
 
-		adoptHeadBranches := map[string]string{}
-		for sid, info := range results {
-			if (info.State != sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN &&
-				info.State != sessionv1.PullRequestState_PULL_REQUEST_STATE_DRAFT) ||
-				info.HeadRefName == "" || info.BaseRefName == "" || info.HeadRefName == info.BaseRefName {
+		type adoptCandidate struct {
+			headRef string
+			baseRef string
+		}
+		adoptHeadBranches := map[string]adoptCandidate{}
+		for _, sid := range sessionOrder {
+			infos := sessionResults[sid]
+			var activeInfo *vcs.PRInfo
+			for i := range infos {
+				inf := &infos[i]
+				if (inf.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_OPEN ||
+					inf.State == sessionv1.PullRequestState_PULL_REQUEST_STATE_DRAFT) &&
+					inf.HeadRefName != "" && inf.BaseRefName != "" && inf.HeadRefName != inf.BaseRefName {
+					activeInfo = inf
+				}
+			}
+			if activeInfo == nil {
 				continue
 			}
 			sSnap, sErr := e.st.Session(sid)
 			if sErr != nil || sSnap.GetWorkspaceStrategy().GetMode() != identityv1.Workspace_WORKSPACE_IN_PLACE ||
-				sSnap.GetWorkspaceStrategy().GetBranch() != info.BaseRefName {
+				sSnap.GetWorkspaceStrategy().GetBranch() != activeInfo.BaseRefName {
 				continue
 			}
 			if prevRepo := sSnap.GetGitStatus().GetRepoUrl(); prevRepo != "" {
-				if ref, ok := vcs.ParseGitHubPRURL(info.URL); ok && ref.Repo.WebURL() != "" && !strings.EqualFold(prevRepo, ref.Repo.WebURL()) {
+				if ref, ok := vcs.ParseGitHubPRURL(activeInfo.URL); ok && ref.Repo.WebURL() != "" && !strings.EqualFold(prevRepo, ref.Repo.WebURL()) {
 					continue
 				}
 			}
 			ws, wErr := e.st.Workspace(sSnap.ProjectId)
-			if wErr == nil && vcs.HasLocalBranch(syncCtx, ws.Path, info.HeadRefName) {
-				adoptHeadBranches[sid] = info.HeadRefName
+			if wErr == nil && vcs.HasLocalBranch(syncCtx, ws.Path, activeInfo.HeadRefName) {
+				adoptHeadBranches[sid] = adoptCandidate{headRef: activeInfo.HeadRefName, baseRef: activeInfo.BaseRefName}
 			}
 		}
 
 		var changed []*sessionv1.Session
 		_, _ = e.st.Mutate(func(tx *store.Tx) error {
-			for sid, info := range results {
+			for _, sid := range sessionOrder {
+				infos := sessionResults[sid]
 				cur, gErr := tx.GetSession(sid)
 				if gErr != nil || cur.ActiveRunId != "" {
 					continue
 				}
-				next := mergePRIntoGitStatus(cur.GitStatus, info.URL, info.Number, info.State, info.BaseRefName, info.HeadRefName)
-				if next != nil {
-					if info.Title != "" {
-						next.PrTitle = info.Title
-					} else if cur.GetGitStatus().GetPrUrl() == info.URL && cur.GetGitStatus().GetPrTitle() != "" {
-						next.PrTitle = cur.GetGitStatus().GetPrTitle()
-					}
+				prs := trackedPullRequestsFromStatus(cur.GitStatus)
+				for _, info := range infos {
+					prs = upsertPRInfo(prs, info)
 				}
-				adoptBranch := adoptHeadBranches[sid]
-				branchUpdated := adoptBranch != "" &&
+				stratBranch := cmp.Or(cur.GetWorkspaceStrategy().GetBranch(), cur.Branch)
+				next := mergePRsIntoGitStatus(cur.GitStatus, prs, stratBranch)
+				adopt := adoptHeadBranches[sid]
+				branchUpdated := adopt.headRef != "" &&
 					cur.GetWorkspaceStrategy().GetMode() == identityv1.Workspace_WORKSPACE_IN_PLACE &&
-					cur.GetWorkspaceStrategy().GetBranch() == info.BaseRefName &&
+					cur.GetWorkspaceStrategy().GetBranch() == adopt.baseRef &&
 					next.GetState() != sessionv1.GitState_GIT_STATE_DIRTY &&
 					next.GetState() != sessionv1.GitState_GIT_STATE_UNPUSHED
 				if proto.Equal(cur.GitStatus, next) && !branchUpdated {
@@ -2113,7 +2535,7 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 				}
 				cur.GitStatus = next
 				if branchUpdated {
-					cur.WorkspaceStrategy.Branch = adoptBranch
+					cur.WorkspaceStrategy.Branch = adopt.headRef
 					syncSessionSummary(cur)
 				}
 				if pErr := tx.PutSessionPreserveUpdatedAt(cur); pErr != nil {
@@ -2121,12 +2543,13 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 				}
 				changed = append(changed, proto.Clone(cur).(*sessionv1.Session))
 			}
-			for sid, infos := range memberResults {
+			for _, sid := range memberOrder {
+				infos := memberResults[sid]
 				cur, gErr := tx.GetSession(sid)
 				if gErr != nil || cur.ActiveRunId != "" || cur.GitStatus == nil {
 					continue
 				}
-				next := applyMemberPRs(cur.GitStatus, infos)
+				next := applyMemberPRBatches(cur.GitStatus, infos)
 				if proto.Equal(cur.GitStatus, next) {
 					continue
 				}
@@ -2145,14 +2568,29 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 	return waits
 }
 
-// prSyncWanted says whether a Git status has a pull request to follow: one known and still open,
-// or a pushed branch that may have one.
-func prSyncWanted(gs *sessionv1.GitStatus) bool {
-	prSt := gs.GetPrState()
-	if prSt == sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED || prSt == sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+// prSyncWantedFor says whether a Git status has a pull request to follow: one known and still
+// non-terminal (or forced), or a pushed branch that may have one.
+func prSyncWantedFor(gs *sessionv1.GitStatus, force bool) bool {
+	if gs == nil {
 		return false
 	}
-	return gs.GetPrUrl() != "" || gs.GetState() == sessionv1.GitState_GIT_STATE_PUSHED && gs.GetBranch() != ""
+	prs := trackedPullRequestsFromStatus(gs)
+	if len(prs) > 0 {
+		if force {
+			return true
+		}
+		for _, p := range prs {
+			if p.State != sessionv1.PullRequestState_PULL_REQUEST_STATE_MERGED &&
+				p.State != sessionv1.PullRequestState_PULL_REQUEST_STATE_CLOSED {
+				return true
+			}
+		}
+		return gs.GetState() == sessionv1.GitState_GIT_STATE_PUSHED &&
+			gs.GetBranch() != "" &&
+			gs.GetBranch() != gs.GetTargetRef() &&
+			!hasPRForBranch(prs, gs.GetBranch())
+	}
+	return gs.GetState() == sessionv1.GitState_GIT_STATE_PUSHED && gs.GetBranch() != "" && gs.GetBranch() != gs.GetTargetRef()
 }
 
 func waitSyncChannels(ctx context.Context, chs []<-chan struct{}) {
@@ -2524,11 +2962,18 @@ func (e *Engine) refreshGitStatusCandidates(ctx context.Context, candidates []*s
 				if gErr != nil || cur.ActiveRunId != "" {
 					continue
 				}
-				if proto.Equal(cur.GitStatus, pt.gitStatus) {
+				merged := pt.gitStatus
+				if curGS := cur.GetGitStatus(); curGS != nil && !IsGroupSession(cur) {
+					if curPRs := trackedPullRequestsFromStatus(curGS); len(curPRs) > 0 {
+						combined := combineTrackedPullRequests(curPRs, trackedPullRequestsFromStatus(merged))
+						merged = mergePRsIntoGitStatus(merged, combined, cmp.Or(cur.GetWorkspaceStrategy().GetBranch(), cur.Branch))
+					}
+				}
+				if proto.Equal(cur.GitStatus, merged) {
 					byID[cur.SessionId] = proto.Clone(cur).(*sessionv1.Session)
 					continue
 				}
-				cur.GitStatus = pt.gitStatus
+				cur.GitStatus = merged
 				if pErr := tx.PutSessionPreserveUpdatedAt(cur); pErr != nil {
 					return pErr
 				}
@@ -3677,7 +4122,11 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 			sNow.Progress = &sessionv1.SessionProgress{}
 		}
 		if !sNow.TitleRenamed && sNow.TitleState == sessionv1.TitleState_TITLE_STATE_SEED && !sNow.TitleGenerating && sNow.GetLineage().GetRelationship() != "subagent" {
-			loc := runtime.ResolveLocale(req.Locale, sNow.TitleLocale)
+			inferredLocale := ""
+			if req.Locale == "" && sNow.TitleLocale == "" {
+				inferredLocale = runtime.InferLocaleFromPrompt(req.Text)
+			}
+			loc := runtime.ResolveLocale(req.Locale, sNow.TitleLocale, inferredLocale)
 			sNow.TitleLocale = loc
 			isFork := sNow.GetLineage().GetRelationship() == "fork"
 			seed, isFinal := runtime.DeriveSeedTitle(req.Text, req.Attachments, loc)
@@ -10704,6 +11153,10 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 					}
 					sNow.WorkspaceStrategy.ArchiveCleanupPending = deferCleanup
 					sNow.WorkspaceStrategy.WorktreeKept = false
+					sNow.WorkspaceStrategy.ArchivedUncommittedFiles = 0
+					if archivingNow {
+						sNow.WorkspaceStrategy.ArchiveDeleteFiles = req.ArchiveDeleteFiles
+					}
 				}
 			} else if sNow.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED {
 				wasCleanupPending = sNow.GetWorkspaceStrategy().GetArchiveCleanupPending()
@@ -10712,6 +11165,8 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 				if sNow.WorkspaceStrategy != nil {
 					sNow.WorkspaceStrategy.ArchiveCleanupPending = false
 					sNow.WorkspaceStrategy.WorktreeKept = false
+					sNow.WorkspaceStrategy.ArchiveDeleteFiles = nil
+					sNow.WorkspaceStrategy.ArchivedUncommittedFiles = 0
 				}
 			}
 		}
@@ -10786,20 +11241,16 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 		e.scheduleArchiveCleanup(req.SessionId, grace)
 	}
 	if immediateCleanup {
-		kept := e.execArchiveSideEffects(ctx, sess, res.Session, drv, nativeRef)
-		if kept {
+		rel := e.execArchiveSideEffects(ctx, sess, res.Session, drv, nativeRef)
+		if rel.Kept {
 			res.TransitionApplied = "workspace_kept"
-			if res.Session.WorkspaceStrategy == nil {
-				res.Session.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-			}
-			res.Session.WorkspaceStrategy.WorktreeKept = true
-			keptEvs, mErr := e.st.Mutate(func(tx *store.Tx) error {
+		}
+		if rel != (ArchiveRelease{}) || len(res.Session.GetWorkspaceStrategy().GetArchiveDeleteFiles()) > 0 {
+			rel.record(res.Session)
+			relEvs, mErr := e.st.Mutate(func(tx *store.Tx) error {
 				sNow, gErr := tx.GetSession(req.SessionId)
 				if gErr == nil {
-					if sNow.WorkspaceStrategy == nil {
-						sNow.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-					}
-					sNow.WorkspaceStrategy.WorktreeKept = true
+					rel.record(sNow)
 					syncSessionSummary(sNow)
 					_ = tx.PutSessionPreserveUpdatedAt(sNow)
 					res.Session = proto.Clone(sNow).(*sessionv1.Session)
@@ -10809,15 +11260,12 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 				}
 				return nil
 			})
-			if mErr == nil && len(keptEvs) > 0 {
-				events = append(events, keptEvs...)
+			if mErr == nil && len(relEvs) > 0 {
+				events = append(events, relEvs...)
 			}
 			for _, ev := range events {
 				if ev.Session != nil && ev.Session.SessionId == req.SessionId {
-					if ev.Session.WorkspaceStrategy == nil {
-						ev.Session.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-					}
-					ev.Session.WorkspaceStrategy.WorktreeKept = true
+					rel.record(ev.Session)
 				}
 			}
 		}
@@ -10914,7 +11362,7 @@ func (e *Engine) scheduleArchiveCleanup(sessionID string, delay time.Duration) {
 	e.mu.Unlock()
 }
 
-func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *sessionv1.Session, drv runtime.Driver, nativeRef string) bool {
+func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *sessionv1.Session, drv runtime.Driver, nativeRef string) (rel ArchiveRelease) {
 	if before.GetActiveProviderSessionId() != "" {
 		e.sup.Detach(before.GetActiveProviderSessionId(), false)
 	}
@@ -10926,27 +11374,26 @@ func (e *Engine) execArchiveSideEffects(ctx context.Context, before, current *se
 			_ = arch.Archive(ctx, nativeRef, true)
 		}
 	}
-	kept := false
 	var repoPath string
 	if ws, wErr := e.st.Workspace(before.GetProjectId()); wErr == nil {
 		repoPath = ws.Path
 	}
 	if wtPath, ok := e.sessionWorktreeDir(before, repoPath); ok && wtPath != "" {
 		if !ownsWorktree(before, wtPath) {
-			return false // a fork's: its source's worktree, not its to release
+			return rel // a fork's: its source's worktree, not its to release
 		}
 		if len(e.WorktreeUsers(wtPath, before.GetSessionId())) > 0 {
-			return true // its forks still work in it
+			return ArchiveRelease{Kept: true} // its forks still work in it
 		}
 		if e.cfg.ReleaseOnArchive != nil {
-			kept = e.cfg.ReleaseOnArchive(ctx, current)
+			rel = e.cfg.ReleaseOnArchive(ctx, current)
 		} else if IsGroupSession(before) {
 			_ = e.RemoveGroupWorkspace(ctx, before)
 		} else if repoPath != "" {
 			_ = e.vcs.RemoveWorktree(ctx, repoPath, wtPath)
 		}
 	}
-	return kept
+	return rel
 }
 
 func (e *Engine) runArchiveCleanup(sessionID string) {
@@ -10976,7 +11423,7 @@ func (e *Engine) runArchiveCleanup(sessionID string) {
 			_ = bc.StopBackgroundTask(e.bgCtx, "")
 		}
 	}
-	kept := e.execArchiveSideEffects(e.bgCtx, sess, sess, drv, currentPS.GetNativeSessionId())
+	rel := e.execArchiveSideEffects(e.bgCtx, sess, sess, drv, currentPS.GetNativeSessionId())
 	var deferredAwaitedCnt, deferredDaemonCnt uint32
 	var refreshedDeferredBg bool
 	events, err := e.st.Mutate(func(tx *store.Tx) error {
@@ -10997,11 +11444,7 @@ func (e *Engine) runArchiveCleanup(sessionID string) {
 			deferredAwaitedCnt, deferredDaemonCnt, _ = tx.RefreshSessionBackgroundCounts(sNow)
 			refreshedDeferredBg = true
 		}
-		if sNow.WorkspaceStrategy == nil {
-			sNow.WorkspaceStrategy = &sessionv1.WorkspaceStrategy{}
-		}
-		sNow.WorkspaceStrategy.ArchiveCleanupPending = false
-		sNow.WorkspaceStrategy.WorktreeKept = kept
+		rel.record(sNow)
 		syncSessionSummary(sNow)
 		if err := tx.PutSessionPreserveUpdatedAt(sNow); err != nil {
 			return err
@@ -11112,12 +11555,25 @@ func (e *Engine) GetDiff(ctx context.Context, p *Principal, req *sessionv1.GetDi
 		return nil, connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
 	}
 	group := IsGroupSession(sess)
-	workdir, err := e.resolveWorkdir(sess)
-	if err != nil {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, err)
-	}
-	if !group && !vcs.IsGitRepo(ctx, workdir) {
-		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session works in place without a Git repository"))
+	// Never resolveWorkdir: it makes a released worktree again, under an archive that is removing
+	// it too. With the worktree gone, the project's repository has its checkpoints.
+	workdir, gone := "", false
+	if !group {
+		ws, err := e.st.Workspace(sess.ProjectId)
+		if err != nil {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, err)
+		}
+		workdir = ws.Path
+		if sess.GetWorkspaceStrategy().GetMode() == identityv1.Workspace_WORKSPACE_WORKTREE {
+			if wt, ok := e.sessionWorktreeDir(sess, ws.Path); ok && vcs.IsGitRepo(ctx, wt) {
+				workdir = wt
+			} else {
+				gone = true
+			}
+		}
+		if !vcs.IsGitRepo(ctx, workdir) {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("session works in place without a Git repository"))
+		}
 	}
 	if !group && req.ProjectId != "" {
 		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("project_id is for a project group's session"))
@@ -11180,7 +11636,19 @@ func (e *Engine) GetDiff(ctx context.Context, p *Principal, req *sessionv1.GetDi
 		}
 		mode := cmp.Or(sess.Workspace, sess.GetWorkspaceStrategy().GetMode())
 		expectedBranch := strings.TrimSpace(cmp.Or(sess.GetWorkspaceStrategy().GetBranch(), sess.Branch))
-		if mode == identityv1.Workspace_WORKSPACE_IN_PLACE && expectedBranch != "" && vcs.CurrentBranch(ctx, workdir) != expectedBranch {
+		if gone {
+			if len(ckpts) > 0 {
+				latestCp := ckpts[len(ckpts)-1]
+				headCommit = latestCp.HeadOid
+				if baseTree == "" {
+					baseTree = e.vcs.TurnCompareBaseTree(ctx, workdir, "", "", latestCp.HeadOid)
+				}
+				fullDiff, files, err = e.vcs.DiffTreesAt(ctx, workdir, baseTree, latestCp.GitTreeOid, req.Path, req.StatOnly)
+				if err != nil {
+					return nil, connect.NewError(connect.CodeInvalidArgument, err)
+				}
+			}
+		} else if mode == identityv1.Workspace_WORKSPACE_IN_PLACE && expectedBranch != "" && vcs.CurrentBranch(ctx, workdir) != expectedBranch {
 			if len(ckpts) > 1 {
 				latestCp := ckpts[len(ckpts)-1]
 				headCommit = latestCp.HeadOid
@@ -12479,18 +12947,17 @@ func priorUnexecutedRuns(runs []*sessionv1.Run, curRun *sessionv1.Run) []*sessio
 	return out
 }
 
+// formatBusyInPlaceError says its kind itself: a number in the path must not read as an HTTP status.
 func formatBusyInPlaceError(s *sessionv1.Session, wsPath string, waitingInput bool) error {
-	title := strings.TrimSpace(s.GetTitle())
+	who := "a session"
+	if title := strings.TrimSpace(s.GetTitle()); title != "" {
+		who = fmt.Sprintf("session %q", title)
+	}
+	msg := fmt.Sprintf("%s is working in %s now; switch branches once it is done", who, wsPath)
 	if waitingInput {
-		if title != "" {
-			return fmt.Errorf("session %q is waiting for input in %s now; finish or stop it before switching branches", title, wsPath)
-		}
-		return fmt.Errorf("a session is waiting for input in %s now; finish or stop it before switching branches", wsPath)
+		msg = fmt.Sprintf("%s is waiting for input in %s now; finish or stop it before switching branches", who, wsPath)
 	}
-	if title != "" {
-		return fmt.Errorf("session %q is working in %s now; switch branches once it is done", title, wsPath)
-	}
-	return fmt.Errorf("a session is working in %s now; switch branches once it is done", wsPath)
+	return runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_WORKSPACE, msg)
 }
 
 func (e *Engine) notifyInPlace() {

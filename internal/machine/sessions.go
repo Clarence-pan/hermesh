@@ -254,6 +254,7 @@ func (n *Machine) openSessions() error {
 		CachedAgentModels:     n.cachedAgentModels,
 		ResolveSelection:      n.resolveModelSelection,
 		ReleaseOnArchive:      n.releaseOnArchive,
+		CheckArchive:          n.checkArchive,
 		OnDeliverMessage:      n.deliverMessageRPC,
 		PersonCollaborates:    n.personCollaborates,
 		OnNotice: func(sess *sessionv1.Session, ev *sessionv1.SessionEvent) {
@@ -272,6 +273,7 @@ func (n *Machine) openSessions() error {
 		},
 		OnSessionChanged: func(sess *sessionv1.Session) {
 			n.onWorkspaceSessionChanged(sess)
+			n.syncChannelSessionTitle(sess)
 			n.changes().session(sess.SessionId)
 			n.sessionChanged(sess.SessionId)
 		},

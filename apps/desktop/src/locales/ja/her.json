@@ -307,7 +307,8 @@
       "gone": "削除済み",
       "count_other": "{{count}} 件のファイル",
       "clear": "すべてのソースを表示"
-    }
+    },
+    "readTo": "{{pct}}% まで読みました"
   },
   "pdf": {
     "at": "{{page}} ページ",
@@ -358,11 +359,27 @@
     "wrongPassword": "パスワードが違います。もう一度お試しください。",
     "unlock": "開く",
     "showPassword": "パスワードを表示",
-    "hidePassword": "パスワードを非表示"
+    "hidePassword": "パスワードを非表示",
+    "share": "共有",
+    "shareTo": "共有…",
+    "enlarge": "拡大",
+    "restore": "元のサイズに戻す",
+    "showPanel": "サイドパネルを表示",
+    "hidePanel": "サイドパネルを隠す"
   },
   "composer": {
     "label": "メッセージ",
     "addFiles": "ファイルを追加",
+    "addAttachment": "添付ファイルを追加…",
+    "citeSkill": "スキルを参照…",
+    "skillSearch": "スキルを検索",
+    "skillEmpty": "一致するスキルがありません",
+    "skillSource": {
+      "project": "プロジェクト",
+      "user": "ユーザー",
+      "system": "組み込み",
+      "extra": "追加"
+    },
     "send": "送信 ↩",
     "dropTitle": "ドロップしてチャットに追加",
     "dropHint": "ファイルまたは画像",
@@ -370,7 +387,10 @@
     "view": "{{name}} を表示",
     "pasted": "{{n}} 文字",
     "pastedAsText": "{{n}} 文字 · テキストとして挿入",
-    "asText": "テキストとして挿入"
+    "asText": "テキストとして挿入",
+    "insertSnippet": "定型文を挿入…",
+    "snippetSearch": "定型文を検索",
+    "snippetEmpty": "一致する定型文がありません"
   },
   "model": {
     "model": "モデル",

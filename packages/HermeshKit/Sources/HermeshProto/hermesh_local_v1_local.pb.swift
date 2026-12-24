@@ -2920,6 +2920,10 @@ public nonisolated struct Hermesh_Local_V1_CheckAgentsRequest: Sendable {
   /// `agy -p /usage`), subject to cooldown. Set only when viewing Limits.
   public var limits: Bool = false
 
+  /// Look up the providers' latest releases instead of checking the agents
+  /// again. Set only when viewing Agent Providers.
+  public var updates: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -10111,7 +10115,7 @@ nonisolated extension Hermesh_Local_V1_ResolveTerminalProxyEnvResponse: SwiftPro
 
 nonisolated extension Hermesh_Local_V1_CheckAgentsRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".CheckAgentsRequest"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}machine_id\0\u{1}limits\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}machine_id\0\u{1}limits\0\u{1}updates\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -10121,6 +10125,7 @@ nonisolated extension Hermesh_Local_V1_CheckAgentsRequest: SwiftProtobuf.Message
       switch fieldNumber {
       case 1: try { try decoder.decodeSingularStringField(value: &self.machineID) }()
       case 2: try { try decoder.decodeSingularBoolField(value: &self.limits) }()
+      case 3: try { try decoder.decodeSingularBoolField(value: &self.updates) }()
       default: break
       }
     }
@@ -10133,12 +10138,16 @@ nonisolated extension Hermesh_Local_V1_CheckAgentsRequest: SwiftProtobuf.Message
     if self.limits != false {
       try visitor.visitSingularBoolField(value: self.limits, fieldNumber: 2)
     }
+    if self.updates != false {
+      try visitor.visitSingularBoolField(value: self.updates, fieldNumber: 3)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
   public static func ==(lhs: Hermesh_Local_V1_CheckAgentsRequest, rhs: Hermesh_Local_V1_CheckAgentsRequest) -> Bool {
     if lhs.machineID != rhs.machineID {return false}
     if lhs.limits != rhs.limits {return false}
+    if lhs.updates != rhs.updates {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

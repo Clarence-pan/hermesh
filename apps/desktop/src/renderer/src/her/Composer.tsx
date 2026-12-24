@@ -2,8 +2,17 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useTranslation } from "react-i18next";
 import { openPictureLightbox } from "../session/files/ImageLightbox";
 import { Icon } from "../icons";
-import { ComposerInput } from "./ComposerInput";
+import { ComposerInput, type ComposerInsertHandle } from "./ComposerInput";
+import { VoiceMic } from "../voice/VoiceMic";
 import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles, withPasted, type Attachment } from "./attachments";
+import { MenuButton } from "./menus";
+import { SkillPicker } from "../session/SkillPicker";
+import { SkillSuggest, skillSuggestKeys } from "../session/SkillSuggest";
+import { SnippetPicker } from "../session/SnippetPicker";
+import { SnippetSuggest } from "../session/SnippetSuggest";
+import { useSnippets } from "../session/useSnippets";
+import { expandSnippet, filterSlashHints, filterSnippets, insertMention, insertSnippet, skillMention, slashQuery, snippetQuery, turnsFromTranscript, type SkillHint, type SlashHint, type Snippet } from "@hermesh/core";
+import { useHerSkills } from "./herSkills";
 
 /**
  * Where the owner writes to an assistant: one line while empty, "+", the text and Send, growing with what is
@@ -15,7 +24,7 @@ import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles
  * waits, sits above it. While nothing can be sent (no model yet), nothing is
  * written either.
  */
-export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote }: {
+export function Composer({ above, onHeight, value, onChange, onAsText, onSend, placeholder, canSend = true, attachments, onAttachments, quoted, sendsAlone = false, onUnquote, skillCwd = "", skillSession = "", voiceTurns = [] }: {
   above?: ReactNode;
   onHeight: (h: number) => void;
   value: string;
@@ -34,9 +43,15 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   sendsAlone?: boolean;
   /** Esc takes a lone reply away. */
   onUnquote?: () => void;
+  /** 当前会话目录，传给 skills/list 以便带上项目级 skills。 */
+  skillCwd?: string;
+  skillSession?: string;
+  /** Her 对话最近几轮，供语音识别带上下文。 */
+  voiceTurns?: { kind: string; text?: string }[];
 }) {
   const { t } = useTranslation("her");
   const area = useRef<HTMLDivElement>(null);
+  const insert = useRef<ComposerInsertHandle>(null);
   const col = useRef<HTMLDivElement>(null);
   // What is attached now, for a paste or a drop whose files are read a moment later.
   const latest = useRef({ attachments, onAttachments });
@@ -48,6 +63,56 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
   };
   const dropping = useFileDrop((files) => void fromFiles(files).then(attach));
   const ready = canSend && (value.trim() !== "" || attachments.length > 0 || sendsAlone);
+  const skills = useHerSkills(skillCwd, skillSession);
+  const snippets = useSnippets();
+  const [pickingSkills, setPickingSkills] = useState(false);
+  const [pickingSnippets, setPickingSnippets] = useState(false);
+  const [slashIndex, setSlashIndex] = useState(0);
+  const [slashClosed, setSlashClosed] = useState(false);
+  const [caret, setCaret] = useState(value.length);
+  const [restoreCaret, setRestoreCaret] = useState<number | undefined>(undefined);
+  const [snippetIndex, setSnippetIndex] = useState(0);
+  const [snippetClosed, setSnippetClosed] = useState(false);
+  const q = slashQuery(value);
+  const slashHints: SlashHint[] = q === null || slashClosed ? [] : filterSlashHints(
+    skills.map((s) => ({ label: s.name, desc: s.description, kind: "skill" as const, mention: skillMention("her", s.name), source: s.source })),
+    q,
+  );
+  const slashOpen = slashHints.length > 0;
+  const dollar = snippetQuery(value, caret);
+  const snippetHits = !slashOpen && dollar && !snippetClosed ? filterSnippets(snippets, dollar.query) : [];
+  const snippetOpen = snippetHits.length > 0;
+  const snippetActive = snippetHits.length ? Math.min(snippetIndex, snippetHits.length - 1) : 0;
+  const dollarStart = dollar?.start ?? -1;
+  const dollarQuery = dollar?.query ?? "";
+  useEffect(() => {
+    setSlashIndex(0);
+    if (q === null) setSlashClosed(false);
+  }, [q, value]);
+  useEffect(() => {
+    setSnippetIndex(0);
+    if (dollarStart < 0) setSnippetClosed(false);
+  }, [dollarStart, dollarQuery]);
+  useEffect(() => {
+    if (restoreCaret === undefined) return;
+    setRestoreCaret(undefined);
+  }, [value, restoreCaret]);
+  const citeSkill = (skill: SkillHint) => {
+    onChange(insertMention(value, skillMention("her", skill.name)));
+    setPickingSkills(false);
+    area.current?.focus();
+  };
+  const putSnippet = (snippet: Snippet, replaceDollar: boolean) => {
+    const next = replaceDollar && dollar
+      ? expandSnippet(value, dollar.start, caret, snippet.content)
+      : insertSnippet(value, caret, snippet.content);
+    setRestoreCaret(next.caret);
+    setCaret(next.caret);
+    onChange(next.text);
+    setPickingSnippets(false);
+    setSnippetClosed(true);
+    area.current?.focus();
+  };
   useEffect(() => {
     if (!(document.activeElement instanceof HTMLInputElement)) area.current?.focus();
   }, []);
@@ -83,6 +148,21 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
             </div>
           )}
           {quoted}
+          {slashOpen && (
+            <SkillSuggest
+              items={slashHints}
+              active={slashIndex}
+              onActive={setSlashIndex}
+              onPick={(item) => {
+                onChange(insertMention(value, item.mention));
+                setSlashClosed(true);
+                area.current?.focus();
+              }}
+            />
+          )}
+          {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
+          {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
+          {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
           {attachments.length > 0 && (
             <div className="cmp-att">
               {attachments.map((a, i) => {
@@ -103,17 +183,42 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
             </div>
           )}
           <div className="cmp-row">
-            <button className="cmp-plus" title={t("composer.addFiles")} aria-label={t("composer.addFiles")} disabled={!canSend} onClick={() => void pickFiles().then(attach)}>
-              <Icon name="plus" />
-            </button>
+            <MenuButton className="cmp-plus" title={t("composer.addFiles")} label={<Icon name="plus" />} disabled={!canSend} testid="her-composer-plus">
+              {(close) => (
+                <div className="th-modes" data-testid="her-composer-plus-menu">
+                  <button className="mi" role="menuitem" data-testid="her-composer-attach" onClick={() => (close(), void pickFiles().then(attach))}>
+                    <span>{t("composer.addAttachment")}</span>
+                  </button>
+                  <button className="mi" role="menuitem" data-testid="her-composer-cite-skill" onClick={() => (close(), setPickingSkills(true))}>
+                    <span>{t("composer.citeSkill")}</span>
+                  </button>
+                  <button className="mi" role="menuitem" data-testid="her-composer-insert-snippet" onClick={() => (close(), setPickingSnippets(true))}>
+                    <span>{t("composer.insertSnippet")}</span>
+                  </button>
+                </div>
+              )}
+            </MenuButton>
             <ComposerInput
               ref={area}
+              insertRef={insert}
               value={value}
               disabled={!canSend}
               placeholder={placeholder}
               label={t("composer.label")}
+              caret={restoreCaret}
+              onCaret={setCaret}
               onChange={onChange}
               onKeyDown={(e) => {
+                if (skillSuggestKeys(e, slashOpen, slashHints.length, slashIndex, setSlashIndex, () => {
+                  const item = slashHints[slashIndex];
+                  if (!item) return;
+                  onChange(insertMention(value, item.mention));
+                  setSlashClosed(true);
+                }, () => setSlashClosed(true))) return;
+                if (skillSuggestKeys(e, snippetOpen, snippetHits.length, snippetActive, setSnippetIndex, () => {
+                  const item = snippetHits[snippetActive];
+                  if (item) putSnippet(item, true);
+                }, () => setSnippetClosed(true))) return;
                 if (e.key === "Escape" && onUnquote && !e.nativeEvent.isComposing) {
                   e.preventDefault();
                   onUnquote?.();
@@ -124,6 +229,18 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
                 e.preventDefault();
                 if (ready) onSend();
               }}
+            />
+            <VoiceMic
+              insert={(text) => insert.current?.insertAtCaret(text)}
+              context={() => ({
+                includeMeta: true,
+                includeTurns: true,
+                glossary: [],
+                agent: "her",
+                workspace: skillCwd,
+                skills: skills.map((s) => s.name),
+                turns: turnsFromTranscript(voiceTurns),
+              })}
             />
             <button className="send" disabled={!ready} onClick={onSend} title={t("composer.send")} aria-label={t("composer.send")}>
               <Icon name="arrowUp" />

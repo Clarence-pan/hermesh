@@ -116,7 +116,16 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
     var focused by remember { mutableStateOf(false) }
     var loadingPhotos by remember { mutableIntStateOf(0) }
     var adding by remember { mutableStateOf(false) }
+    var pickingSkills by remember { mutableStateOf(false) }
+    var pickingSnippets by remember { mutableStateOf(false) }
+    var citeSkills by remember { mutableStateOf(emptyList<io.hermesh.sessions.SkillHint>()) }
     var connectors by remember { mutableStateOf(false) }
+    LaunchedEffect(chat, chat.live?.sessionID) {
+        val sid = chat.live?.sessionID
+        val params = if (!sid.isNullOrEmpty()) io.hermesh.her.JSON.obj("session_id" to sid) else io.hermesh.her.JSON.obj()
+        val listed = runCatching { chat.callAlone("skills/list", params) }.getOrNull()
+        citeSkills = io.hermesh.android.session.herCiteSkillsOf(listed)
+    }
     // The words Insert as Text just put into the field: no paste, though as long as one.
     var putBack by remember { mutableStateOf<String?>(null) }
     val draft = chat.draft
@@ -178,6 +187,22 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             // What the message replies to or marks (docs/message-select-reply.md §4): above its words, until it is sent or taken away.
+            val slashQ = io.hermesh.sessions.slashQuery(draft.text)
+            val snippetHit = if (slashQ == null) io.hermesh.sessions.snippetQuery(draft.text) else null
+            val snippetHits = snippetHit?.let { io.hermesh.sessions.filterSnippets(io.hermesh.android.SnippetChoices.list(), it.query) }.orEmpty()
+            if (snippetHit != null && snippetHits.isNotEmpty()) {
+                io.hermesh.android.session.SnippetSlashList(snippetHits) { snippet ->
+                    chat.draft = chat.draft.copy(text = io.hermesh.sessions.expandSnippet(chat.draft.text, snippetHit.start, chat.draft.text.length, snippet.content).first)
+                }
+            }
+            if (slashQ != null) {
+                io.hermesh.android.session.SkillSlashList(
+                    io.hermesh.sessions.filterSlashHints(
+                        citeSkills.map { io.hermesh.sessions.SlashHint(it.name, it.description, "skill", io.hermesh.sessions.skillMention("her", it.name), it.source) },
+                        slashQ,
+                    ),
+                ) { item -> chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertMention(chat.draft.text, item.mention)) }
+            }
             if (draft.quotes.isNotEmpty()) {
                 io.hermesh.android.QuotesAbove(
                     draft.quotes, { chat.draft = chat.draft.copy(quotes = it) }, chat.bot?.name ?: "Her",
@@ -232,6 +257,14 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
                         HerAddPopover({ adding = false }) {
                             HerPopoverRow(L("Photos"), "photo.on.rectangle", "her-add-photos") { add(true) }
                             HerPopoverRow(L("Files"), "folder", "her-add-files") { add(false) }
+                            HerPopoverRow(L("Reference Skill…"), "book", "her-cite-skill") {
+                                adding = false
+                                pickingSkills = true
+                            }
+                            HerPopoverRow(L("Insert Snippet…"), "text.quote", "her-insert-snippet") {
+                                adding = false
+                                pickingSnippets = true
+                            }
                             io.hermesh.android.ui.Divider(Modifier.padding(vertical = 4.dp))
                             // The connectors' switches, and managing them, a sheet of their own.
                             HerPopoverRow(L("Connectors"), "powerplug", "her-connectors-menu") {
@@ -290,6 +323,18 @@ fun HerComposer(chat: HerChat, machine: HerMachine, state: HerEnvState, noModel:
     var connectorsMounted by remember { mutableStateOf(false) }
     if (connectors) connectorsMounted = true
     if (connectorsMounted) HerConnectorsSheet(chat, machine, connectors) { connectors = false }
+    io.hermesh.android.ui.PresentedSheet(pickingSkills, { pickingSkills = false }, id = "skill-picker") {
+        io.hermesh.android.session.SkillCiteList(citeSkills) { skill ->
+            chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertMention(chat.draft.text, io.hermesh.sessions.skillMention("her", skill.name)))
+            pickingSkills = false
+        }
+    }
+    io.hermesh.android.ui.PresentedSheet(pickingSnippets, { pickingSnippets = false }, id = "snippet-picker") {
+        io.hermesh.android.session.SnippetCiteList(io.hermesh.android.SnippetChoices.list()) { snippet ->
+            chat.draft = chat.draft.copy(text = io.hermesh.sessions.insertSnippet(chat.draft.text, chat.draft.text.length, snippet.content).first)
+            pickingSnippets = false
+        }
+    }
 }
 
 /** A small popover out of the plus, not a menu: it leaves the composer as it is. */
