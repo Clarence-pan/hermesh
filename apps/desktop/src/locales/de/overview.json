@@ -3,7 +3,6 @@
   "lightweight": "Leichtmodus",
   "views": {
     "label": "Ansicht",
-    "live": "Live",
     "usage": "Nutzung",
     "limits": "Limits"
   },
@@ -79,7 +78,7 @@
     "crashed": "Abgestürzt",
     "failed": "Fehlgeschlagen",
     "nothingRuns": "Keine aktiven Aufgaben",
-    "nothingRunsHint": "Sobald ein Agent arbeitet, erscheinen seine Aufgaben hier und die Verbindungskarte leuchtet auf."
+    "nothingRunsHint": "Sobald ein Agent arbeitet, erscheinen seine Aufgaben hier."
   },
   "usage": {
     "title": "Nutzung",

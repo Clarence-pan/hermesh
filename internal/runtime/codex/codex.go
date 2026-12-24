@@ -626,7 +626,9 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 		proc.Stop(time.Second)
 		return nil, errors.New("codex returned empty thread id")
 	}
+	s.mu.Lock() // readLoop reads it to tell the thread's notifications from its subagents'
 	s.codexThreadID = tr.Thread.ID
+	s.mu.Unlock()
 	s.sandbox = sandbox
 	if len(tr.Sandbox) > 0 && string(tr.Sandbox) != "null" {
 		s.sandboxes[sandbox] = tr.Sandbox
@@ -767,6 +769,8 @@ type codexSubagentState struct {
 	itemID   string
 	title    string
 	running  bool
+	// lastText is its latest message: its final reply, once its turn ends.
+	lastText string
 }
 
 func tailUTF8(s string, maxBytes int) string {
@@ -1654,7 +1658,112 @@ func (r rateLimits) limits() (runtime.Limits, bool) {
 	return out, len(out.Windows) > 0
 }
 
+// handleNotification tells the session's own thread from its subagents': Codex
+// sends the notifications of every thread a subagent runs in down the same
+// pipe, and a subagent's turn, messages and token usage are not the session's.
 func (s *session) handleNotification(method string, params json.RawMessage) {
+	var p struct {
+		ThreadID string `json:"threadId"`
+	}
+	_ = json.Unmarshal(params, &p)
+	s.mu.Lock()
+	own := p.ThreadID == "" || s.codexThreadID == "" || p.ThreadID == s.codexThreadID
+	s.mu.Unlock()
+	if own {
+		s.handleThreadNotification(method, params)
+	} else {
+		s.handleSubagentNotification(p.ThreadID, method, params)
+	}
+}
+
+// handleSubagentNotification follows a subagent's thread for its background
+// row. The turn's end settles it, waited on or not: Codex reports nothing on
+// the parent thread for a subagent the parent never waits on.
+func (s *session) handleSubagentNotification(threadID, method string, params json.RawMessage) {
+	switch method {
+	case "serverRequest/resolved": // the subagent's approvals are asked here too
+		s.handleThreadNotification(method, params)
+
+	case "item/started", "item/completed":
+		var p struct {
+			Item struct {
+				ID      string       `json:"id"`
+				Type    string       `json:"type"`
+				Text    string       `json:"text"`
+				Changes []fileChange `json:"changes"`
+			} `json:"item"`
+		}
+		if json.Unmarshal(params, &p) != nil {
+			return
+		}
+		done := method == "item/completed"
+		switch p.Item.Type {
+		case "subAgentActivity": // its own subagents have rows too
+			s.handleThreadNotification(method, params)
+		case "fileChange": // for its approval, which names no file
+			s.mu.Lock()
+			if done {
+				delete(s.fileChanges, p.Item.ID)
+			} else {
+				s.fileChanges[p.Item.ID] = p.Item.Changes
+			}
+			s.mu.Unlock()
+		case "agentMessage":
+			if text := strings.TrimSpace(p.Item.Text); done && text != "" {
+				s.mu.Lock()
+				if sub := s.bgSubagents[threadID]; sub != nil {
+					sub.lastText = text
+				}
+				s.mu.Unlock()
+			}
+		}
+
+	case "turn/started", "turn/completed":
+		var p struct {
+			Turn struct {
+				Status      string `json:"status"`
+				CompletedAt int64  `json:"completedAt"`
+				Error       struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			} `json:"turn"`
+		}
+		if json.Unmarshal(params, &p) != nil {
+			return
+		}
+		st, exit, hasExit, settled := codexCollabStateOutcome(p.Turn.Status)
+		s.mu.Lock()
+		sub := s.bgSubagents[threadID]
+		// A settled subagent runs again when it is sent more work.
+		if sub == nil || sub.running != settled {
+			s.mu.Unlock()
+			return
+		}
+		sub.running = !settled
+		ev := runtime.Event{
+			Kind:                runtime.EventBackgroundTask,
+			TaskID:              threadID,
+			ItemID:              sub.itemID,
+			ToolName:            sub.title,
+			BackgroundKind:      sessionv1.BackgroundTaskKind_BACKGROUND_TASK_KIND_SUBAGENT,
+			BackgroundStatus:    st,
+			BackgroundStopScope: sessionv1.BackgroundTaskStopScope_BACKGROUND_TASK_STOP_SCOPE_SESSION,
+			HasExitCode:         hasExit,
+			ExitCode:            exit,
+		}
+		if settled {
+			ev.Text, _ = runtime.KeepOutput(cmp.Or(sub.lastText, p.Turn.Error.Message))
+			if p.Turn.CompletedAt > 0 {
+				ev.BackgroundCompletedAt = time.Unix(p.Turn.CompletedAt, 0)
+			}
+		}
+		sub.lastText = ""
+		s.mu.Unlock()
+		s.emit(ev)
+	}
+}
+
+func (s *session) handleThreadNotification(method string, params json.RawMessage) {
 	switch method {
 	case "serverRequest/resolved":
 		var p struct {
@@ -2325,11 +2434,13 @@ func (s *session) handleNotification(method string, params json.RawMessage) {
 			case "completed":
 				if sub := s.bgSubagents[cid]; sub != nil && sub.running {
 					sub.running = false
+					text, _ := runtime.KeepOutput(sub.lastText)
 					subEv = &runtime.Event{
 						Kind:                runtime.EventBackgroundTask,
 						TaskID:              cid,
 						ItemID:              sub.itemID,
 						ToolName:            sub.title,
+						Text:                text,
 						BackgroundKind:      sessionv1.BackgroundTaskKind_BACKGROUND_TASK_KIND_SUBAGENT,
 						BackgroundStatus:    sessionv1.BackgroundTaskStatus_BACKGROUND_TASK_STATUS_COMPLETED,
 						BackgroundStopScope: sessionv1.BackgroundTaskStopScope_BACKGROUND_TASK_STOP_SCOPE_SESSION,

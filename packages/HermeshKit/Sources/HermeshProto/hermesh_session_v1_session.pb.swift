@@ -2156,8 +2156,9 @@ public nonisolated struct Hermesh_Session_V1_Notice: @unchecked Sendable {
   /// "question", "session_request", "failure", "turn_done", "session_started",
   /// "pairing", "her", "machine_updated", "machine_update_failed",
   /// "share_request" (someone accepted the owner's invite and waits for them
-  /// to confirm), "share_invite" (someone invited the owner by email) or
-  /// "share_ready" (the sharer confirmed: the owner can watch).
+  /// to confirm), "share_invite" (someone invited the owner by email),
+  /// "share_ready" (the sharer confirmed: the owner can watch) or
+  /// "publish_request" (someone asks to see a session shared as a web page).
   public var kind: String {
     get {_storage._kind}
     set {_uniqueStorage()._kind = newValue}
@@ -7160,6 +7161,68 @@ public nonisolated struct Hermesh_Session_V1_GitReceivePackResponse: Sendable {
   public var bytesReceived: UInt64 = 0
 
   public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Session_V1_ExportPublishedSessionRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var sessionID: String = String()
+
+  /// Objects the center has: they are not sent.
+  public var haveSha256S: [String] = []
+
+  public var limits: Hermesh_Publish_V1_PublishLimits {
+    get {_limits ?? Hermesh_Publish_V1_PublishLimits()}
+    set {_limits = newValue}
+  }
+  /// Returns true if `limits` has been explicitly set.
+  public var hasLimits: Bool {self._limits != nil}
+  /// Clears the value of `limits`. Subsequent reads from it will return its default value.
+  public mutating func clearLimits() {self._limits = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _limits: Hermesh_Publish_V1_PublishLimits? = nil
+}
+
+public nonisolated struct Hermesh_Session_V1_ExportPublishedSessionResponse: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var payload: Hermesh_Session_V1_ExportPublishedSessionResponse.OneOf_Payload? = nil
+
+  public var object: Hermesh_Publish_V1_PublishedObject {
+    get {
+      if case .object(let v)? = payload {return v}
+      return Hermesh_Publish_V1_PublishedObject()
+    }
+    set {payload = .object(newValue)}
+  }
+
+  /// The last message.
+  public var manifest: Hermesh_Publish_V1_PublishedManifest {
+    get {
+      if case .manifest(let v)? = payload {return v}
+      return Hermesh_Publish_V1_PublishedManifest()
+    }
+    set {payload = .manifest(newValue)}
+  }
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public nonisolated enum OneOf_Payload: Equatable, Sendable {
+    case object(Hermesh_Publish_V1_PublishedObject)
+    /// The last message.
+    case manifest(Hermesh_Publish_V1_PublishedManifest)
+
+  }
 
   public init() {}
 }
@@ -18296,6 +18359,117 @@ nonisolated extension Hermesh_Session_V1_GitReceivePackResponse: SwiftProtobuf.M
 
   public static func ==(lhs: Hermesh_Session_V1_GitReceivePackResponse, rhs: Hermesh_Session_V1_GitReceivePackResponse) -> Bool {
     if lhs.bytesReceived != rhs.bytesReceived {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_ExportPublishedSessionRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ExportPublishedSessionRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}session_id\0\u{3}have_sha256s\0\u{1}limits\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.sessionID) }()
+      case 2: try { try decoder.decodeRepeatedStringField(value: &self.haveSha256S) }()
+      case 3: try { try decoder.decodeSingularMessageField(value: &self._limits) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.sessionID.isEmpty {
+      try visitor.visitSingularStringField(value: self.sessionID, fieldNumber: 1)
+    }
+    if !self.haveSha256S.isEmpty {
+      try visitor.visitRepeatedStringField(value: self.haveSha256S, fieldNumber: 2)
+    }
+    try { if let v = self._limits {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 3)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_ExportPublishedSessionRequest, rhs: Hermesh_Session_V1_ExportPublishedSessionRequest) -> Bool {
+    if lhs.sessionID != rhs.sessionID {return false}
+    if lhs.haveSha256S != rhs.haveSha256S {return false}
+    if lhs._limits != rhs._limits {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_ExportPublishedSessionResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".ExportPublishedSessionResponse"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}object\0\u{1}manifest\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try {
+        var v: Hermesh_Publish_V1_PublishedObject?
+        var hadOneofValue = false
+        if let current = self.payload {
+          hadOneofValue = true
+          if case .object(let m) = current {v = m; self.payload = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.payload = .object(v)
+        }
+      }()
+      case 2: try {
+        var v: Hermesh_Publish_V1_PublishedManifest?
+        var hadOneofValue = false
+        if let current = self.payload {
+          hadOneofValue = true
+          if case .manifest(let m) = current {v = m; self.payload = nil}
+        }
+        try decoder.decodeSingularMessageField(value: &v)
+        if let v = v {
+          if hadOneofValue {try decoder.handleConflictingOneOf()}
+          self.payload = .manifest(v)
+        }
+      }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    switch self.payload {
+    case .object?: try {
+      guard case .object(let v)? = self.payload else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 1)
+    }()
+    case .manifest?: try {
+      guard case .manifest(let v)? = self.payload else { preconditionFailure() }
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    }()
+    case nil: break
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_ExportPublishedSessionResponse, rhs: Hermesh_Session_V1_ExportPublishedSessionResponse) -> Bool {
+    if lhs.payload != rhs.payload {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

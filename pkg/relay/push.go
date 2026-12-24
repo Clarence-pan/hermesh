@@ -332,9 +332,9 @@ func (s *Server) pushTargetsChanged(t *tenant) {
 // makes no sound of its own.
 func noticePush(reg *identityv1.PushRegistration, sealed []byte, kind, thread string, seq uint64, quiet bool) Push {
 	// A question, a request to connect, or someone waiting for the owner to
-	// confirm a share also breaks through Focus as time-sensitive; Her says
+	// confirm a share or let them see a page also breaks through Focus as time-sensitive; Her says
 	// too much for that.
-	timeSensitive := kind == "question" || kind == "session_request" || kind == "pairing" || kind == "share_request"
+	timeSensitive := kind == "question" || kind == "session_request" || kind == "pairing" || kind == "share_request" || kind == "publish_request"
 	aps := map[string]any{
 		"alert":              map[string]string{"title-loc-key": "notice.title", "loc-key": "notice.body"},
 		"mutable-content":    1,

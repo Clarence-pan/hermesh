@@ -119,11 +119,6 @@
       "count": 1
     }
   },
-  "apps/desktop/src/renderer/src/Overview.tsx": {
-    "react-hooks/exhaustive-deps": {
-      "count": 1
-    }
-  },
   "apps/desktop/src/renderer/src/Search.tsx": {
     "hermesh/no-silent-promise-catch": {
       "count": 1
@@ -149,7 +144,7 @@
       "count": 8
     },
     "react-hooks/exhaustive-deps": {
-      "count": 4
+      "count": 3
     }
   },
   "apps/desktop/src/renderer/src/Settings.tsx": {

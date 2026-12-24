@@ -4,6 +4,7 @@ import { openPictureLightbox } from "../session/files/ImageLightbox";
 import { Icon } from "../icons";
 import { ComposerInput, type ComposerInsertHandle } from "./ComposerInput";
 import { VoiceMic } from "../voice/VoiceMic";
+import { usePane, usePaneActive } from "../split/pane";
 import { addAttachments, fromFiles, PASTE_TEXT_MAX, pastedAttachments, pickFiles, withPasted, type Attachment } from "./attachments";
 import { MenuButton } from "./menus";
 import { SkillPicker } from "../session/SkillPicker";
@@ -142,9 +143,10 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
     setSnippetClosed(true);
     area.current?.focus();
   };
+  const active = usePaneActive();
   useEffect(() => {
-    if (!(document.activeElement instanceof HTMLInputElement)) area.current?.focus();
-  }, []);
+    if (active.current && !(document.activeElement instanceof HTMLInputElement)) area.current?.focus();
+  }, [active]);
   useEffect(() => {
     const el = col.current;
     if (!el) return;
@@ -293,23 +295,34 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
 /**
  * Files dragged over the window: true while they are, so the composer shows it takes them; dropped
  * anywhere in the window, they go to `drop` (the window would otherwise open the file in itself).
+ * While split, to the pane they are over, or the current one from beside the panes.
  */
 export function useFileDrop(drop: (files: File[]) => void): boolean {
   const [over, setOver] = useState(false);
   const latest = useRef(drop);
   latest.current = drop;
+  const now = usePane();
+  const pane = useRef(now);
+  pane.current = now;
   useEffect(() => {
     let depth = 0;
+    const mine = (e: DragEvent) => {
+      const { split, active, root } = pane.current;
+      if (!split) return true;
+      const at = (e.target as Element).closest?.(".pane");
+      return at ? at === root.current : active;
+    };
     const files = (e: DragEvent) => !!e.dataTransfer?.types.includes("Files");
     const enter = (e: DragEvent) => {
       if (!files(e)) return;
       depth += 1;
-      setOver(true);
+      setOver(mine(e));
     };
     const move = (e: DragEvent) => {
       if (!files(e)) return;
       e.preventDefault();
       e.dataTransfer!.dropEffect = "copy";
+      setOver(mine(e));
     };
     const leave = (e: DragEvent) => {
       if (!files(e)) return;
@@ -321,7 +334,7 @@ export function useFileDrop(drop: (files: File[]) => void): boolean {
       e.preventDefault();
       depth = 0;
       setOver(false);
-      latest.current([...e.dataTransfer!.files]);
+      if (mine(e)) latest.current([...e.dataTransfer!.files]);
     };
     window.addEventListener("dragenter", enter);
     window.addEventListener("dragover", move);

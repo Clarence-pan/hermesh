@@ -1015,24 +1015,16 @@ extension UIColor {
     }
 }
 
-/// Connect an agent, add an environment, or scan or enter a pairing code: shared by Overview's `+` and the sidebar's
-/// account menu.
-struct NewMenuItems: View {
+/// New: connect an agent, add an environment, or scan or enter a pairing code.
+struct NewMenu: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        Button("Connect an Agent…", systemImage: "link") { model.sheet = .connectAgent() }
-        Button("Add Environment…", systemImage: "desktopcomputer") { model.sheet = .addMachine }
-        Button("Scan a Code…", systemImage: "qrcode.viewfinder") { model.sheet = .scan }
-        Button("Enter a Pairing Code…", systemImage: "number") { model.sheet = .enterCode }
-    }
-}
-
-/// New: connect an agent, add an environment, or scan or enter a pairing code.
-struct NewMenu: View {
-    var body: some View {
         Menu {
-            NewMenuItems()
+            Button("Connect an Agent…", systemImage: "link") { model.sheet = .connectAgent() }
+            Button("Add Environment…", systemImage: "desktopcomputer") { model.sheet = .addMachine }
+            Button("Scan a Code…", systemImage: "qrcode.viewfinder") { model.sheet = .scan }
+            Button("Enter a Pairing Code…", systemImage: "number") { model.sheet = .enterCode }
         } label: {
             Image(systemName: "plus")
         }

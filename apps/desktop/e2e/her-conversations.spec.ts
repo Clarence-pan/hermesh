@@ -550,7 +550,8 @@ test("sidebar multi-state matrix: pinned, Her, trees, active, waiting, failed, u
   expect(Math.abs(geom.treeTitleX - (geom.grpX + 22))).toBeLessThanOrEqual(1.5);
   expect(geom.treeTwistLeft).toBeGreaterThanOrEqual(geom.treeTitleRight - 0.5);
   expect(geom.treeTwistRight).toBeLessThanOrEqual(geom.treeRowRight + 1);
-  expect(Math.abs(geom.kidTitleX - (geom.grpX + 18))).toBeLessThanOrEqual(1.5);
+  // A child's title starts where its Her parent's does.
+  expect(Math.abs(geom.kidTitleX - geom.treeTitleX)).toBeLessThanOrEqual(1);
 
   // CHECK 3: Vertical light-sheet alignment (--shine-x) across Coding row, Standalone Her row, Her Tree parent row, and Child row!
   const shineScreenXs = await list.evaluate((root) => {

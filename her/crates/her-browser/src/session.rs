@@ -3619,16 +3619,10 @@ impl BrowserSession {
             .conn()
             .send_with_timeout(Some(&tab.session), "Page.stopScreencast", json!({}), Duration::from_secs(2))
             .await;
-        // 接管期间的 console 事件可能晚于 stop 响应才被读到。再等一次渲染进程往返，
-        // 让这些事件先入队；随后 Handoff 用 console_since 丢掉它们。
+        // 停止截屏由浏览器进程确认。再走一次渲染进程往返，让最后一次输入产生的 console 事件在 Handoff 丢弃前入队。
         let _ = self
             .conn()
-            .send_with_timeout(
-                Some(&tab.session),
-                "Runtime.evaluate",
-                json!({"expression": "undefined", "returnByValue": true}),
-                Duration::from_secs(2),
-            )
+            .send_with_timeout(Some(&tab.session), "Runtime.evaluate", json!({ "expression": "void 0" }), Duration::from_secs(2))
             .await;
     }
 
