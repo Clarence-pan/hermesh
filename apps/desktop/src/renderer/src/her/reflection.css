@@ -1,0 +1,31 @@
+/* Her 对话反思：整页，不挤在 340px 侧栏里。 */
+.href{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--win)}
+.href-top{display:flex;align-items:center;gap:8px;height:44px;padding:0 14px;border-bottom:.5px solid var(--sep)}
+.href-top b{font-size:13px;font-weight:600}
+.href-note{margin-left:auto;font-size:11.5px;color:var(--l2)}
+.href-body{padding:20px 24px 32px;overflow:auto;display:flex;flex-direction:column;gap:16px;max-width:760px}
+.href-card{padding:14px 16px;border:.5px solid var(--sep);border-radius:12px;background:var(--win2, var(--win))}
+.href-card h2{margin:0 0 10px;font-size:13px;font-weight:600}
+.href-check{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.href-check em{margin-left:auto;font-style:normal;color:var(--l2);font-size:12px}
+.href-envs{list-style:none;margin:8px 0 0;padding:0}
+.href-date{margin:8px 0 0 24px;height:28px}
+.href-presets{display:flex;gap:8px;margin-top:10px}
+.href-run{flex:1;min-height:0;display:flex;flex-direction:column}
+.href-stream{flex:1;min-height:140px;overflow:auto;padding:12px 18px;display:flex;flex-direction:column;gap:6px}
+.href-ev{display:flex;gap:10px;font-size:12.5px;line-height:1.45}
+.href-k{flex:none;width:132px;color:var(--l2);font-variant-numeric:tabular-nums}
+.href-thinking .href-k{color:var(--l3)}
+.href-tool .href-k{color:var(--accent)}
+.href-report{border-top:.5px solid var(--sep);max-height:48%;overflow:auto;padding:10px 18px 16px}
+.href-report-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.href-views{display:flex;gap:4px}
+.href-views button{border:0;background:transparent;padding:4px 8px;border-radius:8px;color:var(--l2);cursor:pointer}
+.href-views button.on{background:var(--fill);color:var(--l1)}
+.href-md,.href-html,.href-struct{font-size:13.5px;line-height:1.55}
+.href-html{padding:8px 0}
+.href-sug{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:.5px solid var(--sep)}
+.href-sug p{flex:1;margin:0}
+.href-follow{display:flex;gap:8px;padding:10px 14px;border-top:.5px solid var(--sep)}
+.href-follow input{flex:1;height:32px;padding:0 10px;border:.5px solid var(--sep);border-radius:8px;background:var(--win);color:inherit}
+.href-err{color:var(--red);padding:0 18px 8px;font-size:12.5px}

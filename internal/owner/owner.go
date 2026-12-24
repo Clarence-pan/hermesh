@@ -137,6 +137,8 @@ type Owner struct {
 
 	// erasing: the erase this device started, until FinishErase (erase.go).
 	erasing *eraseRun
+	// reflect: Her 对话反思的进行中运行。
+	reflect *reflectionHub
 	// erased: what the erase that emptied this profile did, for its first
 	// run to say (kErased).
 	erased *localv1.Erased

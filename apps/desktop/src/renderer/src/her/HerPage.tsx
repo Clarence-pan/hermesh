@@ -21,6 +21,7 @@ import { HerContext, useHer, type Her, type HerSheet, type Panel } from "./conte
 import { Conversation, putInComposer, showRun } from "./Conversation";
 import { DeliveriesPanel } from "./Deliveries";
 import { Progress } from "./Progress";
+import { ReflectionPage } from "./Reflection";
 import { environments, envState, pickEnvironment } from "./environments";
 import { takeEntering, useEnvSwitching } from "./envSwitch";
 import { RoutinesPanel } from "./RoutinesPanel";
@@ -194,8 +195,9 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
   // Progress (docs/her-team.md §15) is this page too: the same connections, so going from one to the other reads nothing again.
   const sel = st.selection;
   const progress = !!bot && (task ? !!convProgress : sel.kind === "progress");
+  const reflecting = panel?.kind === "reflection";
   const progressTask = task ? convProgress?.task : sel.kind === "progress" ? sel.task : undefined;
-  const shown = bot && !progress ? panel : null;
+  const shown = bot && !progress && panel?.kind !== "reflection" ? panel : null;
   const pdf = usePdfWorkspace(key, id, { session: conv.session ?? "", rpc: conv.rpc, visible: shown?.kind === "reading", show: () => setPanel({ kind: "reading" }) });
   // Files read beside the conversation (docs/her-reading.md §2): enlarged, or where the window has no room for both,
   // the file has the window; else the sidebar gives way where the three don't fit.
@@ -219,7 +221,9 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
       <ReadingContext.Provider value={places}>
       <div className={`her ${shown ? "bgopen" : ""} ${readingOpen && (max || narrow) ? "reading-whole" : ""} ${entering ? `enter-${entering}` : ""}`}>
         <div className="scol">
-          {progress ? (
+          {reflecting ? (
+            <ReflectionPage onBack={() => setPanel({ kind: "settings" })} onClose={() => setPanel(null)} />
+          ) : progress ? (
             <Progress bot={bot} conv={conv} op={op} task={progressTask} />
           ) : (
             <>
@@ -228,7 +232,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
             </>
           )}
         </div>
-        {bot && shown?.kind === "settings" && (
+        {bot && shown?.kind === "settings" && !reflecting && (
           <AssistantPanel bot={bot} view={conv.view} files={{ rpc: conv.rpc, session: conv.session ?? "", bot: bot.id }} onClose={() => setPanel(null)} />
         )}
         {bot && shown?.kind === "routines" && (
