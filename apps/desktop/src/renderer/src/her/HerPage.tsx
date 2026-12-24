@@ -20,8 +20,9 @@ import { carry, takeCarried } from "./carried";
 import { HerContext, useHer, type Her, type HerSheet, type Panel } from "./context";
 import { Conversation, putInComposer, showRun } from "./Conversation";
 import { DeliveriesPanel } from "./Deliveries";
+import { EnvPlace } from "./EnvPlace";
 import { Progress } from "./Progress";
-import { environments, envState, pickEnvironment } from "./environments";
+import { environments, envState, pickEnvironment, showEnvStatusPlace } from "./environments";
 import { takeEntering, useEnvSwitching } from "./envSwitch";
 import { RoutinesPanel } from "./RoutinesPanel";
 import { AccountPage, AddChannelPage, ChannelsPage, PlacePage } from "./ChannelPages";
@@ -224,7 +225,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
           ) : (
             <>
               <TopBar view={conv.view} task={task} greet={!greeted} onGreetEnd={finishGreet} />
-              {bot && conversation !== "" ? <Conversation visible={chatVisible} bot={bot} conv={conv} op={op} waiting={waiting.list} onWaiting={refreshWaiting} /> : <EnvStatus machine={machine} />}
+              {bot && conversation !== "" ? <Conversation visible={chatVisible} bot={bot} conv={conv} op={op} waiting={waiting.list} onWaiting={refreshWaiting} /> : <EnvStatus machine={machine} isTask={!!task} />}
             </>
           )}
         </div>
@@ -273,8 +274,9 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
 }
 
 /** In place of the conversation while the environment has none to show: Her starting there, failing to, or the machine away. */
-function EnvStatus({ machine }: { machine: Machine }) {
+function EnvStatus({ machine, isTask }: { machine: Machine; isTask?: boolean }) {
   const { t } = useTranslation("her");
+  const her = useHer();
   const state = envState(machine);
   const name = machine.machineName;
   const body = (() => {
@@ -285,6 +287,7 @@ function EnvStatus({ machine }: { machine: Machine }) {
             <Mark size={40} variant="wait" />
             <b>{t("env.offline", { name })}</b>
             <span>{t("chat.unread", { name })}</span>
+            {showEnvStatusPlace(her.envs, machine, isTask) && <EnvPlace below />}
           </div>
         );
       case "failed":

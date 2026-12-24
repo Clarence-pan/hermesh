@@ -27,6 +27,30 @@ export function pickEnvironment<M extends Env>(envs: M[], remembered: string | u
   return envs.find(reachable) ?? pick ?? envs[0];
 }
 
+/**
+ * Whether Her's environment menu (`EnvPlace`) is shown on her page: never on a task conversation;
+ * shown when Her runs on two or more machines, or when the current environment is unreachable
+ * (offline) so a single offline environment still offers a way out ("Add environment…"). A single
+ * reachable machine stays uncluttered.
+ */
+export function showEnvPlace(
+  envs: readonly Pick<Machine, "local" | "online">[],
+  current: Pick<Machine, "local" | "online"> | undefined,
+  conversation?: string,
+): boolean {
+  if (conversation || !current || envs.length === 0) return false;
+  return envs.length >= 2 || !reachable(current);
+}
+
+/** Whether the uncached status view (`EnvStatus`) offers the environment menu as a way out. */
+export function showEnvStatusPlace(
+  envs: readonly Pick<Machine, "local" | "online">[],
+  current: Pick<Machine, "local" | "online" | "lastSeen" | "her">,
+  isTask = false,
+): boolean {
+  return !isTask && envState(current).kind === "offline" && showEnvPlace(envs, current);
+}
+
 /** Unread messages and approvals, over an environment's assistants (her counts them). */
 export function unreadCount(envs: Pick<Machine, "her">[]): number {
   return envs.reduce((n, m) => n + (m.her?.enabled ? m.her.unread : 0), 0);
