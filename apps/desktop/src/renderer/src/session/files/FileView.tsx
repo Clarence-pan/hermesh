@@ -16,7 +16,7 @@ import { outsideText, readAll, sizeText, type FilesHome, type SessionFile } from
 import "../../her/preview/preview.css";
 import "./files.css";
 
-type CodeViewProps = { text: string; name: string; line?: number; endLine?: number; wrap: boolean };
+type CodeViewProps = { text: string; name: string; line?: number; endLine?: number; wrap: boolean; path?: string; folder?: string };
 let ResolvedCodeView: ComponentType<CodeViewProps> | null = null;
 let codeViewLoad: Promise<{ default: ComponentType<CodeViewProps> }> | null = null;
 
@@ -137,7 +137,7 @@ export function TextBody({ res, file, name, line, endLine, source }: { res: Read
       </div>
     );
   }
-  return <CodeBlock text={res.text} name={shown.name} line={shown.line} endLine={shown.endLine} wrap={view === "markdown" || view === "text"} />;
+  return <CodeBlock text={res.text} name={shown.name} line={shown.line} endLine={shown.endLine} wrap={view === "markdown" || view === "text"} path={res.path || file.path} folder={res.folder} />;
 }
 
 /** Fetch the complete PDF or Office package for the local viewer. */
@@ -212,7 +212,7 @@ export function AttachmentBody({ file, open = true, onTitle }: { file: SessionFi
       </div>
     );
   }
-  return <CodeBlock text={got.text} name={file.path} wrap={view === "text"} />;
+  return <CodeBlock text={got.text} name={file.path} wrap={view === "text"} path={file.path} />;
 }
 
 /** Something of the app's over the window (a dialog, the Lightbox, a sheet): the page's view, drawn over the app, steps out of its way. */

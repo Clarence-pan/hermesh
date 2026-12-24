@@ -2,6 +2,8 @@ import { PdfCards } from "../PdfChat";
 import { splitPdf, type PdfQuote } from "../pdfContext";
 import { HtmlAnnotateCards } from "../HtmlAnnotateChat";
 import { splitHtmlAnnotations, type HtmlAnnotRecord } from "../htmlAnnotations";
+import { SourceAnnotateCards } from "../SourceAnnotateChat";
+import { splitSourceAnnotations, type SourceAnnotRecord } from "../sourceAnnotations";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Client, Machine, SharePerson } from "@hermesh/proto/local";
@@ -727,7 +729,7 @@ function MigrationDivider({ row, sessionId }: { row: MigrationRow; sessionId: st
   );
 }
 
-function UserAttachments({ attachments, sessionId, machineId, pdf, html }: { pdf: PdfQuote[]; html?: HtmlAnnotRecord; attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
+function UserAttachments({ attachments, sessionId, machineId, pdf, html, source }: { pdf: PdfQuote[]; html?: HtmlAnnotRecord; source?: SourceAnnotRecord; attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
   const urls = useSyncExternalStore(subscribeAttachments, attachmentSnapshot);
   useEffect(() => {
     for (const a of attachments) {
@@ -757,6 +759,7 @@ function UserAttachments({ attachments, sessionId, machineId, pdf, html }: { pdf
       return { quote, url: picture ? urls[picture.blobSha256] ?? undefined : undefined };
     })} />
     {html && <HtmlAnnotateCards record={html} attachments={allPictures} urls={urls} />}
+    {source && <SourceAnnotateCards record={source} />}
     {files.length > 0 && <div className="um-att" data-testid="user-attachments">
       {files.map((a) => {
         const img = isImageAttachment(a);
@@ -812,16 +815,18 @@ export function UserBubble({ byline, tone = "self", fromName, text, itemId, stat
 }) {
   const { t } = useTranslation("session");
   const show = useContext(QuoteShow);
-  const pdf = splitPdf(text);
-  const html = splitHtmlAnnotations(pdf.text);
-  text = html.text;
-  const hasAtt = (!!attachments && attachments.length > 0) || pdf.quotes.length > 0 || !!html.record;
+  // 发送顺序是 PDF → HTML → 源码标注，解析从最外层往回剥。
+  const source = splitSourceAnnotations(text);
+  const html = splitHtmlAnnotations(source.text);
+  const pdf = splitPdf(html.text);
+  text = pdf.text;
+  const hasAtt = (!!attachments && attachments.length > 0) || pdf.quotes.length > 0 || !!html.record || !!source.record;
   const hasText = text !== "" || !hasAtt || !!quotes?.length;
   const toneClass = tone === "self" ? "" : tone === "agent" ? "from from-agent" : "from";
   return (
     <div className={`um ${toneClass} ${waiting ? "waiting" : ""}`} data-reply-key={itemId && text ? itemId : undefined} data-reply-own="">
       {byline}
-      {hasAtt && <UserAttachments pdf={pdf.quotes} html={html.record} attachments={attachments ?? []} sessionId={sessionId} machineId={machineId} />}
+      {hasAtt && <UserAttachments pdf={pdf.quotes} html={html.record} source={source.record} attachments={attachments ?? []} sessionId={sessionId} machineId={machineId} />}
       {hasText && (
         <div className="bub sel-text">
           {quotes?.map((q, i) => (

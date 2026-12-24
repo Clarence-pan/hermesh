@@ -2,6 +2,8 @@ import { PdfContext, PdfDraft, usePdfWorkspace } from "./PdfChat";
 import { withPdf, type PdfPart } from "./pdfContext";
 import { bindHtmlAnnotate, captureHtmlAnnotParts, HtmlAnnotateDraft, listenHtmlAnnotate, restoreHtmlAnnotations, takeHtmlAnnotations, useHtmlAnnotate } from "./HtmlAnnotateChat";
 import { withHtmlAnnotations } from "./htmlAnnotations";
+import { bindSourceAnnotate, restoreSourceAnnotations, SourceAnnotateDraft, takeSourceAnnotations, useSourceAnnotate } from "./SourceAnnotateChat";
+import { withSourceAnnotations } from "./sourceAnnotations";
 import { useNoticeTarget } from "./useNoticeTarget";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -1285,10 +1287,12 @@ export function SessionPage() {
   // Enter while the last one is still on its way to the machine is not lost.
   const pdf = usePdfWorkspace(activeSessionId ?? "", effectiveMachineId);
   const htmlAnn = useHtmlAnnotate();
+  const sourceAnn = useSourceAnnotate();
   const sends = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
     listenHtmlAnnotate();
     bindHtmlAnnotate(activeSessionId ?? "");
+    bindSourceAnnotate(activeSessionId ?? "");
   }, [activeSessionId]);
   const withRegions = async (sent: typeof attachments, parts: PdfPart[], html: { png?: string; overview?: string }[] = []) => {
     const files = [...sent];
@@ -1379,7 +1383,7 @@ export function SessionPage() {
   const submitMessage = async (explicitIntent?: DispatchIntent) => {
     const text = prompt.trim();
     const sentQuotes = activeSessionId ? (quotesBy[activeSessionId] ?? []) : [];
-    if (!text && attachments.length === 0 && !pdf.parts.length && htmlAnn.parts.length === 0 && !sendsAlone(sentQuotes)) return;
+    if (!text && attachments.length === 0 && !pdf.parts.length && htmlAnn.parts.length === 0 && sourceAnn.parts.length === 0 && !sendsAlone(sentQuotes)) return;
     if (activeSessionId && editingProposal) {
       // Saved as the next version of the same waiting message, where it was (§3.3).
       const p = editingProposal;
@@ -1432,6 +1436,7 @@ export function SessionPage() {
       const viewing = /^[!/]/.test(text) ? undefined : pdf.viewing();
       pdf.update([]);
       const htmlHeld = htmlAnn.parts;
+      const sourceHeld = sourceAnn.parts;
       clearDraft(targetKey);
       setQuotesBy((m) => ({ ...m, [targetSessionId]: [] }));
       setSlashOpenKey(null);
@@ -1439,14 +1444,16 @@ export function SessionPage() {
         const captured = htmlHeld.length ? await captureHtmlAnnotParts() : null;
         const html = captured?.parts ?? [];
         takeHtmlAnnotations();
+        const source = takeSourceAnnotations();
         const imageCount = sent.filter(isImageAttachment).length + parts.filter((p) => p.png).length;
-        const message = withHtmlAnnotations(withPdf(text, parts, viewing, sent.filter(isImageAttachment).length), html, captured?.viewport ?? { w: 1, h: 1, dpr: 1 }, imageCount);
+        const message = withSourceAnnotations(withHtmlAnnotations(withPdf(text, parts, viewing, sent.filter(isImageAttachment).length), html, captured?.viewport ?? { w: 1, h: 1, dpr: 1 }, imageCount), source);
         await dispatchToSession(targetSessionId, message, sent, sentQuotes, explicitIntent, parts, html);
       } catch (e) {
         st.show(errorText(e));
         restoreDraft(targetKey, { text, attachments: sent });
         parts.forEach(pdf.add);
         restoreHtmlAnnotations(htmlHeld);
+        restoreSourceAnnotations(sourceHeld);
         setQuotesBy((m) => ({ ...m, [targetSessionId]: (m[targetSessionId] ?? []).reduce(addQuote, sentQuotes) }));
       }
       return;
@@ -3378,6 +3385,7 @@ export function SessionPage() {
                             quoted={<>
                               <PdfDraft />
                               <HtmlAnnotateDraft />
+                              <SourceAnnotateDraft />
                               <QuotesTray
                                 quotes={quotes}
                                 onChange={setQuotes}
@@ -3386,7 +3394,7 @@ export function SessionPage() {
                                 onFocus={() => document.querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
                               />
                             </>}
-                            sendsAlone={pdf.parts.length > 0 || htmlAnn.parts.length > 0 || sendsAlone(quotes)}
+                            sendsAlone={pdf.parts.length > 0 || htmlAnn.parts.length > 0 || sourceAnn.parts.length > 0 || sendsAlone(quotes)}
                           />
                         )}
                       </ComposerZone>
