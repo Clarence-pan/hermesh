@@ -123,6 +123,7 @@ import io.hermesh.sessions.listTime
 import io.hermesh.sessions.lowLimits
 import io.hermesh.sessions.machineDeviceKind
 import io.hermesh.sessions.needsAttention
+import io.hermesh.sessions.page
 import io.hermesh.sessions.sectionNewTarget
 import io.hermesh.sessions.sessionSections
 import io.hermesh.sessions.sliceChildren
@@ -991,6 +992,7 @@ fun SessionDialogs(
         if (s.isHerConversation) parts += L("The tasks it sent are kept.")
         val people = model.sharedWithCount(s.sessionId)
         if (people > 0) parts += L("%lld people it’s shared with will lose access.", people)
+        if (model.published.page(s.sessionId) != null) parts += L("It also stops being shared, and its link stops working.")
         Alert(
             L("Delete “%@”?", s.displayTitle), parts.joinToString(" "), dismiss = endDelete,
             buttons = listOf(AlertButton(L("Delete"), AlertButton.Role.DESTRUCTIVE, "delete-confirm") { model.scope.launch { model.delete(s) } }, AlertButton(L("Cancel"), AlertButton.Role.CANCEL)),

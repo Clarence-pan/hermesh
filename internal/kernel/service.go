@@ -286,6 +286,10 @@ func (s *Service) ExportSessionRecords(ctx context.Context, req *sessionv1.Expor
 	return s.engine.ExportSessionRecords(ctx, s.principal(ctx), req, stream.Send)
 }
 
+func (s *Service) ExportPublishedSession(ctx context.Context, req *sessionv1.ExportPublishedSessionRequest, stream *connect.ServerStream[sessionv1.ExportPublishedSessionResponse]) error {
+	return s.engine.ExportPublishedSession(ctx, s.principal(ctx), req, stream.Send)
+}
+
 func (s *Service) CommitSessionMigration(ctx context.Context, stream *connect.ClientStream[sessionv1.SessionRecordChunk]) (*sessionv1.CommitSessionMigrationResponse, error) {
 	return s.engine.CommitSessionMigration(ctx, s.principal(ctx), func() (*sessionv1.SessionRecordChunk, error) {
 		if !stream.Receive() {

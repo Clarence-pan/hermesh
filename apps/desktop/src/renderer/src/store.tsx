@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { clone } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
-import type { Activity, Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, Sharing, Unreachable, Wake } from "@hermesh/proto/local";
+import type { Activity, Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, PublishedSessions, Sharing, Unreachable, Wake } from "@hermesh/proto/local";
 import { MigrationPhase } from "@hermesh/proto/local";
 import type { ConnectMethod } from "@hermesh/ui";
 import { RewindMode, SessionSchema, SessionStatus, type AttachmentRef, type ModelSelection, type Session } from "@hermesh/proto/session";
@@ -50,6 +50,8 @@ export type Data = {
   devices: Device[];
   /** What this owner shares and is shared (docs/collaboration.md); undefined until it comes. */
   sharing: Sharing | undefined;
+  /** The sessions this owner shares as web pages (docs/session-web-share.md); undefined until they come. */
+  published: PublishedSessions | undefined;
   activity: Activity | undefined;
 };
 
@@ -128,6 +130,8 @@ export type Sheet =
   // Sharing a session with another person (docs/collaboration.md §3): its owner's panel, an invite opened here, an observer's list of who is here.
   | { kind: "share"; machineId: string; sessionId: string; title: string }
   | { kind: "shareAccept"; url: string }
+  // Sharing a session as a web page (docs/session-web-share.md).
+  | { kind: "publish"; sessionId: string; title: string }
   | {
       kind: "migrate";
       sessionId: string;
@@ -404,8 +408,8 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
   useEffect(() => noteRelay(relayUp), [relayUp]);
   useEffect(() => syncKnownPrsFromSessions(world.sessions), [world.sessions]);
   const data = useMemo<Data>(
-    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, projectsUnreachable: unreachable, pairings: world.pairings, devices: world.devices, sharing: world.sharing, activity: world.activity }),
-    [status, world.clients, world.machines, world.projects, unreachable, world.pairings, world.devices, world.sharing, world.activity],
+    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, projectsUnreachable: unreachable, pairings: world.pairings, devices: world.devices, sharing: world.sharing, published: world.published, activity: world.activity }),
+    [status, world.clients, world.machines, world.projects, unreachable, world.pairings, world.devices, world.sharing, world.published, world.activity],
   );
   const [pendingArchived, setPendingArchivedState] = useState<Record<string, { archived: boolean; at: Date }>>({});
   const awaitingCleanup = useRef(new Map<string, string>());

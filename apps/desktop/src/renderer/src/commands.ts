@@ -112,6 +112,9 @@ function run(st: Store & { cardFloats?: boolean }, c: Command) {
     case "share":
       // A notification's: a request to observe the session, in its share panel.
       return openSharePanel(st, arg);
+    case "publish":
+      // A notification's: someone asks to see a session shared on the web.
+      return openPublishPanel(st, arg);
     case "shareInvite": {
       // A notification's: an email invite, to accept as its link.
       const v = st.sharing?.invitesForMe.find((x) => x.offerId === arg);
@@ -149,6 +152,12 @@ function undo(st: Store) {
   if (!t?.undo) return;
   st.set({ toast: null });
   t.undo();
+}
+
+/** A session's web page: its panel, over the session (docs/session-web-share.md §5.4). */
+export function openPublishPanel(st: Store, sessionId: string) {
+  const s = st.sessions.find((x) => x.sessionId === sessionId);
+  st.set({ selection: { kind: "session", id: sessionId }, sheet: { kind: "publish", sessionId, title: s ? displayTitle(s) : "" } });
 }
 
 /** A session's share panel, over the session (docs/collaboration.md §3.1). */

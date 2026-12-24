@@ -5,6 +5,7 @@ package hermesh.session.v1;
 import "google/protobuf/timestamp.proto";
 import "hermesh/identity/v1/identity.proto";
 import "hermesh/options/v1/options.proto";
+import "hermesh/publish/v1/publish.proto";
 
 // SessionService is the unified session and provider control plane served both
 // on each execution machine (over E2E tunnels) and on each owner device (over
@@ -196,6 +197,12 @@ service SessionService {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
   rpc ExportSessionRecords(ExportSessionRecordsRequest) returns (stream SessionRecordChunk) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
+  // ExportPublishedSession makes the copy of a conversation its owner
+  // publishes (docs/session-web-share.md): its pictures, segments and head,
+  // then the manifest.
+  rpc ExportPublishedSession(ExportPublishedSessionRequest) returns (stream ExportPublishedSessionResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
   rpc CommitSessionMigration(stream SessionRecordChunk) returns (CommitSessionMigrationResponse) {
@@ -480,8 +487,9 @@ message Notice {
   // "question", "session_request", "failure", "turn_done", "session_started",
   // "pairing", "her", "machine_updated", "machine_update_failed",
   // "share_request" (someone accepted the owner's invite and waits for them
-  // to confirm), "share_invite" (someone invited the owner by email) or
-  // "share_ready" (the sharer confirmed: the owner can watch).
+  // to confirm), "share_invite" (someone invited the owner by email),
+  // "share_ready" (the sharer confirmed: the owner can watch) or
+  // "publish_request" (someone asks to see a session shared as a web page).
   string kind = 1;
   google.protobuf.Timestamp at = 2;
   string session_id = 3;
@@ -2192,6 +2200,20 @@ message GitWireChunk {
 
 message GitReceivePackResponse {
   uint64 bytes_received = 1;
+}
+
+message ExportPublishedSessionRequest {
+  string session_id = 1;
+  // Objects the center has: they are not sent.
+  repeated string have_sha256s = 2;
+  hermesh.publish.v1.PublishLimits limits = 3;
+}
+message ExportPublishedSessionResponse {
+  oneof payload {
+    hermesh.publish.v1.PublishedObject object = 1;
+    // The last message.
+    hermesh.publish.v1.PublishedManifest manifest = 2;
+  }
 }
 
 message ExportSessionRecordsRequest {

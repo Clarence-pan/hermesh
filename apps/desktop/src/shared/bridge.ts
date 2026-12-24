@@ -26,7 +26,7 @@ export type Command =
   /** A request to observe a session, answered in its share panel: `share:<session id>` (a notification's, docs/collaboration.md §3.1). */
   | `share:${string}`
   /** An email invite to this account, to accept: `shareInvite:<offer id>` (a notification's, §4.10). */
-  | `shareInvite:${string}`;
+  | `shareInvite:${string}` | `publish:${string}`;
 
 export type ScreenStreamEvent =
   | { sessionKey: string; kind: "video"; key: boolean; data: Uint8Array }

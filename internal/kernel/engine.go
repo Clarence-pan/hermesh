@@ -45,6 +45,8 @@ const (
 	maxInlineToolOutput    = 16384
 	maxDiffPageBytes       = 256 << 10
 
+	// Starts the message that answers a question asked before this machine restarted.
+	answersMessagePrefix    = "Answers to previous questions:\n"
 	declinedQuestionMessage = "The user declined to answer. Do not wait for an answer; continue with your best judgment and state the assumption you made."
 	noAnswerQuestionFormat  = "No one answered within %s. Do not wait for an answer; continue with your best judgment and state the assumption you made."
 	noAnswerersPrompt       = "No one can answer questions in this session. Continue with your best judgment and state the assumption you made."
@@ -9797,7 +9799,7 @@ func (e *Engine) RespondRuntimeRequest(ctx context.Context, p *Principal, req *s
 				}
 				parts = append(parts, qid+": "+strings.Join(vals, ", "))
 			}
-			resumePrompt = "Answers to previous questions:\n" + strings.Join(parts, "\n")
+			resumePrompt = answersMessagePrefix + strings.Join(parts, "\n")
 		}
 
 	case sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_PLAN_REVIEW:

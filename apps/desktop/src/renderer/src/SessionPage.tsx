@@ -91,6 +91,8 @@ import {
   type IndexedTodoStep,
   type TodoStepStatus,
   type TodoSpineWindow,
+  canPublish,
+  pageOf,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
 import { menuGroups, PopMenu, type MenuEntry } from "./components";
@@ -167,6 +169,7 @@ import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
 import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
 import { canShare, personName, sharedSession } from "./share/model";
+import { PublishedChip } from "./share/Publish";
 import { collaborates, personById, roleKey } from "./share/roles";
 import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
 import { ProposalCards } from "./session/Proposals";
@@ -697,6 +700,7 @@ export function SessionPage() {
       ((listedSession.progress?.lastEventSeq ?? 0n) === (projSession.progress?.lastEventSeq ?? 0n) &&
         updatedDate(listedSession) > updatedDate(projSession)));
   const currentSession = projSession ? (listedAhead ? listedSession : projSession) : listedSession;
+  const publishedPage = pageOf(st.published, currentSession?.sessionId);
   const isHerSession =
     currentSession?.agent === HER || currentSession?.modelSelection?.instanceId === HER;
   const effectiveMachineId = activeSessionId ? currentSession?.machineId ?? machineId : machineId;
@@ -2688,6 +2692,9 @@ export function SessionPage() {
           onManage={shared ? undefined : () => st.set({ sheet: { kind: "share", machineId: currentSession?.machineId ?? "", sessionId: activeSessionId, title: shownSessionTitle } })}
         />
       )}
+      {publishedPage && currentSession && !pane.narrow && (
+        <PublishedChip page={publishedPage} onOpen={() => st.set({ sheet: { kind: "publish", sessionId: currentSession.sessionId, title: shownSessionTitle } })} />
+      )}
       {observing && !pane.narrow && <span className="share-chip" data-testid="observer-chip">{tsh(collab ? "collab.chip" : "observer.chip")}</span>}
       {activeSessionId && allBgTasks.length > 0 && !background && !pane.narrow && (
         <button
@@ -2827,6 +2834,13 @@ export function SessionPage() {
                 label: tsh("menu.share"),
                 icon: "persons",
                 run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
+              },
+              // On the web, for others to read (docs/session-web-share.md).
+              canPublish(st.published, currentSession) && {
+                id: "publish",
+                label: tsh("web.menu"),
+                icon: "globe",
+                run: () => st.set({ sheet: { kind: "publish", sessionId: currentSession.sessionId, title: shownSessionTitle } }),
               },
               !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
                 id: "fork",

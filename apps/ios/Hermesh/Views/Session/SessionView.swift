@@ -1126,12 +1126,17 @@ private struct SessionMore: View {
         let remote = machine?.canShowRemoteDesktopInMenu == true
         // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
         let invite = !session.isHerConversation && model.canShare
-        if invite || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
+        let publish = model.published.canPublish(session)
+        if invite || publish || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
             Divider()
         }
         if invite {
             Button("Invite to Collaborate…", systemImage: "person.badge.plus") { model.sheet = .share(session.sessionID) }
                 .accessibilityIdentifier("session-share")
+        }
+        if publish {
+            Button("Share…", systemImage: "square.and.arrow.up") { model.sheet = .publish(session.sessionID) }
+                .accessibilityIdentifier("session-publish")
         }
         if forks {
             Button("Fork Session", systemImage: "arrow.triangle.branch") {

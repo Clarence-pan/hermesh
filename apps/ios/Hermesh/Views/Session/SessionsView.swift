@@ -1274,6 +1274,7 @@ private struct SessionDialogs: ViewModifier {
         if session.isHerConversation { parts.append(String(localized: "The tasks it sent are kept.")) }
         let people = model.sharedWithCount(session.sessionID)
         if people > 0 { parts.append(String(localized: "\(people) people it’s shared with will lose access.")) }
+        if model.published.page(of: session.sessionID) != nil { parts.append(String(localized: "It also stops being shared, and its link stops working.")) }
         return parts.joined(separator: " ")
     }
 }

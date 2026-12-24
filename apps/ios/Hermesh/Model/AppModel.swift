@@ -127,6 +127,8 @@ enum SheetKind: Identifiable, Hashable {
     /// Sharing a session with another person (docs/collaboration.md §3): its share panel, by session id; who can
     /// see a session shared with this owner; an invite link opened here.
     case share(String)
+    /// Sharing a session as a web page (docs/session-web-share.md), by session id.
+    case publish(String)
     case acceptShare(String)
 
     var id: Self { self }
@@ -283,6 +285,8 @@ final class AppModel {
     var devices: [Device] = []
     /// Who this owner shares sessions with, and who shares with it (docs/collaboration.md; Sharing.swift).
     var sharing = Sharing()
+    /// The sessions this owner shares as web pages (Published.swift).
+    var published = Hermesh_Local_V1_PublishedSessions()
     /// Notifying only the device in use (docs/notifications-presence.md); nil with a relay that cannot.
     private(set) var activity: Hermesh_Local_V1_Activity?
     private var activityTask: Task<Void, Never>?
@@ -1107,6 +1111,9 @@ final class AppModel {
             sheet = .pairing(code)
         } else if let offer = info["shareOffer"] as? String {
             await openShareNotice(offer: offer)
+        } else if let id = info["publish"] as? String {
+            drawerOpen = false
+            sheet = .publish(id)
         } else if !session.isEmpty {
             sheet = nil
             drawerOpen = false
@@ -1335,6 +1342,7 @@ final class AppModel {
         }
         let prevSharedWithMe = sharing.sharedWithMe
         if r.hasSharing, r.sharing != sharing { sharing = r.sharing }
+        if r.hasPublishedSessions, r.publishedSessions != published { published = r.publishedSessions }
         let evictedShared: [String] = if r.hasSharing {
             prevSharedWithMe
                 .filter { s in !s.sessionID.isEmpty && !r.sharing.sharedWithMe.contains(where: { $0.sessionID == s.sessionID }) && !activeMachineIDs.contains(s.machineID) }

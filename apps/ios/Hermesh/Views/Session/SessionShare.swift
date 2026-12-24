@@ -189,7 +189,7 @@ private func seenText(_ person: SharePerson, _ p: SessionPresence?) -> String {
 }
 
 /// A row for one person: picture, name, a line under it, and their role.
-private struct PersonRow<Trailing: View>: View {
+struct PersonRow<Trailing: View>: View {
     let person: SharePerson?
     var me = false
     var role = ""
@@ -617,7 +617,7 @@ struct SharePanel: View {
 }
 
 /// An error already in the app's words.
-private struct ShareProblem: Error {
+struct ShareProblem: Error {
     let text: String
 }
 

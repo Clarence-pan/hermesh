@@ -6,6 +6,8 @@ import {
   bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, agentLimits, codingAgentShort, codingAgentTitle, lowLimits, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
   SCRATCH_PROJECT,
+  canPublish,
+  pageOf,
 } from "@hermesh/core";
 import { i18n } from "../../shared/i18n";
 import { GitDeliveryBox } from "./GitDeliveryBox";
@@ -36,7 +38,7 @@ import { panesOf } from "./split/model";
 import { showsPanes, useNow, useStore, type Store } from "./store";
 import { SharedWithMe } from "./share/SharedList";
 import { canShare, sharedWithCount } from "./share/model";
-import { openSharePanel } from "./commands";
+import { openPublishPanel, openSharePanel } from "./commands";
 import { forgetSessionDraft } from "./session/draftMemory";
 import { accountFootModel, type AccountFootModel } from "./accountFoot";
 import { clearStarArchive, noteStarArchive } from "./starModel";
@@ -265,6 +267,7 @@ export function confirmDelete(st: Store, s: Session) {
     isActive(s) ? i18n.t("common:sessionMenu.deleteRunning") : "",
     sentFrom(st, s).length > 0 ? i18n.t("common:sessionMenu.deleteKeepsChildren") : "",
     people > 0 ? i18n.t("common:sessionMenu.deleteEndsSharing", { count: people }) : "",
+    pageOf(st.published, s.sessionId) ? i18n.t("share:web.deleteEnds") : "",
   ].filter(Boolean).join(" ");
   st.set({
     sheet: {
@@ -1569,6 +1572,7 @@ async function sessionMenu(st: Store, s: Session) {
         ],
         [
           canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share") },
+          canPublish(st.published, s) && { id: "publish", label: i18n.t("share:web.menu") },
           continueOn,
           canRemote && { id: "remoteDesktop", label: i18n.t("common:sessionMenu.remoteDesktop") },
         ],
@@ -1597,6 +1601,8 @@ async function sessionMenu(st: Store, s: Session) {
       return togglePin(st, s);
     case "share":
       return openSharePanel(st, s.sessionId);
+    case "publish":
+      return openPublishPanel(st, s.sessionId);
     case "rename":
       return st.set({ renaming: s.sessionId });
     case "archive":
@@ -1641,6 +1647,7 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
       ],
       [
         canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) },
+        canPublish(st.published, s) && { id: "publish", label: i18n.t("share:web.menu"), icon: "globe", run: () => openPublishPanel(store.current, s.sessionId) },
         continueOn,
         canRemote && { id: "remoteDesktop", label: t("sessionMenu.remoteDesktop"), icon: "display", run: () => openRemoteDesktop(store.current, s.machineId) },
       ],

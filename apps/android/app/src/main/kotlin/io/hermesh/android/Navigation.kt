@@ -133,6 +133,8 @@ sealed class SheetKind {
     data class Wake(val client: String, val name: String, val wake: Local.Wake) : SheetKind()
     /** A session's share panel (docs/collaboration.md §3.1), by session id. */
     data class Share(val session: String) : SheetKind()
+    /** A session shared as a web page (docs/session-web-share.md), by session id. */
+    data class Publish(val session: String) : SheetKind()
     /** Who a shared session's top bar shows, in full, by session id. */
     data class ShareWho(val session: String) : SheetKind()
     /** An invite link opened in the app (§3.2). */

@@ -3182,6 +3182,12 @@ func (s *ownerSessionService) DeleteSession(ctx context.Context, req *sessionv1.
 	if err != nil {
 		return nil, err
 	}
+	if !o.shr.wasShared(machineID) || o.isOwnMachine(machineID) {
+		// First: a page left behind would have nowhere to be ended from.
+		if err := o.unpublishSession(ctx, req.SessionId); err != nil {
+			return nil, connect.NewError(connect.CodeOf(err), fmt.Errorf("the session was not deleted, as sharing it could not be stopped: %s", connectMessage(err)))
+		}
+	}
 	if eng != nil {
 		if err := eng.DeleteSession(ctx, o.ownerPrincipal(), req.SessionId); err != nil {
 			if connect.CodeOf(err) == connect.CodeNotFound {

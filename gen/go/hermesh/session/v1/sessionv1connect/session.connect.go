@@ -169,6 +169,9 @@ const (
 	// SessionServiceExportSessionRecordsProcedure is the fully-qualified name of the SessionService's
 	// ExportSessionRecords RPC.
 	SessionServiceExportSessionRecordsProcedure = "/hermesh.session.v1.SessionService/ExportSessionRecords"
+	// SessionServiceExportPublishedSessionProcedure is the fully-qualified name of the SessionService's
+	// ExportPublishedSession RPC.
+	SessionServiceExportPublishedSessionProcedure = "/hermesh.session.v1.SessionService/ExportPublishedSession"
 	// SessionServiceCommitSessionMigrationProcedure is the fully-qualified name of the SessionService's
 	// CommitSessionMigration RPC.
 	SessionServiceCommitSessionMigrationProcedure = "/hermesh.session.v1.SessionService/CommitSessionMigration"
@@ -258,6 +261,10 @@ type SessionServiceClient interface {
 	GitSendPack(context.Context, *v1.GitSendPackRequest) (*connect.ServerStreamForClient[v1.GitWireChunk], error)
 	GitReceivePack(context.Context) (*connect.ClientStreamForClientSimple[v1.GitWireChunk, v1.GitReceivePackResponse], error)
 	ExportSessionRecords(context.Context, *v1.ExportSessionRecordsRequest) (*connect.ServerStreamForClient[v1.SessionRecordChunk], error)
+	// ExportPublishedSession makes the copy of a conversation its owner
+	// publishes (docs/session-web-share.md): its pictures, segments and head,
+	// then the manifest.
+	ExportPublishedSession(context.Context, *v1.ExportPublishedSessionRequest) (*connect.ServerStreamForClient[v1.ExportPublishedSessionResponse], error)
 	CommitSessionMigration(context.Context) (*connect.ClientStreamForClientSimple[v1.SessionRecordChunk, v1.CommitSessionMigrationResponse], error)
 	FinalizeSessionMigration(context.Context, *v1.FinalizeSessionMigrationRequest) (*v1.FinalizeSessionMigrationResponse, error)
 	AbortSessionMigration(context.Context, *v1.AbortSessionMigrationRequest) (*v1.AbortSessionMigrationResponse, error)
@@ -551,6 +558,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("ExportSessionRecords")),
 			connect.WithClientOptions(opts...),
 		),
+		exportPublishedSession: connect.NewClient[v1.ExportPublishedSessionRequest, v1.ExportPublishedSessionResponse](
+			httpClient,
+			baseURL+SessionServiceExportPublishedSessionProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("ExportPublishedSession")),
+			connect.WithClientOptions(opts...),
+		),
 		commitSessionMigration: connect.NewClient[v1.SessionRecordChunk, v1.CommitSessionMigrationResponse](
 			httpClient,
 			baseURL+SessionServiceCommitSessionMigrationProcedure,
@@ -626,6 +639,7 @@ type sessionServiceClient struct {
 	gitSendPack               *connect.Client[v1.GitSendPackRequest, v1.GitWireChunk]
 	gitReceivePack            *connect.Client[v1.GitWireChunk, v1.GitReceivePackResponse]
 	exportSessionRecords      *connect.Client[v1.ExportSessionRecordsRequest, v1.SessionRecordChunk]
+	exportPublishedSession    *connect.Client[v1.ExportPublishedSessionRequest, v1.ExportPublishedSessionResponse]
 	commitSessionMigration    *connect.Client[v1.SessionRecordChunk, v1.CommitSessionMigrationResponse]
 	finalizeSessionMigration  *connect.Client[v1.FinalizeSessionMigrationRequest, v1.FinalizeSessionMigrationResponse]
 	abortSessionMigration     *connect.Client[v1.AbortSessionMigrationRequest, v1.AbortSessionMigrationResponse]
@@ -1022,6 +1036,11 @@ func (c *sessionServiceClient) ExportSessionRecords(ctx context.Context, req *v1
 	return c.exportSessionRecords.CallServerStream(ctx, connect.NewRequest(req))
 }
 
+// ExportPublishedSession calls hermesh.session.v1.SessionService.ExportPublishedSession.
+func (c *sessionServiceClient) ExportPublishedSession(ctx context.Context, req *v1.ExportPublishedSessionRequest) (*connect.ServerStreamForClient[v1.ExportPublishedSessionResponse], error) {
+	return c.exportPublishedSession.CallServerStream(ctx, connect.NewRequest(req))
+}
+
 // CommitSessionMigration calls hermesh.session.v1.SessionService.CommitSessionMigration.
 func (c *sessionServiceClient) CommitSessionMigration(ctx context.Context) (*connect.ClientStreamForClientSimple[v1.SessionRecordChunk, v1.CommitSessionMigrationResponse], error) {
 	return c.commitSessionMigration.CallClientStreamSimple(ctx)
@@ -1129,6 +1148,10 @@ type SessionServiceHandler interface {
 	GitSendPack(context.Context, *v1.GitSendPackRequest, *connect.ServerStream[v1.GitWireChunk]) error
 	GitReceivePack(context.Context, *connect.ClientStream[v1.GitWireChunk]) (*v1.GitReceivePackResponse, error)
 	ExportSessionRecords(context.Context, *v1.ExportSessionRecordsRequest, *connect.ServerStream[v1.SessionRecordChunk]) error
+	// ExportPublishedSession makes the copy of a conversation its owner
+	// publishes (docs/session-web-share.md): its pictures, segments and head,
+	// then the manifest.
+	ExportPublishedSession(context.Context, *v1.ExportPublishedSessionRequest, *connect.ServerStream[v1.ExportPublishedSessionResponse]) error
 	CommitSessionMigration(context.Context, *connect.ClientStream[v1.SessionRecordChunk]) (*v1.CommitSessionMigrationResponse, error)
 	FinalizeSessionMigration(context.Context, *v1.FinalizeSessionMigrationRequest) (*v1.FinalizeSessionMigrationResponse, error)
 	AbortSessionMigration(context.Context, *v1.AbortSessionMigrationRequest) (*v1.AbortSessionMigrationResponse, error)
@@ -1418,6 +1441,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("ExportSessionRecords")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceExportPublishedSessionHandler := connect.NewServerStreamHandlerSimple(
+		SessionServiceExportPublishedSessionProcedure,
+		svc.ExportPublishedSession,
+		connect.WithSchema(sessionServiceMethods.ByName("ExportPublishedSession")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sessionServiceCommitSessionMigrationHandler := connect.NewClientStreamHandlerSimple(
 		SessionServiceCommitSessionMigrationProcedure,
 		svc.CommitSessionMigration,
@@ -1536,6 +1565,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceGitReceivePackHandler.ServeHTTP(w, r)
 		case SessionServiceExportSessionRecordsProcedure:
 			sessionServiceExportSessionRecordsHandler.ServeHTTP(w, r)
+		case SessionServiceExportPublishedSessionProcedure:
+			sessionServiceExportPublishedSessionHandler.ServeHTTP(w, r)
 		case SessionServiceCommitSessionMigrationProcedure:
 			sessionServiceCommitSessionMigrationHandler.ServeHTTP(w, r)
 		case SessionServiceFinalizeSessionMigrationProcedure:
@@ -1735,6 +1766,10 @@ func (UnimplementedSessionServiceHandler) GitReceivePack(context.Context, *conne
 
 func (UnimplementedSessionServiceHandler) ExportSessionRecords(context.Context, *v1.ExportSessionRecordsRequest, *connect.ServerStream[v1.SessionRecordChunk]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.ExportSessionRecords is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) ExportPublishedSession(context.Context, *v1.ExportPublishedSessionRequest, *connect.ServerStream[v1.ExportPublishedSessionResponse]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.ExportPublishedSession is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) CommitSessionMigration(context.Context, *connect.ClientStream[v1.SessionRecordChunk]) (*v1.CommitSessionMigrationResponse, error) {

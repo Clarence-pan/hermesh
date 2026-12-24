@@ -68,6 +68,58 @@ final class SharingUITests: XCTestCase {
         XCTAssertTrue(element("share-panel").waitForNonExistence(timeout: 10))
     }
 
+    /// A session shared as a web page (docs/session-web-share.md): what making a link means, someone asking to see it
+    /// from Needs You, the list, everyone, and stopping.
+    func testOwnerSharesAWebPage() {
+        app.launchArguments = ["-DemoPublish", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        tap("try-demo")
+        openMenu()
+        labelled("添加欢迎页面").tap()
+        tap("session-more")
+        tap("session-publish")
+        XCTAssertTrue(waitLabel("publish-notice", "名单里的人能查看"))
+        shot("web-new")
+        app.segmentedControls.buttons["所有人"].tap()
+        XCTAssertTrue(waitLabel("publish-notice", "有链接的任何人都能查看"), "what making it means, for whom it is made")
+        app.segmentedControls.buttons["指定的人"].tap()
+        tap("publish-create")
+        XCTAssertTrue(waitLabel("publish-url", "hermesh.io/share/"))
+        XCTAssertTrue(element("publish-ask").waitForExistence(timeout: 10))
+        XCTAssertFalse(element("publish-update").exists, "just made: nothing newer")
+        shot("web-made")
+        tap("publish-done")
+
+        // Who asks is among what needs the owner, and answered in the panel.
+        openMenu()
+        tap("overview-place")
+        XCTAssertTrue(element("need-page-ask").waitForExistence(timeout: 10))
+        shot("web-needs")
+        tap("page-ask-review")
+        tap("publish-allow")
+        XCTAssertTrue(waitCount("publish-viewer", 1) && !element("publish-ask").exists)
+
+        // The owner's own address is refused, in the app's words; another is added.
+        tap("publish-email")
+        element("publish-email").typeText("demo@example.com")
+        tap("publish-add")
+        XCTAssertTrue(waitLabel("publish-error", "不能添加这个邮箱"))
+        tap("publish-email")
+        element("publish-email").typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20) + "lin@example.com")
+        tap("publish-add")
+        XCTAssertTrue(waitCount("publish-viewer", 2))
+        shot("web-list")
+
+        app.segmentedControls.buttons["所有人"].tap()
+        tapAlert("所有人可见")
+        XCTAssertTrue(element("publish-email").waitForNonExistence(timeout: 10), "no list while everyone may see it")
+        shot("web-public")
+        tap("publish-stop")
+        tapAlert("停止分享")
+        XCTAssertTrue(element("publish-panel").waitForNonExistence(timeout: 10))
+        XCTAssertFalse(element("need-page-ask").exists)
+    }
+
     /// The observer's side: an invite by email accepted, the shared session in the menu, watched only, who is here,
     /// and leaving it.
     func testObserverWatchesASession() {

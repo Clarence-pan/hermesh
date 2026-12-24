@@ -82,6 +82,7 @@ internal fun SheetContent(kind: SheetKind) {
         is SheetKind.SessionChanges -> io.hermesh.android.session.SessionChangesSheet(kind.id, kind.turn)
         SheetKind.Account -> AccountSheet()
         is SheetKind.Share -> io.hermesh.android.session.SharePanel(kind.session)
+        is SheetKind.Publish -> io.hermesh.android.session.PublishPanel(kind.session)
         is SheetKind.ShareWho -> io.hermesh.android.session.ShareWhoSheet(kind.session)
         is SheetKind.AcceptShare -> io.hermesh.android.session.AcceptShareSheet(kind.link)
     }

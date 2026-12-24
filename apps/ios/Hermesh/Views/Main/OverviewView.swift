@@ -38,7 +38,7 @@ struct OverviewView: View {
     var body: some View {
         let team = teamState(model.sessions, requests: 0)
         let step = guide == Guide.later ? GuideStep.next(model) : nil
-        let list = needs(team: team, pairings: model.pairings.map(\.code), shareRequests: model.shareRequestsHere.map(\.offerID),
+        let list = needs(team: team, pairings: model.pairings.map(\.code), shareRequests: model.shareRequestsHere.map(\.offerID), pageAsks: model.pageAsks.map(\.id),
                          shareInvites: model.sharing.invitesForMe.map(\.offerID), expiring: model.expiringClients.map(\.grantID), guide: step != nil,
                          herOff: herEnvironments(model.machines).isEmpty, notificationsOff: notificationsOff, onlyInUse: canStayQuiet, secondDevice: onlyDevice)
         let map = linkMap(senders: model.clients.filter { !$0.revoked }.map { MapSender(clientID: $0.clientID, title: model.senderName($0.clientID)) },

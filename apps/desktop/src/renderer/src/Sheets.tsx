@@ -17,6 +17,7 @@ import { NewGrantSheet } from "./sheets/NewGrant";
 import { EnterCodeSheet, PairingSheet } from "./sheets/Pairing";
 import { ScopeSheet } from "./sheets/Scope";
 import { WakeSheet } from "./sheets/Wake";
+import { PublishSheet } from "./share/Publish";
 import { AcceptShareSheet, ShareSheet } from "./share/Share";
 import { InstallProviderSheet } from "./settings/ProviderMaintenance";
 import { ProviderProxySheet } from "./settings/Network";
@@ -29,7 +30,7 @@ import "./sheets/sheets.css";
 // pairing approval, scope, an agent's wake, confirm, erase everything, turning Her off. One at a time, in st.sheet (the app
 // menu's commands open them through commands.ts).
 
-const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, archive: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420, usageLimits: 880 };
+const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, archive: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420, publish: 480, usageLimits: 880 };
 
 /** Whether this computer belongs to an owner and is signed in. */
 export function signedIn(st: Store): boolean {
@@ -120,6 +121,8 @@ function Body({ sheet }: { sheet: Sheet }) {
       return <UsageLimitsSheet />;
     case "shareAccept":
       return <AcceptShareSheet url={sheet.url} />;
+    case "publish":
+      return <PublishSheet sessionId={sheet.sessionId} title={sheet.title} />;
   }
 }
 
