@@ -460,6 +460,58 @@ final class DemoUITests: XCTestCase {
         back(); back(); tap("close"); tap("exit-demo")
     }
 
+    /// Wherever a computer shows, its menu opens Remote Desktop: on the overview's map, in the drawer grouped by machine,
+    /// in the list of environments.
+    func testRemoteDesktopWhereverAComputerShows() {
+        enterWorkDemo()
+        let any = app.descendants(matching: .any)
+        let surface = any["screen-surface"].firstMatch
+        func opened(from place: String) {
+            XCTAssertTrue(surface.waitForExistence(timeout: 10), "Remote Desktop opened from \(place)")
+            tap("screen-close")
+            XCTAssertTrue(surface.waitForNonExistence(timeout: 10))
+        }
+
+        // The map: a tap still shows what goes through the computer, now beside a way onto it; a long press has the menu.
+        reach("map-Mac mini"); tap("map-Mac mini")
+        XCTAssertTrue(any["through"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["through-remote-desktop"].waitForExistence(timeout: 5))
+        checkpoint("computer-overview")
+        tap("through-remote-desktop")
+        opened(from: "the sessions through it")
+        app.buttons["map-Mac mini"].firstMatch.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["machine-remote-desktop"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["machine-new-session"].exists)
+        XCTAssertTrue(app.buttons["machine-settings"].exists)
+        checkpoint("computer-overview-menu")
+        tap("machine-remote-desktop")
+        opened(from: "the map's menu")
+
+        // The drawer: the computer over its group opens the menu, and the group stays as it is; the name folds it.
+        place("All Sessions"); tap("view-options"); menuItem("Group"); tap("By Machine")
+        backToOverview(); tap("menu")
+        let heading = app.buttons["group-Mac mini"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 5))
+        XCTAssertEqual(heading.value as? String, "Expanded")
+        tap("machine-menu-Mac mini")
+        XCTAssertTrue(app.buttons["machine-remote-desktop"].waitForExistence(timeout: 5))
+        checkpoint("computer-drawer-menu")
+        tap("machine-remote-desktop")
+        opened(from: "the drawer")
+        if !heading.isHittable { tap("menu") }
+        XCTAssertEqual(heading.value as? String, "Expanded")
+        heading.tap()
+        XCTAssertTrue(wait { heading.value as? String == "Collapsed" })
+        tap("machine-menu-Mac mini"); tap("machine-settings")
+        XCTAssertTrue(any["env-screen"].firstMatch.waitForExistence(timeout: 10), "its settings")
+
+        // The settings' list of environments.
+        backToOverview(); place("Machines")
+        app.buttons["machine-Mac mini"].firstMatch.press(forDuration: 1)
+        tap("machine-remote-desktop")
+        opened(from: "the list of environments")
+    }
+
     func testEnvironmentHerToggleAndChat() {
         enterWorkDemo()
         // Settings › Environments › Linux Studio (Her off) › Her: turn on, jump to chat, turn off keeping data, then erase.

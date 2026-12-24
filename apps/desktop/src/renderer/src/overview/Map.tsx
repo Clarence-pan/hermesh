@@ -9,6 +9,7 @@ import { grantFace } from "../components";
 import { problemShort, problemsOf, severe } from "../health";
 import { EnvironmentBadge, Icon } from "../icons";
 import { hostOf } from "../sheets/Pairing";
+import { machineMenu } from "../machineMenu";
 import { useStore } from "../store";
 import { isWindowHidden, onWindowHiddenChange } from "../visibility";
 import {
@@ -276,7 +277,7 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
               pinned={pick === n.key}
               onFocus={setHover}
               onClick={() => toggle(n.key)}
-              onMenu={() => machineMenu(n.machine)}
+              onMenu={() => machineMenu(st, n.machine)}
             >
               <EnvironmentBadge machine={n.machine} tiled />
               <span className="lm-t">
@@ -374,7 +375,7 @@ function ThisMacHub() {
   const p = m ? problemsOf(m)[0] : undefined;
   return (
     <>
-      <div className="lmap-icon mac" style={{ width: HUB.s * 2, height: HUB.s * 2 }} onContextMenu={(e) => (e.preventDefault(), m && machineMenu(m))}>
+      <div className="lmap-icon mac" style={{ width: HUB.s * 2, height: HUB.s * 2 }} onContextMenu={(e) => (e.preventDefault(), m && machineMenu(st, m))}>
         <Icon name="laptop" />
       </div>
       <b>{t("thisMac")}</b>
@@ -441,12 +442,6 @@ function ClientCard({ c, now, style, ref, onMouseEnter, onMouseLeave }: {
       <p className="lm-card-note">{t("card.revokeElsewhere")}</p>
     </div>
   );
-}
-
-/** A machine node's context menu: its settings (a click on it drills down). */
-async function machineMenu(m: Machine) {
-  const id = await window.hermesh?.popupMenu([{ id: "settings", label: i18n.t("overview:map.machineSettings") }]);
-  if (id === "settings") window.hermesh?.openSettings(`env/${m.machineId}`);
 }
 
 function GrantIcon({ c }: { c: GrantLook }) {

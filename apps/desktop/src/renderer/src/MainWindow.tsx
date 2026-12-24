@@ -10,7 +10,6 @@ import { takeDeferredMainLink } from "./FirstRun";
 import { Overview } from "./Overview";
 import { RequestCards } from "./RequestCards";
 import { StarPromptCard } from "./StarPrompt";
-import { ScreenPanel, openRemoteDesktop } from "./screen/ScreenPanel";
 import { SearchPalette } from "./Search";
 import { keepProjects } from "./session/choices";
 import { SessionPage } from "./SessionPage";
@@ -41,7 +40,6 @@ export function MainWindow() {
       window.hermesh?.onCommand((c) => {
         if (c.startsWith("searchGrant:")) set({ searching: true, searchFor: { grant: c.slice("searchGrant:".length) } });
         if (c.startsWith("searchMachine:")) set({ searching: true, searchFor: { machine: c.slice("searchMachine:".length) } });
-        if (c.startsWith("screen:")) openRemoteDesktop(stRef.current, c.slice("screen:".length));
       }),
     [set],
   );
@@ -141,15 +139,8 @@ export function MainWindow() {
       style={{ "--side-w": `${liveWidthRef.current ?? st.sidebarWidth}px` } as CSSProperties}
     >
       {sidebar === "docked" && <Sidebar />}
-      <section className={`content ${st.screenMachineId ? "has-screen" : ""}`}>
-        {st.screenMachineId ? (
-          <>
-            <div className="content-col">{mainContent}</div>
-            <ScreenPanel key={st.screenMachineId} machineId={st.screenMachineId} onClose={() => set({ screenMachineId: null })} />
-          </>
-        ) : (
-          mainContent
-        )}
+      <section className="content">
+        {mainContent}
       </section>
       {/* Overlays come after .content in the DOM: Chromium evaluates -webkit-app-region in DOM order, not z-index, so their no-drag controls must follow .ctool.drag. */}
       {sidebar === "docked" && <SidebarResizeHandle mainRef={mainRef} liveWidthRef={liveWidthRef} onResizingChange={setResizing} />}

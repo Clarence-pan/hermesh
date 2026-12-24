@@ -183,8 +183,6 @@ type UI = {
   frontRequest: string | null;
   upgrading: boolean;
   herAgents: { waits: number; running: number } | null;
-  /** Environment shown in the right-side Remote Desktop split panel, or null. */
-  screenMachineId: string | null;
 };
 
 export type Store = Data &
@@ -383,7 +381,6 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     frontRequest: null,
     upgrading: false,
     herAgents: null,
-    screenMachineId: null,
     ...Object.fromEntries(Object.entries(savedView()).filter(([, v]) => v !== undefined)),
   }));
   const opened = useRef(ui.selection);

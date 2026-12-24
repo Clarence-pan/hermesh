@@ -571,6 +571,11 @@ struct MenuSessions: View {
         }
         return HStack(spacing: 0) {
             headingToggle(item, topPad: topPad, hasAdd: target != nil, paused: paused)
+                .overlay(alignment: .bottomLeading) {
+                    if section.grouping == .machine, let machine = model.machines.first(where: { $0.machineID == section.key }) {
+                        machineButton(machine)
+                    }
+                }
             if let target {
                 let name = title(section)
                 let a11y: Text = if target.agentID == herAgent {
@@ -617,6 +622,17 @@ struct MenuSessions: View {
                     .padding(.top, max(0, topPad - 4))
             }
         }
+    }
+
+    /// Over a computer's badge in its heading: what can be done with it. The rest of the heading folds the group.
+    private func machineButton(_ machine: Machine) -> some View {
+        Menu {
+            MachineMenuItems(machine: machine)
+        } label: {
+            Color.clear.frame(width: 48).frame(maxHeight: .infinity).contentShape(.rect)
+        }
+        .accessibilityLabel(Text("Actions for \(machine.machineName)"))
+        .accessibilityIdentifier("machine-menu-\(machine.machineName)")
     }
 
     private func headingToggle(_ item: RenderedSection, topPad: CGFloat, hasAdd: Bool, paused: Bool) -> some View {

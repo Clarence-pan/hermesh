@@ -1861,15 +1861,13 @@ export function SessionPage() {
   }, [currentSession]);
   const background = st.background && allBgTasks.length > 0;
   const { card } = layoutOf(st);
-  // The side panel, Remote Desktop, or the background tasks take the session's right, one at a time:
+  // The side panel or the background tasks take the session's right, one at a time:
   // the info card steps aside while one is open and cannot be shown until it is put away.
   const filesOpen = usePanelOpen(activeSessionId ?? "");
-  const screenOpen = Boolean(st.screenMachineId);
-  const splitOpen = filesOpen || screenOpen;
-  // The side panel or Remote Desktop opening (a reply's file, the toolbar, a machine's screen) puts the background tasks away.
+  // The side panel opening (a reply's file, the toolbar) puts the background tasks away.
   useEffect(() => {
-    if (splitOpen && st.background) st.set({ background: false, bgTask: null });
-  }, [splitOpen]);
+    if (filesOpen && st.background) st.set({ background: false, bgTask: null });
+  }, [filesOpen]);
   useEffect(() => {
     if (!activeSessionId) return;
     const id = setTimeout(preloadCodeView, 120);
@@ -1883,7 +1881,7 @@ export function SessionPage() {
       st.inspectSessionsGit(activeSessionId, { force: true });
     }
   }, [running, activeSessionId, isHerSession, st]);
-  const info = card !== "hidden" && !background && !splitOpen;
+  const info = card !== "hidden" && !background && !filesOpen;
   const dock = info && card === "docked";
 
   const runQueueOp = async (req: Parameters<typeof sessionApi.manageQueue>[0]): Promise<boolean> => {
@@ -2686,7 +2684,7 @@ export function SessionPage() {
           title={ts(info ? "page.hideInfo" : "page.showInfo", { keys: keys(ownKeys.toggleInspector) })}
           aria-label={ts("page.info")}
           aria-pressed={info}
-          disabled={splitOpen || background}
+          disabled={filesOpen || background}
           data-testid="toolbar-info-btn"
           onClick={() => setCard(st, !info)}
         >
@@ -2715,7 +2713,6 @@ export function SessionPage() {
           aria-pressed={false}
           data-testid="toolbar-panel-btn"
           onClick={() => {
-            if (st.screenMachineId) st.set({ screenMachineId: null });
             const hasChanges = observing || (currentSession?.progress?.diffStat?.filesChanged ?? 0) > 0;
             setPanelOpen(panelOf(activeSessionId), true, hasChanges);
           }}
@@ -3225,7 +3222,7 @@ export function SessionPage() {
           </div>
         )}
       </div>
-      {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
+      {activeSessionId && background && !filesOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
       {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} />}
     </div>
     </PdfContext.Provider>

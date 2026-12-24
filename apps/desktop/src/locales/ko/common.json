@@ -89,6 +89,7 @@
     "localMode": "로컬 모드",
     "pinDrop": "여기에 놓아 고정",
     "otherMachine": "다른 환경",
+    "machineMenu": "{{machine}} 작업",
     "expand": "펼치기",
     "collapse": "접기",
     "herSection": "Her"

@@ -406,10 +406,6 @@ export function registerIPC() {
   ipcMain.on("open-activity-monitor", (e) => trusted(e) && platform.openProcessMonitor());
   // Her's computer use & Remote Desktop: System Settings panes, standalone window, and loopback stream.
   ipcMain.on("open-computer-permission", (e, kind: unknown) => trusted(e) && void openComputerPermission(kind));
-  ipcMain.on("open-remote-desktop", (e, machineId: unknown) => {
-    const m = id(machineId);
-    if (trusted(e) && m) command(`screen:${m}`);
-  });
   ipcMain.on("open-screen-window", (e, machineId: unknown, title: unknown) => {
     const m = id(machineId);
     if (!trusted(e) || !m) return;

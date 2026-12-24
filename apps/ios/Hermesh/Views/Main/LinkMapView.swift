@@ -165,6 +165,7 @@ struct LinkMapView: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .contextMenu { if let machine { MachineMenuItems(machine: machine) } }
             .accessibilityLabel(Text(verbatim: ([n.title] + n.agents.map(agentTitle)).joined(separator: ", ")))
         case .more(let count):
             Text("\(count) more").font(.caption).foregroundStyle(.secondary)

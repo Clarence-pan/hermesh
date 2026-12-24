@@ -14,6 +14,7 @@ html.vibrant .grp-hrow:has(.grp-ico){position:relative}
 span.grp-ico{pointer-events:none}
 button.grp-ico:hover,button.grp-ico:focus-visible,.grp-ico.open{background:var(--fill2)}
 .grp-ico.off .picon{opacity:.48}
+.grp-ico .grp-dev{color:var(--l2)}
 
 .ipanel{width:222px}
 .ipanel .mgh{padding:6px 9px 3px;font-size:11.5px;color:var(--l3)}

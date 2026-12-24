@@ -95,6 +95,7 @@
     "localMode": "Lokaler Modus",
     "pinDrop": "Zum Anpinnen hier ablegen",
     "otherMachine": "In einer anderen Umgebung",
+    "machineMenu": "Aktionen für {{machine}}",
     "expand": "Ausklappen",
     "collapse": "Einklappen",
     "herSection": "Her"

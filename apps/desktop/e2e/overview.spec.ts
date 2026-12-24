@@ -152,13 +152,13 @@ test("a node clicked on the link map turns 进行中 into the sessions through i
   await expect(condition).toHaveCount(0);
   await expect(bot).toHaveAttribute("aria-pressed", "false");
 
-  // A machine's settings are in its context menu now that a click drills down.
+  // What can be done with a machine is in its context menu, as a click drills down; this computer has no Remote Desktop.
   await app.evaluate(({ ipcMain }) => {
     ipcMain.removeHandler("popup-menu");
     ipcMain.handle("popup-menu", (_e, items: { label?: string }[]) => ((globalThis as unknown as { shown: unknown }).shown = items.map((i) => i.label), null));
   });
   await map.getByRole("button", { name: thisComputer }).click({ button: "right" });
-  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { shown: unknown }).shown)).toEqual(["环境设置…"]);
+  await expect.poll(() => app.evaluate(() => (globalThis as unknown as { shown: unknown }).shown)).toEqual([`在 ${thisComputer} 上新建会话`, "环境设置…"]);
   await app.close();
 });
 

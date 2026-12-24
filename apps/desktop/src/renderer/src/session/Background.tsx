@@ -46,11 +46,11 @@ const conversationRoom = () => 320;
 
 /**
  * Opens the background tasks panel, at a task if given. It takes the session's right as the side
- * panel and Remote Desktop do, one of them at a time: they step aside (the side panel keeps its tabs).
+ * panel does, one of them at a time: it steps aside (and keeps its tabs).
  */
 export function openBackground(st: Store, taskId: string | null = null) {
   if (st.selection.kind === "session") setPanelOpen(panelOf(st.selection.id), false);
-  st.set({ background: true, bgTask: taskId, screenMachineId: null });
+  st.set({ background: true, bgTask: taskId });
 }
 
 /**

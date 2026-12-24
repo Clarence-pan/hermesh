@@ -240,6 +240,11 @@ struct OverviewView: View {
         let list = sessions(through: node.id, team: team)
         return VStack(alignment: .leading, spacing: 8) {
             OverviewHeading(title: Text("Sessions through \(node.title)")) {
+                if let m = model.machines.first(where: { $0.machineID == node.id }), m.canShowRemoteDesktopInMenu {
+                    Button("Remote Desktop", systemImage: "display") { model.openRemoteDesktop(m) }
+                        .font(.footnote).padding(.trailing, 10)
+                        .accessibilityIdentifier("through-remote-desktop")
+                }
                 Button("Show All") { withAnimation(.smooth) { picked = nil } }.font(.footnote).accessibilityIdentifier("show-all")
             }
             OverviewCard {

@@ -23,8 +23,6 @@ export type Command =
   | `searchGrant:${string}` | `searchMachine:${string}` | "undo" | "upgrade"
   /** The Her entry at an environment: `her:<machine id>` (a notification's). */
   | `her:${string}`
-  /** Opens Remote Desktop for an environment in the main window: `screen:<machine id>`. */
-  | `screen:${string}`
   /** A request to observe a session, answered in its share panel: `share:<session id>` (a notification's, docs/collaboration.md §3.1). */
   | `share:${string}`
   /** An email invite to this account, to accept: `shareInvite:<offer id>` (a notification's, §4.10). */
@@ -110,9 +108,7 @@ export type Bridge = {
   macos: number;
   /** Opens the pane of System Settings where the owner allows a computer use permission (main/computer.ts). */
   openComputerPermission(kind: ComputerPermission): void;
-  /** Opens Remote Desktop for an environment in the main window (from Settings). */
-  openRemoteDesktop(machineId: string): void;
-  /** Opens or focuses a standalone Remote Desktop window (#screen/<machineId>). */
+  /** Opens or focuses an environment's Remote Desktop window (#screen/<machineId>). */
   openScreenWindow(machineId: string, title: string): void;
   /** Starts a Remote Desktop stream after confirming OpenScreen in the signer. */
   startScreenStream(machineId: string, viewerName: string): Promise<string>;

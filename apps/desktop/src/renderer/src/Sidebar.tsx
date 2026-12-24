@@ -13,6 +13,7 @@ import { AgentLogo } from "@hermesh/ui";
 import { SessionLogo } from "./her/ChannelMark";
 import { createHoverController, type HoverCardState, type HoverController, type Rect } from "./hoverIntent";
 import { buildSessionExcerpt } from "./searchModel";
+import { MachineIconButton, machineMenu } from "./machineMenu";
 import { ProjectIconButton } from "./ProjectMark";
 import { lastProjects, remembered } from "./session/choices";
 import { UpdateReminder } from "./update";
@@ -999,13 +1000,15 @@ function Sessions({ now }: { now: Date }) {
           <div key={id} role="group" aria-label={sectionTitle(st, sec)} data-sec-id={id}>
             <div className="grp-hrow">
               {sec.grouping === "project" && sec.key !== HER_SECTION && <ProjectIconButton name={sec.key} />}
+              {groupMachine && <MachineIconButton m={groupMachine} store={st} />}
               <button
                 className={`grp-h ${open ? "" : "shut"}`}
                 aria-expanded={open}
                 onClick={() => toggleGroup(id, open)}
+                onContextMenu={groupMachine && ((e) => (e.preventDefault(), void machineMenu(st, groupMachine)))}
               >
-                {sec.grouping === "machine" && (
-                  <EnvironmentBadge machine={groupMachine} size="sm" className="grp-dev" />
+                {sec.grouping === "machine" && !groupMachine && (
+                  <EnvironmentBadge size="sm" className="grp-dev" />
                 )}
                 {(sec.grouping === "agent" || (sec.grouping === "project" && sec.key === HER_SECTION)) && (
                   <span className="slogo grp-logo" aria-hidden="true"><AgentLogo agent={sec.grouping === "agent" ? sec.key : HER_AGENT} size={16} /></span>

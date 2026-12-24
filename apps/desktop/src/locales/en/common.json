@@ -95,6 +95,7 @@
     "localMode": "Local mode",
     "pinDrop": "Drop here to pin",
     "otherMachine": "In another environment",
+    "machineMenu": "Actions for {{machine}}",
     "expand": "Expand",
     "collapse": "Collapse",
     "herSection": "Her"

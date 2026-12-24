@@ -322,7 +322,6 @@ export function SessionGitCapsule({
       setPanelOpen(p, false);
       return;
     }
-    if (st.screenMachineId) st.set({ screenMachineId: null });
     openChanges(p);
   };
 

@@ -6,6 +6,8 @@ import { agentName, grantColor, Mark, type GrantLook } from "@hermesh/ui";
 import { i18n } from "../../../shared/i18n";
 import { grantFace } from "../components";
 import { DeviceIcon, Icon } from "../icons";
+import { remoteDesktopItem } from "../machineMenu";
+import { openRemoteDesktop } from "../screen/ScreenPanel";
 import { machineName, placeLine } from "../Sidebar";
 import { useStore, type Store } from "../store";
 import { FinishedRow, RunningRow, useTeam } from "../team";
@@ -66,11 +68,19 @@ function Condition({ pick, count, onClear }: { pick: string; count: number; onCl
   const { t } = useTranslation("overview");
   const st = useStore();
   const { icon, text } = describe(st, pick);
+  // A machine picked can also be opened, which a click on it (these rows) does not say.
+  const m = pick.startsWith("m:") ? st.machines.find((x) => x.machineId === pick.slice(2)) : undefined;
+  const remote = m ? remoteDesktopItem(st, m) : null;
   return (
     <span className="wcond" role="status">
       {icon}
       <span>{text}</span>
       <span className="n">{t("working.matches", { count })}</span>
+      {m && remote && (
+        <button disabled={remote.enabled === false} title={remote.detail} onClick={() => openRemoteDesktop(st, m.machineId)}>
+          {remote.label}
+        </button>
+      )}
       <button onClick={onClear}>{t("working.showAll")}</button>
     </span>
   );
