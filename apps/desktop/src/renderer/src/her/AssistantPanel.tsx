@@ -242,6 +242,7 @@ function WorkCards({ bot }: { bot: BotSummary }) {
         status={dot === "failed" ? { text: t("hp.lastFailed"), tone: "warn" } : dot === "running" ? { text: t("routines.running"), tone: "run" } : null}
         onOpen={() => her.setPanel({ kind: "routines", route: {} })}
       />
+      <Card id="her-reflection-card" title={t("reflect.title")} icon="sparkle" onOpen={() => her.setPanel({ kind: "reflection" })} />
     </Cards>
   );
 }

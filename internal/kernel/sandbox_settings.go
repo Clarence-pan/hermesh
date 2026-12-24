@@ -9,9 +9,10 @@ import (
 
 func sandboxSettingsFrom(cfg sandbox.Config) *sessionv1.SandboxSettings {
 	out := &sessionv1.SandboxSettings{
-		Enabled:    cfg.Enabled,
-		Supported:  sandbox.Supported(),
-		ConfigPath: sandbox.ConfigPath(),
+		Enabled:              cfg.Enabled,
+		AllowUnsandboxedExec: cfg.AllowUnsandboxedExec,
+		Supported:            sandbox.Supported(),
+		ConfigPath:           sandbox.ConfigPath(),
 	}
 	for _, r := range cfg.Rules {
 		out.Rules = append(out.Rules, &sessionv1.SandboxRule{Path: r.Path, Match: r.Match, Deny: r.Deny})
@@ -25,6 +26,7 @@ func sandboxConfigFrom(in *sessionv1.SandboxSettings) sandbox.Config {
 		return cfg
 	}
 	cfg.Enabled = in.GetEnabled()
+	cfg.AllowUnsandboxedExec = in.GetAllowUnsandboxedExec()
 	for _, r := range in.GetRules() {
 		cfg.Rules = append(cfg.Rules, sandbox.Rule{Path: r.GetPath(), Match: r.GetMatch(), Deny: r.GetDeny()})
 	}

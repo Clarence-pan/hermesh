@@ -9336,46 +9336,53 @@ func (e *Engine) makeGate(sessionID, workdir string) runtime.GateFunc {
 		}
 
 		if req.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_TOOL_APPROVAL && req.Approval != nil {
-			var extraRoots []string
-			if e.cfg.ReadDirs != nil {
-				extraRoots = e.cfg.ReadDirs(sess.ProjectId)
-			}
-			sandbox := policy.SandboxScope{WorkspaceRoot: workdir, ExtraRoots: extraRoots}
-			if !req.Delegated {
-				mode, imode := sess.EffectiveRuntimeMode, sess.InteractionMode
-				if curRun != nil {
-					mode, imode = curRun.RuntimeMode, curRun.InteractionMode
+			unsandboxed := runtime.IsUnsandboxedApproval(req.Approval)
+			if unsandboxed {
+				// 沙箱外执行：不走会话模式、记住的规则、AI 自动审批。
+				req.Approval.RuleKey = ""
+				req.Approval.OutsideWorkspace = true
+			} else {
+				var extraRoots []string
+				if e.cfg.ReadDirs != nil {
+					extraRoots = e.cfg.ReadDirs(sess.ProjectId)
 				}
-				rules, _ := e.st.AllowRules(sessionID)
-				dec := policy.EvaluateTool(policy.ToolEvalInput{
-					Category:        req.Approval.ToolCategory,
-					ToolName:        req.Approval.ToolName,
-					Command:         req.Approval.Command,
-					TargetPath:      req.Approval.TargetPath,
-					EffectiveMode:   mode,
-					GrantCeiling:    e.st.RunGrantCeiling(runID),
-					InteractionMode: imode,
-					Sandbox:         sandbox,
-					AllowedRuleKeys: rules,
-				})
-				if dec.Allow {
-					return runtime.ToolGateResult{Allowed: true}, nil
+				sandbox := policy.SandboxScope{WorkspaceRoot: workdir, ExtraRoots: extraRoots}
+				if !req.Delegated {
+					mode, imode := sess.EffectiveRuntimeMode, sess.InteractionMode
+					if curRun != nil {
+						mode, imode = curRun.RuntimeMode, curRun.InteractionMode
+					}
+					rules, _ := e.st.AllowRules(sessionID)
+					dec := policy.EvaluateTool(policy.ToolEvalInput{
+						Category:        req.Approval.ToolCategory,
+						ToolName:        req.Approval.ToolName,
+						Command:         req.Approval.Command,
+						TargetPath:      req.Approval.TargetPath,
+						EffectiveMode:   mode,
+						GrantCeiling:    e.st.RunGrantCeiling(runID),
+						InteractionMode: imode,
+						Sandbox:         sandbox,
+						AllowedRuleKeys: rules,
+					})
+					if dec.Allow {
+						return runtime.ToolGateResult{Allowed: true}, nil
+					}
+					if dec.DenyImmediately {
+						return runtime.ToolGateResult{Allowed: false, Feedback: dec.Reason}, nil
+					}
+					req.Approval.OutsideWorkspace = dec.OutsideWorkspace
+					req.Approval.RuleKey = dec.RuleKey
+					if req.Approval.Reason == "" {
+						req.Approval.Reason = dec.Reason
+					}
+				} else if req.Approval.TargetPath != "" && workdir != "" {
+					inside, _, _ := sandbox.CheckPath(req.Approval.TargetPath)
+					req.Approval.OutsideWorkspace = !inside
 				}
-				if dec.DenyImmediately {
-					return runtime.ToolGateResult{Allowed: false, Feedback: dec.Reason}, nil
+				// 策略已经决定要人批。开关打开时，Her 和 QwenPaw 也走同一条顺序。
+				if res, handled, aErr := e.autoApproval(ctx, sessionID, workdir, sess, curRun, req); handled || aErr != nil {
+					return res, aErr
 				}
-				req.Approval.OutsideWorkspace = dec.OutsideWorkspace
-				req.Approval.RuleKey = dec.RuleKey
-				if req.Approval.Reason == "" {
-					req.Approval.Reason = dec.Reason
-				}
-			} else if req.Approval.TargetPath != "" && workdir != "" {
-				inside, _, _ := sandbox.CheckPath(req.Approval.TargetPath)
-				req.Approval.OutsideWorkspace = !inside
-			}
-			// 策略已经决定要人批。开关打开时，Her 和 QwenPaw 也走同一条顺序。
-			if res, handled, aErr := e.autoApproval(ctx, sessionID, workdir, sess, curRun, req); handled || aErr != nil {
-				return res, aErr
 			}
 		}
 
@@ -9815,6 +9822,11 @@ func (e *Engine) RespondRuntimeRequest(ctx context.Context, p *Principal, req *s
 			unlock()
 			return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("QwenPaw approvals only support allowing the current request"))
 		}
+		if runtime.IsUnsandboxedApproval(target.GetApproval()) &&
+			dec == sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_FOR_SESSION {
+			// 沙箱外执行每次都要重新批准，不接受「本会话都允许」。
+			dec = sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_ONCE
+		}
 		if dec == sessionv1.ApprovalDecision_APPROVAL_DECISION_UNSPECIFIED {
 			dec = sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_ONCE
 		}
@@ -9904,7 +9916,8 @@ func (e *Engine) RespondRuntimeRequest(ctx context.Context, p *Principal, req *s
 		}
 		if target.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_TOOL_APPROVAL &&
 			req.Decision == sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_FOR_SESSION &&
-			target.Approval != nil && target.Approval.RuleKey != "" {
+			target.Approval != nil && target.Approval.RuleKey != "" &&
+			!runtime.IsUnsandboxedApproval(target.Approval) {
 			if err := tx.AddAllowRule(req.SessionId, target.Approval.RuleKey); err != nil {
 				return err
 			}
@@ -10969,7 +10982,8 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 			pending.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_TOOL_APPROVAL &&
 			pending.Approval != nil &&
 			pending.Approval.ToolCategory != runtime.QwenPawApprovalCategory &&
-			pending.Approval.ToolCategory != "her" {
+			pending.Approval.ToolCategory != "her" &&
+			!runtime.IsUnsandboxedApproval(pending.Approval) {
 			evalMode := nextEffMode
 			if pending.RunId != "" {
 				evalMode = policy.EffectiveMode(e.machineMax(), e.st.RunGrantCeiling(pending.RunId), nextEffMode)

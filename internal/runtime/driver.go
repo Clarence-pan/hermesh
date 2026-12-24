@@ -40,6 +40,18 @@ type ProbeResult struct {
 // QwenPawApprovalCategory marks a QwenPaw approval that only the owner can answer.
 const QwenPawApprovalCategory = "qwenpaw"
 
+// UnsandboxedApprovalCategory marks a sandbox-exec escape: always ask the owner, once.
+const UnsandboxedApprovalCategory = "unsandboxed_exec"
+const UnsandboxedToolName = "run_unsandboxed_bash"
+
+// IsUnsandboxedApproval reports whether this approval is a host command outside sandbox-exec.
+func IsUnsandboxedApproval(a *sessionv1.ToolApprovalPayload) bool {
+	if a == nil {
+		return false
+	}
+	return a.ToolCategory == UnsandboxedApprovalCategory || a.ToolName == UnsandboxedToolName
+}
+
 // ToolGateRequest is raised synchronously by a live session when the agent
 // wants to execute a tool, ask questions, propose a plan, or request a secret.
 type ToolGateRequest struct {

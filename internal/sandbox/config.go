@@ -33,9 +33,10 @@ type Rule struct {
 
 // Config 是 hermeshd.toml 里的 [sandbox] 段。
 type Config struct {
-	Enabled bool   `toml:"enabled"`
-	Rules   []Rule `toml:"rules"`
-	Path    string `toml:"-"`
+	Enabled              bool   `toml:"enabled"`
+	AllowUnsandboxedExec bool   `toml:"allow_unsandboxed_exec"`
+	Rules                []Rule `toml:"rules"`
+	Path                 string `toml:"-"`
 }
 
 type fileRoot struct {
@@ -43,8 +44,9 @@ type fileRoot struct {
 }
 
 type fileSection struct {
-	Enabled bool   `toml:"enabled"`
-	Rules   []Rule `toml:"rules"`
+	Enabled              bool   `toml:"enabled"`
+	AllowUnsandboxedExec bool   `toml:"allow_unsandboxed_exec"`
+	Rules                []Rule `toml:"rules"`
 }
 
 // ConfigPath 与自动审批共用 hermeshd.toml。
@@ -60,9 +62,15 @@ func ProfilePath() string {
 	return filepath.Join(paths.DataDir(), "sandbox", "agents.sb")
 }
 
-// Defaults 是文件不存在时的配置：关闭、无规则。
+// Defaults 是文件不存在时的配置：关闭、无规则、不允许沙箱外执行。
 func Defaults() Config {
-	return Config{Enabled: false}
+	return Config{Enabled: false, AllowUnsandboxedExec: false}
+}
+
+// BridgeOpen 表示沙箱与「允许沙箱外执行」都已打开。工具注入还要求本机支持 sandbox-exec。
+func BridgeOpen() bool {
+	cfg := Current()
+	return cfg.Enabled && cfg.AllowUnsandboxedExec
 }
 
 // Load 读取 path。文件不存在等于默认关闭。
@@ -88,6 +96,7 @@ func Load(path string) (Config, error) {
 	}
 	if root.Sandbox != nil {
 		cfg.Enabled = root.Sandbox.Enabled
+		cfg.AllowUnsandboxedExec = root.Sandbox.AllowUnsandboxedExec
 		cfg.Rules = normalizeRules(root.Sandbox.Rules)
 	}
 	return cfg, nil
@@ -126,7 +135,7 @@ func inferMatch(path string) string {
 	return MatchTree
 }
 
-// Save 把 [sandbox] 写回 toml，并保留文件里已有的 [auto_approval]。
+// Save 把 [sandbox] 写回 toml，并保留文件里已有的 [auto_approval] 和 [workspace]。
 func Save(path string, cfg Config) error {
 	if path == "" {
 		return fmt.Errorf("sandbox config path is empty")
@@ -134,7 +143,7 @@ func Save(path string, cfg Config) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	sec := fileSection{Enabled: cfg.Enabled, Rules: normalizeRules(cfg.Rules)}
+	sec := fileSection{Enabled: cfg.Enabled, AllowUnsandboxedExec: cfg.AllowUnsandboxedExec, Rules: normalizeRules(cfg.Rules)}
 	root := map[string]any{}
 	if raw, err := os.ReadFile(path); err == nil {
 		var keep map[string]any

@@ -204,6 +204,21 @@ const (
 	// LocalServiceGetHerConsoleProcedure is the fully-qualified name of the LocalService's
 	// GetHerConsole RPC.
 	LocalServiceGetHerConsoleProcedure = "/hermesh.local.v1.LocalService/GetHerConsole"
+	// LocalServiceGetHerReflectionScopeProcedure is the fully-qualified name of the LocalService's
+	// GetHerReflectionScope RPC.
+	LocalServiceGetHerReflectionScopeProcedure = "/hermesh.local.v1.LocalService/GetHerReflectionScope"
+	// LocalServiceStartHerReflectionProcedure is the fully-qualified name of the LocalService's
+	// StartHerReflection RPC.
+	LocalServiceStartHerReflectionProcedure = "/hermesh.local.v1.LocalService/StartHerReflection"
+	// LocalServiceWatchHerReflectionProcedure is the fully-qualified name of the LocalService's
+	// WatchHerReflection RPC.
+	LocalServiceWatchHerReflectionProcedure = "/hermesh.local.v1.LocalService/WatchHerReflection"
+	// LocalServiceSendHerReflectionProcedure is the fully-qualified name of the LocalService's
+	// SendHerReflection RPC.
+	LocalServiceSendHerReflectionProcedure = "/hermesh.local.v1.LocalService/SendHerReflection"
+	// LocalServiceStopHerReflectionProcedure is the fully-qualified name of the LocalService's
+	// StopHerReflection RPC.
+	LocalServiceStopHerReflectionProcedure = "/hermesh.local.v1.LocalService/StopHerReflection"
 	// LocalServiceStopScreenProcedure is the fully-qualified name of the LocalService's StopScreen RPC.
 	LocalServiceStopScreenProcedure = "/hermesh.local.v1.LocalService/StopScreen"
 	// LocalServiceSetScreenPolicyProcedure is the fully-qualified name of the LocalService's
@@ -476,6 +491,16 @@ type LocalServiceClient interface {
 	// The address of a machine's Her console, served by this hermeshd on
 	// 127.0.0.1 with a token in its path.
 	GetHerConsole(context.Context, *v1.GetHerConsoleRequest) (*v1.GetHerConsoleResponse, error)
+	// Her 对话反思：列出可扫描的环境及各自上次扫描时间。
+	GetHerReflectionScope(context.Context, *v1.GetHerReflectionScopeRequest) (*v1.GetHerReflectionScopeResponse, error)
+	// 按所选环境和时间范围启动只读反思；返回 run_id 后用 Watch 看执行流。
+	StartHerReflection(context.Context, *v1.StartHerReflectionRequest) (*v1.StartHerReflectionResponse, error)
+	// 反思运行的实时事件：思考、工具、进度、报告。
+	WatchHerReflection(context.Context, *v1.WatchHerReflectionRequest) (*connect.ServerStreamForClient[v1.HerReflectionEvent], error)
+	// 运行中或结束后追加跟进说明。
+	SendHerReflection(context.Context, *v1.SendHerReflectionRequest) (*v1.SendHerReflectionResponse, error)
+	// 停止当前反思运行。
+	StopHerReflection(context.Context, *v1.StopHerReflectionRequest) (*v1.StopHerReflectionResponse, error)
 	// Ends the Computer Control session on this computer's own machine, if
 	// one is under way (docs/computer-control.md §4.3): the Mac's menu bar
 	// names the device in control and offers this.
@@ -950,6 +975,36 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("GetHerConsole")),
 			connect.WithClientOptions(opts...),
 		),
+		getHerReflectionScope: connect.NewClient[v1.GetHerReflectionScopeRequest, v1.GetHerReflectionScopeResponse](
+			httpClient,
+			baseURL+LocalServiceGetHerReflectionScopeProcedure,
+			connect.WithSchema(localServiceMethods.ByName("GetHerReflectionScope")),
+			connect.WithClientOptions(opts...),
+		),
+		startHerReflection: connect.NewClient[v1.StartHerReflectionRequest, v1.StartHerReflectionResponse](
+			httpClient,
+			baseURL+LocalServiceStartHerReflectionProcedure,
+			connect.WithSchema(localServiceMethods.ByName("StartHerReflection")),
+			connect.WithClientOptions(opts...),
+		),
+		watchHerReflection: connect.NewClient[v1.WatchHerReflectionRequest, v1.HerReflectionEvent](
+			httpClient,
+			baseURL+LocalServiceWatchHerReflectionProcedure,
+			connect.WithSchema(localServiceMethods.ByName("WatchHerReflection")),
+			connect.WithClientOptions(opts...),
+		),
+		sendHerReflection: connect.NewClient[v1.SendHerReflectionRequest, v1.SendHerReflectionResponse](
+			httpClient,
+			baseURL+LocalServiceSendHerReflectionProcedure,
+			connect.WithSchema(localServiceMethods.ByName("SendHerReflection")),
+			connect.WithClientOptions(opts...),
+		),
+		stopHerReflection: connect.NewClient[v1.StopHerReflectionRequest, v1.StopHerReflectionResponse](
+			httpClient,
+			baseURL+LocalServiceStopHerReflectionProcedure,
+			connect.WithSchema(localServiceMethods.ByName("StopHerReflection")),
+			connect.WithClientOptions(opts...),
+		),
 		stopScreen: connect.NewClient[v1.StopScreenRequest, v1.StopScreenResponse](
 			httpClient,
 			baseURL+LocalServiceStopScreenProcedure,
@@ -1262,6 +1317,11 @@ type localServiceClient struct {
 	herUpload                *connect.Client[v1.HerUploadRequest, v1.HerUploadResponse]
 	herDownload              *connect.Client[v1.HerDownloadRequest, v1.HerDownloadResponse]
 	getHerConsole            *connect.Client[v1.GetHerConsoleRequest, v1.GetHerConsoleResponse]
+	getHerReflectionScope    *connect.Client[v1.GetHerReflectionScopeRequest, v1.GetHerReflectionScopeResponse]
+	startHerReflection       *connect.Client[v1.StartHerReflectionRequest, v1.StartHerReflectionResponse]
+	watchHerReflection       *connect.Client[v1.WatchHerReflectionRequest, v1.HerReflectionEvent]
+	sendHerReflection        *connect.Client[v1.SendHerReflectionRequest, v1.SendHerReflectionResponse]
+	stopHerReflection        *connect.Client[v1.StopHerReflectionRequest, v1.StopHerReflectionResponse]
 	stopScreen               *connect.Client[v1.StopScreenRequest, v1.StopScreenResponse]
 	setScreenPolicy          *connect.Client[v1.SetScreenPolicyRequest, v1.SetScreenPolicyResponse]
 	promptScreenPermission   *connect.Client[v1.PromptScreenPermissionRequest, v1.PromptScreenPermissionResponse]
@@ -1842,6 +1902,47 @@ func (c *localServiceClient) GetHerConsole(ctx context.Context, req *v1.GetHerCo
 	return nil, err
 }
 
+// GetHerReflectionScope calls hermesh.local.v1.LocalService.GetHerReflectionScope.
+func (c *localServiceClient) GetHerReflectionScope(ctx context.Context, req *v1.GetHerReflectionScopeRequest) (*v1.GetHerReflectionScopeResponse, error) {
+	response, err := c.getHerReflectionScope.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// StartHerReflection calls hermesh.local.v1.LocalService.StartHerReflection.
+func (c *localServiceClient) StartHerReflection(ctx context.Context, req *v1.StartHerReflectionRequest) (*v1.StartHerReflectionResponse, error) {
+	response, err := c.startHerReflection.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// WatchHerReflection calls hermesh.local.v1.LocalService.WatchHerReflection.
+func (c *localServiceClient) WatchHerReflection(ctx context.Context, req *v1.WatchHerReflectionRequest) (*connect.ServerStreamForClient[v1.HerReflectionEvent], error) {
+	return c.watchHerReflection.CallServerStream(ctx, connect.NewRequest(req))
+}
+
+// SendHerReflection calls hermesh.local.v1.LocalService.SendHerReflection.
+func (c *localServiceClient) SendHerReflection(ctx context.Context, req *v1.SendHerReflectionRequest) (*v1.SendHerReflectionResponse, error) {
+	response, err := c.sendHerReflection.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// StopHerReflection calls hermesh.local.v1.LocalService.StopHerReflection.
+func (c *localServiceClient) StopHerReflection(ctx context.Context, req *v1.StopHerReflectionRequest) (*v1.StopHerReflectionResponse, error) {
+	response, err := c.stopHerReflection.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // StopScreen calls hermesh.local.v1.LocalService.StopScreen.
 func (c *localServiceClient) StopScreen(ctx context.Context, req *v1.StopScreenRequest) (*v1.StopScreenResponse, error) {
 	response, err := c.stopScreen.CallUnary(ctx, connect.NewRequest(req))
@@ -2358,6 +2459,16 @@ type LocalServiceHandler interface {
 	// The address of a machine's Her console, served by this hermeshd on
 	// 127.0.0.1 with a token in its path.
 	GetHerConsole(context.Context, *v1.GetHerConsoleRequest) (*v1.GetHerConsoleResponse, error)
+	// Her 对话反思：列出可扫描的环境及各自上次扫描时间。
+	GetHerReflectionScope(context.Context, *v1.GetHerReflectionScopeRequest) (*v1.GetHerReflectionScopeResponse, error)
+	// 按所选环境和时间范围启动只读反思；返回 run_id 后用 Watch 看执行流。
+	StartHerReflection(context.Context, *v1.StartHerReflectionRequest) (*v1.StartHerReflectionResponse, error)
+	// 反思运行的实时事件：思考、工具、进度、报告。
+	WatchHerReflection(context.Context, *v1.WatchHerReflectionRequest, *connect.ServerStream[v1.HerReflectionEvent]) error
+	// 运行中或结束后追加跟进说明。
+	SendHerReflection(context.Context, *v1.SendHerReflectionRequest) (*v1.SendHerReflectionResponse, error)
+	// 停止当前反思运行。
+	StopHerReflection(context.Context, *v1.StopHerReflectionRequest) (*v1.StopHerReflectionResponse, error)
 	// Ends the Computer Control session on this computer's own machine, if
 	// one is under way (docs/computer-control.md §4.3): the Mac's menu bar
 	// names the device in control and offers this.
@@ -2828,6 +2939,36 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("GetHerConsole")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceGetHerReflectionScopeHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceGetHerReflectionScopeProcedure,
+		svc.GetHerReflectionScope,
+		connect.WithSchema(localServiceMethods.ByName("GetHerReflectionScope")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceStartHerReflectionHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceStartHerReflectionProcedure,
+		svc.StartHerReflection,
+		connect.WithSchema(localServiceMethods.ByName("StartHerReflection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceWatchHerReflectionHandler := connect.NewServerStreamHandlerSimple(
+		LocalServiceWatchHerReflectionProcedure,
+		svc.WatchHerReflection,
+		connect.WithSchema(localServiceMethods.ByName("WatchHerReflection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceSendHerReflectionHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceSendHerReflectionProcedure,
+		svc.SendHerReflection,
+		connect.WithSchema(localServiceMethods.ByName("SendHerReflection")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceStopHerReflectionHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceStopHerReflectionProcedure,
+		svc.StopHerReflection,
+		connect.WithSchema(localServiceMethods.ByName("StopHerReflection")),
+		connect.WithHandlerOptions(opts...),
+	)
 	localServiceStopScreenHandler := connect.NewUnaryHandlerSimple(
 		LocalServiceStopScreenProcedure,
 		svc.StopScreen,
@@ -3198,6 +3339,16 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceHerDownloadHandler.ServeHTTP(w, r)
 		case LocalServiceGetHerConsoleProcedure:
 			localServiceGetHerConsoleHandler.ServeHTTP(w, r)
+		case LocalServiceGetHerReflectionScopeProcedure:
+			localServiceGetHerReflectionScopeHandler.ServeHTTP(w, r)
+		case LocalServiceStartHerReflectionProcedure:
+			localServiceStartHerReflectionHandler.ServeHTTP(w, r)
+		case LocalServiceWatchHerReflectionProcedure:
+			localServiceWatchHerReflectionHandler.ServeHTTP(w, r)
+		case LocalServiceSendHerReflectionProcedure:
+			localServiceSendHerReflectionHandler.ServeHTTP(w, r)
+		case LocalServiceStopHerReflectionProcedure:
+			localServiceStopHerReflectionHandler.ServeHTTP(w, r)
 		case LocalServiceStopScreenProcedure:
 			localServiceStopScreenHandler.ServeHTTP(w, r)
 		case LocalServiceSetScreenPolicyProcedure:
@@ -3531,6 +3682,26 @@ func (UnimplementedLocalServiceHandler) HerDownload(context.Context, *v1.HerDown
 
 func (UnimplementedLocalServiceHandler) GetHerConsole(context.Context, *v1.GetHerConsoleRequest) (*v1.GetHerConsoleResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.GetHerConsole is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) GetHerReflectionScope(context.Context, *v1.GetHerReflectionScopeRequest) (*v1.GetHerReflectionScopeResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.GetHerReflectionScope is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) StartHerReflection(context.Context, *v1.StartHerReflectionRequest) (*v1.StartHerReflectionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.StartHerReflection is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) WatchHerReflection(context.Context, *v1.WatchHerReflectionRequest, *connect.ServerStream[v1.HerReflectionEvent]) error {
+	return connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.WatchHerReflection is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) SendHerReflection(context.Context, *v1.SendHerReflectionRequest) (*v1.SendHerReflectionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.SendHerReflection is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) StopHerReflection(context.Context, *v1.StopHerReflectionRequest) (*v1.StopHerReflectionResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.StopHerReflection is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) StopScreen(context.Context, *v1.StopScreenRequest) (*v1.StopScreenResponse, error) {

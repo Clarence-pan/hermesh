@@ -175,6 +175,16 @@ service LocalService {
   // The address of a machine's Her console, served by this hermeshd on
   // 127.0.0.1 with a token in its path.
   rpc GetHerConsole(GetHerConsoleRequest) returns (GetHerConsoleResponse);
+  // Her 对话反思：列出可扫描的环境及各自上次扫描时间。
+  rpc GetHerReflectionScope(GetHerReflectionScopeRequest) returns (GetHerReflectionScopeResponse);
+  // 按所选环境和时间范围启动只读反思；返回 run_id 后用 Watch 看执行流。
+  rpc StartHerReflection(StartHerReflectionRequest) returns (StartHerReflectionResponse);
+  // 反思运行的实时事件：思考、工具、进度、报告。
+  rpc WatchHerReflection(WatchHerReflectionRequest) returns (stream HerReflectionEvent);
+  // 运行中或结束后追加跟进说明。
+  rpc SendHerReflection(SendHerReflectionRequest) returns (SendHerReflectionResponse);
+  // 停止当前反思运行。
+  rpc StopHerReflection(StopHerReflectionRequest) returns (StopHerReflectionResponse);
   // Ends the Computer Control session on this computer's own machine, if
   // one is under way (docs/computer-control.md §4.3): the Mac's menu bar
   // names the device in control and offers this.
@@ -2019,3 +2029,102 @@ message GetMessageCopyResponse {
   string text = 2;
   repeated MessageCopyAttachmentView attachments = 3;
 }
+
+// GetHerReflectionScopeRequest lists Her environments that can be scanned.
+message GetHerReflectionScopeRequest {}
+
+// HerReflectionEnvironment is one machine the reflection page can include.
+message HerReflectionEnvironment {
+  // Machine id.
+  string machine_id = 1;
+  // Display name.
+  string machine_name = 2;
+  // True for this device's own machine.
+  bool local = 3;
+  // True when the machine can be reached now.
+  bool online = 4;
+  // True when Her is on or its data is still kept.
+  bool her_enabled = 5;
+  // Last clean scan on that machine, if any.
+  google.protobuf.Timestamp last_scan_at = 6;
+  // Sessions returned by that last scan.
+  int32 last_session_count = 7;
+}
+
+// GetHerReflectionScopeResponse is the environments the owner can pick.
+message GetHerReflectionScopeResponse {
+  // Machines with Her enabled or leftover Her data.
+  repeated HerReflectionEnvironment environments = 1;
+}
+
+// HerReflectionTimeMode chooses the scan window.
+enum HerReflectionTimeMode {
+  // Unset: treated as since last scan.
+  HER_REFLECTION_TIME_MODE_UNSPECIFIED = 0;
+  // Each environment starts at its own last clean scan.
+  HER_REFLECTION_TIME_MODE_SINCE_LAST_SCAN = 1;
+  // Every environment starts at StartHerReflectionRequest.since.
+  HER_REFLECTION_TIME_MODE_SINCE_DATE = 2;
+}
+
+// StartHerReflectionRequest starts a read-only scan and report.
+message StartHerReflectionRequest {
+  // Empty means every Her environment.
+  repeated string machine_ids = 1;
+  // Since last scan, or since a date.
+  HerReflectionTimeMode time_mode = 2;
+  // Used when time_mode is SINCE_DATE.
+  google.protobuf.Timestamp since = 3;
+  // Extra owner instructions appended to the read-only prompt.
+  string extra_instructions = 4;
+}
+
+// StartHerReflectionResponse names the run to watch.
+message StartHerReflectionResponse {
+  // Id for WatchHerReflection, SendHerReflection and StopHerReflection.
+  string run_id = 1;
+}
+
+// WatchHerReflectionRequest follows one run.
+message WatchHerReflectionRequest {
+  // Run id from StartHerReflection.
+  string run_id = 1;
+}
+
+// HerReflectionEvent is one live update from a reflection run.
+message HerReflectionEvent {
+  // Run this event belongs to.
+  string run_id = 1;
+  // progress, thinking, tool, text, finding, user, report, error, done
+  string kind = 2;
+  // Human-readable line for the stream.
+  string text = 3;
+  // Tool name when kind is tool.
+  string tool_name = 4;
+  // running, done, or failed when kind is tool.
+  string tool_status = 5;
+  // Full Markdown report when kind is report.
+  string report_markdown = 6;
+  // True when every scanned environment stored a new watermark.
+  bool watermark_updated = 7;
+}
+
+// SendHerReflectionRequest adds a follow-up during or after the run.
+message SendHerReflectionRequest {
+  // Run id.
+  string run_id = 1;
+  // Owner follow-up text.
+  string text = 2;
+}
+
+// SendHerReflectionResponse is empty on success.
+message SendHerReflectionResponse {}
+
+// StopHerReflectionRequest cancels a run.
+message StopHerReflectionRequest {
+  // Run id.
+  string run_id = 1;
+}
+
+// StopHerReflectionResponse is empty on success.
+message StopHerReflectionResponse {}

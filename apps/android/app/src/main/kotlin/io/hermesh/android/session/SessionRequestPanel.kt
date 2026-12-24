@@ -139,9 +139,15 @@ fun SessionRequestPanel(
     var modeNotice by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val clamped = clampRuntimeMode(mode, ceiling)
-    val scopes = availableApprovalScopes(canAlwaysAllow = true, canSwitchToFullAccess = canOfferSessionFullAccess(mode, ceiling))
-    val active = clampedApprovalScope(chosen, scopes)
     val approval = request.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_TOOL_APPROVAL
+    val unsandboxed = approval && (
+        request.approval.toolCategory == "unsandboxed_exec" || request.approval.toolName == "run_unsandboxed_bash"
+    )
+    val scopes = availableApprovalScopes(
+        canAlwaysAllow = !unsandboxed,
+        canSwitchToFullAccess = !unsandboxed && canOfferSessionFullAccess(mode, ceiling),
+    )
+    val active = clampedApprovalScope(chosen, scopes)
 
     fun give(build: RespondRuntimeRequestRequest.Builder.() -> Unit) {
         busy = true
@@ -179,18 +185,25 @@ fun SessionRequestPanel(
     val title = when (request.kind) {
         RuntimeRequestKind.RUNTIME_REQUEST_KIND_TOOL_APPROVAL -> {
             val a = request.approval
-            if (a.command.isNotEmpty()) L("Run this command?")
+            if (unsandboxed) L("Run this command outside the sandbox?")
+            else if (a.command.isNotEmpty()) L("Run this command?")
             else L("Use %@ %@?", a.toolName.ifEmpty { L("a tool") }, a.targetPath.split("/").lastOrNull { it.isNotEmpty() } ?: "")
         }
         RuntimeRequestKind.RUNTIME_REQUEST_KIND_SECRET_INPUT -> L("%@ needs %@", agentTitle(session.agent), request.secretInput.label)
         else -> ""
     }
     val reason = when (request.kind) {
-        RuntimeRequestKind.RUNTIME_REQUEST_KIND_TOOL_APPROVAL -> request.approval.reason
+        RuntimeRequestKind.RUNTIME_REQUEST_KIND_TOOL_APPROVAL ->
+            if (unsandboxed) L("Reason: %@", request.approval.reason) else request.approval.reason
         RuntimeRequestKind.RUNTIME_REQUEST_KIND_SECRET_INPUT -> request.secretInput.reason
         else -> ""
     }
-    val preview = if (!approval) "" else request.approval.command.ifEmpty { request.approval.diffPreview }
+    val preview = if (!approval) "" else {
+        val a = request.approval
+        val cmd = a.command.ifEmpty { a.diffPreview }
+        val cwd = a.targetPath.ifEmpty { a.diffPreview }
+        if (unsandboxed && cmd.isNotEmpty() && cwd.isNotEmpty() && cwd != cmd) "$cmd\n\n$cwd" else cmd
+    }
 
     AnimatedContent(
         showingModes,
@@ -206,7 +219,12 @@ fun SessionRequestPanel(
                 Row(Modifier.padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AgentLogo(session.agent, 20.dp)
                     T(title, Modifier.weight(1f), style = Type.subheadline.semibold, maxLines = 2)
-                    if (approval && request.approval.outsideWorkspace) {
+                    if (unsandboxed) {
+                        T(
+                            L("Unsandboxed Execution"), Modifier.background(p.orange.copy(alpha = 0.16f), Capsule).padding(horizontal = 8.dp, vertical = 3.dp),
+                            style = Type.caption2.semibold, color = p.orange,
+                        )
+                    } else if (approval && request.approval.outsideWorkspace) {
                         T(
                             L("Outside the project"), Modifier.background(p.orange.copy(alpha = 0.16f), Capsule).padding(horizontal = 8.dp, vertical = 3.dp),
                             style = Type.caption2.semibold, color = p.orange,
@@ -261,19 +279,21 @@ fun SessionRequestPanel(
                                 contentAlignment = Alignment.Center,
                             ) { T(L("Deny"), style = Type.subheadline.medium, color = p.red) }
                             Spacer(Modifier.weight(1f))
-                            val full = clamped == RuntimeMode.RUNTIME_MODE_FULL_ACCESS
-                            Row(
-                                Modifier.heightIn(min = 32.dp).background(p.fill, Rounded(10.dp)).border(0.5.dp, p.separator, Rounded(10.dp))
-                                    .tap(enabled = !busy, id = "thread-request-mode") {
-                                        pickedFullInList = false
-                                        showingModes = true
-                                    }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                Sym(if (full) "bolt.fill" else "shield", 11.dp, color = if (full) p.orange else p.secondaryLabel)
-                                T(L("Mode: %@", modeTitle(clamped)), style = Type.caption.medium, color = p.secondaryLabel, maxLines = 1)
-                                Sym("chevron.right", 10.dp, color = p.tertiaryLabel)
+                            if (!unsandboxed) {
+                                val full = clamped == RuntimeMode.RUNTIME_MODE_FULL_ACCESS
+                                Row(
+                                    Modifier.heightIn(min = 32.dp).background(p.fill, Rounded(10.dp)).border(0.5.dp, p.separator, Rounded(10.dp))
+                                        .tap(enabled = !busy, id = "thread-request-mode") {
+                                            pickedFullInList = false
+                                            showingModes = true
+                                        }
+                                        .padding(horizontal = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                ) {
+                                    Sym(if (full) "bolt.fill" else "shield", 11.dp, color = if (full) p.orange else p.secondaryLabel)
+                                    T(L("Mode: %@", modeTitle(clamped)), style = Type.caption.medium, color = p.secondaryLabel, maxLines = 1)
+                                    Sym("chevron.right", 10.dp, color = p.tertiaryLabel)
+                                }
                             }
                         }
                     }

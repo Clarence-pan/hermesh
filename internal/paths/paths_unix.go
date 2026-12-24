@@ -80,6 +80,15 @@ func Tools(dataDir, machineID string) string {
 	return p
 }
 
+// Unsandboxed is the socket sandboxed agents use to ask hermeshd to run a host command.
+func Unsandboxed(dataDir, machineID string) string {
+	p := filepath.Join(dataDir, "unsandboxed.sock")
+	if len(p) > 100 {
+		p = filepath.Join(shortTempDir(), "hermesh-u-"+strings.TrimPrefix(machineID, "m_")[:12]+".sock")
+	}
+	return p
+}
+
 // Her is where the machine with this data directory reaches her
 // (docs/her-server.md): a socket in a directory of its own, which her makes
 // private. her refuses a path over 103 bytes; a long data directory's is

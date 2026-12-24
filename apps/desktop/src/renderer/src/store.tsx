@@ -236,6 +236,12 @@ export function useStoreRef(): { readonly current: Store } {
   return ref;
 }
 
+/** 预览和单测：只挂上 Markdown 代码块需要的 store 句柄，不启动 hermeshd。 */
+export function StoreHandleProvider({ children }: { children: ReactNode }) {
+  const storeRef = useRef({} as Store);
+  return <StoreRefCtx.Provider value={storeRef}>{children}</StoreRefCtx.Provider>;
+}
+
 function herTooOldText(): string {
   const id = describeHerBuild(notedHerBuild(), window.hermesh?.version ?? "", desktopCommit());
   const unknown = i18n.t("common:herTooOld.unknown", { since: id.since });

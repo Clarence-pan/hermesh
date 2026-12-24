@@ -27,6 +27,7 @@ export default [
       // In no tsconfig, so not type-checked either.
       "packages/core/vitest.config.ts",
       "her/apps/chrome-extension/**",
+      "apps/desktop/preview/**",
     ],
   },
   {
