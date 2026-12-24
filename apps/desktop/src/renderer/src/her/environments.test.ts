@@ -43,6 +43,19 @@ test("the remembered environment is shown while it is one; else the first", () =
   assert.equal(pickEnvironment([], "m1"), undefined);
 });
 
+test("a remembered environment that went offline gives way to a reached one; offline only when nothing is reached", () => {
+  const gone = machine("m1", "off", { online: false, seen: 1_800_000_000, her: ready });
+  const far = machine("m2", "far", { her: ready });
+  const here = machine("m3", "this", { local: true, online: false, her: ready });
+  assert.equal(pickEnvironment([gone, far], "m1")?.machineId, "m2");
+  assert.equal(pickEnvironment([far, gone], "m1")?.machineId, "m2");
+  assert.equal(pickEnvironment([gone], "m1")?.machineId, "m1");
+  assert.equal(pickEnvironment([gone, here], "m1")?.machineId, "m3");
+  assert.equal(pickEnvironment([gone, far], undefined)?.machineId, "m2");
+  // An explicit pick (the selection) is honoured even when offline: the page says she is offline there.
+  assert.equal(pickEnvironment([gone, far], "m1", true)?.machineId, "m1");
+});
+
 test("the sidebar's count is every environment's unread, as Watch brings it", () => {
   const list = [machine("m1", "a", { her: { ...ready, unread: 2 } }), machine("m2", "b", { her: { ...ready, unread: 3 } }), machine("m3", "c", { her: { enabled: false, unread: 9 } })];
   assert.equal(unreadCount(list), 5);

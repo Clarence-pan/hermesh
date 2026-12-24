@@ -58,7 +58,8 @@ export default function HerPage() {
   const st = useStore();
   const envs = useMemo(() => environments(st.machines), [st.machines]);
   const wanted = st.selection.kind === "her" || st.selection.kind === "progress" ? st.selection.machine : undefined;
-  const machine = pickEnvironment(envs, wanted ?? rememberedEnv());
+  // What was picked just now is shown as picked; what was only remembered gives way to a reached environment.
+  const machine = pickEnvironment(envs, wanted ?? rememberedEnv(), wanted !== undefined);
   useEffect(() => {
     if (machine) rememberEnv(machine.machineId);
   }, [machine?.machineId]);

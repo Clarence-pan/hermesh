@@ -15,9 +15,16 @@ export function environments<M extends Env>(machines: M[]): M[] {
 /** Reached now: this Mac in process, another machine while it is online. */
 export const reachable = (m: Pick<Machine, "local" | "online">) => m.local || m.online;
 
-/** The environment to show: the one remembered while it is one, else the first. */
-export function pickEnvironment<M extends Env>(envs: M[], remembered: string | undefined): M | undefined {
-  return envs.find((m) => m.machineId === remembered) ?? envs[0];
+/**
+ * The environment to show: the one remembered while it is one and reached, else the first reached one, else the
+ * remembered one (offline, to say so) or the first. A remembered environment that went offline must not hold the
+ * page: Her runs elsewhere and the owner cannot get to her there. One the owner picked just now (`explicit`) is
+ * shown as picked, offline too: the page says so.
+ */
+export function pickEnvironment<M extends Env>(envs: M[], remembered: string | undefined, explicit = false): M | undefined {
+  const pick = remembered ? envs.find((m) => m.machineId === remembered) : undefined;
+  if (pick && (explicit || reachable(pick))) return pick;
+  return envs.find(reachable) ?? pick ?? envs[0];
 }
 
 /** Unread messages and approvals, over an environment's assistants (her counts them). */
