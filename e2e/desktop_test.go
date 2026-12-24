@@ -104,7 +104,7 @@ var windowsSpecs = map[string]bool{"windows": true, "shell": true, "motion": tru
 // linuxSpecs are the specs that run on Linux too (docs/linux.md §7.1), under
 // a display such as Xvfb's and an init that reaps orphans (docker --init).
 var linuxSpecs = map[string]bool{"shell": true, "motion": true, "search": true, "overview": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true,
-	"conversation": true, "model-catalogs": true, "onboarding": true, "language": true, "menus": true, "frame": true, "health": true, "team": true, "thread-v2": true, "title-i18n": true, "sidecar": true}
+	"conversation": true, "model-catalogs": true, "onboarding": true, "language": true, "menus": true, "frame": true, "health": true, "team": true, "thread-v2": true, "title-i18n": true, "sidecar": true, "html-annotate": true}
 
 // These specs read back what they copied. The clipboard is the whole
 // computer's, so they run one at a time, before the specs that run side by
@@ -182,7 +182,7 @@ func TestDesktop(t *testing.T) {
 			if name == "thread-composer" {
 				f.OtherMac = otherMacThreads(t, f)
 			}
-			if name == "session-files" {
+			if name == "session-files" || name == "html-annotate" {
 				f.OtherMac = otherMacFiles(t, f)
 			}
 			if name == "project-icons" {

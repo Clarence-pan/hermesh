@@ -170,6 +170,42 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Privacy - Microphone Usage Description",
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hermesh verwendet das Mikrofon für die intelligente Spracheingabe im Eingabefeld."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Hermesh uses the microphone for smart voice input in the composer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hermesh は入力欄のスマート音声入力のためにマイクを使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hermesh는 입력창의 스마트 음성 입력을 위해 마이크를 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hermesh 使用麦克风在输入框里做智能语音输入。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

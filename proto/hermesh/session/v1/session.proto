@@ -236,6 +236,14 @@ service SessionService {
   rpc TestSandboxPath(TestSandboxPathRequest) returns (TestSandboxPathResponse) {
     option (hermesh.options.v1.access) = ACCESS_READ;
   }
+
+  // Temporary workspace prefix and unique-directory switch. Default on.
+  rpc GetScratchWorkspace(GetScratchWorkspaceRequest) returns (ScratchWorkspaceSettings) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  rpc SetScratchWorkspace(SetScratchWorkspaceRequest) returns (ScratchWorkspaceSettings) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
 }
 
 enum SessionStatus {
@@ -2432,4 +2440,25 @@ message TestSandboxPathResponse {
   string detail = 5;
   string expanded_path = 6;
   string op = 7;
+}
+
+// ScratchWorkspaceSettings is the prefix for new temporary workspaces.
+// prefix may keep ~ or $HOME; expanded_path is the directory used at runtime.
+// unique_dirs defaults to true: each new scratch session gets its own folder.
+// When false, new sessions reuse the legacy shared scratch directory.
+message ScratchWorkspaceSettings {
+  string prefix = 1;
+  string default_prefix = 2;
+  string expanded_path = 3;
+  string config_path = 4;
+  bool unique_dirs = 5;
+}
+
+message GetScratchWorkspaceRequest {
+  string machine_id = 1;
+}
+
+message SetScratchWorkspaceRequest {
+  string machine_id = 1;
+  ScratchWorkspaceSettings settings = 2;
 }

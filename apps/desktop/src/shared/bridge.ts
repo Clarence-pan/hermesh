@@ -92,6 +92,10 @@ export type SessionFileRef = {
 export type PageRect = { x: number; y: number; width: number; height: number };
 /** What a page shown tells or asks of the app: a web address to open, or the page's document title. */
 export type SessionPageEvent = { kind: "link"; url: string } | { kind: "title"; title: string };
+export type HtmlAnnotateEvent =
+  | { kind: "closed" }
+  | { kind: "mode"; on: boolean }
+  | { kind: "pins"; pins: unknown[]; file?: string; run?: string; shots?: { n: number; png: string }[] };
 export type StarCheck = "starred" | "canStar" | "openWeb" | "offline";
 export type StarResult = "starred" | "opened";
 
@@ -164,6 +168,11 @@ export type Bridge = {
   onSessionPage(cb: (e: SessionPageEvent) => void): () => void;
   /** The page with the web files of its folder, in the default browser (the owner's click: it has the network there). */
   openSessionPageInBrowser(file: SessionFileRef): Promise<void>;
+  setHtmlAnnotateMode(on: boolean): Promise<boolean>;
+  clearHtmlAnnotations(): Promise<boolean>;
+  syncHtmlAnnotations(pins: unknown[]): Promise<boolean>;
+  captureHtmlAnnotations(): Promise<unknown>;
+  onHtmlAnnotate(cb: (e: HtmlAnnotateEvent) => void): () => void;
   /** A session's file in Quick Look, read from its machine. */
   quickLookSessionFile(file: SessionFileRef, name: string): Promise<void>;
   /** Exact installed font for desktop rendering, or null to use bundled fonts. */
@@ -282,6 +291,45 @@ export type Bridge = {
   starGitHubRepo(preferWeb?: boolean): Promise<StarResult>;
   /** Holds or releases a system sleep blocker while cross-environment session migration is in flight. */
   setMigrationPowerHold(active: boolean): void;
+  /** 本机语音输入设置（不含 API Key 明文）。 */
+  getVoiceSettings(): Promise<VoiceSettings>;
+  setVoiceSettings(p: VoiceSettingsPatch): Promise<VoiceSettings>;
+  transcribeVoice(wav: Uint8Array, context: VoiceContextInput): Promise<string>;
+  testVoiceConnection(): Promise<string>;
+  ensureMicAccess(): Promise<boolean>;
+};
+
+export type VoiceSettings = {
+  enabled: boolean;
+  provider: "bailian";
+  region: "cn-beijing" | "ap-southeast-1";
+  workspaceId: string;
+  customEndpoint: string;
+  model: string;
+  languageHints: string;
+  keepDialect: boolean;
+  includeMeta: boolean;
+  includeTurns: boolean;
+  glossary: string;
+  hasApiKey: boolean;
+};
+
+export type VoiceSettingsPatch = Partial<Omit<VoiceSettings, "hasApiKey" | "provider">> & {
+  apiKey?: string;
+  clearApiKey?: boolean;
+};
+
+export type VoiceContextInput = {
+  includeMeta: boolean;
+  includeTurns: boolean;
+  glossary: string[];
+  project?: string;
+  branch?: string;
+  agent?: string;
+  workspace?: string;
+  title?: string;
+  skills?: string[];
+  turns?: { user: string; assistant: string }[];
 };
 
 export type Preferences = {

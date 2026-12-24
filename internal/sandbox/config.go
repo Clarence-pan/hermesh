@@ -135,7 +135,7 @@ func inferMatch(path string) string {
 	return MatchTree
 }
 
-// Save 把 [sandbox] 写回 toml，并保留文件里已有的 [auto_approval]。
+// Save 把 [sandbox] 写回 toml，并保留文件里已有的 [auto_approval] 和 [workspace]。
 func Save(path string, cfg Config) error {
 	if path == "" {
 		return fmt.Errorf("sandbox config path is empty")
@@ -144,21 +144,21 @@ func Save(path string, cfg Config) error {
 		return err
 	}
 	sec := fileSection{Enabled: cfg.Enabled, AllowUnsandboxedExec: cfg.AllowUnsandboxedExec, Rules: normalizeRules(cfg.Rules)}
-	var auto any
+	root := map[string]any{}
 	if raw, err := os.ReadFile(path); err == nil {
 		var keep map[string]any
 		if _, err := toml.Decode(string(raw), &keep); err == nil {
-			auto = keep["auto_approval"]
+			for k, v := range keep {
+				if k != "sandbox" {
+					root[k] = v
+				}
+			}
 		}
 	}
 	var buf strings.Builder
 	buf.WriteString("# hermeshd configuration.\n")
-	buf.WriteString("# [auto_approval] and [sandbox] share this file.\n\n")
+	buf.WriteString("# [auto_approval], [sandbox] and [workspace] share this file.\n\n")
 	enc := toml.NewEncoder(&buf)
-	root := map[string]any{}
-	if auto != nil {
-		root["auto_approval"] = auto
-	}
 	root["sandbox"] = sec
 	if err := enc.Encode(root); err != nil {
 		return err

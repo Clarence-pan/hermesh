@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/hermeshai/hermesh/internal/spawn"
+	"github.com/hermeshai/hermesh/internal/workspace"
 )
 
 // The test binary also plays the processes the tests start.
@@ -32,5 +33,14 @@ func TestMain(m *testing.M) {
 		time.Sleep(time.Hour)
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	dir, err := os.MkdirTemp("", "hermesh-runtime-workspace")
+	if err != nil {
+		panic(err)
+	}
+	if err := workspace.IsolateForTest(dir); err != nil {
+		panic(err)
+	}
+	code := m.Run()
+	_ = os.RemoveAll(dir)
+	os.Exit(code)
 }

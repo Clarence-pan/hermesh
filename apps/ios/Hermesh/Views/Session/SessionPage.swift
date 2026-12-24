@@ -163,6 +163,7 @@ struct SessionPage: View {
     @State private var uploading = 0
     @State private var attaching = false
     @State private var pickingSkills = false
+    @State private var pickingSnippets = false
     /// Her 对话的 skills/list 结果。
     @State private var herListedSkills: [SkillHint] = []
     @State private var pickingPhotos = false
@@ -630,13 +631,16 @@ struct SessionPage: View {
         .sheet(isPresented: $attaching) {
             AttachSheet(mode: clamped, ceiling: ceiling, modeTitle: modeTitle, modeHint: modeHint, onMode: setMode,
                         modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") },
-                        onCite: { attaching = false; pickingSkills = true }) { photos in add(photos: photos) }
+                        onCite: { attaching = false; pickingSkills = true },
+                        onSnippet: { attaching = false; pickingSnippets = true }) { photos in add(photos: photos) }
         }
-        .sheet(isPresented: $pickingSkills) {
-            SkillCiteSheet(skills: composerSkills) { skill in
-                draft = insertMention(draft, skillMention(agent: composerSkillAgent, name: skill.name))
-            }
-        }
+        .modifier(SessionCiteSheets(
+            pickingSkills: $pickingSkills,
+            pickingSnippets: $pickingSnippets,
+            skills: composerSkills,
+            skillAgent: composerSkillAgent,
+            draft: draftBinding
+        ))
         .sheet(isPresented: $pickingBranch) {
             if let branches {
                 BranchSheet(
@@ -2063,6 +2067,11 @@ struct SessionPage: View {
                 QuotesAbove(quotes: $quotes, name: agentLabel, wholeAsReply: false) { marking = $0 }
                     .padding(.trailing, 4)
             }
+            if slashHints.isEmpty {
+                SnippetSlashHost(text: draft) { snippet, hit in
+                    draft = expandSnippet(draft, start: hit.start, caret: draft.count, content: snippet.content).text
+                }
+            }
             if !slashHints.isEmpty {
                 SkillSlashList(items: slashHints) { item in
                     if item.kind == "builtin", item.mention == "/rewind" {
@@ -2145,7 +2154,7 @@ struct SessionPage: View {
                     .clipped()
                     .accessibilityIdentifier("thread-composer")
                     .padding(.leading, open ? 10 : 44)
-                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44))
+                    .padding(.trailing, open ? 0 : (running ? 44 : 0) + (submitText != nil ? 80 : 44) + (VoiceStore.load().enabled ? 44 : 0))
 
                 Color.clear
                     .frame(height: open ? composerBarHeight + 6 : 0)
@@ -2167,6 +2176,9 @@ struct SessionPage: View {
                                 }
                             }
                             Spacer(minLength: 0)
+                            VoiceMicButton(context: { voiceContext() }, insert: { text in
+                                insertVoiceText(text, into: &composerState.text)
+                            })
                             ends
                         }
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h in
@@ -2272,6 +2284,28 @@ struct SessionPage: View {
         for ref in saved.attachments where isImageRef(ref) && store.pictures[ref.blobSha256] == nil {
             Task { await store.loadPicture(api: model.api, sessionID: sessionID, machineID: effectiveMachineID, ref: ref) }
         }
+    }
+
+    /// 语音识别带上的项目、分支和最近几轮对话。
+    private func voiceContext() -> VoiceContextInput {
+        let pr = findProject(machine: effectiveMachineID, project: effectiveProjectID)
+        let branch = {
+            if let b = displaySession?.branch, !b.isEmpty { return b }
+            if let b = branches?.current, !b.isEmpty { return b }
+            return place.on
+        }()
+        return VoiceContextInput(
+            includeMeta: true,
+            includeTurns: true,
+            glossary: [],
+            project: effectiveProjectID == scratchProject ? "" : effectiveProjectID,
+            branch: branch,
+            agent: currentSession?.agent ?? composerSkillAgent,
+            workspace: pr?.path ?? "",
+            title: currentSession?.title ?? "",
+            skills: composerSkills.map(\.name),
+            turns: turnsFromTranscript(sessionTranscript(activeProjection))
+        )
     }
 
     private func removeAttached(_ sha: String) {
@@ -4218,6 +4252,29 @@ struct SessionPlace: Equatable {
     }
 }
 
+/// 技能与常用语 sheet 从 SessionPage.body 拆出，避免修饰链类型检查超时。
+private struct SessionCiteSheets: ViewModifier {
+    @Binding var pickingSkills: Bool
+    @Binding var pickingSnippets: Bool
+    let skills: [SkillHint]
+    let skillAgent: String
+    @Binding var draft: String
+
+    func body(content: Content) -> some View {
+        content
+            .sheet(isPresented: $pickingSkills) {
+                SkillCiteSheet(skills: skills) { skill in
+                    draft = insertMention(draft, skillMention(agent: skillAgent, name: skill.name))
+                }
+            }
+            .sheet(isPresented: $pickingSnippets) {
+                SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                    draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
+                }
+            }
+    }
+}
+
 private struct AttachSheet: View {
     @Environment(\.dismiss) private var dismiss
     let mode: Hermesh_Identity_V1_RuntimeMode
@@ -4228,6 +4285,7 @@ private struct AttachSheet: View {
     /// In another owner's session: why the mode is not this person's to choose, in its place.
     var modeNote: String?
     var onCite: (() -> Void)?
+    var onSnippet: (() -> Void)?
     let add: (_ photos: Bool) -> Void
 
     var body: some View {
@@ -4237,6 +4295,7 @@ private struct AttachSheet: View {
                     tile("Photos", "photo.on.rectangle", id: "thread-attach-photos") { add(true) }
                     tile("Files", "folder", id: "thread-attach-files") { add(false) }
                     tile("Reference Skill…", "book", id: "thread-cite-skill") { onCite?() }
+                    tile("Insert Snippet…", "text.quote", id: "thread-insert-snippet") { onSnippet?() }
                 }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)

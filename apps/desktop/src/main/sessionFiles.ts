@@ -7,6 +7,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { PageRect, SessionFileRef, SessionPageEvent } from "../shared/bridge";
+import { attachAnnotate, annotatePreloadPath, detachAnnotate, placeAnnotate } from "./htmlAnnotate";
 import { freeName } from "./her";
 import { world } from "./notify";
 import { dataDir, socketPath } from "./paths";
@@ -280,6 +281,7 @@ function drop(owner: WebContents) {
   const shown = previews.get(owner);
   if (!shown) return;
   previews.delete(owner);
+  detachAnnotate(owner);
   const wc = shown.view.webContents;
   if (!wc.isDestroyed() && wc.isFocused() && !owner.isDestroyed()) owner.focus();
   if (!shown.win.isDestroyed()) shown.win.contentView.removeChildView(shown.view);
@@ -303,7 +305,7 @@ export async function openSessionPage(owner: WebContents, ref: SessionFileRef, r
   pageSession();
   if (ref.blob) attached.add(ref.blob.sha);
   else folders.add(folderKey(ref.session, ref.run, dirOf(ref.path)));
-  const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, disableDialogs: true } });
+  const view = new WebContentsView({ webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, disableDialogs: true, preload: annotatePreloadPath() } });
   view.setBackgroundColor("#ffffff");
   const wc = view.webContents;
   const tell = (event: SessionPageEvent) => void (!owner.isDestroyed() && owner.send("session-page", event));
@@ -334,6 +336,7 @@ export async function openSessionPage(owner: WebContents, ref: SessionFileRef, r
   previews.set(owner, { view, win });
   win.contentView.addChildView(view);
   view.setBounds(rounded(rect));
+  attachAnnotate(owner, view, win, ref.path, ref.run);
   void wc.loadURL(pageURL(ref)).catch(() => {});
   return true;
 }
@@ -344,6 +347,7 @@ export function placeSessionPage(owner: WebContents, rect: PageRect | null) {
   if (!view) return;
   view.setVisible(rect !== null);
   if (rect) view.setBounds(rounded(rect));
+  placeAnnotate(owner, rect);
 }
 
 export function closeSessionPage(owner: WebContents) {

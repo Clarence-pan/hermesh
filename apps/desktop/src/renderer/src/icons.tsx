@@ -45,6 +45,7 @@ const paths: Record<string, string> = {
   // Left over right: a button that switches between two states on click.
   swap: "<path d=\"M2.5 4.8h10.5M10.4 2.4L13 4.8l-2.6 2.4M13.5 11.2H3M5.6 8.8L3 11.2l2.6 2.4\"/>",
   stop: "<rect x=\"4.3\" y=\"4.3\" width=\"7.4\" height=\"7.4\" rx=\"1.6\"/>",
+  mic: "<rect x=\"6.1\" y=\"2.2\" width=\"3.8\" height=\"7.2\" rx=\"1.9\"/><path d=\"M4.2 7.6a3.8 3.8 0 0 0 7.6 0M8 11.4v2.4M6.2 13.8h3.6\"/>",
   archive: "<rect x=\"2\" y=\"2.8\" width=\"12\" height=\"3.4\" rx=\"1\"/><path d=\"M3.2 6.2v6c0 .7.5 1.2 1.2 1.2h7.2c.7 0 1.2-.5 1.2-1.2v-6M6.4 9h3.2\"/>",
   unarchive: "<rect x=\"2\" y=\"2.8\" width=\"12\" height=\"3.4\" rx=\"1\"/><path d=\"M3.2 6.2v6c0 .7.5 1.2 1.2 1.2h7.2c.7 0 1.2-.5 1.2-1.2v-6M8 11.6V8.2M6.5 9.6L8 8.1l1.5 1.5\"/>",
   // A window with a card floating at its right: the session's info card.

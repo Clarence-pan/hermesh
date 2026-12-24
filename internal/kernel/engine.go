@@ -31,6 +31,7 @@ import (
 	"github.com/hermeshai/hermesh/internal/kernel/store"
 	"github.com/hermeshai/hermesh/internal/kernel/vcs"
 	"github.com/hermeshai/hermesh/internal/runtime"
+	"github.com/hermeshai/hermesh/internal/workspace"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/metrics"
 )
@@ -612,6 +613,8 @@ type gitRefreshCall struct {
 }
 
 func Open(cfg Config) (*Engine, error) {
+	// 测试里若还没指定配置文件，把临时工作区隔到临时目录，避免写进真实家目录。
+	workspace.EnsureIsolatedForTest()
 	if cfg.Logger == nil {
 		cfg.Logger = slog.Default()
 	}
@@ -3704,6 +3707,17 @@ func (e *Engine) StartSession(ctx context.Context, p *Principal, req *sessionv1.
 	} else if busy := e.busyInPlaceSession(projectID, ""); wsStrategy.Branch != cur && busy != nil {
 		return nil, connect.NewError(connect.CodeFailedPrecondition, formatBusyInPlaceError(busy, ws.Path, false))
 	}
+	// 开关打开时，临时工作区每次新建独立目录；关闭则沿用共享 scratch 目录。
+	if projectID == ScratchProjectID {
+		dir, allocErr := e.allocScratchWorkdir(sessionID)
+		if allocErr != nil {
+			return nil, allocErr
+		}
+		if dir != "" {
+			wsStrategy.WorktreePath = dir
+		}
+		wsStrategy.Mode = identityv1.Workspace_WORKSPACE_IN_PLACE
+	}
 
 	status := sessionv1.SessionStatus_SESSION_STATUS_IDLE
 	if hasInitial {
@@ -4833,6 +4847,9 @@ func (e *Engine) resolveWorkdirCtx(ctx context.Context, sess *sessionv1.Session)
 	if IsGroupSession(sess) {
 		return e.restoreGroup(ctx, sess)
 	}
+	if sess.ProjectId == ScratchProjectID {
+		return e.ensureScratchWorkdir(sess)
+	}
 	ws, err := e.st.Workspace(sess.ProjectId)
 	if err != nil {
 		return "", err
@@ -4937,6 +4954,10 @@ func (e *Engine) workdirForRun(ctx context.Context, sess *sessionv1.Session, run
 		return e.prepareWorkspace(ctx, sess, run.RunId)
 	}
 	if sess.GetWorkspaceStrategy().GetMode() == identityv1.Workspace_WORKSPACE_IN_PLACE {
+		if sess.ProjectId == ScratchProjectID {
+			dir, err := e.ensureScratchWorkdir(sess)
+			return dir, false, err
+		}
 		ws, err := e.st.Workspace(sess.ProjectId)
 		if err != nil {
 			return "", false, err
@@ -4994,6 +5015,10 @@ func (e *Engine) workdirForRun(ctx context.Context, sess *sessionv1.Session, run
 // then completed or failed; a run stopped meanwhile leaves it running, to be settled with
 // the run. A folder that is not a git repository is used as it is, with no item.
 func (e *Engine) prepareWorkspace(ctx context.Context, sess *sessionv1.Session, runID string) (workdir string, newWorktree bool, err error) {
+	if sess.ProjectId == ScratchProjectID {
+		dir, err := e.ensureScratchWorkdir(sess)
+		return dir, false, err
+	}
 	ws, err := e.st.Workspace(sess.ProjectId)
 	if err != nil {
 		return "", false, err

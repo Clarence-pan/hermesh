@@ -158,6 +158,10 @@ func (e *Engine) createRoutine(tx *store.Tx, note RoutineNote) (*routineMirror, 
 	runID := newID("run")
 	title := routineTitle(note.Name)
 	actor := &sessionv1.Actor{Kind: sessionv1.ActorKind_ACTOR_KIND_OWNER, Id: "owner"}
+	scratchPath := ""
+	if dir, err := e.allocScratchWorkdir(sessionID); err == nil {
+		scratchPath = dir
+	}
 	sess := &sessionv1.Session{
 		SessionId:    sessionID,
 		MachineId:    e.currentMachineID(),
@@ -171,7 +175,8 @@ func (e *Engine) createRoutine(tx *store.Tx, note RoutineNote) (*routineMirror, 
 		CreatedAt:    now,
 		Lineage:      &sessionv1.SessionLineage{Relationship: routineRelationship},
 		WorkspaceStrategy: &sessionv1.WorkspaceStrategy{
-			Mode: identityv1.Workspace_WORKSPACE_IN_PLACE,
+			Mode:         identityv1.Workspace_WORKSPACE_IN_PLACE,
+			WorktreePath: scratchPath,
 		},
 		Progress:    &sessionv1.SessionProgress{TurnCount: 1, TurnStartedAt: now},
 		ActiveRunId: runID,

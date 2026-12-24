@@ -56,6 +56,10 @@ sealed class Route {
     data object Appearance : Route()
     /** hermeshd 自动审批，写在那台机器的配置文件里。 */
     data object AutoApproval : Route()
+    /** 临时工作区前缀，写在那台机器的配置文件里。 */
+    data object ScratchWorkspace : Route()
+    /** 本机常用语。 */
+    data object Snippets : Route()
     data object Notifications : Route()
     data object NetworkDiagnostics : Route()
     data object Erase : Route()

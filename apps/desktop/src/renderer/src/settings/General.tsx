@@ -8,6 +8,7 @@ import { platform } from "../platform";
 import type { Store } from "../store";
 import { useUpdate } from "../update";
 import { AutoApprovalSection } from "./AutoApproval";
+import { ScratchWorkspaceSection } from "./ScratchWorkspace";
 import { SRow, Switch } from "./common";
 import { ThisMachine } from "./Environment";
 import { StayOnline } from "./StayOnline";
@@ -100,6 +101,7 @@ export function General({ go }: { go: (sub: string) => void }) {
         <Updates />
       </StayOnline>
       <AutoApprovalSection />
+      <ScratchWorkspaceSection />
       <ThisMachine go={go} />
     </div>
   );

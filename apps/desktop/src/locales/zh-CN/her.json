@@ -387,7 +387,10 @@
     "view": "查看 {{name}}",
     "pasted": "{{n}} 个字符",
     "pastedAsText": "{{n}} 个字符 · 转为文本",
-    "asText": "转为文本"
+    "asText": "转为文本",
+    "insertSnippet": "插入常用语…",
+    "snippetSearch": "搜索常用语",
+    "snippetEmpty": "没有匹配的常用语"
   },
   "model": {
     "model": "模型",
