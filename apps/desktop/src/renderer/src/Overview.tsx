@@ -74,16 +74,6 @@ export function Overview() {
     <>
       <div className="ctool drag">
         <div className="ctitle" />
-        <button
-          type="button"
-          className="tb ov-lw"
-          data-testid="overview-lightweight"
-          aria-label={t("lightweight")}
-          title={t("lightweight")}
-          onClick={() => void enterLightweightFromOverview(window.hermesh?.setPreferences.bind(window.hermesh))}
-        >
-          <Icon name="tray" />
-        </button>
       </div>
       <div className="cscroll">
         <div className="ov">
@@ -92,13 +82,25 @@ export function Overview() {
               <h1>{t("title")}</h1>
               <span>{dayText(now)}</span>
             </div>
-            <div className="seg" role="tablist" aria-label={t("views.label")}>
-              {views.map((v) => (
-                <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => openView(v)}>
-                  {t(`views.${v}`)}
-                  {v === "limits" && limitDot && <span className="dotc warn" data-testid="limits-low-dot" aria-hidden="true" />}
-                </button>
-              ))}
+            <div className="ov-h-end">
+              <div className="seg" role="tablist" aria-label={t("views.label")}>
+                {views.map((v) => (
+                  <button key={v} role="tab" aria-selected={view === v} className={view === v ? "on" : ""} onClick={() => openView(v)}>
+                    {t(`views.${v}`)}
+                    {v === "limits" && limitDot && <span className="dotc warn" data-testid="limits-low-dot" aria-hidden="true" />}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="ov-lw"
+                data-testid="overview-lightweight"
+                aria-label={t("lightweight")}
+                title={t("lightweight")}
+                onClick={() => void enterLightweightFromOverview(window.hermesh?.setPreferences.bind(window.hermesh))}
+              >
+                <Icon name="feather" />
+              </button>
             </div>
           </div>
           {view === "live" ? (

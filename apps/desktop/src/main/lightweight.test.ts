@@ -272,6 +272,8 @@ test("desktop wiring destroys the window, keeps the app alive, and exits on the 
   const overview = fs.readFileSync(path.join(root, "../renderer/src/Overview.tsx"), "utf8");
   assert.match(overview, /data-testid="overview-lightweight"/);
   assert.match(overview, /enterLightweightFromOverview/);
+  assert.match(overview, /name="feather"/);
+  assert.match(overview, /ov-h-end/);
   assert.match(index, /showMain\("activate"\)/);
   assert.match(index, /showMain\("second-instance"\)/);
   assert.match(tray, /tray\.lightweight/);
