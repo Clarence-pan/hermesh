@@ -4,6 +4,7 @@ import { Markdown } from "../session/Markdown";
 import { EnvironmentBadge, Icon } from "../icons";
 import { errorText } from "../store";
 import { liveReflectionAPI, type ReflectionAPI, type ReflectionEnv, type ReflectionEvent } from "./reflectionApi";
+import { splitSuggestions } from "./reflectionSuggestions";
 import "./reflection.css";
 
 type Phase = "scope" | "run" | "report";
@@ -11,16 +12,6 @@ type ReportView = "markdown" | "html" | "structured";
 
 function copyText(text: string) {
   void navigator.clipboard.writeText(text);
-}
-
-function splitSuggestions(md: string): string[] {
-  const blocks = md.split(/\n(?=## )/);
-  const hit = blocks.find((b) => /suggestion|建议|改善|Vorschlag|제안/i.test(b.split("\n")[0] ?? ""));
-  if (!hit) return [];
-  return hit
-    .split("\n")
-    .map((l) => l.replace(/^\s*(?:\d+\.|[-*])\s+/, "").trim())
-    .filter((l) => l && !l.startsWith("#"));
 }
 
 function htmlPreview(md: string): string {
@@ -239,8 +230,10 @@ export function ReflectionPage({ onBack, onClose, api = liveReflectionAPI }: { o
               {view === "structured" && (
                 <div className="href-struct" data-testid="her-reflection-struct">
                   {suggestions.map((item, i) => (
-                    <div key={i} className="href-sug">
-                      <p>{item}</p>
+                    <div key={i} className="href-sug" data-testid={`her-reflection-sug-${i}`}>
+                      <div className="href-sug-body">
+                        <Markdown text={item} mode="document" />
+                      </div>
                       <button
                         type="button"
                         className="btn"

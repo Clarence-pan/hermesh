@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { i18n } from "../src/shared/i18n";
 import { ReflectionPage } from "../src/renderer/src/her/Reflection";
 import type { ReflectionAPI, ReflectionEvent } from "../src/renderer/src/her/reflectionApi";
+import { StoreHandleProvider } from "../src/renderer/src/store";
 import "../src/renderer/src/styles.css";
 import "../src/renderer/src/her/her.css";
 
@@ -24,9 +25,26 @@ Total sessions: 3. Tool-failure signals: 2. Approval signals: 1.
 
 ## Prioritized harness improvement suggestions
 
-1. Surface tool-failure clusters in Her logs so the owner can tighten a skill or connector.
-2. Reduce approval friction for read-only tools that currently ask too often.
-3. Compare environments: a failure that appears on only one machine is likely local setup, not harness design.
+1. **Surface tool-failure clusters**
+
+   Repeated failures should stop after two identical errors so the owner can tighten a skill or connector.
+
+   - Keep the tool name, error, and session id
+   - Do not retry the same command blindly
+
+   \`\`\`
+   When a tool fails twice with the same error, stop retrying and report the error, the tool name, and the session id.
+   \`\`\`
+
+2. **Reduce approval friction**
+
+   Read-only tools currently ask too often. Prefer allowing \`read\` without a prompt.
+
+3. **Compare environments**
+
+   A failure that appears on only one machine is likely local setup, not harness design.
+
+   > Advice only. The owner decides what to implement.
 
 ## Copyable prompt snippets
 
@@ -79,8 +97,10 @@ const mock: ReflectionAPI = {
 void i18n.changeLanguage("zh-CN");
 createRoot(document.getElementById("root")!).render(
   <I18nextProvider i18n={i18n}>
-    <div className="her" style={{ height: "100vh" }}>
-      <ReflectionPage api={mock} onBack={() => undefined} onClose={() => undefined} />
-    </div>
+    <StoreHandleProvider>
+      <div className="her" style={{ height: "100vh" }}>
+        <ReflectionPage api={mock} onBack={() => undefined} onClose={() => undefined} />
+      </div>
+    </StoreHandleProvider>
   </I18nextProvider>,
 );

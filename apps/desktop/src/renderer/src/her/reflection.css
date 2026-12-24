@@ -24,8 +24,9 @@
 .href-views button.on{background:var(--fill);color:var(--l1)}
 .href-md,.href-html,.href-struct{font-size:13.5px;line-height:1.55}
 .href-html{padding:8px 0}
-.href-sug{display:flex;gap:8px;align-items:flex-start;padding:8px 0;border-bottom:.5px solid var(--sep)}
-.href-sug p{flex:1;margin:0}
+.href-sug{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-bottom:.5px solid var(--sep)}
+.href-sug-body{flex:1;min-width:0}
+.href-sug-body .md{font-size:13.5px}
 .href-follow{display:flex;gap:8px;padding:10px 14px;border-top:.5px solid var(--sep)}
 .href-follow input{flex:1;height:32px;padding:0 10px;border:.5px solid var(--sep);border-radius:8px;background:var(--win);color:inherit}
 .href-err{color:var(--red);padding:0 18px 8px;font-size:12.5px}

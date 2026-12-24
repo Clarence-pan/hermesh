@@ -16,6 +16,8 @@ Produce a structured Markdown optimization report with these sections:
 3. Prioritized concrete harness improvement suggestions
 4. Copyable prompt or action snippets the owner can apply later
 
+Write each suggestion as a numbered Markdown item whose body may span multiple lines: a short title, then paragraphs, bullet or numbered lists, fenced code blocks, inline code, bold, links, or blockquotes. Do not collapse a suggestion onto a single plain-text line.
+
 Focus on tool-call failures, approval friction, repeated retries, unclear instructions, and cross-environment differences when more than one environment is present.
 The report is advice only. The owner decides what to implement.`
 
