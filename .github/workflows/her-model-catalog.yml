@@ -55,6 +55,6 @@ jobs:
           git checkout -b "$branch"
           git add crates/her-llm/catalog/public
           git commit -m "$title"
-          git push origin "$branch"
+          git -c credential.helper= -c credential.helper='!gh auth git-credential' push origin "$branch"
           { echo '```'; cat report.txt; echo '```'; } > body.md
           gh pr create --title "$title" --body-file body.md
