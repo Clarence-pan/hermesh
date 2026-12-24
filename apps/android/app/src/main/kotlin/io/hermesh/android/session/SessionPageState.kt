@@ -133,6 +133,7 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
     var attaching by mutableStateOf(false)
     var pickingSkills by mutableStateOf(false)
     var pickingSnippets by mutableStateOf(false)
+    var pickingProjects by mutableStateOf(false)
     /** Her 对话的 skills/list 结果，30 秒内复用。 */
     var herCiteSkills by mutableStateOf(emptyList<io.hermesh.sessions.SkillHint>())
     var projection by mutableStateOf<SessionProjection?>(null)

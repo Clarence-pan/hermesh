@@ -104,6 +104,15 @@ export function usePanelOpen(session: string): boolean {
   );
 }
 
+/** Which of these sessions have their side panel open, and which of those enlarged; for the window's one place at the right (split/useSide.ts). */
+export function useOpenPanels(sessions: readonly string[]): { open: string[]; max: string[] } {
+  const now = useSyncExternalStore(
+    (l) => (listeners.add(l), () => listeners.delete(l)),
+    () => sessions.map((s) => (panelOf(s).open ? (panelOf(s).max ? "2" : "1") : "0")).join(""),
+  );
+  return { open: sessions.filter((_, i) => now[i] !== "0"), max: sessions.filter((_, i) => now[i] === "2") };
+}
+
 /** Subscribes to the active file path shown in the side panel (empty when closed or on tree/changes list). */
 export function useActivePanelPath(session: string): string {
   return useSyncExternalStore(

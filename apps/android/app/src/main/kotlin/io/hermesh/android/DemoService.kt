@@ -8,12 +8,18 @@ import hermesh.identity.v1.Identity
 import hermesh.identity.v1.Identity.ShareRole
 import hermesh.local.v1.Local
 import hermesh.machine.v1.Machine
+import hermesh.publish.v1.Publish
+import hermesh.publish.v1.Publish.PublishedSession
+import hermesh.publish.v1.Publish.PublishedSessionViewer
+import hermesh.publish.v1.Publish.PublishedViewerState
 import hermesh.session.v1.SessionOuterClass.*
 import io.hermesh.her.HerReviewDemo
 import io.hermesh.kit.APIError
 import io.hermesh.kit.L
 import io.hermesh.sessions.displayTitle
+import io.hermesh.sessions.finishedTurns
 import io.hermesh.sessions.isInterruptible
+import io.hermesh.sessions.page
 import io.hermesh.sessions.paginateSessionProjection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +62,9 @@ class DemoService {
     private val sessions = ArrayList<Session>()
     /** Who the demo owner shares with and who shares with it: only in the debug scenario (-DemoSharing). */
     private var sharing = Local.Sharing.getDefaultInstance()
+
+    /** The sessions the demo owner shares as web pages: only in the debug scenario (-DemoPublish). */
+    private var published = Local.PublishedSessions.getDefaultInstance()
     private var workVersion = 0L
     private var deleted = emptyList<String>()
 
@@ -157,6 +166,10 @@ class DemoService {
         finish("demo-finished-session", "Hello, world!")
         pairing(Identity.PairingKind.PAIRING_KIND_CLIENT)
         if (sharingDemo) seedSharing(question)
+        if (publishDemo) {
+            published = Local.PublishedSessions.newBuilder().setAvailable(true).build()
+            sharing = sharing.toBuilder().setAccountName("Demo").build()
+        }
     }
 
     private fun demoLimits(agent: String): Machine.AgentLimits {
@@ -304,7 +317,7 @@ class DemoService {
         Local.WatchResponse.newBuilder().setReset(true).setStatus(status)
             .addAllMachines(machines).addAllClients(clients).addAllDevices(devices).addAllProjects(projects)
             .addAllPairings(pairings).addAllSessions(sessions).addAllDeletedSessionIds(deleted).setWorkVersion(workVersion)
-            .setSharing(sharing)
+            .setSharing(sharing).setPublishedSessions(published)
             .build()
 
     private fun publish() {
@@ -538,6 +551,73 @@ class DemoService {
         sharing = b.build()
     }
 
+    /** The calls about web pages, against the scenario's state; null: not one of them. */
+    private fun publishCall(rpc: String, data: ByteArray): ByteArray? {
+        fun done(m: com.google.protobuf.MessageLite): ByteArray {
+            publish()
+            return m.toByteArray()
+        }
+        fun change(id: String, edit: (PublishedSession.Builder) -> Unit) {
+            val i = published.sessionsList.indexOfFirst { it.publishId == id }
+            if (i >= 0) published = published.toBuilder().setSessions(i, published.getSessions(i).toBuilder().also(edit)).build()
+        }
+        fun viewer(id: String, state: PublishedViewerState) = PublishedSessionViewer.newBuilder().setViewerId(id).setState(state)
+        when (rpc) {
+            "PublishSession" -> {
+                val req = Local.PublishSessionRequest.parseFrom(data)
+                if (published.page(req.sessionId) == null) {
+                    val kai = viewer("viewer-kai", PublishedViewerState.PUBLISHED_VIEWER_STATE_ASKED).setName("Kai Wu").setProvider("Google").setAccountHint("k***@example.com")
+                    published = published.toBuilder().addSessions(
+                        PublishedSession.newBuilder().setPublishId(DEMO_PAGE).setSessionId(req.sessionId).setMode(req.mode)
+                            .setUrl("https://hermesh.io/share/$DEMO_PAGE").addViewers(kai),
+                    ).build()
+                }
+                change(DEMO_PAGE) { it.setTurnCount(sessions.firstOrNull { s -> s.sessionId == req.sessionId }?.finishedTurns ?: 0).setCapturedAt(ts(Instant.now())) }
+                return done(Local.PublishSessionResponse.newBuilder().setSession(published.page(req.sessionId)).build())
+            }
+            "UnpublishSession" -> {
+                val id = Publish.UnpublishSessionRequest.parseFrom(data).publishId
+                published = published.toBuilder().clearSessions().addAllSessions(published.sessionsList.filter { it.publishId != id }).build()
+                return done(Publish.UnpublishSessionResponse.getDefaultInstance())
+            }
+            "SetPublishedSessionMode" -> {
+                val req = Publish.SetPublishedSessionModeRequest.parseFrom(data)
+                change(req.publishId) { p ->
+                    p.mode = req.mode
+                    if (req.mode == Publish.PublishMode.PUBLISH_MODE_PUBLIC) {
+                        val kept = p.viewersList.filter { it.state != PublishedViewerState.PUBLISHED_VIEWER_STATE_ASKED }
+                        p.clearViewers().addAllViewers(kept)
+                    }
+                }
+                return done(Publish.SetPublishedSessionModeResponse.getDefaultInstance())
+            }
+            "AddPublishedSessionViewer" -> {
+                val req = Publish.AddPublishedSessionViewerRequest.parseFrom(data)
+                if (req.email == "demo@example.com") throw APIError("invalid_argument", "this is your own address")
+                change(req.publishId) { it.addViewers(viewer("viewer-${req.email}", PublishedViewerState.PUBLISHED_VIEWER_STATE_ADDED).setEmail(req.email)) }
+                return done(Publish.AddPublishedSessionViewerResponse.getDefaultInstance())
+            }
+            "RemovePublishedSessionViewer" -> {
+                val req = Publish.RemovePublishedSessionViewerRequest.parseFrom(data)
+                change(req.publishId) { p ->
+                    val kept = p.viewersList.filter { it.viewerId != req.viewerId }
+                    p.clearViewers().addAllViewers(kept)
+                }
+                return done(Publish.RemovePublishedSessionViewerResponse.getDefaultInstance())
+            }
+            "AnswerPublishedSessionRequest" -> {
+                val req = Publish.AnswerPublishedSessionRequestRequest.parseFrom(data)
+                val state = if (req.allow) PublishedViewerState.PUBLISHED_VIEWER_STATE_ADDED else PublishedViewerState.PUBLISHED_VIEWER_STATE_DECLINED
+                change(req.publishId) { p ->
+                    val i = p.viewersList.indexOfFirst { it.viewerId == req.viewerId }
+                    if (i >= 0) p.setViewers(i, p.getViewers(i).toBuilder().setState(state))
+                }
+                return done(Publish.AnswerPublishedSessionRequestResponse.getDefaultInstance())
+            }
+            else -> return null
+        }
+    }
+
     /** The sharing calls, against the scenario's state; null: not one of them. */
     private fun sharingCall(rpc: String, data: ByteArray): ByteArray? {
         fun done(m: com.google.protobuf.MessageLite): ByteArray {
@@ -737,6 +817,7 @@ class DemoService {
     private fun answer(rpc: String, data: ByteArray): ByteArray {
         val empty = ByteArray(0)
         if (sharingDemo) sharingCall(rpc, data)?.let { return it }
+        if (publishDemo) publishCall(rpc, data)?.let { return it }
         when (rpc) {
             "GetStatus" -> return status.toByteArray()
             "ListMachines" -> return Local.ListMachinesResponse.newBuilder().addAllMachines(machines).build().toByteArray()
@@ -1637,10 +1718,15 @@ class DemoService {
         /** What cleaning a demo machine's caches and logs frees. */
         private const val DEMO_RECLAIMABLE = 4_200_000_000L
 
+        /** The id of the page the -DemoPublish scenario makes. */
+        private const val DEMO_PAGE = "demoPublishedSession01"
+
         private fun ts(at: Instant): Timestamp = Timestamp.newBuilder().setSeconds(at.epochSecond).setNanos(at.nano).build()
 
         /** The debug-only sharing scenario (DemoSharing.swift): -DemoSharing, and with -DemoCollab both people are collaborators. */
         val sharingDemo: Boolean get() = BuildConfig.DEBUG && (LaunchArgs.has("-DemoSharing") || LaunchArgs.has("-DemoCollab"))
+        /** -DemoPublish: the center serves web pages of sessions (docs/session-web-share.md); once one is shared, someone asks to see it. */
+        val publishDemo: Boolean get() = BuildConfig.DEBUG && LaunchArgs.has("-DemoPublish")
         val collabDemo: Boolean get() = BuildConfig.DEBUG && LaunchArgs.has("-DemoCollab")
 
         /** -DemoShareNotice <offer id>: as if a share notice about it was tapped. */

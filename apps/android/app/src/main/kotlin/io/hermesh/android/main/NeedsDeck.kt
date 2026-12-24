@@ -50,6 +50,7 @@ import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
 import io.hermesh.android.SheetKind
 import io.hermesh.android.her.HerAvatar
+import io.hermesh.android.pageAsks
 import io.hermesh.android.shareRequestsHere
 import io.hermesh.android.sheets.PairingText
 import io.hermesh.android.ui.AgentLogo
@@ -159,6 +160,19 @@ fun NeedCard(need: Need, team: TeamState, step: GuideStep?) {
                         icon = { io.hermesh.android.session.PersonAvatar(r.requester, 30.dp) },
                     ) {
                         Act(L("Review"), prominent = true, id = "share-request-review") { model.sheet = SheetKind.Share(r.sessionId) }
+                    }
+                }
+            }
+            is Need.PageAsk -> model.pageAsks.firstOrNull { it.viewer.viewerId == need.viewerId }?.let { a ->
+                val person = io.hermesh.android.viewerPerson(a.viewer)
+                Box(Modifier.testTag("need-page-ask")) {
+                    NeedParts(
+                        label = L("Share"),
+                        title = L("%@ asks to view “%@”", io.hermesh.android.personName(person), model.session(a.page.sessionId)?.displayTitle ?: ""),
+                        detail = L("Once you allow it, they can open the page."), lines = 2,
+                        icon = { io.hermesh.android.session.PersonAvatar(person, 30.dp) },
+                    ) {
+                        Act(L("Review"), prominent = true, id = "page-ask-review") { model.sheet = SheetKind.Publish(a.page.sessionId) }
                     }
                 }
             }

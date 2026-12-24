@@ -152,6 +152,7 @@ import io.hermesh.sessions.SlashHint
 import io.hermesh.sessions.Step
 import io.hermesh.sessions.TranscriptItem
 import io.hermesh.sessions.agentTitle
+import io.hermesh.sessions.canPublish
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.failedWorkspaceSwitch
 import io.hermesh.sessions.filterSlashHints
@@ -293,6 +294,13 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
     val pickers = rememberAttachPickers(st)
     PresentedSheet(st.attaching, { st.attaching = false }, height = io.hermesh.android.ui.SheetHeight.FITTED) { AttachSheet(st, pickers) }
     PresentedSheet(st.pickingSkills, { st.pickingSkills = false }, id = "skill-picker") { SkillCiteSheet(st) }
+    PresentedSheet(st.pickingProjects, { st.pickingProjects = false }, id = "project-picker") {
+        val refs = citeProjects(model)
+        ProjectCiteList(refs) { project ->
+            st.editDraft(io.hermesh.sessions.insertProjectMention(st.draft, st.draft.length, st.draft.length, io.hermesh.sessions.projectMention(project, refs)).first)
+            st.pickingProjects = false
+        }
+    }
     PresentedSheet(st.pickingSnippets, { st.pickingSnippets = false }, id = "snippet-picker") {
         SnippetCiteList(io.hermesh.android.SnippetChoices.list()) { snippet ->
             st.editDraft(insertSnippet(st.draft, st.draft.length, snippet.content).first)
@@ -561,6 +569,9 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
     // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
     if (!session.isHerConversation && model.canShare) {
         moves += MenuItem.Action(L("Invite to Collaborate…"), "person.badge.plus", id = "session-share") { model.sheet = SheetKind.Share(session.sessionId) }
+    }
+    if (model.published.canPublish(session)) {
+        moves += MenuItem.Action(L("Share…"), "square.and.arrow.up", id = "session-publish") { model.sheet = SheetKind.Publish(session.sessionId) }
     }
     if (!session.isHerConversation && session.progress.turnCount > 0) {
         val online = machine?.let { it.online || it.local } ?: true
@@ -1233,6 +1244,14 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
         if (snippetHit != null && snippetHits.isNotEmpty()) {
             SnippetSlashList(snippetHits) { snippet ->
                 st.editDraft(io.hermesh.sessions.expandSnippet(st.draft, snippetHit.start, st.draft.length, snippet.content).first)
+            }
+        }
+        val projectHit = if (slashQ == null && snippetHit == null) io.hermesh.sessions.projectQuery(st.draft) else null
+        val projectRefs = citeProjects(model)
+        val projectHits = projectHit?.let { io.hermesh.sessions.filterProjectMentions(projectRefs, it.query) }.orEmpty()
+        if (projectHit != null && projectHits.isNotEmpty()) {
+            ProjectSlashList(projectHits, projectRefs) { project ->
+                st.editDraft(io.hermesh.sessions.insertProjectMention(st.draft, projectHit.start, st.draft.length, io.hermesh.sessions.projectMention(project, projectRefs)).first)
             }
         }
         if (slashQ != null) {

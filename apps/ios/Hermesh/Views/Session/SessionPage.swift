@@ -164,6 +164,7 @@ struct SessionPage: View {
     @State private var attaching = false
     @State private var pickingSkills = false
     @State private var pickingSnippets = false
+    @State private var pickingProjects = false
     /// Her 对话的 skills/list 结果。
     @State private var herListedSkills: [SkillHint] = []
     @State private var pickingPhotos = false
@@ -632,13 +633,16 @@ struct SessionPage: View {
             AttachSheet(mode: clamped, ceiling: ceiling, modeTitle: modeTitle, modeHint: modeHint, onMode: setMode,
                         modeNote: model.sharedSession(sessionID).map { String(localized: "\(personName($0.sharer)) chooses the permission mode. Your messages run in this session’s mode.") },
                         onCite: { attaching = false; pickingSkills = true },
-                        onSnippet: { attaching = false; pickingSnippets = true }) { photos in add(photos: photos) }
+                        onSnippet: { attaching = false; pickingSnippets = true },
+                        onProject: { attaching = false; pickingProjects = true }) { photos in add(photos: photos) }
         }
         .modifier(SessionCiteSheets(
             pickingSkills: $pickingSkills,
             pickingSnippets: $pickingSnippets,
+            pickingProjects: $pickingProjects,
             skills: composerSkills,
             skillAgent: composerSkillAgent,
+            projects: citeProjects(model),
             draft: draftBinding
         ))
         .sheet(isPresented: $pickingBranch) {
@@ -2070,6 +2074,15 @@ struct SessionPage: View {
             if slashHints.isEmpty {
                 SnippetSlashHost(text: draft) { snippet, hit in
                     draft = expandSnippet(draft, start: hit.start, caret: draft.count, content: snippet.content).text
+                }
+            }
+            if slashHints.isEmpty, snippetQuery(draft) == nil, let hit = projectQuery(draft) {
+                let refs = citeProjects(model)
+                let items = filterProjectMentions(refs, query: hit.query)
+                if !items.isEmpty {
+                    ProjectSlashList(items: items, all: refs) { project in
+                        draft = insertProjectMention(draft, start: hit.start, caret: draft.count, mention: projectMention(project, projects: refs)).text
+                    }
                 }
             }
             if !slashHints.isEmpty {
@@ -4256,8 +4269,10 @@ struct SessionPlace: Equatable {
 private struct SessionCiteSheets: ViewModifier {
     @Binding var pickingSkills: Bool
     @Binding var pickingSnippets: Bool
+    @Binding var pickingProjects: Bool
     let skills: [SkillHint]
     let skillAgent: String
+    let projects: [ProjectRef]
     @Binding var draft: String
 
     func body(content: Content) -> some View {
@@ -4270,6 +4285,11 @@ private struct SessionCiteSheets: ViewModifier {
             .sheet(isPresented: $pickingSnippets) {
                 SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
                     draft = insertSnippet(draft, caret: draft.count, content: snippet.content).text
+                }
+            }
+            .sheet(isPresented: $pickingProjects) {
+                ProjectCiteSheet(projects: projects) { project in
+                    draft = insertProjectMention(draft, start: draft.count, caret: draft.count, mention: projectMention(project, projects: projects)).text
                 }
             }
     }
@@ -4286,6 +4306,7 @@ private struct AttachSheet: View {
     var modeNote: String?
     var onCite: (() -> Void)?
     var onSnippet: (() -> Void)?
+    var onProject: (() -> Void)?
     let add: (_ photos: Bool) -> Void
 
     var body: some View {
@@ -4295,6 +4316,7 @@ private struct AttachSheet: View {
                     tile("Photos", "photo.on.rectangle", id: "thread-attach-photos") { add(true) }
                     tile("Files", "folder", id: "thread-attach-files") { add(false) }
                     tile("Reference Skill…", "book", id: "thread-cite-skill") { onCite?() }
+                    tile("Reference Project…", "folder", id: "thread-cite-project") { onProject?() }
                     tile("Insert Snippet…", "text.quote", id: "thread-insert-snippet") { onSnippet?() }
                 }
                 .listRowInsets(EdgeInsets())

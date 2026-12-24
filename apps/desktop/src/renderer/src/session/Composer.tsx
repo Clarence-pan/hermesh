@@ -18,11 +18,16 @@ import {
   type GroupBranch,
   type Reasoning,
   expandSnippet,
+  filterProjectMentions,
   filterSnippets,
   insertMention,
+  insertProjectMention,
   insertSnippet,
+  projectMention,
+  projectQuery,
   skillMention,
   snippetQuery,
+  type ProjectRef,
   type SkillHint,
   type SlashHint,
   type Snippet,
@@ -45,7 +50,11 @@ import { SkillPicker } from "./SkillPicker";
 import { skillSuggestKeys } from "./SkillSuggest";
 import { SnippetPicker } from "./SnippetPicker";
 import { SnippetSuggest } from "./SnippetSuggest";
+import { ProjectPicker } from "./ProjectPicker";
+import { ProjectSuggest } from "./ProjectSuggest";
+import { useProjectRefs } from "./useProjectRefs";
 import { useSnippets } from "./useSnippets";
+import { usePane, usePaneActive } from "../split/pane";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -150,18 +159,21 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   const queueKeys = isMac ? "⌥↩" : "Alt+Enter";
   // Files dragged anywhere over the window come here, as to Her's box.
   const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()));
-  // Typing anywhere on the page (not in another field, no shortcut) goes into the box.
+  // Typing anywhere on the page (not in another field, no shortcut) goes into the box, of the current pane while split.
+  const { root } = usePane();
+  const active = usePaneActive();
   useEffect(() => {
     const type = (e: globalThis.KeyboardEvent) => {
+      if (!active.current) return;
       const el = document.activeElement;
       if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.isComposing) return;
-      if (/^[1-9]$/.test(e.key) && document.querySelector('[data-testid="pending-question-banner"]')) return;
+      if (/^[1-9]$/.test(e.key) && (root.current ?? document).querySelector('[data-testid="pending-question-banner"]')) return;
       if (el && el !== document.body && (el.closest("input,textarea,select,[contenteditable],[role=menu],[role=dialog]") || el.matches("input,textarea"))) return;
       area.current?.focus();
     };
     window.addEventListener("keydown", type, true);
     return () => window.removeEventListener("keydown", type, true);
-  }, []);
+  }, [active, root]);
   const sendLabel = offline
     ? t("composer.queueOffline")
     : running && !waitingInput && !shellShortcut
@@ -215,25 +227,51 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     area.current?.focus();
   };
   const snippets = useSnippets();
+  const projects = useProjectRefs();
   const [pickingSnippets, setPickingSnippets] = useState(false);
+  const [pickingProjects, setPickingProjects] = useState(false);
   const [caret, setCaret] = useState(value.length);
   const [restoreCaret, setRestoreCaret] = useState<number | undefined>(undefined);
   const [snippetIndex, setSnippetIndex] = useState(0);
   const [snippetClosed, setSnippetClosed] = useState(false);
+  const [projectIndex, setProjectIndex] = useState(0);
+  const [projectClosed, setProjectClosed] = useState(false);
   const dollar = snippetQuery(value, caret);
   const snippetHits = !slashOpen && dollar && !snippetClosed ? filterSnippets(snippets, dollar.query) : [];
   const snippetOpen = snippetHits.length > 0;
   const snippetActive = snippetHits.length ? Math.min(snippetIndex, snippetHits.length - 1) : 0;
   const dollarStart = dollar?.start ?? -1;
   const dollarQuery = dollar?.query ?? "";
+  const at = !slashOpen && !snippetOpen ? projectQuery(value, caret) : null;
+  const projectHits = at && !projectClosed ? filterProjectMentions(projects, at.query) : [];
+  const projectOpen = projectHits.length > 0;
+  const projectActive = projectHits.length ? Math.min(projectIndex, projectHits.length - 1) : 0;
+  const atStart = at?.start ?? -1;
+  const atQuery = at?.query ?? "";
   useEffect(() => {
     setSnippetIndex(0);
     if (dollarStart < 0) setSnippetClosed(false);
   }, [dollarStart, dollarQuery]);
   useEffect(() => {
+    setProjectIndex(0);
+    if (atStart < 0) setProjectClosed(false);
+  }, [atStart, atQuery]);
+  useEffect(() => {
     if (restoreCaret === undefined) return;
     setRestoreCaret(undefined);
   }, [value, restoreCaret]);
+  const putProject = (project: ProjectRef, replaceAt: boolean) => {
+    const mention = projectMention(project, projects);
+    const next = replaceAt && at
+      ? insertProjectMention(value, at.start, caret, mention)
+      : insertProjectMention(value, caret, caret, mention);
+    setRestoreCaret(next.caret);
+    setCaret(next.caret);
+    onChange(next.text);
+    setPickingProjects(false);
+    setProjectClosed(true);
+    area.current?.focus();
+  };
   const putSnippet = (snippet: Snippet, replaceDollar: boolean) => {
     const next = replaceDollar && dollar
       ? expandSnippet(value, dollar.start, caret, snippet.content)
@@ -255,6 +293,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         <div className="th-modes" data-testid="composer-plus-menu">
           <Item icon={<Icon name="doc" />} label={t("composer.addAttachment")} testId="composer-attach" onClick={() => (close(), file.current?.click())} />
           <Item icon={<Icon name="doc" />} label={t("composer.citeSkill")} testId="composer-cite-skill" onClick={() => (close(), setPickingSkills(true))} />
+          <Item icon={<Icon name="doc" />} label={t("composer.citeProject")} testId="composer-cite-project" onClick={() => (close(), setPickingProjects(true))} />
           <Item icon={<Icon name="doc" />} label={t("composer.insertSnippet")} testId="composer-insert-snippet" onClick={() => (close(), setPickingSnippets(true))} />
           <div className="msep" role="separator" />
           <div className="mgh">{t("mode.title")}</div>
@@ -303,7 +342,9 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       <HiddenFileInput ref={file} onFiles={attachRef} />
       {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
       {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
+      {pickingProjects && <ProjectPicker projects={projects} onPick={(p) => putProject(p, false)} onClose={() => setPickingProjects(false)} />}
       {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
+      {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} />}
       {quoted}
       {attachments.length > 0 && (
         <div className="cmp-att">
@@ -351,6 +392,10 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
               const item = snippetHits[snippetActive];
               if (item) putSnippet(item, true);
             }, () => setSnippetClosed(true))) return;
+            if (skillSuggestKeys(e, projectOpen, projectHits.length, projectActive, setProjectIndex, () => {
+              const item = projectHits[projectActive];
+              if (item) putProject(item, true);
+            }, () => setProjectClosed(true))) return;
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             if ((e.metaKey || e.ctrlKey) && !e.altKey) {
               e.preventDefault();

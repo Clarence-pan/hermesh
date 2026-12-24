@@ -434,6 +434,12 @@ fun ColumnScope.AttachSheet(st: SessionPageState, add: (photos: Boolean) -> Unit
             }
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = SECTION_MARGIN, vertical = 10.dp)) {
+            AttachTile(L("Reference Project…"), "folder", "thread-cite-project", Modifier.fillMaxWidth()) {
+                st.attaching = false
+                st.pickingProjects = true
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = SECTION_MARGIN, vertical = 10.dp)) {
             AttachTile(L("Insert Snippet…"), "text.quote", "thread-insert-snippet", Modifier.fillMaxWidth()) {
                 st.attaching = false
                 st.pickingSnippets = true

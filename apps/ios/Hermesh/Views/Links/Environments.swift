@@ -19,6 +19,41 @@ extension Hermesh_Local_V1_Machine {
     }
 }
 
+/// What can be done with a computer, wherever one shows: Remote Desktop, a new session on it, its settings. Remote
+/// Desktop stays, greyed, while the computer is offline: its status is not known then, nor whether it has a desktop.
+struct MachineMenuItems: View {
+    @Environment(AppModel.self) private var model
+    let machine: Machine
+    /// Off in the list of environments, where a tap opens them.
+    var settings = true
+
+    var body: some View {
+        if machine.canShowRemoteDesktopInMenu {
+            Button("Remote Desktop", systemImage: "display") { model.openRemoteDesktop(machine) }
+                .accessibilityIdentifier("machine-remote-desktop")
+        } else if !machine.local, !machine.online {
+            Button {} label: {
+                Text("Remote Desktop")
+                Text("Offline")
+                Image(systemName: "display")
+            }
+            .disabled(true)
+            .accessibilityIdentifier("machine-remote-desktop")
+        }
+        Button("New Session on \(machine.machineName)", systemImage: "square.and.pencil") {
+            model.open(.newSession(SectionNewTarget(machineID: machine.machineID)))
+        }
+        .accessibilityIdentifier("machine-new-session")
+        if settings {
+            Button("Environment Settings", systemImage: "gearshape") {
+                model.drawerOpen = false
+                model.path.append(.machine(machine.machineID))
+            }
+            .accessibilityIdentifier("machine-settings")
+        }
+    }
+}
+
 /// A size as Files counts it.
 func byteText<T: BinaryInteger>(_ n: T) -> String {
     ByteCountFormatter.string(fromByteCount: Int64(n), countStyle: .file)
@@ -65,6 +100,7 @@ struct EnvironmentRows: View {
     var body: some View {
         ForEach(model.machines, id: \.machineID) { m in
             NavigationLink(value: Route.machine(m.machineID)) { MachineRow(machine: m, trusted: trusted.contains(m.machineID)) }
+                .contextMenu { MachineMenuItems(machine: m, settings: false) }
                 .accessibilityIdentifier("machine-\(m.machineName)")
         }
         if model.machines.isEmpty {
@@ -1043,6 +1079,7 @@ struct EnvironmentHerView: View {
 /// An environment's Remote Desktop: whether trusted devices may see and operate its screen, permission status, and connecting.
 struct EnvironmentScreenView: View {
     @Environment(AppModel.self) private var model
+    @AppStorage(ScreenSession.slowNetworks) private var slowNetworks = false
     let id: String
 
     var body: some View {
@@ -1080,6 +1117,14 @@ struct EnvironmentScreenView: View {
                             Text("Grant Screen Recording on “\(m.machineName)” to view and control its screen.")
                         } else if s.error == "consent" {
                             Text("“\(m.machineName)” is waiting for desktop permission at its screen (or run “hermeshd screen allow”).")
+                        }
+                    }
+                    if m.status.platform.hasPrefix("darwin/") { // only a Mac can send it so far
+                        Section {
+                            Toggle("Optimize for Slow Networks", isOn: $slowNetworks)
+                                .accessibilityIdentifier("env-screen-slow-networks")
+                        } footer: {
+                            Text("Shows the part you are looking at first and sharpens it as the network allows. While on Wi-Fi, also uses mobile data when Wi-Fi is slow or lost. Applies to this device, from the next connection.")
                         }
                     }
                 }

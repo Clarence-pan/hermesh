@@ -780,6 +780,7 @@ struct HerBubble: View {
     /// What it replies to or marks.
     var quotes: HerBubbleQuotes?
     @State private var lightbox: SessionLightboxPresentation?
+    @Environment(AppModel.self) private var model
     @Environment(\.conversationScrollBox) private var scrollBox
     @Environment(\.herReplying) private var replying
     @Environment(\.messageMarks) private var marks
@@ -869,8 +870,9 @@ extension HerBubble {
     /// The owner's words: as text with marked words underlined, and the system's read-only text view over them for native selection.
     fileprivate var words: some View {
         let _ = typeSize
-        return CollapsibleBubbleText(text: text, attributed: markedWords(text, marks: marks, flash: flash), flash: flash) {
-            SelectableRun(document: plainDocument(text), whole: true, selecting: selection)
+        let shown = displayProjectMentions(text, projects: citeProjects(model))
+        return CollapsibleBubbleText(text: shown, attributed: markedWords(shown, marks: marks, flash: flash), flash: flash) {
+            SelectableRun(document: plainDocument(shown), whole: true, selecting: selection)
         }
     }
 

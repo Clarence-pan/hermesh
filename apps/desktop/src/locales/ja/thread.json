@@ -182,6 +182,9 @@
     "nextTurn": "次のターンで処理されます",
     "addAttachment": "添付ファイルを追加…",
     "citeSkill": "スキルを参照…",
+    "citeProject": "プロジェクトを参照…",
+    "projectSearch": "プロジェクトを検索",
+    "projectEmpty": "一致するプロジェクトがありません",
     "skillSearch": "スキルを検索",
     "skillEmpty": "一致するスキルがありません",
     "skillSource": {

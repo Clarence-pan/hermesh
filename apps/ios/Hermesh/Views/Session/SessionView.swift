@@ -751,8 +751,9 @@ struct PromptBubble<Sender: View>: View {
         let _ = typeSize
         let can = seq > 0 && quoting?.canQuote == true
         let flash = quoting?.flash.flatMap { $0.seq == seq ? $0.text : nil }
-        return CollapsibleBubbleText(text: text, attributed: markedWords(text, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
-            SelectableRun(document: plainDocument(text), whole: true,
+        let shown = displayProjectMentions(text, projects: citeProjects(model))
+        return CollapsibleBubbleText(text: shown, attributed: markedWords(shown, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
+            SelectableRun(document: plainDocument(shown), whole: true,
                           selecting: MessageSelecting(tint: from == nil ? .white : .tintColor,
                                                       reply: can ? { w, partial in quote(w, partial, mark: false) } : nil,
                                                       mark: can ? { w, partial in quote(w, partial, mark: true) } : nil,
@@ -1139,12 +1140,17 @@ private struct SessionMore: View {
         let remote = machine?.canShowRemoteDesktopInMenu == true
         // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
         let invite = !session.isHerConversation && model.canShare
-        if invite || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
+        let publish = model.published.canPublish(session)
+        if invite || publish || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
             Divider()
         }
         if invite {
             Button("Invite to Collaborate…", systemImage: "person.badge.plus") { model.sheet = .share(session.sessionID) }
                 .accessibilityIdentifier("session-share")
+        }
+        if publish {
+            Button("Share…", systemImage: "square.and.arrow.up") { model.sheet = .publish(session.sessionID) }
+                .accessibilityIdentifier("session-publish")
         }
         if forks {
             Button("Fork Session", systemImage: "arrow.triangle.branch") {

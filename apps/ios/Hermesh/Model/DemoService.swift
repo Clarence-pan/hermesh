@@ -134,6 +134,10 @@ final class DemoService {
 
         #if DEBUG
         if Self.sharingDemo { seedSharing(question: question) }
+        if Self.publishDemo {
+            world.publishedSessions.available = true
+            world.sharing.accountName = "Demo"
+        }
         #endif
         #if DEBUG || targetEnvironment(simulator)
         let extra = UserDefaults.standard.integer(forKey: "DemoSessions")
@@ -896,6 +900,7 @@ final class DemoService {
         let id = string("sessionId")
         #if DEBUG
         if Self.herDemoOn, let answer = try herDemo(rpc, r) { return answer }
+        if Self.publishDemo, let answer = try publishDemo(rpc, data) { return answer }
         if Self.sharingDemo, let answer = try sharingDemo(rpc, r) { return answer }
         if UserDefaults.standard.bool(forKey: "DemoEmptyMachine") || ProcessInfo.processInfo.arguments.contains("-DemoEmptyMachine") {
             let cloud = machine("demo-cloud", "Cloud Dev", "linux/amd64")

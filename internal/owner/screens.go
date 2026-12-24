@@ -313,6 +313,7 @@ func watchResponseEmpty(r *localv1.WatchResponse) bool {
 		len(r.Pairings) == 0 &&
 		len(r.RemovedPairingCodes) == 0 &&
 		r.Sharing == nil &&
+		r.PublishedSessions == nil &&
 		r.Activity == nil &&
 		r.MessageCopyVersion == 0)
 }
@@ -327,6 +328,7 @@ type shown struct {
 	pairings    kept[*localv1.PairingDetails]
 	sharing     *localv1.Sharing
 	activity    *localv1.Activity
+	published   *localv1.PublishedSessions
 	work        uint64
 	herKept     uint64
 	messageCopy uint64
@@ -435,6 +437,9 @@ func (w *shown) diff(ctx context.Context, l *localService, o *Owner, mode string
 		}
 		if sh := o.shr.state(); !proto.Equal(sh, w.sharing) {
 			w.sharing, out.Sharing = sh, sh
+		}
+		if p := o.pub.state(); !proto.Equal(p, w.published) {
+			w.published, out.PublishedSessions = p, p
 		}
 		if a := o.act.state(); !proto.Equal(a, w.activity) {
 			w.activity, out.Activity = a, a

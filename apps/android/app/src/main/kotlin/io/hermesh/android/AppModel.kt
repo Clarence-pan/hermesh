@@ -274,6 +274,9 @@ class AppModel(demo: DemoService? = null) {
     var projects by observed(emptyList<Local.Project>())
     /** Who this owner shares sessions with, and who shares with it (docs/collaboration.md; Sharing.kt). */
     var sharing by observed(Local.Sharing.getDefaultInstance())
+
+    /** The sessions this owner shares as web pages (Published.kt). */
+    var published by observed(Local.PublishedSessions.getDefaultInstance())
     /** The shared session this owner is leaving (DropShare): its page goes without saying it was stopped. */
     var droppingShare by observed("")
     var pairings by observed(emptyList<Local.PairingDetails>())
@@ -1149,6 +1152,7 @@ class AppModel(demo: DemoService? = null) {
         if (nextProjects != projects) projects = nextProjects
         val prevSharedWithMe = sharing.sharedWithMeList
         if (r.hasSharing() && r.sharing != sharing) sharing = r.sharing
+        if (r.hasPublishedSessions() && r.publishedSessions != published) published = r.publishedSessions
         val evictedShared = if (r.hasSharing()) {
             val stillShared = r.sharing.sharedWithMeList.map { it.sessionId }.toSet()
             prevSharedWithMe
@@ -1252,7 +1256,7 @@ class AppModel(demo: DemoService? = null) {
         work = work + (period to RangeWork(period, r.firstDay, res))
     }
 
-    /** The core's counts moved: the overview's Usage asks again while it shows; Live shows no counts. */
+    /** The core's counts moved: Usage asks again while it shows. */
     private fun workChanged() {
         if (workTask != null) return
         workTask = scope.launch {

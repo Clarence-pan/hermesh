@@ -734,7 +734,7 @@ fun PromptBubble(
                                 if (mark) to.mark(q) else to.reply(q)
                             }
                             CollapsibleBubbleText(
-                                text = markedWords(text, marks, flash, p.mark, p.markLine),
+                                text = markedWords(io.hermesh.sessions.displayProjectMentions(text, io.hermesh.android.session.citeProjects(model)), marks, flash, p.mark, p.markLine),
                                 color = ink,
                                 stateKey = if (seq > 0) "prompt-$seq" else null,
                                 flash = flash,

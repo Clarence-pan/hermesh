@@ -107,6 +107,8 @@ import {
   slashQuery,
   type SkillHint,
   type SlashHint,
+  canPublish,
+  pageOf,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
 import { SkillSuggest } from "./session/SkillSuggest";
@@ -118,6 +120,7 @@ import { Icon } from "./icons";
 import { layoutOf, setCard } from "./layout";
 import { keys, ownKeys } from "./platform";
 import { openRemoteDesktop } from "./screen/ScreenPanel";
+import { Beside, ClosePane, PaneState, useFloatingCard, useOtherWindows, usePane, usePaneActive, useTitleDrag } from "./split/pane";
 import { canShowRemoteDesktopInMenu } from "./screenModel";
 import { TitleInput, archive, archiveMenuLabel, canArchive, confirmDelete, grantLabel, togglePin, unarchive } from "./Sidebar";
 import { abandonableMigrationId, continueOnMenuEntry, isMigrationActivePhase } from "./migration";
@@ -186,6 +189,7 @@ import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/
 import { SidecarPanel } from "./session/SidecarPanel";
 import { isSidecarSession, openSidecarTab, setSidecarOpen, sidecarOf, useSidecarOpen } from "./session/sidecar";
 import { canShare, personName, sharedSession } from "./share/model";
+import { PublishedChip } from "./share/Publish";
 import { collaborates, personById, roleKey } from "./share/roles";
 import { Faces, modeName, ObserverBar, SharedGone, useFaces } from "./share/Share";
 import { ProposalCards } from "./session/Proposals";
@@ -363,7 +367,11 @@ export function SessionPage() {
   const st = useStore();
   const sel = st.selection;
   const activeSessionId = sel.kind === "session" ? sel.id : undefined;
-  useNoticeTarget(activeSessionId && !st.sheet && !st.searching && !st.peek ? `session:${activeSessionId}` : undefined);
+  const pane = usePane();
+  const paneActive = usePaneActive();
+  const dragTitle = useTitleDrag(activeSessionId);
+  const { ownWindow, mainWindow } = useOtherWindows(activeSessionId ?? "");
+  useNoticeTarget(activeSessionId && !pane.away && !st.sheet && !st.searching && !st.peek ? `session:${activeSessionId}` : undefined);
   // A session another owner shares with this one (docs/collaboration.md §3.2): watched only, and as the sharing state last read it.
   const shared = sharedSession(st.sharing, activeSessionId);
   // Shared with this owner: everything that is its owner's stays theirs; a collaborator also writes (docs/collaboration-collaborator.md §3.3).
@@ -682,6 +690,7 @@ export function SessionPage() {
   useEffect(() => {
     if (!canSwitch) return;
     const onKey = (e: KeyboardEvent) => {
+      if (!paneActive.current) return;
       const el = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const inComposer = !!el && el.matches(".cmp-in");
       const inOtherEditable =
@@ -702,7 +711,7 @@ export function SessionPage() {
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
-  }, [canSwitch]);
+  }, [canSwitch, paneActive]);
 
   const projSession = activeSessionId && projection?.session?.sessionId === activeSessionId ? projection.session : undefined;
   const listedAhead =
@@ -712,6 +721,7 @@ export function SessionPage() {
       ((listedSession.progress?.lastEventSeq ?? 0n) === (projSession.progress?.lastEventSeq ?? 0n) &&
         updatedDate(listedSession) > updatedDate(projSession)));
   const currentSession = projSession ? (listedAhead ? listedSession : projSession) : listedSession;
+  const publishedPage = pageOf(st.published, currentSession?.sessionId);
   const isHerSession =
     currentSession?.agent === HER || currentSession?.modelSelection?.instanceId === HER;
   const effectiveMachineId = activeSessionId ? currentSession?.machineId ?? machineId : machineId;
@@ -1096,7 +1106,7 @@ export function SessionPage() {
         } catch (e) {
           if (e instanceof ConnectError && e.code === Code.NotFound) {
             forgetSessionDraft(activeSessionId);
-            if (!ctl.signal.aborted) st.set({ selection: { kind: "overview" } });
+            if (!ctl.signal.aborted) st.leaveSession(activeSessionId);
             return;
           }
           // Ended, or the machine can't be reached: tried again below.
@@ -1191,7 +1201,7 @@ export function SessionPage() {
   // Shift+Cmd/Ctrl+E cycles how hard it thinks.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "e") {
+      if (paneActive.current && (e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "e") {
         e.preventDefault();
         setModelSel((prev) => {
           const next = cycleReasoningSelection(providers, prev);
@@ -1213,7 +1223,7 @@ export function SessionPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [providers, activeSessionId, effectiveMachineId, effectiveProjectId]);
+  }, [providers, activeSessionId, effectiveMachineId, effectiveProjectId, paneActive]);
 
   const applyConfigUpdate = async (patch: {
     sel?: ModelSelection;
@@ -1526,7 +1536,7 @@ export function SessionPage() {
         if (start.req.commandId) {
           moveDraft(`starting:${start.req.commandId}`, sessionDraftKey(res.session.sessionId));
         }
-        st.set({ selection: { kind: "session", id: res.session.sessionId } });
+        st.openMade(null, res.session.sessionId);
       }
       setStarting(null);
     } catch (e) {
@@ -1905,18 +1915,24 @@ export function SessionPage() {
     s.branch = currentSession.branch || currentSession.workspaceStrategy?.branch || "";
     return s;
   }, [currentSession]);
-  const background = st.background && allBgTasks.length > 0;
+  // While split, the place at the right is the window's, and the one that has it is chosen there (split/useSide.ts).
+  const background = st.background && allBgTasks.length > 0 && (!pane.split || pane.side === "background");
+  // No tasks to show (left open from another session): it does not keep the place.
+  const noTasks = pane.split && st.background && Boolean(activeProjection) && allBgTasks.length === 0;
+  const { set } = st;
+  useEffect(() => {
+    if (noTasks) set({ background: false, bgTask: null });
+  }, [noTasks, set]);
   const { card } = layoutOf(st);
-  // The side panel, Remote Desktop, or the background tasks take the session's right, one at a time:
+  // The side panel or the background tasks take the session's right, one at a time:
   // the info card steps aside while one is open and cannot be shown until it is put away.
   const filesOpen = usePanelOpen(activeSessionId ?? "");
   const sidecarOpen = useSidecarOpen(activeSessionId ?? "");
-  const screenOpen = Boolean(st.screenMachineId);
-  const splitOpen = filesOpen || screenOpen || sidecarOpen;
-  // The side panel or Remote Desktop opening (a reply's file, the toolbar, a machine's screen) puts the background tasks away.
+  // 远程桌面已是独立窗口；侧栏 sidecar 仍占会话右侧，打开时收起后台任务。
+  const splitOpen = filesOpen || sidecarOpen;
   useEffect(() => {
-    if (splitOpen && st.background) st.set({ background: false, bgTask: null });
-  }, [splitOpen]);
+    if (!pane.split && splitOpen && st.background) st.set({ background: false, bgTask: null });
+  }, [splitOpen, pane.split, st]);
   useEffect(() => {
     if (!activeSessionId) return;
     const id = setTimeout(preloadCodeView, 120);
@@ -1930,7 +1946,8 @@ export function SessionPage() {
       st.inspectSessionsGit(activeSessionId, { force: true });
     }
   }, [running, activeSessionId, isHerSession, st]);
-  const info = card !== "hidden" && !background && !splitOpen;
+  const info = card !== "hidden" && (pane.split || (!background && !splitOpen));
+  useFloatingCard(pane.split && info, () => setCard(st, false));
   const dock = info && card === "docked";
 
   const runQueueOp = async (req: Parameters<typeof sessionApi.manageQueue>[0]): Promise<boolean> => {
@@ -2396,7 +2413,7 @@ export function SessionPage() {
     void st.run(async () => {
       await sessionApi.deleteSession({ sessionId: sid });
       forgetSessionDraft(sid);
-      st.set({ selection: { kind: "overview" } });
+      st.leaveSession(sid);
     });
   };
   const archived = currentSession?.status === SessionStatus.ARCHIVED;
@@ -2419,7 +2436,7 @@ export function SessionPage() {
     if (!activeSessionId) return;
     setQuotesBy((m) => ({ ...m, [activeSessionId]: addQuote(m[activeSessionId] ?? [], q) }));
     // A reply takes the keyboard; a mark leaves the owner reading on.
-    if (!q.mark) requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus());
+    if (!q.mark) requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus());
   };
   const agentLabel = codingAgentTitle(currentSession?.agent ?? "");
   // A sent quote, clicked: its message brought into view, the words quoted from it washed a moment.
@@ -2513,13 +2530,13 @@ export function SessionPage() {
               .catch(() => {});
             if (mode !== RewindMode.CODE_ONLY) {
               saveDraft(sessionDraftKey(sid), { text: chosen.text, attachments: chosen.attachments });
-              requestAnimationFrame(() => document.querySelector<HTMLElement>(".cmp-in")?.focus());
+              requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>(".cmp-in")?.focus());
             }
           },
         },
       });
     },
-    [activeSessionId],
+    [activeSessionId, pane.root],
   );
 
   const handleRewindTurn = useCallback(
@@ -2541,12 +2558,12 @@ export function SessionPage() {
         });
         if (res.session) {
           saveDraft(sessionDraftKey(res.session.sessionId), { text, attachments: atts });
-          curSt.select(res.session.sessionId);
-          requestAnimationFrame(() => document.querySelector<HTMLElement>(".cmp-in")?.focus());
+          curSt.openMade(sid, res.session.sessionId);
+          if (paneActive.current) requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>(".cmp-in")?.focus());
         }
       }, ts("actions.forked"));
     },
-    [activeSessionId, ts],
+    [activeSessionId, ts, pane.root, paneActive],
   );
 
   const handleForkSession = useCallback(() => {
@@ -2559,11 +2576,11 @@ export function SessionPage() {
         locale: language(),
       });
       if (res.session) {
-        st.select(res.session.sessionId);
-        requestAnimationFrame(() => document.querySelector<HTMLElement>(".cmp-in")?.focus());
+        st.openMade(sid, res.session.sessionId);
+        if (paneActive.current) requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>(".cmp-in")?.focus());
       }
     }, ts("actions.forked"));
-  }, [activeSessionId, st, ts]);
+  }, [activeSessionId, st, ts, pane.root, paneActive]);
 
   // 从当前对话分出只读旁路：只 fork，不立刻发消息；说明留到用户第一条消息。
   const handleReadOnlyFork = useCallback(() => {
@@ -2748,9 +2765,19 @@ export function SessionPage() {
       : "…";
   const renamingHeaderTitle = Boolean(activeSessionId && currentSession && renamingSessionId === currentSession.sessionId);
 
+  // Where else it opens; then what a narrow pane's bar has no room for.
+  const windowItems: (MenuEntry | false)[] = [
+    ownWindow !== undefined && { id: "openInWindow", label: tc("sessionMenu.openInWindow"), icon: "ext", run: ownWindow },
+    mainWindow !== undefined && { id: "openInMain", label: tc("sessionMenu.openInMain"), icon: "ext", run: mainWindow },
+  ];
+  const narrowItems: (MenuEntry | false)[] = [
+    pane.narrow && { id: "info", label: ts("page.info"), icon: "info", run: () => setCard(st, true) },
+    pane.narrow && allBgTasks.length > 0 && !background && { id: "background", label: t("background.title"), icon: "layers", run: () => openBackground(st) },
+  ];
+
   const header = (
     <>
-      <div className="ctitle">
+      <div className="ctitle" onPointerDown={dragTitle}>
         {activeSessionId && currentSession && (currentSession.herSource || currentSession.agent) && (
           <span
             className="ctitle-logo no-drag"
@@ -2800,7 +2827,8 @@ export function SessionPage() {
             {activeSessionId ? "…" : starting ? (firstLine(starting.req.initialPrompt ?? "") || t("launch.title")) : t("launch.title")}
           </h2>
         )}
-        {activeSessionId && currentSession && (
+        {activeSessionId && currentSession && <PaneState s={currentSession} running={running} />}
+        {activeSessionId && currentSession && !pane.narrow && (
           <span className="th-where" data-testid="session-where">
             <Icon name={shared ? "persons" : targetMachine?.local ? "laptop" : "server"} />
             {shared && `${sharerName} · `}
@@ -2810,7 +2838,7 @@ export function SessionPage() {
           </span>
         )}
       </div>
-      {activeSessionId && (
+      {activeSessionId && !pane.narrow && (
         <Faces
           key={activeSessionId}
           faces={faces}
@@ -2818,8 +2846,11 @@ export function SessionPage() {
           onManage={shared ? undefined : () => st.set({ sheet: { kind: "share", machineId: currentSession?.machineId ?? "", sessionId: activeSessionId, title: shownSessionTitle } })}
         />
       )}
-      {observing && <span className="share-chip" data-testid="observer-chip">{tsh(collab ? "collab.chip" : "observer.chip")}</span>}
-      {activeSessionId && allBgTasks.length > 0 && !background && (
+      {publishedPage && currentSession && !pane.narrow && (
+        <PublishedChip page={publishedPage} onOpen={() => st.set({ sheet: { kind: "publish", sessionId: currentSession.sessionId, title: shownSessionTitle } })} />
+      )}
+      {observing && !pane.narrow && <span className="share-chip" data-testid="observer-chip">{tsh(collab ? "collab.chip" : "observer.chip")}</span>}
+      {activeSessionId && allBgTasks.length > 0 && !background && !pane.narrow && (
         <button
           type="button"
           className="tb"
@@ -2833,13 +2864,13 @@ export function SessionPage() {
           {activeBgTasks.length > 0 && <span className="tb-badge" data-testid="toolbar-background-badge">{activeBgTasks.length}</span>}
         </button>
       )}
-      {activeSessionId && (
+      {activeSessionId && !pane.narrow && (
         <button
           className={`tb ${info ? "on" : ""}`}
           title={ts(info ? "page.hideInfo" : "page.showInfo", { keys: keys(ownKeys.toggleInspector) })}
           aria-label={ts("page.info")}
           aria-pressed={info}
-          disabled={splitOpen || background}
+          disabled={!pane.split && (splitOpen || background)}
           data-testid="toolbar-info-btn"
           onClick={() => setCard(st, !info)}
         >
@@ -2872,15 +2903,16 @@ export function SessionPage() {
           <Icon name="branch" />
         </button>
       )}
-      {activeSessionId && !filesOpen && (
+      {/* While split the panel is not at this bar's end, and its button stays to put it away. */}
+      {activeSessionId && (!filesOpen || pane.split) && (
         <button
-          className="tb"
-          title={ts("page.showPanel")}
+          className={`tb ${filesOpen ? "on" : ""}`}
+          title={ts(filesOpen ? "page.hidePanel" : "page.showPanel")}
           aria-label={ts("panel.title")}
-          aria-pressed={false}
+          aria-pressed={filesOpen}
           data-testid="toolbar-panel-btn"
           onClick={() => {
-            if (st.screenMachineId) st.set({ screenMachineId: null });
+            if (filesOpen) return setPanelOpen(panelOf(activeSessionId), false);
             const hasChanges = observing || (currentSession?.progress?.diffStat?.filesChanged ?? 0) > 0;
             setPanelOpen(panelOf(activeSessionId), true, hasChanges);
           }}
@@ -2888,11 +2920,11 @@ export function SessionPage() {
           <Icon name="panelRight" />
         </button>
       )}
+      <ClosePane />
       {moreMenu && activeSessionId && currentSession && shared && (
         <PopMenu
           label={t("sessionMenu.more", { ns: "common" })}
-          items={[
-            {
+          items={menuGroups<MenuEntry | null>([windowItems, narrowItems, [{
               id: "removeShare",
               label: tsh("menu.remove"),
               danger: true,
@@ -2914,12 +2946,11 @@ export function SessionPage() {
                       }
                       forgetKeptProjection(activeSessionId);
                       forgetSessionDraft(activeSessionId);
-                      st.set({ selection: { kind: "overview" } });
+                      st.leaveSession(activeSessionId);
                     },
                   },
                 }),
-            },
-          ]}
+            }]], null)}
           anchor={moreMenu.anchor}
           keyboard={moreMenu.keyboard}
           align="right"
@@ -2960,6 +2991,8 @@ export function SessionPage() {
         // What moves the session on, then what tidies the list, then delete (the same order in the sidebar's menus).
         const moreItems = menuGroups<MenuEntry | null>(
           [
+            windowItems,
+            narrowItems,
             [
               // Another person may observe it (docs/collaboration.md §3.1); not Her's conversations.
               !isHerSession && canShare(st.sharing) && {
@@ -2967,6 +3000,13 @@ export function SessionPage() {
                 label: tsh("menu.share"),
                 icon: "persons",
                 run: () => st.set({ sheet: { kind: "share", machineId: currentSession.machineId, sessionId: currentSession.sessionId, title: shownSessionTitle } }),
+              },
+              // On the web, for others to read (docs/session-web-share.md).
+              canPublish(st.published, currentSession) && {
+                id: "publish",
+                label: tsh("web.menu"),
+                icon: "globe",
+                run: () => st.set({ sheet: { kind: "publish", sessionId: currentSession.sessionId, title: shownSessionTitle } }),
               },
               !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
                 id: "fork",
@@ -3117,7 +3157,7 @@ export function SessionPage() {
             name={gone.name}
             onOk={() => {
               setGoneShare(null);
-              st.set({ selection: { kind: "overview" } });
+              if (activeSessionId) st.leaveSession(activeSessionId);
             }}
           />
         </div>
@@ -3127,7 +3167,7 @@ export function SessionPage() {
 
   return (
     <PdfContext.Provider value={pdf}>
-    <div className={`spage ${filesOpen || background ? "bgopen" : ""}`}>
+    <div className={`spage ${!pane.split && (splitOpen || background) ? "bgopen" : ""}`}>
       <div className="scol">
         <GlassBar className="ctool drag" flat={!activeSessionId || !underBar}>{header}</GlassBar>
         {activeMigration && (
@@ -3391,7 +3431,7 @@ export function SessionPage() {
                                 onChange={setQuotes}
                                 replyLabel={quotes[0]?.own ? tc("quoting.quotingYours") : tc("quoting.quotingTheirs", { name: agentLabel })}
                                 who={(q) => (q.own ? tc("quoting.yours") : tc("quoting.theirs", { name: agentLabel }))}
-                                onFocus={() => document.querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
+                                onFocus={() => (pane.root.current ?? document).querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
                               />
                             </>}
                             sendsAlone={pdf.parts.length > 0 || htmlAnn.parts.length > 0 || sourceAnn.parts.length > 0 || sendsAlone(quotes)}
@@ -3412,9 +3452,9 @@ export function SessionPage() {
           </div>
         )}
       </div>
-      {activeSessionId && background && !splitOpen && <Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} />}
-      {activeSessionId && sidecarOpen && <SidecarPanel parentId={activeSessionId} providers={providers} />}
-      {activeSessionId && filesHome && <SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} />}
+      {activeSessionId && background && !splitOpen && <Beside><Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} /></Beside>}
+      {activeSessionId && sidecarOpen && <Beside><SidecarPanel parentId={activeSessionId} providers={providers} /></Beside>}
+      {activeSessionId && filesHome && <Beside><SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} /></Beside>}
     </div>
     </PdfContext.Provider>
   );

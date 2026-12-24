@@ -17,9 +17,11 @@ import { NewGrantSheet } from "./sheets/NewGrant";
 import { EnterCodeSheet, PairingSheet } from "./sheets/Pairing";
 import { ScopeSheet } from "./sheets/Scope";
 import { WakeSheet } from "./sheets/Wake";
+import { PublishSheet } from "./share/Publish";
 import { AcceptShareSheet, ShareSheet } from "./share/Share";
 import { InstallProviderSheet } from "./settings/ProviderMaintenance";
 import { ProviderProxySheet } from "./settings/Network";
+import { UsageLimitsSheet } from "./overview/UsageLimits";
 import { useLeaving } from "./components";
 import { useStore, type Sheet, type Store } from "./store";
 import "./sheets/sheets.css";
@@ -28,7 +30,7 @@ import "./sheets/sheets.css";
 // pairing approval, scope, an agent's wake, confirm, erase everything, turning Her off. One at a time, in st.sheet (the app
 // menu's commands open them through commands.ts).
 
-const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, archive: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420 };
+const widths: Record<Sheet["kind"], number> = { newGrant: 620, mcpOn: 500, addMachine: 560, addProject: 540, projectGroup: 560, addDevice: 520, enterCode: 420, pairing: 500, scope: 560, wake: 480, confirm: 440, archive: 440, rewind: 480, importSessions: 680, installProvider: 440, providerProxy: 476, erase: 520, herOff: 460, needSignIn: 300, signIn: 480, migrate: 460, share: 480, shareAccept: 420, publish: 480, usageLimits: 880 };
 
 /** Whether this computer belongs to an owner and is signed in. */
 export function signedIn(st: Store): boolean {
@@ -60,8 +62,9 @@ export function SheetHost() {
   if (!shown) return null;
   return (
     <>
-      <div className={`sheet-scrim ${leaving ? "leaving" : ""}`} />
-      <div className={`sheet ${leaving ? "leaving" : ""}`} inert={leaving} role="dialog" aria-modal="true" aria-labelledby="sheet-title" style={{ width: widths[shown.kind], ...(shown.kind === "signIn" || shown.kind === "importSessions" ? { padding: 0 } : {}) }}>
+      {/* Usage and Limits is only read: a click outside closes it, as nothing is lost. */}
+      <div className={`sheet-scrim ${leaving ? "leaving" : ""}`} onClick={shown.kind === "usageLimits" ? () => set({ sheet: null }) : undefined} />
+      <div className={`sheet ${shown.kind === "usageLimits" ? "usageLimits" : ""} ${leaving ? "leaving" : ""}`} inert={leaving} role="dialog" aria-modal="true" aria-labelledby="sheet-title" style={{ width: widths[shown.kind], ...(shown.kind === "signIn" || shown.kind === "importSessions" ? { padding: 0 } : {}) }}>
         <Body key={shown.kind === "pairing" ? `pairing:${shown.code}` : shown.kind} sheet={shown} />
       </div>
     </>
@@ -114,8 +117,12 @@ function Body({ sheet }: { sheet: Sheet }) {
       return <MigrateSheet sheet={sheet} />;
     case "share":
       return <ShareSheet machineId={sheet.machineId} sessionId={sheet.sessionId} title={sheet.title} />;
+    case "usageLimits":
+      return <UsageLimitsSheet />;
     case "shareAccept":
       return <AcceptShareSheet url={sheet.url} />;
+    case "publish":
+      return <PublishSheet sessionId={sheet.sessionId} title={sheet.title} />;
   }
 }
 

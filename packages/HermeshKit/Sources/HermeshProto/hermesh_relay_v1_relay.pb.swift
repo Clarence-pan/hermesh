@@ -288,6 +288,10 @@ public nonisolated struct Hermesh_Relay_V1_GetInfoResponse: Sendable {
   /// center sends them.
   public var shareByEmail: Bool = false
 
+  /// The owner's sessions can be published on a web page (PublishService,
+  /// docs/session-web-share.md): only a hosted center has the page.
+  public var publishSessions: Bool = false
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -1719,6 +1723,16 @@ public nonisolated struct Hermesh_Relay_V1_OwnerUpdate: @unchecked Sendable {
   public var hasActivity: Bool {_storage._activity != nil}
   /// Clears the value of `activity`. Subsequent reads from it will return its default value.
   public mutating func clearActivity() {_uniqueStorage()._activity = nil}
+
+  /// Unset where the relay publishes no sessions.
+  public var publishedSessions: Hermesh_Publish_V1_ListPublishedSessionsResponse {
+    get {_storage._publishedSessions ?? Hermesh_Publish_V1_ListPublishedSessionsResponse()}
+    set {_uniqueStorage()._publishedSessions = newValue}
+  }
+  /// Returns true if `publishedSessions` has been explicitly set.
+  public var hasPublishedSessions: Bool {_storage._publishedSessions != nil}
+  /// Clears the value of `publishedSessions`. Subsequent reads from it will return its default value.
+  public mutating func clearPublishedSessions() {_uniqueStorage()._publishedSessions = nil}
 
   /// Set when the message-copy head moved. The body stays on PullMessageCopies.
   public var messageCopies: Hermesh_Relay_V1_MessageCopyHeads {
@@ -3592,7 +3606,7 @@ nonisolated extension Hermesh_Relay_V1_GetInfoRequest: SwiftProtobuf.Message, Sw
 
 nonisolated extension Hermesh_Relay_V1_GetInfoResponse: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".GetInfoResponse"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}relay_id\0\u{3}owner_id\0\u{1}claimed\0\u{3}protocol_version\0\u{3}root_chain\0\u{1}hosted\0\u{3}console_url\0\u{3}erase_order\0\u{3}erase_acks\0\u{1}sharing\0\u{3}share_by_email\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}relay_id\0\u{3}owner_id\0\u{1}claimed\0\u{3}protocol_version\0\u{3}root_chain\0\u{1}hosted\0\u{3}console_url\0\u{3}erase_order\0\u{3}erase_acks\0\u{1}sharing\0\u{3}share_by_email\0\u{3}publish_sessions\0")
 
   public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
     while let fieldNumber = try decoder.nextFieldNumber() {
@@ -3611,6 +3625,7 @@ nonisolated extension Hermesh_Relay_V1_GetInfoResponse: SwiftProtobuf.Message, S
       case 9: try { try decoder.decodeRepeatedStringField(value: &self.eraseAcks) }()
       case 10: try { try decoder.decodeSingularBoolField(value: &self.sharing) }()
       case 11: try { try decoder.decodeSingularBoolField(value: &self.shareByEmail) }()
+      case 12: try { try decoder.decodeSingularBoolField(value: &self.publishSessions) }()
       default: break
       }
     }
@@ -3654,6 +3669,9 @@ nonisolated extension Hermesh_Relay_V1_GetInfoResponse: SwiftProtobuf.Message, S
     if self.shareByEmail != false {
       try visitor.visitSingularBoolField(value: self.shareByEmail, fieldNumber: 11)
     }
+    if self.publishSessions != false {
+      try visitor.visitSingularBoolField(value: self.publishSessions, fieldNumber: 12)
+    }
     try unknownFields.traverse(visitor: &visitor)
   }
 
@@ -3669,6 +3687,7 @@ nonisolated extension Hermesh_Relay_V1_GetInfoResponse: SwiftProtobuf.Message, S
     if lhs.eraseAcks != rhs.eraseAcks {return false}
     if lhs.sharing != rhs.sharing {return false}
     if lhs.shareByEmail != rhs.shareByEmail {return false}
+    if lhs.publishSessions != rhs.publishSessions {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }
@@ -6068,7 +6087,7 @@ nonisolated extension Hermesh_Relay_V1_WatchOwnerRequest: SwiftProtobuf.Message,
 
 nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".OwnerUpdate"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}machines\0\u{1}clients\0\u{1}pairings\0\u{3}delta_streams\0\u{1}shares\0\u{3}shared_with_me\0\u{1}activity\0\u{3}message_copies\0\u{3}message_events\0\u{3}message_event_head\0\u{3}message_events_reset\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}machines\0\u{1}clients\0\u{1}pairings\0\u{3}delta_streams\0\u{1}shares\0\u{3}shared_with_me\0\u{1}activity\0\u{3}published_sessions\0\u{3}message_copies\0\u{3}message_events\0\u{3}message_event_head\0\u{3}message_events_reset\0")
 
   fileprivate class _StorageClass {
     var _machines: Hermesh_Relay_V1_ListMachinesResponse? = nil
@@ -6078,6 +6097,7 @@ nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, Swift
     var _shares: Hermesh_Relay_V1_ListSharesResponse? = nil
     var _sharedWithMe: Hermesh_Relay_V1_ListSharedWithMeResponse? = nil
     var _activity: Hermesh_Relay_V1_Activity? = nil
+    var _publishedSessions: Hermesh_Publish_V1_ListPublishedSessionsResponse? = nil
     var _messageCopies: Hermesh_Relay_V1_MessageCopyHeads? = nil
     var _messageEvents: [Hermesh_Relay_V1_MessageStateEvent] = []
     var _messageEventHead: UInt64 = 0
@@ -6099,6 +6119,7 @@ nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, Swift
       _shares = source._shares
       _sharedWithMe = source._sharedWithMe
       _activity = source._activity
+      _publishedSessions = source._publishedSessions
       _messageCopies = source._messageCopies
       _messageEvents = source._messageEvents
       _messageEventHead = source._messageEventHead
@@ -6128,10 +6149,11 @@ nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, Swift
         case 5: try { try decoder.decodeSingularMessageField(value: &_storage._shares) }()
         case 6: try { try decoder.decodeSingularMessageField(value: &_storage._sharedWithMe) }()
         case 7: try { try decoder.decodeSingularMessageField(value: &_storage._activity) }()
-        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._messageCopies) }()
-        case 9: try { try decoder.decodeRepeatedMessageField(value: &_storage._messageEvents) }()
-        case 10: try { try decoder.decodeSingularUInt64Field(value: &_storage._messageEventHead) }()
-        case 11: try { try decoder.decodeSingularBoolField(value: &_storage._messageEventsReset) }()
+        case 8: try { try decoder.decodeSingularMessageField(value: &_storage._publishedSessions) }()
+        case 9: try { try decoder.decodeSingularMessageField(value: &_storage._messageCopies) }()
+        case 10: try { try decoder.decodeRepeatedMessageField(value: &_storage._messageEvents) }()
+        case 11: try { try decoder.decodeSingularUInt64Field(value: &_storage._messageEventHead) }()
+        case 12: try { try decoder.decodeSingularBoolField(value: &_storage._messageEventsReset) }()
         default: break
         }
       }
@@ -6165,17 +6187,20 @@ nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, Swift
       try { if let v = _storage._activity {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 7)
       } }()
-      try { if let v = _storage._messageCopies {
+      try { if let v = _storage._publishedSessions {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
       } }()
+      try { if let v = _storage._messageCopies {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 9)
+      } }()
       if !_storage._messageEvents.isEmpty {
-        try visitor.visitRepeatedMessageField(value: _storage._messageEvents, fieldNumber: 9)
+        try visitor.visitRepeatedMessageField(value: _storage._messageEvents, fieldNumber: 10)
       }
       if _storage._messageEventHead != 0 {
-        try visitor.visitSingularUInt64Field(value: _storage._messageEventHead, fieldNumber: 10)
+        try visitor.visitSingularUInt64Field(value: _storage._messageEventHead, fieldNumber: 11)
       }
       if _storage._messageEventsReset != false {
-        try visitor.visitSingularBoolField(value: _storage._messageEventsReset, fieldNumber: 11)
+        try visitor.visitSingularBoolField(value: _storage._messageEventsReset, fieldNumber: 12)
       }
     }
     try unknownFields.traverse(visitor: &visitor)
@@ -6193,6 +6218,7 @@ nonisolated extension Hermesh_Relay_V1_OwnerUpdate: SwiftProtobuf.Message, Swift
         if _storage._shares != rhs_storage._shares {return false}
         if _storage._sharedWithMe != rhs_storage._sharedWithMe {return false}
         if _storage._activity != rhs_storage._activity {return false}
+        if _storage._publishedSessions != rhs_storage._publishedSessions {return false}
         if _storage._messageCopies != rhs_storage._messageCopies {return false}
         if _storage._messageEvents != rhs_storage._messageEvents {return false}
         if _storage._messageEventHead != rhs_storage._messageEventHead {return false}
