@@ -156,6 +156,7 @@ import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.failedWorkspaceSwitch
 import io.hermesh.sessions.filterSlashHints
 import io.hermesh.sessions.insertMention
+import io.hermesh.sessions.insertSnippet
 import io.hermesh.sessions.isFailed
 import io.hermesh.sessions.isHerConversation
 import io.hermesh.sessions.isSessionImage
@@ -292,6 +293,12 @@ private fun SessionPageHost(sessionID: String, isRoot: Boolean, askedTarget: Sec
     val pickers = rememberAttachPickers(st)
     PresentedSheet(st.attaching, { st.attaching = false }, height = io.hermesh.android.ui.SheetHeight.FITTED) { AttachSheet(st, pickers) }
     PresentedSheet(st.pickingSkills, { st.pickingSkills = false }, id = "skill-picker") { SkillCiteSheet(st) }
+    PresentedSheet(st.pickingSnippets, { st.pickingSnippets = false }, id = "snippet-picker") {
+        SnippetCiteList(io.hermesh.android.SnippetChoices.list()) { snippet ->
+            st.editDraft(insertSnippet(st.draft, st.draft.length, snippet.content).first)
+            st.pickingSnippets = false
+        }
+    }
     PresentedSheet(st.pickingBranch && st.branches != null, { st.pickingBranch = false }, id = "branch-sheet") {
         st.branches?.let { b -> BranchSheet(st, b) { st.pickingBranch = false } }
     }
@@ -585,7 +592,7 @@ private fun sessionMore(st: SessionPageState, session: Session, rename: () -> Un
                 }
             }
         }
-        moves += MenuItem.Action(L("Summarize Progress"), "clock", enabled = online, id = "session-progress-summary") {
+        moves += MenuItem.Action(L("Summarize Progress"), "doc.text", enabled = online, id = "session-progress-summary") {
             model.scope.launch {
                 val api = model.api ?: return@launch
                 try {
@@ -1221,6 +1228,13 @@ internal fun SessionComposer(st: SessionPageState, halo: Color? = null) {
             }
         }
         val slashQ = slashQuery(st.draft)
+        val snippetHit = if (slashQ == null) io.hermesh.sessions.snippetQuery(st.draft) else null
+        val snippetHits = snippetHit?.let { io.hermesh.sessions.filterSnippets(io.hermesh.android.SnippetChoices.list(), it.query) }.orEmpty()
+        if (snippetHit != null && snippetHits.isNotEmpty()) {
+            SnippetSlashList(snippetHits) { snippet ->
+                st.editDraft(io.hermesh.sessions.expandSnippet(st.draft, snippetHit.start, st.draft.length, snippet.content).first)
+            }
+        }
         if (slashQ != null) {
             val inst = providerInstance(st.providers, st.selection.instanceId)
             val her = st.who == NewSessionWho.Her || st.selection.instanceId == HER_AGENT

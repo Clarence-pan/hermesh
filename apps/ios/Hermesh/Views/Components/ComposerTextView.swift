@@ -32,11 +32,13 @@ struct ComposerTextView: UIViewRepresentable {
         view.isSelectable = isEnabled
         view.maxVisibleHeight = ceil(font.lineHeight * CGFloat(max(minLines, maxLines)))
         view.syncPlaceholder()
+        ComposerFocus.view = view
         return view
     }
 
     func updateUIView(_ uiView: ComposerUITextView, context: Context) {
         context.coordinator.parent = self
+        ComposerFocus.view = uiView
 
         let font = Self.resolveFont(monospaced: monospaced)
         if uiView.font != font {

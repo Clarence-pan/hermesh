@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from "electron";
 import type { DaemonInfo } from "../shared/daemon";
 import type { Language } from "../shared/i18n";
-import type { Appearance, Bridge, Command, ComputerPermission, DarkPalette, LightPalette, MenuItem, MenuState, Preferences, ScreenStreamEvent, TerminalCommand, TrayAction, TrayView } from "../shared/bridge";
+import type { Appearance, Bridge, Command, ComputerPermission, DarkPalette, LightPalette, MenuItem, MenuState, Preferences, ScreenStreamEvent, TerminalCommand, TrayAction, TrayView, VoiceContextInput, VoiceSettingsPatch } from "../shared/bridge";
 import type { UpdateInfo } from "../shared/update";
 
 // The only things the page gets from outside its sandbox. Data comes from
@@ -75,6 +75,11 @@ const bridge: Bridge = {
   closeSessionPage: () => ipcRenderer.send("session-page-close"),
   onSessionPage: (cb) => listen("session-page", cb),
   openSessionPageInBrowser: (file) => ask("session-page-browser", file),
+  setHtmlAnnotateMode: (on) => ask("html-annotate-mode", on === true),
+  clearHtmlAnnotations: () => ask("html-annotate-clear"),
+  syncHtmlAnnotations: (pins) => ask("html-annotate-sync", pins),
+  captureHtmlAnnotations: () => ask("html-annotate-capture"),
+  onHtmlAnnotate: (cb) => listen("html-annotate", cb),
   quickLookSessionFile: (file, name) => ask("session-file-quicklook", file, name),
   officeFont: (family, bold, italic) => ask("office-font", family, bold, italic),
   saveOfficeCopy: (name, bytes, id, saveAs) => ask("office-save-copy", name, bytes, id, saveAs),
@@ -150,6 +155,11 @@ const bridge: Bridge = {
   checkGitHubStar: () => ipcRenderer.invoke("github-star-check"),
   starGitHubRepo: (preferWeb = false) => ipcRenderer.invoke("github-star-put", preferWeb === true),
   setMigrationPowerHold: (active: boolean) => ipcRenderer.send("migration-power-hold", active === true),
+  getVoiceSettings: () => ipcRenderer.invoke("voice-settings"),
+  setVoiceSettings: (p: VoiceSettingsPatch) => ipcRenderer.invoke("voice-settings-set", p),
+  transcribeVoice: (wav: Uint8Array, context: VoiceContextInput) => ask("voice-transcribe", wav, context),
+  testVoiceConnection: () => ask("voice-test"),
+  ensureMicAccess: () => ipcRenderer.invoke("voice-mic"),
 };
 
 window.addEventListener("online", () => ipcRenderer.send("updates-online"));

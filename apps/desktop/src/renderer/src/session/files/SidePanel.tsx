@@ -10,6 +10,7 @@ import { useStore } from "../../store";
 import { ChangesBar, ChangesBody, useChangesState } from "./ChangesView";
 import { FilesHomeContext, FilesRunContext, sizeText, type FilesHome } from "./files";
 import { AttachmentBody, Card, fileError, Loading, PageBody, BinaryBody, preloadCodeView, TextBody, VersionBar } from "./FileView";
+import { clearHtmlAnnotations, listenHtmlAnnotate, setHtmlAnnotateFile, toggleHtmlAnnotate, useHtmlAnnotate } from "../../HtmlAnnotateChat";
 import { fileMenu } from "./open";
 import { activate, closeTab, markOrRefreshTree, openChanges, openProject, refreshTab, refreshTree, setMax, setOpen, setPageTitle, setPreview, setTree, switchRun, usePanel, type Panel, type Tab } from "./panel";
 import { usePanelWidth } from "./panelWidth";
@@ -215,6 +216,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
   const st = useStore();
   const path = tab.file.path;
   const folder = p.dirs.get("")?.list?.folder ?? "";
+  const annot = useHtmlAnnotate();
   if (!path) {
     return (
       <div className="sfp-bar">
@@ -226,6 +228,30 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
     );
   }
   const view = fileView(path);
+  const annotateBtn = (view === "page" || tab.kind === "page") && (
+    <>
+      <button
+        className={`tb html-ann-toggle ${annot.on ? "on" : ""}`}
+        aria-label={t("files.annotate")}
+        title={t("files.annotate")}
+        aria-pressed={annot.on}
+        data-testid="html-annotate-toggle"
+        onClick={() => {
+          listenHtmlAnnotate();
+          setHtmlAnnotateFile(tab.file.path, tab.file.run);
+          void toggleHtmlAnnotate();
+        }}
+      >
+        <Icon name="mark" />
+        {annot.parts.length > 0 && <span className="n">{annot.parts.length}</span>}
+      </button>
+      {annot.parts.length > 0 && (
+        <button className="tb" aria-label={t("files.annotateClear")} title={t("files.annotateClear")} data-testid="html-annotate-clear" onClick={() => void clearHtmlAnnotations()}>
+          <Icon name="x" />
+        </button>
+      )}
+    </>
+  );
   if (tab.kind === "attachment") {
     return (
       <div className="sfp-bar">
@@ -237,6 +263,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
             <Icon name="web" />
           </button>
         )}
+        {annotateBtn}
         <button
           className="tb"
           aria-label={t("files.more")}
@@ -273,6 +300,7 @@ function Bar({ home, p, tab }: { home: FilesHome; p: Panel; tab: Tab }) {
       <div className="sfp-bar">
         <span className="sfp-addr" title={path}>{where}</span>
         {refresh}
+        {annotateBtn}
         <button className="tb" aria-label={t("files.openBrowser")} title={t("files.openBrowser")} onClick={() => void window.hermesh?.openSessionPageInBrowser(tab.file)}>
           <Icon name="web" />
         </button>

@@ -24,6 +24,7 @@ struct HerComposer: View {
     @State private var pickingFiles = false
     @State private var adding = false
     @State private var pickingSkills = false
+    @State private var pickingSnippets = false
     @State private var citeSkills: [SkillHint] = []
     @State private var connectors = false
     @State private var focused = false
@@ -52,13 +53,7 @@ struct HerComposer: View {
             VStack(alignment: .leading, spacing: 6) {
                 // What the message replies to or marks (docs/message-select-reply.md §4): above its words, until it is sent
                 // or taken away.
-                if let q = slashQuery(draft.text) {
-                    SkillSlashList(items: filterSlashHints(citeSkills.map {
-                        SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: "her", name: $0.name), source: $0.source)
-                    }, query: q)) { item in
-                        chat.draft.text = insertMention(chat.draft.text, item.mention)
-                    }
-                }
+                herCiteLists(draft)
                 if !draft.quotes.isEmpty {
                     QuotesAbove(quotes: Binding(get: { chat.draft.quotes }, set: { chat.draft.quotes = $0 }), name: chat.bot?.name ?? "Her",
                                 barID: "her-reply-bar", cancelID: "her-reply-cancel") { chat.marking = $0 }
@@ -101,48 +96,7 @@ struct HerComposer: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     // A small popover out of the plus, not a Menu: a menu opens out of the composer's whole glass
                     // and takes the field away meanwhile; the popover leaves the composer as it is.
-                    Button { adding = true } label: {
-                        Image(systemName: "plus").font(.body.weight(.medium)).frame(width: 36, height: 36)
-                            .background(Palette.fill2, in: .circle)
-                    }
-                    .tint(.primary)
-                    .accessibilityLabel(Text("Add Photos or Files"))
-                    .accessibilityIdentifier("her-attach")
-                    .disabled(model.isDemo)
-                    .popover(isPresented: $adding, arrowEdge: .bottom) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            Button { add(photos: true) } label: { Label("Photos", systemImage: "photo.on.rectangle").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect) }
-                            Button { add(photos: false) } label: { Label("Files", systemImage: "folder").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect) }
-                            Button {
-                                adding = false
-                                pickingSkills = true
-                            } label: {
-                                Label("Reference Skill…", systemImage: "book").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect)
-                            }
-                            .accessibilityIdentifier("her-cite-skill")
-                            Divider().padding(.vertical, 4)
-                            // The connectors' switches, and managing them, a sheet of their own.
-                            Button {
-                                adding = false
-                                focused = false
-                                hideKeyboard()
-                                connectors = true
-                            } label: {
-                                Label("Connectors", systemImage: "powerplug").frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 18).padding(.vertical, 12).contentShape(.rect)
-                            }
-                            .accessibilityIdentifier("her-connectors-menu")
-                        }
-                        .buttonStyle(.plain)
-                        .frame(width: 200)
-                        .padding(.vertical, 6)
-                        .presentationCompactAdaptation(.popover)
-                    }
-                    .sheet(isPresented: $connectors) { HerConnectorsSheet(chat: chat, machine: machine) }
-                    .sheet(isPresented: $pickingSkills) {
-                        SkillCiteSheet(skills: citeSkills) { skill in
-                            chat.draft.text = insertMention(chat.draft.text, skillMention(agent: "her", name: skill.name))
-                        }
-                    }
+                    herPlusButton
                     .task(id: chat.live?.sessionID ?? "") {
                         var params: [String: JSON] = [:]
                         if let sid = chat.live?.sessionID, !sid.isEmpty { params["session_id"] = .string(sid) }
@@ -174,6 +128,9 @@ struct HerComposer: View {
                             chat.draft.text = paste.text
                             chat.draft.files.append(.init(path: file.path, name: herPastedName, pasted: paste.pasted.count))
                         }
+                    VoiceMicButton(context: { herVoiceContext() }, insert: { text in
+                        insertVoiceText(text, into: &chat.draft.text)
+                    })
                     Button { send() } label: {
                         Image(systemName: "arrow.up").font(.body.weight(.semibold)).frame(width: 36, height: 36)
                             .foregroundStyle(.white)
@@ -226,6 +183,59 @@ struct HerComposer: View {
         }
     }
 
+    /// `/` 技能与 `$` 常用语提示拆出 body，减轻类型检查负担。
+    @ViewBuilder
+    private func herCiteLists(_ draft: HerDraft) -> some View {
+        if let q = slashQuery(draft.text) {
+            SkillSlashList(items: filterSlashHints(citeSkills.map {
+                SlashHint(label: $0.name, desc: $0.description, kind: "skill", mention: skillMention(agent: "her", name: $0.name), source: $0.source)
+            }, query: q)) { item in
+                chat.draft.text = insertMention(chat.draft.text, item.mention)
+            }
+        } else {
+            SnippetSlashHost(text: draft.text) { snippet, hit in
+                chat.draft.text = expandSnippet(draft.text, start: hit.start, caret: draft.text.count, content: snippet.content).text
+            }
+        }
+    }
+
+    /// ＋ 菜单、技能/常用语 sheet 单独成视图，避免 popover 链过长。
+    private var herPlusButton: some View {
+        Button { adding = true } label: {
+            Image(systemName: "plus").font(.body.weight(.medium)).frame(width: 36, height: 36)
+                .background(Palette.fill2, in: .circle)
+        }
+        .tint(.primary)
+        .accessibilityLabel(Text("Add Photos or Files"))
+        .accessibilityIdentifier("her-attach")
+        .disabled(model.isDemo)
+        .popover(isPresented: $adding, arrowEdge: .bottom) {
+            HerPlusMenu(
+                onPhotos: { add(photos: true) },
+                onFiles: { add(photos: false) },
+                onCite: { adding = false; pickingSkills = true },
+                onSnippet: { adding = false; pickingSnippets = true },
+                onConnectors: {
+                    adding = false
+                    focused = false
+                    hideKeyboard()
+                    connectors = true
+                }
+            )
+        }
+        .sheet(isPresented: $connectors) { HerConnectorsSheet(chat: chat, machine: machine) }
+        .sheet(isPresented: $pickingSkills) {
+            SkillCiteSheet(skills: citeSkills) { skill in
+                chat.draft.text = insertMention(chat.draft.text, skillMention(agent: "her", name: skill.name))
+            }
+        }
+        .sheet(isPresented: $pickingSnippets) {
+            SnippetCiteSheet(snippets: SnippetStore().list()) { snippet in
+                chat.draft.text = insertSnippet(chat.draft.text, caret: chat.draft.text.count, content: snippet.content).text
+            }
+        }
+    }
+
     private var canSend: Bool { !noModel && loadingPhotos == 0 && !chat.draft.isEmpty }
 
     /// What keeps the environment from answering, above the composer.
@@ -251,6 +261,37 @@ struct HerComposer: View {
     /// What the keyboard is composing (pinyin not yet chosen, say) goes with the message. Emptied while it composes,
     /// the field would get it back from the keyboard, which keeps it: letting go of the keyboard first commits it,
     /// then the message goes and the keyboard stays away so the reply has the screen.
+    /// Her 对话的语音上下文：技能名和最近几轮。
+    private func herVoiceContext() -> VoiceContextInput {
+        var turns: [VoiceTurn] = []
+        var pending = ""
+        if let live = chat.live {
+            for item in herChat(live) {
+                switch item.kind {
+                case .user(let text, _, _, _):
+                    if !pending.isEmpty { turns.append(VoiceTurn(user: pending, assistant: "")) }
+                    pending = text
+                case .her(let text):
+                    if !pending.isEmpty {
+                        turns.append(VoiceTurn(user: pending, assistant: text))
+                        pending = ""
+                    }
+                default:
+                    break
+                }
+            }
+        }
+        if !pending.isEmpty { turns.append(VoiceTurn(user: pending, assistant: "")) }
+        return VoiceContextInput(
+            includeMeta: true,
+            includeTurns: true,
+            glossary: [],
+            agent: "her",
+            skills: citeSkills.map(\.name),
+            turns: turns
+        )
+    }
+
     private func send() {
         guard focused, let field = UIResponder.herFirst, (field as? UITextInput)?.markedTextRange != nil else {
             focused = false
@@ -310,6 +351,55 @@ struct HerComposer: View {
         } catch {
             return nil
         }
+    }
+}
+
+/// ＋ 弹出菜单：附件、技能、常用语、连接器。
+private struct HerPlusMenu: View {
+    let onPhotos: () -> Void
+    let onFiles: () -> Void
+    let onCite: () -> Void
+    let onSnippet: () -> Void
+    let onConnectors: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HerPlusRow(title: "Photos", symbol: "photo.on.rectangle", action: onPhotos)
+            HerPlusRow(title: "Files", symbol: "folder", action: onFiles)
+            HerPlusRow(title: "Reference Skill…", symbol: "book", id: "her-cite-skill", action: onCite)
+            HerPlusRow(title: "Insert Snippet…", symbol: "text.quote", id: "her-insert-snippet", action: onSnippet)
+            Divider().padding(.vertical, 4)
+            HerPlusRow(title: "Connectors", symbol: "powerplug", id: "her-connectors-menu", action: onConnectors)
+        }
+        .buttonStyle(.plain)
+        .frame(width: 200)
+        .padding(.vertical, 6)
+        .presentationCompactAdaptation(.popover)
+    }
+}
+
+private struct HerPlusRow: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    var id: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .contentShape(.rect)
+        }
+        .modifier(HerPlusRowID(id: id))
+    }
+}
+
+private struct HerPlusRowID: ViewModifier {
+    let id: String?
+    func body(content: Content) -> some View {
+        if let id { content.accessibilityIdentifier(id) } else { content }
     }
 }
 

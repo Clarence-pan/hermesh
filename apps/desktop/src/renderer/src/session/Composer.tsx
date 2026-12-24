@@ -17,10 +17,15 @@ import {
   withReasoning,
   type GroupBranch,
   type Reasoning,
+  expandSnippet,
+  filterSnippets,
   insertMention,
+  insertSnippet,
   skillMention,
+  snippetQuery,
   type SkillHint,
   type SlashHint,
+  type Snippet,
 } from "@hermesh/core";
 import { AgentLogo } from "@hermesh/ui";
 import { i18n } from "../../../shared/i18n";
@@ -29,13 +34,18 @@ import { EnvironmentBadge, Icon } from "../icons";
 import { ProjectMark } from "../ProjectMark";
 import { MenuButton, menuKeys } from "../her/menus";
 import { Tile, useFileDrop } from "../her/Composer";
-import { ComposerInput } from "../her/ComposerInput";
+import { ComposerInput, type ComposerInsertHandle } from "../her/ComposerInput";
+import { VoiceMic } from "../voice/VoiceMic";
+import type { VoiceContextInput } from "../../../shared/bridge";
 import { PASTE_TEXT_MAX, PASTED_NAME, pastedFiles, pastedText, withPasted } from "../her/attachments";
 import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlob, subscribeAttachments } from "./attachments";
 import { pinnedCombos, togglePinnedCombo } from "./choiceMemory";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
 import { SkillPicker } from "./SkillPicker";
 import { skillSuggestKeys } from "./SkillSuggest";
+import { SnippetPicker } from "./SnippetPicker";
+import { SnippetSuggest } from "./SnippetSuggest";
+import { useSnippets } from "./useSnippets";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -69,7 +79,7 @@ const HiddenFileInput = memo(function HiddenFileInput({
  * The box (docs/thread-composer.md §17): the text, growing with what is written, over a row that holds ＋, the model
  * and how hard it thinks, Stop and Send. It is always both: it does not fold to one line while empty.
  */
-export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick }: {
+export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick, voiceContext }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -116,9 +126,12 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   onSlashIndex?: (i: number) => void;
   onSlashClose?: () => void;
   onSlashPick?: (item: SlashHint) => void;
+  /** 当前会话的项目、分支和最近几轮，供语音识别带上下文。 */
+  voiceContext?: () => VoiceContextInput;
 }) {
   const { t } = useTranslation("thread");
   const area = useRef<HTMLDivElement>(null);
+  const insert = useRef<ComposerInsertHandle>(null);
   const file = useRef<HTMLInputElement>(null);
   const attachRef = useRef(onAttach);
   attachRef.current = onAttach;
@@ -201,6 +214,37 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     setPickingSkills(false);
     area.current?.focus();
   };
+  const snippets = useSnippets();
+  const [pickingSnippets, setPickingSnippets] = useState(false);
+  const [caret, setCaret] = useState(value.length);
+  const [restoreCaret, setRestoreCaret] = useState<number | undefined>(undefined);
+  const [snippetIndex, setSnippetIndex] = useState(0);
+  const [snippetClosed, setSnippetClosed] = useState(false);
+  const dollar = snippetQuery(value, caret);
+  const snippetHits = !slashOpen && dollar && !snippetClosed ? filterSnippets(snippets, dollar.query) : [];
+  const snippetOpen = snippetHits.length > 0;
+  const snippetActive = snippetHits.length ? Math.min(snippetIndex, snippetHits.length - 1) : 0;
+  const dollarStart = dollar?.start ?? -1;
+  const dollarQuery = dollar?.query ?? "";
+  useEffect(() => {
+    setSnippetIndex(0);
+    if (dollarStart < 0) setSnippetClosed(false);
+  }, [dollarStart, dollarQuery]);
+  useEffect(() => {
+    if (restoreCaret === undefined) return;
+    setRestoreCaret(undefined);
+  }, [value, restoreCaret]);
+  const putSnippet = (snippet: Snippet, replaceDollar: boolean) => {
+    const next = replaceDollar && dollar
+      ? expandSnippet(value, dollar.start, caret, snippet.content)
+      : insertSnippet(value, caret, snippet.content);
+    setRestoreCaret(next.caret);
+    setCaret(next.caret);
+    onChange(next.text);
+    setPickingSnippets(false);
+    setSnippetClosed(true);
+    area.current?.focus();
+  };
   const plus = (
     <MenuButton
       className="cmp-plus"
@@ -211,6 +255,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         <div className="th-modes" data-testid="composer-plus-menu">
           <Item icon={<Icon name="doc" />} label={t("composer.addAttachment")} testId="composer-attach" onClick={() => (close(), file.current?.click())} />
           <Item icon={<Icon name="doc" />} label={t("composer.citeSkill")} testId="composer-cite-skill" onClick={() => (close(), setPickingSkills(true))} />
+          <Item icon={<Icon name="doc" />} label={t("composer.insertSnippet")} testId="composer-insert-snippet" onClick={() => (close(), setPickingSnippets(true))} />
           <div className="msep" role="separator" />
           <div className="mgh">{t("mode.title")}</div>
           {ORDERED_RUNTIME_MODES.map((m) => {
@@ -257,6 +302,8 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       )}
       <HiddenFileInput ref={file} onFiles={attachRef} />
       {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
+      {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
+      {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
       {quoted}
       {attachments.length > 0 && (
         <div className="cmp-att">
@@ -284,10 +331,13 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       <div className="cmp-row">
         <ComposerInput
           ref={area}
+          insertRef={insert}
           value={value}
           placeholder={placeholder}
           label={placeholder}
           testId="thread-composer-input"
+          caret={restoreCaret}
+          onCaret={setCaret}
           onChange={onChange}
           onKeyDown={(e) => {
             if (skillSuggestKeys(e, slashOpen, slashHints.length, slashIndex, (i) => onSlashIndex?.(i), () => {
@@ -297,6 +347,10 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
               else onChange(insertMention(value, item.mention));
               onSlashClose?.();
             }, () => onSlashClose?.())) return;
+            if (skillSuggestKeys(e, snippetOpen, snippetHits.length, snippetActive, setSnippetIndex, () => {
+              const item = snippetHits[snippetActive];
+              if (item) putSnippet(item, true);
+            }, () => setSnippetClosed(true))) return;
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
             if ((e.metaKey || e.ctrlKey) && !e.altKey) {
               e.preventDefault();
@@ -328,6 +382,10 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           </span>
         )}
         <span className="th-grow" />
+        <VoiceMic
+          insert={(text) => insert.current?.insertAtCaret(text)}
+          context={() => voiceContext?.() ?? { includeMeta: true, includeTurns: true, glossary: [] }}
+        />
         {note && <span className="cmp-note" data-testid="composer-note">{note}</span>}
         {running && onStop && (
           <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid="composer-stop-btn" onClick={onStop}>

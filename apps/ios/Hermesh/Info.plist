@@ -27,6 +27,8 @@
 	<string>$(AppIdentifierPrefix)io.hermesh.ios.forked.shared</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Hermesh uses the microphone for smart voice input in the composer.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Hermesh uses the local network for low-latency connections and screen control with your machines.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

@@ -1091,6 +1091,7 @@ function Dock({ bot, conv, op, state, scroller, onWaiting, onHeight, onSpoken }:
       onHeight={onHeight}
       skillCwd={view?.info.cwd ?? ""}
       skillSession={conv.session ?? ""}
+      voiceTurns={(view ? chatOf(view) : []).map((i) => ({ kind: i.kind, text: "text" in i ? i.text : undefined }))}
       value={draft.text}
       onChange={(text) => change({ ...draft, text })}
       onAsText={(text, attachments) => change({ ...draft, text, attachments })}

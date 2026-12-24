@@ -1,5 +1,7 @@
 import { PdfContext, PdfDraft, usePdfWorkspace } from "./PdfChat";
 import { withPdf, type PdfPart } from "./pdfContext";
+import { bindHtmlAnnotate, captureHtmlAnnotParts, HtmlAnnotateDraft, listenHtmlAnnotate, restoreHtmlAnnotations, takeHtmlAnnotations, useHtmlAnnotate } from "./HtmlAnnotateChat";
+import { withHtmlAnnotations } from "./htmlAnnotations";
 import { useNoticeTarget } from "./useNoticeTarget";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -87,6 +89,7 @@ import {
   liveReasoningText,
   machineCan,
   sessionTranscript,
+  turnsFromTranscript,
   statusTitle,
   turnReplies,
   updatedDate,
@@ -1281,16 +1284,28 @@ export function SessionPage() {
   // Messages to a session go out one after another, in the order sent: the box is free at once, and an
   // Enter while the last one is still on its way to the machine is not lost.
   const pdf = usePdfWorkspace(activeSessionId ?? "", effectiveMachineId);
+  const htmlAnn = useHtmlAnnotate();
   const sends = useRef<Promise<unknown>>(Promise.resolve());
-  const withRegions = async (sent: typeof attachments, parts: PdfPart[]) => {
+  useEffect(() => {
+    listenHtmlAnnotate();
+    bindHtmlAnnotate(activeSessionId ?? "");
+  }, [activeSessionId]);
+  const withRegions = async (sent: typeof attachments, parts: PdfPart[], html: { png?: string; overview?: string }[] = []) => {
     const files = [...sent];
-    for (const part of parts) {
-      if (!part.png) continue;
-      const data = Uint8Array.from(atob(part.png), c => c.charCodeAt(0));
-      const { attachment } = await sessionApi.uploadBlob({ machineId: effectiveMachineId, name: "pdf-region-" + files.length + ".png", mimeType: "image/png", data });
-      if (!attachment) throw new Error("PDF image upload failed");
+    const pushPng = async (png: string, name: string) => {
+      const data = Uint8Array.from(atob(png), c => c.charCodeAt(0));
+      const { attachment } = await sessionApi.uploadBlob({ machineId: effectiveMachineId, name, mimeType: "image/png", data });
+      if (!attachment) throw new Error("image upload failed");
       keepAttachmentBlob(attachment.blobSha256, data, attachment.mimeType, attachment.name);
       files.push(attachment);
+    };
+    for (const part of parts) {
+      if (!part.png) continue;
+      await pushPng(part.png, "pdf-region-" + files.length + ".png");
+    }
+    if (html[0]?.overview) await pushPng(html[0].overview, "html-annotate-overview.png");
+    for (let i = 0; i < html.length; i++) {
+      if (html[i]?.png) await pushPng(html[i]!.png!, "html-annotate-" + (i + 1) + ".png");
     }
     return files;
   };
@@ -1302,6 +1317,7 @@ export function SessionPage() {
     sentQuotes: Quote[],
     explicitIntent?: DispatchIntent,
     parts: PdfPart[] = [],
+    html: { png?: string; overview?: string }[] = [],
   ) => {
     setSpoken((n) => n + 1);
     // AUTO tries live steering on the machine and queues if the active provider cannot accept it.
@@ -1321,8 +1337,15 @@ export function SessionPage() {
       locale: language(),
     };
     const job = sends.current.then(async () => {
-      const attachments = await withRegions(sent, parts);
-      return sessionApi.dispatchMessage({ ...req, attachments });
+      const attachments = await withRegions(sent, parts, html);
+      const payload = { ...req, attachments };
+      (window as unknown as { __hermeshLastSend?: unknown }).__hermeshLastSend = {
+        text: payload.text,
+        overview: html[0]?.overview,
+        crops: html.map((p) => p.png).filter(Boolean),
+        attachments: attachments.map((a) => ({ name: a.name, mimeType: a.mimeType, sha: a.blobSha256, size: Number(a.sizeBytes) })),
+      };
+      return sessionApi.dispatchMessage(payload);
     });
     sends.current = job.catch(() => {});
     setDispatching((n) => n + 1);
@@ -1356,7 +1379,7 @@ export function SessionPage() {
   const submitMessage = async (explicitIntent?: DispatchIntent) => {
     const text = prompt.trim();
     const sentQuotes = activeSessionId ? (quotesBy[activeSessionId] ?? []) : [];
-    if (!text && attachments.length === 0 && !pdf.parts.length && !sendsAlone(sentQuotes)) return;
+    if (!text && attachments.length === 0 && !pdf.parts.length && htmlAnn.parts.length === 0 && !sendsAlone(sentQuotes)) return;
     if (activeSessionId && editingProposal) {
       // Saved as the next version of the same waiting message, where it was (§3.3).
       const p = editingProposal;
@@ -1408,16 +1431,22 @@ export function SessionPage() {
       const parts = pdf.parts;
       const viewing = /^[!/]/.test(text) ? undefined : pdf.viewing();
       pdf.update([]);
+      const htmlHeld = htmlAnn.parts;
       clearDraft(targetKey);
       setQuotesBy((m) => ({ ...m, [targetSessionId]: [] }));
       setSlashOpenKey(null);
       try {
-        const message = withPdf(text, parts, viewing, sent.filter(isImageAttachment).length);
-        await dispatchToSession(targetSessionId, message, sent, sentQuotes, explicitIntent, parts);
+        const captured = htmlHeld.length ? await captureHtmlAnnotParts() : null;
+        const html = captured?.parts ?? [];
+        takeHtmlAnnotations();
+        const imageCount = sent.filter(isImageAttachment).length + parts.filter((p) => p.png).length;
+        const message = withHtmlAnnotations(withPdf(text, parts, viewing, sent.filter(isImageAttachment).length), html, captured?.viewport ?? { w: 1, h: 1, dpr: 1 }, imageCount);
+        await dispatchToSession(targetSessionId, message, sent, sentQuotes, explicitIntent, parts, html);
       } catch (e) {
         st.show(errorText(e));
         restoreDraft(targetKey, { text, attachments: sent });
         parts.forEach(pdf.add);
+        restoreHtmlAnnotations(htmlHeld);
         setQuotesBy((m) => ({ ...m, [targetSessionId]: (m[targetSessionId] ?? []).reduce(addQuote, sentQuotes) }));
       }
       return;
@@ -2656,6 +2685,18 @@ export function SessionPage() {
     onSlashIndex: setSlashIndex,
     onSlashClose: () => setSlashOpenKey(null),
     onSlashPick: pickSlash,
+    voiceContext: () => ({
+      includeMeta: true,
+      includeTurns: true,
+      glossary: [],
+      project: project?.projectId,
+      branch: currentSession?.branch || branches?.current,
+      agent: currentSession?.agent || skillAgent,
+      workspace: project?.path,
+      title: currentSession?.title,
+      skills: skillHints.map((s) => s.name),
+      turns: turnsFromTranscript(sessionTranscript(activeProjection)),
+    }),
   };
 
   const sendOutputToChat = (command: string, exitCode: number, output: string, stopped = false) => {
@@ -2812,19 +2853,6 @@ export function SessionPage() {
           <Icon name="more" />
         </button>
       )}
-      {activeSessionId && !isHerSession && (currentSession?.progress?.turnCount ?? 0) > 0 && (
-        <button
-          type="button"
-          className="tb"
-          title={t("sessionMenu.progressSummary", { ns: "common" })}
-          aria-label={t("sessionMenu.progressSummary", { ns: "common" })}
-          disabled={!machineOnline}
-          data-testid="toolbar-progress-btn"
-          onClick={handleProgressSummary}
-        >
-          <Icon name="clock" />
-        </button>
-      )}
       {activeSessionId && sidecarOf(activeSessionId).tabs.length > 0 && !sidecarOpen && (
         <button
           className="tb"
@@ -2950,7 +2978,7 @@ export function SessionPage() {
               !isHerSession && (currentSession.progress?.turnCount ?? 0) > 0 && {
                 id: "progressSummary",
                 label: t("sessionMenu.progressSummary", { ns: "common" }),
-                icon: "clock",
+                icon: "doc",
                 disabled: !machineOnline,
                 run: handleProgressSummary,
               },
@@ -3349,6 +3377,7 @@ export function SessionPage() {
                             note={editingProposal ? tsh("proposal.editing") : review ? tsh("proposal.waitsFor", { name: sharerName }) : undefined}
                             quoted={<>
                               <PdfDraft />
+                              <HtmlAnnotateDraft />
                               <QuotesTray
                                 quotes={quotes}
                                 onChange={setQuotes}
@@ -3357,7 +3386,7 @@ export function SessionPage() {
                                 onFocus={() => document.querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
                               />
                             </>}
-                            sendsAlone={pdf.parts.length > 0 || sendsAlone(quotes)}
+                            sendsAlone={pdf.parts.length > 0 || htmlAnn.parts.length > 0 || sendsAlone(quotes)}
                           />
                         )}
                       </ComposerZone>

@@ -184,6 +184,9 @@ private fun SettingsPage() {
             NavRow(L("Temporary Workspace"), Modifier.separatorInset(61.dp), id = "account-scratch-workspace", leading = { SettingsIcon("folder") }) {
                 model.push(Route.ScratchWorkspace)
             }
+            NavRow(L("Snippets"), Modifier.separatorInset(61.dp), id = "account-snippets", leading = { SettingsIcon("text.quote") }) {
+                model.push(Route.Snippets)
+            }
         }
         // What holds for the whole account, in the Mac's sidebar order.
         section("account-wide") {
