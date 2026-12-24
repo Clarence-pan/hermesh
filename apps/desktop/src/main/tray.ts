@@ -11,6 +11,7 @@ import { command } from "./ipc";
 import { lidSleepListeners, preferences, setPreferences, world, worldListeners } from "./notify";
 import { platform } from "./platform";
 import { install, updateInfo, updateListeners } from "./updater";
+import { isLightweight } from "./lightweight";
 import { ours, showMain, showSettings, trayPanel } from "./windows";
 
 // The menu bar extra: a panel under the icon with how many sessions need the
@@ -60,6 +61,7 @@ export function showTray() {
   // windows so the user can see Hermesh is still running and right-click it.
   app.on("browser-window-created", () => {
     if (makingPanel) return;
+    if (isLightweight()) return; // 轻量模式只留托盘，设置窗打开也不把 Dock 叫回来
     app.dock?.show();
   });
   if (platform.openedAtLogin() && BrowserWindow.getAllWindows().length === 0) app.dock?.hide();
@@ -296,8 +298,9 @@ function contextMenu(): Menu {
         ]
       : [{ id: "quit", label: t("menu.app.quit"), click: () => app.quit() }];
   return Menu.buildFromTemplate([
-    { id: "open", label: t("tray.open"), click: () => showMain() },
+    { id: "open", label: t("tray.open"), click: () => showMain("tray-open") },
     { id: "settings", label: t("menu.settings"), click: () => showSettings() },
+    { id: "lightweight", type: "checkbox", checked: preferences().lightweightMode, label: t("tray.lightweight"), click: (item) => setPreferences({ lightweightMode: item.checked }) },
     ...(manageable ? [{ type: "separator" as const }, ...daemonMenuItems()] : []),
     { type: "separator" as const },
     ...quitItems,
@@ -310,13 +313,13 @@ function act(a: TrayAction) {
     // A pairing request first (it times out), then the sessions in the sidebar's order.
     const p = world.pairings[0];
     const s = attention()[0];
-    return p ? command(`pairing:${p.code}`) : s ? command(`open:${s.sessionId}`) : showMain();
+    return p ? command(`pairing:${p.code}`) : s ? command(`open:${s.sessionId}`) : showMain("tray-open");
   }
   if (a === "running") {
     const s = running()[0];
-    return s ? command(`open:${s.sessionId}`) : showMain();
+    return s ? command(`open:${s.sessionId}`) : showMain("tray-open");
   }
-  if (a === "open") return showMain();
+  if (a === "open") return showMain("tray-open");
   if (a === "settings") return showSettings();
   if (a === "install") return install();
   if (a === "stopControl") return void stopScreen().catch(() => {});

@@ -66,7 +66,7 @@ const changed = () => {
 
 // --- Preferences (the settings window sets them) ---
 
-const defaults: Preferences = { appearance: "system", preferredLight: "light", preferredDark: "dark", notifyHerReply: true, notifyHerRequest: true, notifyStarted: false, notifyQuestion: true, notifyResult: true, reportInUse: true, menuBadge: true, language: "system", launchAtLogin: true, keepAwakeLidClosed: false };
+const defaults: Preferences = { appearance: "system", preferredLight: "light", preferredDark: "dark", notifyHerReply: true, notifyHerRequest: true, notifyStarted: false, notifyQuestion: true, notifyResult: true, reportInUse: true, menuBadge: true, language: "system", launchAtLogin: true, keepAwakeLidClosed: false, lightweightMode: false };
 let prefs: Preferences | undefined;
 let legacy: { keepDaemonOnQuit?: boolean; stayOnline?: boolean; launchAtLogin?: boolean } = {};
 const prefsFile = () => path.join(app.getPath("userData"), "preferences.json");
@@ -125,7 +125,7 @@ export function applyAppearance() {
 export function setPreferences(p: Partial<Preferences>): Preferences {
   const before = preferences();
   const next = { ...before };
-  for (const k of ["notifyHerReply", "notifyHerRequest", "notifyStarted", "notifyQuestion", "notifyResult", "reportInUse", "menuBadge", "launchAtLogin", "keepAwakeLidClosed"] as const) if (typeof p[k] === "boolean") next[k] = p[k];
+  for (const k of ["notifyHerReply", "notifyHerRequest", "notifyStarted", "notifyQuestion", "notifyResult", "reportInUse", "menuBadge", "launchAtLogin", "keepAwakeLidClosed", "lightweightMode"] as const) if (typeof p[k] === "boolean") next[k] = p[k];
   if (p.language === "system" || languages.includes(p.language as Language)) next[kLanguage] = p.language!;
   if (isLightPalette(p.preferredLight)) next.preferredLight = p.preferredLight;
   if (isDarkPalette(p.preferredDark)) next.preferredDark = p.preferredDark;
@@ -142,6 +142,7 @@ export function setPreferences(p: Partial<Preferences>): Preferences {
   for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.webContents.send("preferences", next);
   if (next.launchAtLogin !== before.launchAtLogin) launchAtLoginListeners.forEach((f) => f(next.launchAtLogin));
   if (next.keepAwakeLidClosed !== before.keepAwakeLidClosed) lidSleepListeners.forEach((f) => f(next.keepAwakeLidClosed));
+  if (next.lightweightMode !== before.lightweightMode) lightweightListeners.forEach((f) => f(next.lightweightMode));
   changed();
   return next;
 }
@@ -149,6 +150,7 @@ const kLanguage = "language" as const;
 
 export const launchAtLoginListeners = new Set<(on: boolean) => void>();
 export const lidSleepListeners = new Set<(on: boolean) => void>();
+export const lightweightListeners = new Set<(on: boolean) => void>();
 
 // --- Notifications ---
 

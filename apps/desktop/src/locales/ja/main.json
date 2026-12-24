@@ -81,7 +81,8 @@
     "ok": "OK"
   },
   "tray": {
-    "open": "Hermesh を開く"
+    "open": "Hermesh を開く",
+    "lightweight": "軽量モード"
   },
   "dock": {
     "newTask": "新規タスク",

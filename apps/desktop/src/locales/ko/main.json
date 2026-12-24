@@ -81,7 +81,8 @@
     "ok": "확인"
   },
   "tray": {
-    "open": "Hermesh 열기"
+    "open": "Hermesh 열기",
+    "lightweight": "경량 모드"
   },
   "dock": {
     "newTask": "새 작업",

@@ -618,6 +618,10 @@
     "lidDesc": "Tasks keep running with the lid closed; sleeps automatically on low battery or high heat.",
     "desc": "Hermesh opens when you log in to this computer."
   },
+  "lightweight": {
+    "title": "Lightweight Mode",
+    "desc": "Closes the main window and hides the Dock icon to free memory. The tray and background services keep running."
+  },
   "network": {
     "defaultHead": "Default Connection",
     "mode": "Mode",

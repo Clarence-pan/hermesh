@@ -99,6 +99,7 @@ export function General({ go }: { go: (sub: string) => void }) {
       </div>
       <StayOnline>
         <Updates />
+        <LightweightMode />
       </StayOnline>
       <AutoApprovalSection />
       <ScratchWorkspaceSection />
@@ -191,6 +192,28 @@ function Language({ prefs, setPrefs }: { prefs?: Preferences; setPrefs: (p: Pref
             ))}
           </select>
         </SRow>
+  );
+}
+
+/** 轻量模式：关掉主窗口释放渲染进程内存，托盘和后台服务继续跑。 */
+function LightweightMode() {
+  const { t } = useTranslation("settings");
+  const [prefs, setPrefs] = useState<Preferences>();
+  useEffect(() => {
+    void window.hermesh?.getPreferences().then(setPrefs);
+    return window.hermesh?.onPreferences(setPrefs);
+  }, []);
+  return (
+    <SRow title={t("lightweight.title")} desc={t("lightweight.desc")}>
+      <Switch
+        on={prefs?.lightweightMode ?? false}
+        label={t("lightweight.title")}
+        disabled={!prefs}
+        set={(on) => {
+          void window.hermesh?.setPreferences({ lightweightMode: on }).then(setPrefs);
+        }}
+      />
+    </SRow>
   );
 }
 

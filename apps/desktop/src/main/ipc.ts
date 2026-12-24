@@ -77,7 +77,7 @@ export function command(c: Command) {
     waiting.send("command", c);
     return;
   }
-  const win = showMain();
+  const win = showMain("notification");
   if (menuState.main) win.webContents.send("command", c);
   else pending = c;
 }
