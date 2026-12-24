@@ -306,8 +306,12 @@ func TestLinuxInstallAndProviderSessions(t *testing.T) {
 	if !strings.Contains(proj1.GetSession().GetResult(), "first-turn-ok") {
 		t.Fatalf("direct turn 1 result: %q", proj1.GetSession().GetResult())
 	}
-	if note, err := sh("cat /home/dev/.local/share/hermesh/machine/scratch_workspace/direct-note.txt"); err != nil || note != "hello-direct" {
-		t.Fatalf("scratch_workspace file: %v %q", err, note)
+	scratchDir := started.GetSession().GetWorkspaceStrategy().GetWorktreePath()
+	if scratchDir == "" {
+		t.Fatal("direct session has no unique scratch directory")
+	}
+	if note, err := sh("cat " + scratchDir + "/direct-note.txt"); err != nil || note != "hello-direct" {
+		t.Fatalf("scratch workspace file: %v %q", err, note)
 	}
 
 	// Second turn in the same direct provider conversation.

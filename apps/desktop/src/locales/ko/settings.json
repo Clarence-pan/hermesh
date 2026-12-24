@@ -730,6 +730,18 @@
     "testError": "테스트를 마치지 못했습니다: {{detail}}",
     "configPath": "{{path}} 에 저장됩니다"
   },
+  "scratchWorkspace": {
+    "title": "임시 작업 공간",
+    "desc": "독립 폴더가 켜져 있으면 새 임시 작업 공간은 이 접두사 아래에 각자 폴더를 만듭니다. 기존 세션은 이미 쓰던 폴더를 계속 사용합니다.",
+    "uniqueDirs": "세션마다 독립 폴더",
+    "uniqueDirsDesc": "기본값은 켜짐입니다. 끄면 원래의 공유 scratch 폴더로 돌아갑니다.",
+    "prefix": "폴더 접두사",
+    "prefixDesc": "기본값은 {{path}}입니다. ~, $HOME 또는 절대 경로를 쓸 수 있습니다.",
+    "emptyRestores": "비우고 저장하면 기본값으로 돌아갑니다.",
+    "sharedNote": "새 임시 작업 공간은 원래의 공유 scratch 폴더를 사용합니다.",
+    "expanded": "새 폴더는 {{path}} 아래에 만들어집니다.",
+    "configPath": "{{path}} 에 저장됩니다"
+  },
   "voice": {
     "title": "스마트 음성 입력",
     "loading": "불러오는 중…",

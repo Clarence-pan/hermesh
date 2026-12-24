@@ -183,10 +183,14 @@ func (e *Engine) sessionFilesScope(ctx context.Context, p *Principal, sessionID,
 	}
 	// Never resolveWorkdir: it makes a released worktree again, and a look at a file must not.
 	worktree := sess.GetWorkspaceStrategy().GetMode() == identityv1.Workspace_WORKSPACE_WORKTREE
+	folder := filepath.Clean(ws.Path)
+	if sess.ProjectId == ScratchProjectID {
+		folder = e.scratchWorkdir(sess)
+	}
 	s := &filesScope{
 		sessionID: sessionID,
 		runID:     runID,
-		folder:    filepath.Clean(ws.Path),
+		folder:    folder,
 		owner:     p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER || p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER,
 	}
 	if worktree {

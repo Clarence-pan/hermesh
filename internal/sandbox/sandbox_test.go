@@ -206,6 +206,28 @@ threshold = 0.91
 	}
 }
 
+func TestSaveKeepsWorkspaceSection(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "hermeshd.toml")
+	initial := `
+[workspace]
+scratch_prefix = "~/.her/workspace"
+`
+	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(path, Config{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), "[workspace]") || !strings.Contains(string(raw), "scratch_prefix") {
+		t.Fatalf("sandbox save dropped [workspace]:\n%s", raw)
+	}
+}
+
 func TestLoadMissingIsOff(t *testing.T) {
 	cfg, err := Load(filepath.Join(t.TempDir(), "nope.toml"))
 	if err != nil {

@@ -371,12 +371,14 @@ func Save(path string, cfg Config) error {
 	buf.WriteString("# HERMESH_AUTO_APPROVAL=off forces this off.\n\n")
 	enc := toml.NewEncoder(&buf)
 	root := map[string]any{"auto_approval": sec}
-	// 同一份 hermeshd.toml 里可能还有 [sandbox]，保存自动审批时不能把它抹掉。
+	// 同一份 hermeshd.toml 里可能还有 [sandbox]、[workspace]，保存自动审批时不能把它们抹掉。
 	if raw, err := os.ReadFile(path); err == nil {
 		var keep map[string]any
 		if _, err := toml.Decode(string(raw), &keep); err == nil {
-			if sb, ok := keep["sandbox"]; ok {
-				root["sandbox"] = sb
+			for k, v := range keep {
+				if k != "auto_approval" {
+					root[k] = v
+				}
 			}
 		}
 	}

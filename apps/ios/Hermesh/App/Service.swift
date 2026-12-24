@@ -399,6 +399,21 @@ extension AppAPI {
         return try await call("\(sessionSvc)/SetAutoApproval", r, timeout: 15)
     }
 
+    /// 读临时工作区前缀。
+    func getScratchWorkspace(machineID: String = "") async throws -> Hermesh_Session_V1_ScratchWorkspaceSettings {
+        var r = Hermesh_Session_V1_GetScratchWorkspaceRequest()
+        r.machineID = machineID
+        return try await call("\(sessionSvc)/GetScratchWorkspace", r, timeout: 15)
+    }
+
+    /// 写临时工作区前缀。空字符串恢复默认。
+    func setScratchWorkspace(machineID: String = "", settings: Hermesh_Session_V1_ScratchWorkspaceSettings) async throws -> Hermesh_Session_V1_ScratchWorkspaceSettings {
+        var r = Hermesh_Session_V1_SetScratchWorkspaceRequest()
+        r.machineID = machineID
+        r.settings = settings
+        return try await call("\(sessionSvc)/SetScratchWorkspace", r, timeout: 15)
+    }
+
     func diff(_ sessionID: String) async throws -> String {
         var r = Hermesh_Session_V1_GetDiffRequest()
         r.sessionID = sessionID

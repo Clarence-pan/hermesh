@@ -22,6 +22,7 @@ import (
 	"github.com/hermeshai/hermesh/internal/kernel/store"
 	"github.com/hermeshai/hermesh/internal/kernel/vcs"
 	"github.com/hermeshai/hermesh/internal/runtime"
+	"github.com/hermeshai/hermesh/internal/workspace"
 )
 
 // Importing the conversations an agent keeps itself (docs/session-import.md).
@@ -201,7 +202,10 @@ func (e *Engine) projectsByDir() (map[string]string, error) {
 // temporary folders, and the worktrees the agent or Hermesh made. (A variable for tests, whose
 // folders are temporary ones.)
 var temporaryRoots = func(e *Engine) []string {
-	roots := []string{os.TempDir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders", filepath.Join(e.cfg.DataDir, "worktrees"), filepath.Join(e.cfg.DataDir, "scratch_workspace")}
+	roots := []string{os.TempDir(), "/tmp", "/private/tmp", "/var/folders", "/private/var/folders", filepath.Join(e.cfg.DataDir, "worktrees"), filepath.Join(e.cfg.DataDir, "scratch_workspace"), e.scratchDir}
+	if prefix, err := workspace.CurrentExpandedPrefix(); err == nil && prefix != "" {
+		roots = append(roots, prefix)
+	}
 	if e.cfg.WorktreesDir != "" {
 		roots = append(roots, e.cfg.WorktreesDir)
 	}
