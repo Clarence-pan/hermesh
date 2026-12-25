@@ -143,7 +143,11 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .th-br b{color:var(--l1)}
 .th-slash{display:flex;gap:6px;flex-wrap:wrap;padding:6px 2px 0}
 .cmp-float .th-slash .btn{background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 2px 8px rgba(0,0,0,.08)}
-.th-skill-suggest,.th-skill-picker{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:6px 0 0;padding:6px;border-radius:12px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 8px 24px rgba(0,0,0,.12)}
+.th-skill-picker{display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:6px 0 0;padding:6px;border-radius:12px;background:var(--pill);box-shadow:0 0 0 .5px var(--pill-bd),0 8px 24px rgba(0,0,0,.12)}
+/* `/` `@` `$` 提示浮在输入框上方，外观对齐模型选择菜单（.vmenu），不占输入框高度。 */
+.th-suggest-anchor{position:absolute;width:0;height:0;overflow:hidden;pointer-events:none}
+.th-skill-suggest{position:fixed;z-index:40;display:flex;flex-direction:column;gap:2px;max-height:240px;overflow:auto;margin:0;padding:5px;border-radius:var(--r-card);background:var(--menu-solid);box-shadow:0 0 0 .5px var(--menu-bd),0 12px 32px rgba(0,0,0,.24),0 2px 6px rgba(0,0,0,.08);animation:fadein .14s cubic-bezier(.2,0,0,1)}
+@media (prefers-reduced-motion:reduce){.th-skill-suggest{animation:none}}
 .th-skill-search{width:100%;height:28px;border:0;border-radius:8px;padding:0 8px;background:var(--fill);color:var(--l1);font:inherit}
 .th-skill-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;width:100%;border:0;border-radius:8px;padding:6px 8px;background:none;color:var(--l1);text-align:left;cursor:pointer}
 .th-skill-row.on,.th-skill-row:hover{background:var(--fill)}

@@ -1,12 +1,14 @@
 import { useEffect, useRef } from "react";
 import { snippetPreview, type Snippet } from "@hermesh/core";
+import { SuggestPopover } from "./SuggestPopover";
 
-/** `$` 唤起的常用语提示：外观与 `/` 技能列表一致。 */
-export function SnippetSuggest({ items, active, onActive, onPick }: {
+/** `$` 唤起的常用语提示：外观与 `/` 技能列表一致，同样浮在输入框上方。 */
+export function SnippetSuggest({ items, active, onActive, onPick, onClose }: {
   items: Snippet[];
   active: number;
   onActive: (i: number) => void;
   onPick: (item: Snippet) => void;
+  onClose?: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -14,7 +16,7 @@ export function SnippetSuggest({ items, active, onActive, onPick }: {
   }, [active]);
   if (items.length === 0) return null;
   return (
-    <div className="th-slash th-skill-suggest" role="listbox" data-testid="snippet-suggest" ref={list}>
+    <SuggestPopover testId="snippet-suggest" listRef={list} onClose={onClose}>
       {items.slice(0, 12).map((item, i) => (
         <button
           key={item.slug}
@@ -30,6 +32,6 @@ export function SnippetSuggest({ items, active, onActive, onPick }: {
           <span className="th-skill-desc">{snippetPreview(item.content)}</span>
         </button>
       ))}
-    </div>
+    </SuggestPopover>
   );
 }

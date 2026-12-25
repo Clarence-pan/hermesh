@@ -111,7 +111,6 @@ import {
   pageOf,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
-import { SkillSuggest } from "./session/SkillSuggest";
 import { useRemoteHerSkills } from "./her/herSkills";
 import { menuGroups, PopMenu, type MenuEntry } from "./components";
 import { ConnectionLine } from "./ConnectionCapsule";
@@ -2693,9 +2692,6 @@ export function SessionPage() {
     setSlashOpenKey(null);
   };
 
-  const slashRow = slashSuggestions.length > 0 && (
-    <SkillSuggest items={slashSuggestions} active={slashIndex} onActive={setSlashIndex} onPick={pickSlash} />
-  );
   const composerProps = {
     mode: clampedMode,
     maxCeiling,
@@ -3111,7 +3107,6 @@ export function SessionPage() {
             {!bothEmpty && (
               <div className="cmp-zone">
                 <div className="cmp-col">
-                  {slashRow}
                   {placeRow}
                   <ThreadComposer
                     {...composerProps}
@@ -3379,7 +3374,6 @@ export function SessionPage() {
                         {proposalCard}
                         {queueCard}
                         {collabRequest}
-                        {slashRow}
                       </>
                     ) : undefined;
                     const collabOffline = collab && !machineOnline;
