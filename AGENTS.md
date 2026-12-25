@@ -39,7 +39,7 @@ Hermesh self-update checks, downloads, and installs are off by default.
 
 ## Upstream
 
-Fork `main` includes `hermeshai/hermesh` `main` through `81b6931a` (#325 and Her offline fallback, 2026-12-24). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker are already on fork main; keep them when merging upstream.
+Fork `main` includes `hermeshai/hermesh` `main` through `01dec319` (#327 self-hosted share/invite, background-task end, and CI SHA pinning, 2026-12-25). When merging upstream, keep the fork-only OMP bits already on main: `Paths: []string{".local/bin/omp"}` in `internal/runtime/acp/agents.go`, and the `"OMP"` title in `apps/desktop/index.js`. Pi, live thoughts, the read-only side conversation, and the pinned model picker are already on fork main; keep them when merging upstream. Keep the fork CI path routing and PR target builds (iOS, macOS arm64, Linux amd64) while taking upstream GitHub Action SHA pins.
 
 ## Fork identity
 

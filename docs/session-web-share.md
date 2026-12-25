@@ -187,7 +187,7 @@ rpc ExportPublishedSession(ExportPublishedSessionRequest)
 
 业务逻辑全部在 hermesh-cloud，中继只负责接通：
 
-- `Config.Publish`：`PublishService` 的实现。为空时不挂载，`GetInfoResponse.publish_sessions`（字段 12）为 false，自建中继因此自然没有这个功能。
+- `Config.Publish`：`PublishService` 的实现。为空时不挂载，`GetInfoResponse.publish_sessions`（字段 12）为 false，自建中继因此自然没有这个功能。应用在自建中继上仍显示入口，打开后说明分享需要官方服务（依据 `GetStatusResponse.self_hosted`，连上中继之前不为真）；官方服务没有配置存储时入口隐藏。
 - `OwnerFrom(ctx)`：让实现方知道是哪个拥有者在调用。
 - `PublishedSessionsChanged(ownerID)`：让该拥有者在各节点上的设备收到新列表。列表放在 `WatchOwner` 的 `OwnerUpdate.published_sessions`（字段 8），由中继调用 `ListPublishedSessions` 得到；取不到时只记日志，不影响其他列表。复用已有的 `EventLists`，不加新事件。
 - 单次调用最大 11 MiB，够传一张 10 MiB 的图片。
@@ -462,7 +462,7 @@ CREATE TRIGGER published_session_gone AFTER DELETE ON published_sessions
 7. **同时操作**：两台设备同时更新，结果是其中一份完整的内容；更新途中停止分享，不会留下内容。
 8. **打开着的页面**：分享被更新后，回到标签页看到新内容，新旧不混，阅读位置不变。
 9. **长会话**：用接近 32 MiB 的会话测试，第一屏不等全部取完，中心内存不随会话变长而上涨。
-10. **旧版本**：旧电脑、旧中心、自建中继上都没有报错界面。
+10. **旧版本**：旧电脑、旧中心上没有报错界面；自建中继上打开入口，看到的是需要官方服务的说明。
 
 ---
 

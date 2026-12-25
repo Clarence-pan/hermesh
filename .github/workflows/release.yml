@@ -28,10 +28,11 @@ jobs:
   notes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - name: the draft release, with its notes
@@ -59,7 +60,9 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: build her
         # The PPT and Word engines are a private repository (her/Cargo.toml): cargo fetches it with this token.
         env:
@@ -70,7 +73,7 @@ jobs:
             sh -c 'apk add --no-cache build-base perl linux-headers git >/dev/null && { [ -z "$BETTEROFFICE_TOKEN" ] || git config --global url."https://x-access-token:${BETTEROFFICE_TOKEN}@github.com/Eliseowzy/betteroffice".insteadOf https://github.com/Eliseowzy/betteroffice; } && cargo build --profile dist --locked -p her-cli --bin her --no-default-features'
           cp her/target/dist/her her-linux-${{ matrix.arch }}
           ./her-linux-${{ matrix.arch }} --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: her-linux-${{ matrix.arch }}
           path: her-linux-${{ matrix.arch }}
@@ -89,7 +92,9 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: build her PDF worker
         env:
           BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
@@ -98,7 +103,7 @@ jobs:
           docker run --rm -v "$PWD:/repo" -w /repo/her -e BETTEROFFICE_TOKEN -e CARGO_NET_GIT_FETCH_WITH_CLI=true -e RUSTUP_TOOLCHAIN="$toolchain-$(uname -m)-unknown-linux-gnu" "rust:$toolchain-bookworm" \
             sh -c 'apt-get update -qq >/dev/null && apt-get install -y -qq python3-pip >/dev/null && pip3 install --quiet --break-system-packages cargo-zigbuild && { [ -z "$BETTEROFFICE_TOKEN" ] || git config --global url."https://x-access-token:${BETTEROFFICE_TOKEN}@github.com/Eliseowzy/betteroffice".insteadOf https://github.com/Eliseowzy/betteroffice; } && cargo zigbuild --profile dist --locked -p her-docs --bin her-doc-worker --target "$(uname -m)-unknown-linux-gnu.2.28"'
           cp "her/target/$(uname -m)-unknown-linux-gnu/dist/her-doc-worker" her-doc-worker-linux-${{ matrix.arch }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: her-doc-worker-linux-${{ matrix.arch }}
           path: her-doc-worker-linux-${{ matrix.arch }}
@@ -119,7 +124,9 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Read access to the BetterOffice fork
         env:
           BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
@@ -132,7 +139,7 @@ jobs:
         working-directory: her
         run: rustup target add ${{ matrix.triple }}
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: her -> target
           key: release-her-win-${{ matrix.arch }}-${{ hashFiles('her/rust-toolchain.toml', 'her/.cargo/config.toml') }}
@@ -144,7 +151,7 @@ jobs:
           cp target/${{ matrix.triple }}/dist/her.exe ../her-windows-${{ matrix.arch }}.exe
       - if: matrix.arch == 'amd64'
         run: ./her-windows-amd64.exe --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: her-windows-${{ matrix.arch }}
           path: her-windows-${{ matrix.arch }}.exe
@@ -162,12 +169,14 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: build hermesh-screen
         run: |
           apps/screen/linux/build-release.sh "$PWD/hermesh-screen-linux-${{ matrix.arch }}"
           ./hermesh-screen-linux-${{ matrix.arch }} --version
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: hermesh-screen-linux-${{ matrix.arch }}
           path: hermesh-screen-linux-${{ matrix.arch }}
@@ -176,26 +185,28 @@ jobs:
     needs: [notes, her, her-pdf-worker, her-windows, screen]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - name: her console
         run: corepack enable && pnpm install --frozen-lockfile --filter "@hermesh/her-console..." && pnpm --dir her/apps/console build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: her-*
           path: ${{ runner.temp }}/her
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: hermesh-screen-linux-*
           path: ${{ runner.temp }}/screen
           merge-multiple: true
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: her-doc-worker-linux-*
           path: ${{ runner.temp }}/pdf-worker
@@ -251,8 +262,10 @@ jobs:
         arch: [arm64, x64]
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
       # the certificate is imported into a temporary keychain, deleted when the job ends
@@ -298,10 +311,10 @@ jobs:
             echo "HERMESH_NOTARY_KEY_ID=$API_KEY_ID"
             echo "HERMESH_NOTARY_ISSUER=$API_ISSUER_ID"
           } >> "$GITHUB_ENV"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.13'
       - run: corepack enable && pnpm install --frozen-lockfile
@@ -328,7 +341,7 @@ jobs:
         working-directory: her
         run: rustup target add ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
       - name: Cache Cargo dependencies
-        uses: Swatinem/rust-cache@v2
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: her -> target
           key: release-mac-app-${{ matrix.arch }}-${{ hashFiles('her/rust-toolchain.toml', 'her/.cargo/config.toml') }}
@@ -362,15 +375,17 @@ jobs:
             go: amd64
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: corepack enable && pnpm install --frozen-lockfile
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: her-windows-${{ matrix.go }}
           path: ${{ runner.temp }}/her
@@ -417,20 +432,22 @@ jobs:
             runner: ubuntu-24.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 24
       - run: sudo apt-get update && sudo apt-get install -y rpm
       - run: corepack enable && pnpm install --frozen-lockfile && pnpm --dir her/apps/console build
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: her-linux-${{ matrix.go }}
           path: ${{ runner.temp }}/her
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: her-doc-worker-linux-${{ matrix.go }}
           path: ${{ runner.temp }}/pdf-worker
@@ -459,7 +476,7 @@ jobs:
     needs: android-app
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: hermesh-android-*
           path: ${{ runner.temp }}/android
@@ -472,7 +489,9 @@ jobs:
     needs: [binaries, relay-image, mac-app, windows-app, linux-app, android-upload]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: check the draft's files
         run: |
           gh release download "$TAG" --dir "$RUNNER_TEMP/release"

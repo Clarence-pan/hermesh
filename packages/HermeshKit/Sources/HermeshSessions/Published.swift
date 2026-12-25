@@ -29,8 +29,8 @@ public extension Hermesh_Local_V1_PublishedSessions {
     func page(of sessionID: String) -> PublishedSession? { sessions.first { $0.sessionID == sessionID } }
 
     /// Whether a session's menu has “Share…”: the center serves pages, it is no conversation with Her, and a turn
-    /// ended to show.
-    func canPublish(_ s: Session) -> Bool {
-        available && !s.isHerConversation && (s.finishedTurns > 0 || page(of: s.sessionID) != nil)
+    /// ended to show. On an own server (selfHosted) too, where the panel says what sharing needs.
+    func canPublish(_ s: Session, selfHosted: Bool = false) -> Bool {
+        (available || selfHosted) && !s.isHerConversation && (s.finishedTurns > 0 || page(of: s.sessionID) != nil)
     }
 }

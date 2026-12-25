@@ -38,7 +38,7 @@ import { openBeside, overSidebar, sessionDrag, swallowClick } from "./split/drag
 import { panesOf } from "./split/model";
 import { showsPanes, useNow, useStore, type Store } from "./store";
 import { SharedWithMe } from "./share/SharedList";
-import { canShare, sharedWithCount } from "./share/model";
+import { offersShare, sharedWithCount } from "./share/model";
 import { openPublishPanel, openSharePanel } from "./commands";
 import { forgetSessionDraft } from "./session/draftMemory";
 import { accountFootModel, type AccountFootModel } from "./accountFoot";
@@ -1596,8 +1596,8 @@ async function sessionMenu(st: Store, s: Session) {
           { id: "openInWindow", label: i18n.t("common:sessionMenu.openInWindow") },
         ],
         [
-          canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share") },
-          canPublish(st.published, s) && { id: "publish", label: i18n.t("share:web.menu") },
+          offersShare(st.sharing, st.status) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share") },
+          canPublish(st.published, s, st.status?.selfHosted) && { id: "publish", label: i18n.t("share:web.menu") },
           continueOn,
           canRemote && { id: "remoteDesktop", label: i18n.t("common:sessionMenu.remoteDesktop") },
         ],
@@ -1671,8 +1671,8 @@ function RowMenu({ s, at, store, onClose }: { s: Session; at: { anchor: HTMLElem
         { id: "openInWindow", label: t("sessionMenu.openInWindow"), icon: "ext", hint: t("sessionMenu.modClick", { key: platform === "mac" ? "⌘" : "Ctrl" }), run: () => window.hermesh?.openSessionWindow(s.sessionId) },
       ],
       [
-        canShare(st.sharing) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) },
-        canPublish(st.published, s) && { id: "publish", label: i18n.t("share:web.menu"), icon: "globe", run: () => openPublishPanel(store.current, s.sessionId) },
+        offersShare(st.sharing, st.status) && !isHerConversation(s) && { id: "share", label: i18n.t("share:menu.share"), icon: "persons", run: () => openSharePanel(store.current, s.sessionId) },
+        canPublish(st.published, s, st.status?.selfHosted) && { id: "publish", label: i18n.t("share:web.menu"), icon: "globe", run: () => openPublishPanel(store.current, s.sessionId) },
         continueOn,
         canRemote && { id: "remoteDesktop", label: t("sessionMenu.remoteDesktop"), icon: "display", run: () => openRemoteDesktop(store.current, s.machineId) },
       ],

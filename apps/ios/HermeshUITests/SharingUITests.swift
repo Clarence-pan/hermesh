@@ -120,6 +120,24 @@ final class SharingUITests: XCTestCase {
         XCTAssertFalse(element("need-page-ask").exists)
     }
 
+    /// On the owner's own server both entries stay, and say what they need.
+    func testOwnServerSaysWhatSharingNeeds() {
+        app.launchArguments = ["-DemoOwnServer", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        tap("try-demo")
+        openMenu()
+        labelled("添加欢迎页面").tap()
+        for (entry, words) in [("session-publish", "服务器能读取"), ("session-share", "端到端加密")] {
+            tap("session-more")
+            tap(entry)
+            XCTAssertTrue(waitLabel("official-only", words))
+            XCTAssertTrue(element("official-learn").exists)
+            shot("own-server-\(entry)")
+            tap("official-done")
+            XCTAssertTrue(element("official-only").waitForNonExistence(timeout: 10))
+        }
+    }
+
     /// The observer's side: an invite by email accepted, the shared session in the menu, watched only, who is here,
     /// and leaving it.
     func testObserverWatchesASession() {
