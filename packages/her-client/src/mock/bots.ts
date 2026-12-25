@@ -59,6 +59,18 @@ export interface DemoBot {
   live?: { prompt: string; script: TaskScript };
   unread?: number;
   routines?: DemoRoutine[];
+  triggers?: DemoTrigger[];
+}
+
+/** 演示用的触发任务。 */
+export interface DemoTrigger {
+  name: string;
+  prompt: string;
+  script: string;
+  interval_secs: number;
+  mode: "edge" | "direct";
+  retries: number;
+  paused?: boolean;
 }
 
 /** A routine in the demo, and how its runs went. */
@@ -82,6 +94,16 @@ export function demoBots(): DemoBot[] {
       default: true,
       ago: 20 * hour,
       history: [{ prompt: "早上好", script: { turns: [{ tools: [send("早！今天有什么要我做的？随时说，一次说几件也行。", true)] }] } }],
+      triggers: [
+        {
+          name: "磁盘空间不足",
+          prompt: "磁盘快满了，帮我看看哪些目录占地方，并告诉我能不能清。",
+          script: "df -P / | awk 'NR==2 {exit ($5+0>=90)?0:1}'",
+          interval_secs: 60,
+          mode: "edge",
+          retries: 2,
+        },
+      ],
     },
     {
       name: "研究员",

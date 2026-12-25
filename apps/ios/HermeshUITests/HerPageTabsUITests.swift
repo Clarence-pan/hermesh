@@ -41,7 +41,7 @@ final class HerPageTabsUITests: XCTestCase {
 
         // Each tab's cards, each opening its page and coming back to the same tab.
         let tabs: [(tab: String, cards: [(id: String, title: String)])] = [
-            ("work", [("her-files", "文件"), ("her-routines", "定时任务")]),
+            ("work", [("her-files", "文件"), ("her-routines", "定时任务"), ("her-triggers", "触发任务")]),
             ("abilities", [("her-memory", "记忆"), ("her-skills", "技能"), ("her-connectors", "连接器"), ("her-search", "联网搜索"), ("her-browser", "浏览器")]),
         ]
         for (tab, cards) in tabs {

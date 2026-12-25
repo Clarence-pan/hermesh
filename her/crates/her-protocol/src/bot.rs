@@ -721,6 +721,151 @@ pub struct BotRoutineSetEnabledParams {
     pub enabled: bool,
 }
 
+/// How a trigger decides to wake Her.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerMode {
+    /// Fire only when the check goes from unmatched to matched.
+    Edge,
+    /// Fire every time the check matches.
+    Direct,
+}
+
+/// Where a trigger stands.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TriggerState {
+    Active,
+    Paused,
+}
+
+/// A trigger as a list shows it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TriggerSummary {
+    pub id: String,
+    pub name: String,
+    /// Interval and mode in a short phrase, such as `every 30s · edge`.
+    pub when: String,
+    pub state: TriggerState,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub running: bool,
+    /// RFC 3339. None when it is paused.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_check: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_run: Option<RoutineRunBrief>,
+}
+
+/// All about a trigger.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TriggerDetail {
+    pub summary: TriggerSummary,
+    /// What Her is told when the check fires.
+    pub prompt: String,
+    /// The check script.
+    pub script: String,
+    pub interval_secs: u64,
+    pub mode: TriggerMode,
+    /// Extra attempts after a script error. 0 means none.
+    pub retries: u32,
+    /// RFC 3339.
+    pub created_at: String,
+}
+
+/// Parameters of `bots/triggers`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggersParams {
+    pub bot_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggersResult {
+    pub triggers: Vec<TriggerSummary>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+/// Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerParams {
+    pub bot_id: String,
+    pub trigger_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerResult {
+    pub trigger: TriggerDetail,
+}
+
+/// Parameters of `bots/trigger_create`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerCreateParams {
+    pub bot_id: String,
+    pub name: String,
+    pub prompt: String,
+    pub script: String,
+    pub interval_secs: u64,
+    pub mode: TriggerMode,
+    pub retries: u32,
+}
+
+/// Parameters of `bots/trigger_update`. Fields left out stay as they are.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerUpdateParams {
+    pub bot_id: String,
+    pub trigger_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub prompt: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub script: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub interval_secs: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mode: Option<TriggerMode>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retries: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerSetEnabledParams {
+    pub bot_id: String,
+    pub trigger_id: String,
+    pub enabled: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerRunsParams {
+    pub bot_id: String,
+    pub trigger_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerRunsResult {
+    pub runs: Vec<RoutineRunInfo>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerRunParams {
+    pub bot_id: String,
+    pub trigger_id: String,
+    pub run_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+pub struct BotTriggerRunResult {
+    pub run: RoutineRunInfo,
+    pub trigger_name: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub trigger_deleted: bool,
+    pub transcript: Vec<TranscriptItem>,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

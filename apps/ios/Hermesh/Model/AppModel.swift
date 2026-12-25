@@ -72,12 +72,17 @@ enum Route: Hashable {
     case progress // the work Her sent out (docs/her-team.md §15), from her page's top
     case progressAgent(String) // a sub-agent of Her's: its record
     case routines // Her's scheduled tasks, from her page's top
+    case triggers // 触发任务，与定时任务并列
     case herFiles // the files Her sent (docs/her-deliverables.md §3.3), from her page's top
     case sessionFile(String, String, String, Int, Int) // a session's file (docs/session-files.md §4): session, turn, path, line, last line
     case sessionFolder(String, String) // a folder of a session's, as it is now: session, folder ("" for its own)
     case sessionAttachment(String, String, Hermesh_Session_V1_AttachmentRef) // a file the owner sent with a prompt: session, machine, the file
     case routine(String) // one of them, by id
     case routineRun(String, String) // a run of one: routine id, run id
+    case trigger(String) // 一条触发任务
+    case triggerNew // 新建触发任务
+    case triggerEdit(String) // 编辑一条触发任务
+    case triggerRun(String, String) // 一次检查：trigger id, run id
     case herMemory // what Her remembers (docs/her-memory.md)
     case herModel // her model and thinking, and the model sign-ins of her environment
     case herModelChoice // choosing Her's model, holding her connections while browsing

@@ -27,6 +27,7 @@ import { ReflectionPage } from "./Reflection";
 import { environments, envState, pickEnvironment, showEnvStatusPlace } from "./environments";
 import { takeEntering, useEnvSwitching } from "./envSwitch";
 import { RoutinesPanel } from "./RoutinesPanel";
+import { TriggersPanel } from "./TriggersPanel";
 import { AccountPage, AddChannelPage, ChannelsPage, PlacePage } from "./ChannelPages";
 import { BrowserPage, ComputerUsePage, EnvironmentPage, ModelPage, ProviderPage, SearchPage, SkillPage, SkillsPage, StoragePage } from "./HerPages";
 import { FirstRun, Setup } from "./Setup";
@@ -253,6 +254,9 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
             onBack={home}
             onClose={() => setPanel(null)}
           />
+        )}
+        {bot && shown?.kind === "triggers" && (
+          <TriggersPanel bot={bot} route={shown.route} onBack={home} onClose={() => setPanel(null)} />
         )}
         {bot && readingOpen && <ReadingPanel bot={bot.id} max={max} takesPage={narrow} onMax={setMax} close={() => setPanel(null)} />}
         {bot && shown?.kind === "files" && <DeliveriesPanel bot={bot} kept={kept?.deliveries ?? null} onBack={home} onClose={() => setPanel(null)} />}

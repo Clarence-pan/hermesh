@@ -1391,5 +1391,65 @@
       "html": "HTML",
       "structured": "제안"
     }
+  },
+  "triggers": {
+    "title": "트리거",
+    "back": "뒤로",
+    "new": "새로 만들기",
+    "edit": "편집",
+    "save": "저장",
+    "paused": "일시 중지됨",
+    "enabled": "사용",
+    "loading": "불러오는 중…",
+    "name": "이름",
+    "interval": "간격",
+    "intervalCustom": "직접 입력, 예: 45s / 2m",
+    "mode": "트리거 방식",
+    "edge": "엣지",
+    "direct": "레벨",
+    "edgeHint": "미충족에서 충족으로 바뀔 때만 Her를 깨웁니다.",
+    "directHint": "검사가 충족될 때마다 Her를 깨웁니다.",
+    "retries": "오류 재시도 횟수",
+    "retriesHint": "스크립트 오류 후 추가 시도. 0이면 재시도하지 않습니다.",
+    "script": "검사 스크립트",
+    "scriptHint": "종료 코드 0은 충족, 1은 미충족, 그 외는 오류입니다. {\"triggered\": true}도 됩니다.",
+    "prompt": "충족 시 Her에게 전할 내용",
+    "runs": "최근 검사",
+    "noRuns": "아직 실행되지 않았습니다.",
+    "earlier": "이전 실행",
+    "running": "실행 중…",
+    "lastFailed": "지난 검사 실패 · {{time}}",
+    "whenNext": "다음 {{time}} · {{when}}",
+    "note": "트리거는 {{name}}에서 이 간격으로 검사 스크립트를 실행합니다. 꺼져 있거나 잠자기 중이면 실행되지 않습니다.",
+    "unavailable": "트리거를 사용할 수 없습니다",
+    "needsUpdate": "이 환경의 Her는 아직 트리거를 지원하지 않습니다. 업데이트하세요.",
+    "invalid": "이름, 스크립트, 안내를 입력하세요. 간격은 최소 5초입니다.",
+    "empty": {
+      "title": "아직 트리거가 없습니다",
+      "body": "검사 스크립트를 두면 조건이 맞을 때 Her가 깨어납니다."
+    },
+    "runNow": "지금 검사",
+    "runNowNote": "지금 검사는 스크립트를 실제로 실행하고, 충족될 때만 Her를 깨웁니다.",
+    "stop": "중지",
+    "delete": {
+      "title": "트리거 \"{{name}}\"을 삭제할까요?",
+      "message": "삭제하면 더 이상 검사하지 않습니다.",
+      "button": "삭제",
+      "done": "트리거 \"{{name}}\"을 삭제했습니다"
+    },
+    "result": {
+      "delivered": "전달됨",
+      "quiet": "처리됨",
+      "failed": "실패",
+      "interrupted": "중단됨",
+      "skipped": "건너뜀",
+      "reported": "보고됨"
+    },
+    "run": {
+      "title": "검사 세부정보",
+      "result": "결과",
+      "note": "메모",
+      "report": "보고"
+    }
   }
 }

@@ -320,6 +320,13 @@ private fun WorkTab(chat: HerChat, machine: HerMachine) {
             ) { model.path = model.path + Route.HerFiles }
             HerEntryCard(L("Scheduled Tasks"), "clock", "her-routines", routines) { model.path = model.path + Route.Routines }
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            HerEntryCard(
+                L("Triggers"), "bolt", "her-triggers",
+                if (herAnswers(machine.her, "bots/triggers") == false) HerEntryStatus.Attention(L("Needs Update")) else null,
+            ) { model.path = model.path + Route.Triggers }
+            Spacer(Modifier.weight(1f))
+        }
     }
 }
 

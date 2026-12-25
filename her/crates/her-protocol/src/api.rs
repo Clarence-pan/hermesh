@@ -306,6 +306,17 @@ pub mod method {
     pub const BOTS_ROUTINE_RUN_NOW: &str = "bots/routine_run_now";
     pub const BOTS_ROUTINE_STOP: &str = "bots/routine_stop";
     pub const BOTS_ROUTINE_DELETE: &str = "bots/routine_delete";
+    // 触发任务：轮询检查脚本，条件成立才叫醒 Her。与定时任务并列，互不影响。
+    pub const BOTS_TRIGGERS: &str = "bots/triggers";
+    pub const BOTS_TRIGGER: &str = "bots/trigger";
+    pub const BOTS_TRIGGER_CREATE: &str = "bots/trigger_create";
+    pub const BOTS_TRIGGER_UPDATE: &str = "bots/trigger_update";
+    pub const BOTS_TRIGGER_RUNS: &str = "bots/trigger_runs";
+    pub const BOTS_TRIGGER_RUN: &str = "bots/trigger_run";
+    pub const BOTS_TRIGGER_SET_ENABLED: &str = "bots/trigger_set_enabled";
+    pub const BOTS_TRIGGER_RUN_NOW: &str = "bots/trigger_run_now";
+    pub const BOTS_TRIGGER_STOP: &str = "bots/trigger_stop";
+    pub const BOTS_TRIGGER_DELETE: &str = "bots/trigger_delete";
     /// The owner's answer to a secure card (docs/her-secure-cards.md §3.3).
     pub const CARDS_ANSWER: &str = "cards/answer";
     /// Brings a session's tab in the user's own browser to the front (browser-design §8.4.7).
@@ -409,6 +420,12 @@ pub mod error_code {
     pub const ROUTINE_BUSY: i64 = -32044;
     /// `bots/routine*`: the database cannot be opened.
     pub const ROUTINES_UNAVAILABLE: i64 = -32045;
+    /// `bots/trigger*`: the bot has no trigger with that id, or no run.
+    pub const TRIGGER_NOT_FOUND: i64 = -32049;
+    /// `bots/trigger_run_now`: it is running already.
+    pub const TRIGGER_BUSY: i64 = -32050;
+    /// `bots/trigger*`: the database cannot be opened.
+    pub const TRIGGERS_UNAVAILABLE: i64 = -32051;
     /// `session/new`, `bots/open`: no model was asked for, none is configured and no provider is
     /// connected.
     pub const NO_MODEL: i64 = -32046;
@@ -463,6 +480,9 @@ pub mod error_code {
         (ROUTINE_NOT_FOUND, "routine_not_found"),
         (ROUTINE_BUSY, "routine_busy"),
         (ROUTINES_UNAVAILABLE, "routines_unavailable"),
+        (TRIGGER_NOT_FOUND, "trigger_not_found"),
+        (TRIGGER_BUSY, "trigger_busy"),
+        (TRIGGERS_UNAVAILABLE, "triggers_unavailable"),
         (NO_MODEL, "no_model"),
         (CARD_ENDED, "card_ended"),
         (ENDPOINT_UNUSABLE, "endpoint_unusable"),
@@ -1273,6 +1293,9 @@ pub struct ServerCapabilities {
     /// (docs/kernel/routine-design.md §8).
     #[serde(default)]
     pub routines: bool,
+    /// 触发任务：`bots/trigger*`。旧客户端忽略此字段。
+    #[serde(default)]
+    pub triggers: bool,
 }
 
 // ---- Sessions ----

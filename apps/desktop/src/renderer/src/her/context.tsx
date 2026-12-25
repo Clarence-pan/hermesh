@@ -11,6 +11,9 @@ import type { Environment } from "./connection";
 /** Which of Her's routines is open, in the panel beside the conversation. */
 export type RoutinesRoute = { routine?: string; run?: string };
 
+/** 打开的触发任务：列表、一条、一次运行，或新建/编辑。 */
+export type TriggersRoute = { trigger?: string; run?: string; edit?: string };
+
 /**
  * The one place beside the conversation: Her's page (docs/her-panel-demo.html; "settings", for what it was), and the
  * pages her cards and rows open there, each with a way back: her memory, her routines, the files she sent, her
@@ -21,6 +24,7 @@ export type Panel =
   | null
   | { kind: "settings"; page?: "memory" }
   | { kind: "routines"; route: RoutinesRoute }
+  | { kind: "triggers"; route: TriggersRoute }
   | { kind: "files" }
   | { kind: "reading" }
   | { kind: "skills" }

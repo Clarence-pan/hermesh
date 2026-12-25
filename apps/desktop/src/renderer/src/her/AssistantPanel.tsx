@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { routineDot, type SessionView } from "@hermesh/her-client";
-import type { AvatarHue, AvatarInput, BotSummary, McpServerView, ModelsListResult, PermissionMode } from "@hermesh/her-protocol";
+import { routineDot, triggerDot, type SessionView } from "@hermesh/her-client";
+import type { AvatarHue, AvatarInput, BotSummary, McpServerView, ModelsListResult, PermissionMode, TriggerSummary } from "@hermesh/her-protocol";
 import { local } from "../api";
 import { useComputerUse } from "../her-computer/ComputerUse";
 import { computerUseView } from "../her-computer/status";
@@ -44,7 +44,7 @@ function rememberedTab(): HerTab {
 
 /**
  * Her's page, beside the conversation (docs/her-panel-demo.html): her avatar and name, changed where they are, and
- * four tabs, one kind of thing in each. Work: the files she sent and her scheduled tasks (Progress is a button of her top).
+ * four tabs, one kind of thing in each. Work: the files she sent, her scheduled tasks and her triggers (Progress is a button of her top).
  * Abilities: what she remembers, her skills, the apps and services she is connected to, the chat channels people find
  * her on, web search and the browsers.
  * Settings: her model, what she may do without asking (full access is signed, docs/her-server.md §8), whether she
@@ -216,15 +216,27 @@ function Cards({ children }: { children: ReactNode }) {
   );
 }
 
-/** Work: the files she sent and her scheduled tasks. */
+/** Work: the files she sent, her scheduled tasks, and her triggers. */
 function WorkCards({ bot }: { bot: BotSummary }) {
   const { t } = useTranslation("her");
   const { t: tc } = useTranslation("common");
   const her = useHer();
+  const { call } = her;
   const older = herAnswers(her.machine, "deliveries/list") === false;
+  const olderTriggers = herAnswers(her.machine, "bots/triggers") === false;
   const fresh = bot.new_deliveries ?? 0;
   const seenFailures = useSeenRoutineFailures(her.machine.machineId, bot.id);
   const dot = routineDot(bot.routines, seenFailures);
+  const [triggers, setTriggers] = useState<TriggerSummary[] | null>(null);
+  useEffect(() => {
+    if (olderTriggers) return;
+    let live = true;
+    call("bots/triggers", { bot_id: bot.id }).then((r) => live && setTriggers(r.triggers), () => {});
+    return () => {
+      live = false;
+    };
+  }, [bot.id, call, olderTriggers]);
+  const tdot = triggerDot(triggers);
   // Progress is no card here: a button of her top, as often as it is looked at (docs/her-team.md §15).
   return (
     <Cards>
@@ -241,6 +253,13 @@ function WorkCards({ bot }: { bot: BotSummary }) {
         icon="clock"
         status={dot === "failed" ? { text: t("hp.lastFailed"), tone: "warn" } : dot === "running" ? { text: t("routines.running"), tone: "run" } : null}
         onOpen={() => her.setPanel({ kind: "routines", route: {} })}
+      />
+      <Card
+        id="her-triggers"
+        title={t("triggers.title")}
+        icon="bolt"
+        status={olderTriggers ? { text: tc("needsUpdate.mark"), tone: "warn" } : tdot === "failed" ? { text: t("hp.lastFailed"), tone: "warn" } : tdot === "running" ? { text: t("triggers.running"), tone: "run" } : null}
+        onOpen={() => her.setPanel({ kind: "triggers", route: {} })}
       />
       <Card id="her-reflection-card" title={t("reflect.title")} icon="sparkle" onOpen={() => her.setPanel({ kind: "reflection" })} />
     </Cards>

@@ -402,6 +402,79 @@ export type BotSummary = {
   waiting?: string | null;
 };
 
+/** Parameters of `bots/trigger_create`. */
+export type BotTriggerCreateParams = {
+  bot_id: string;
+  interval_secs: number;
+  mode: TriggerMode;
+  name: string;
+  prompt: string;
+  retries: number;
+  script: string;
+};
+
+/** Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. */
+export type BotTriggerParams = {
+  bot_id: string;
+  trigger_id: string;
+};
+
+export type BotTriggerResult = {
+  trigger: TriggerDetail;
+};
+
+export type BotTriggerRunParams = {
+  bot_id: string;
+  run_id: string;
+  trigger_id: string;
+};
+
+export type BotTriggerRunResult = {
+  run: RoutineRunInfo;
+  transcript: TranscriptItem[];
+  trigger_deleted?: boolean;
+  trigger_name: string;
+};
+
+export type BotTriggerRunsParams = {
+  before?: string | null;
+  bot_id: string;
+  limit?: number | null;
+  trigger_id: string;
+};
+
+export type BotTriggerRunsResult = {
+  runs: RoutineRunInfo[];
+};
+
+export type BotTriggerSetEnabledParams = {
+  bot_id: string;
+  enabled: boolean;
+  trigger_id: string;
+};
+
+/** Parameters of `bots/trigger_update`. Fields left out stay as they are. */
+export type BotTriggerUpdateParams = {
+  bot_id: string;
+  interval_secs?: number | null;
+  mode?: TriggerMode | null;
+  name?: string | null;
+  prompt?: string | null;
+  retries?: number | null;
+  script?: string | null;
+  trigger_id: string;
+};
+
+/** Parameters of `bots/triggers`. */
+export type BotTriggersParams = {
+  bot_id: string;
+};
+
+export type BotTriggersResult = {
+  error?: string | null;
+  triggers: TriggerSummary[];
+};
+
 export type BotUpdateParams = {
   avatar?: AvatarInput | null;
   bot_id: string;
@@ -4621,6 +4694,8 @@ export type ServerCapabilities = {
   sessions_subscribe: boolean;
   /** Transcripts carry `task_end` items. */
   transcript_task_end: boolean;
+  /** 触发任务：`bots/trigger*`。旧客户端忽略此字段。 */
+  triggers: boolean;
   /** `doc/open` opens workbooks (xlsx, xlsm, xls, csv, tsv) as well as PDFs, and the workbook methods answer (docs/desktop/spreadsheet-design.md). A service without it refuses a workbook as "not a PDF". */
   workbooks: boolean;
 };
@@ -5521,6 +5596,40 @@ export type TranscriptPage = {
 /** Transitions Hermesh writes; others the file has are kept and shown by name. */
 export type TransitionKind = "none" | "cut" | "fade" | "push" | "wipe" | "split" | "reveal" | "cover" | "zoom" | "morph";
 
+/** All about a trigger. */
+export type TriggerDetail = {
+  /** RFC 3339. */
+  created_at: string;
+  interval_secs: number;
+  mode: TriggerMode;
+  /** What Her is told when the check fires. */
+  prompt: string;
+  /** Extra attempts after a script error. 0 means none. */
+  retries: number;
+  /** The check script. */
+  script: string;
+  summary: TriggerSummary;
+};
+
+/** How a trigger decides to wake Her. */
+export type TriggerMode = "edge" | "direct";
+
+/** Where a trigger stands. */
+export type TriggerState = "active" | "paused";
+
+/** A trigger as a list shows it. */
+export type TriggerSummary = {
+  id: string;
+  last_run?: RoutineRunBrief | null;
+  name: string;
+  /** RFC 3339. None when it is paused. */
+  next_check?: string | null;
+  running?: boolean;
+  state: TriggerState;
+  /** Interval and mode in a short phrase, such as `every 30s · edge`. */
+  when: string;
+};
+
 export type UnderlineStyle = "none" | "single" | "double" | "heavy" | "dotted" | "dash" | "wavy";
 
 export type Usage = {
@@ -5773,6 +5882,16 @@ export interface Methods {
   "bots/routine_set_enabled": [BotRoutineSetEnabledParams, Empty];
   "bots/routine_stop": [BotRoutineParams, Empty];
   "bots/subscribe": [Record<string, never>, BotsResult];
+  "bots/trigger": [BotTriggerParams, BotTriggerResult];
+  "bots/trigger_create": [BotTriggerCreateParams, BotTriggerResult];
+  "bots/trigger_delete": [BotTriggerParams, Empty];
+  "bots/trigger_run": [BotTriggerRunParams, BotTriggerRunResult];
+  "bots/trigger_run_now": [BotTriggerParams, Empty];
+  "bots/trigger_runs": [BotTriggerRunsParams, BotTriggerRunsResult];
+  "bots/trigger_set_enabled": [BotTriggerSetEnabledParams, Empty];
+  "bots/trigger_stop": [BotTriggerParams, Empty];
+  "bots/trigger_update": [BotTriggerUpdateParams, BotTriggerResult];
+  "bots/triggers": [BotTriggersParams, BotTriggersResult];
   "bots/unread": [BotIdParams, Empty];
   "bots/unsubscribe": [Record<string, never>, Empty];
   "bots/update": [BotUpdateParams, BotResult];
@@ -6026,6 +6145,9 @@ export const RPC_ERROR_KINDS = {
   "-32046": "no_model",
   "-32047": "card_ended",
   "-32048": "endpoint_unusable",
+  "-32049": "trigger_not_found",
+  "-32050": "trigger_busy",
+  "-32051": "triggers_unavailable",
   "-32600": "invalid_request",
   "-32601": "method_not_found",
   "-32602": "invalid_params",
