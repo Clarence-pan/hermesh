@@ -196,6 +196,15 @@
     "approvedBy": "由 {{name}} 确认",
     "approvedByYou": "由你确认"
   },
+  "official": {
+    "publishTitle": "分享需要官方服务",
+    "publishBody": "把会话变成网页需要账号、网站和存储，你自己的服务器没有这些。用 hermesh.io 的账号就能分享。分享出去的内容保存在 Hermesh 服务器上，服务器能读取。",
+    "shareTitle": "邀请协作需要官方服务",
+    "shareBody": "协作需要一个多人都能使用的服务器，你自己的服务器只服务你一个人。用 hermesh.io 的账号就能邀请别人，会话内容仍然端到端加密。",
+    "separate": "hermesh.io 的账号和你自己的服务器是分开的，环境和 Agent 需要重新接入。",
+    "learn": "了解官方服务",
+    "ok": "好"
+  },
   "web": {
     "menu": "分享…",
     "title": "分享",

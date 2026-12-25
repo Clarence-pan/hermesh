@@ -8232,10 +8232,15 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 			resetTurnBuffers()
 
 			hold, hasAwaitedBg, _ := e.shouldHoldRunForBackground(sessionID, cur.runID, pump)
-			// A task that ended during this wakeup was not what woke the agent: its own
-			// wakeup may still come, as for a task that ends between wakeups.
+			// A task that ended during this wakeup was not what woke the agent, and one that
+			// ended after its reply it has not been told of: that task's own wakeup may still
+			// come, as for a task that ends between wakeups.
 			pump.mu.Lock()
-			if !cur.wokeAt.IsZero() && cur.awaitedDoneAt.After(cur.wokeAt) {
+			since := ev.TasksAsOf
+			if since.IsZero() {
+				since = cur.wokeAt
+			}
+			if !since.IsZero() && cur.awaitedDoneAt.After(since) {
 				hold = true
 			}
 			pump.mu.Unlock()

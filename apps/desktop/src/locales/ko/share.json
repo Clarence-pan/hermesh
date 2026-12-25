@@ -196,6 +196,15 @@
     "approvedBy": "{{name}} 님이 확인",
     "approvedByYou": "내가 확인"
   },
+  "official": {
+    "publishTitle": "공유하려면 Hermesh 서비스가 필요합니다",
+    "publishBody": "세션을 웹 페이지로 만들려면 계정, 웹사이트, 저장 공간이 필요하지만 자체 서버에는 없습니다. hermesh.io 계정이 있으면 공유할 수 있습니다. 공유한 내용은 Hermesh 서버에 저장되며, 서버가 읽을 수 있습니다.",
+    "shareTitle": "공동 작업에 초대하려면 Hermesh 서비스가 필요합니다",
+    "shareBody": "공동 작업에는 여러 사람이 쓰는 서버가 필요하지만 자체 서버는 나만 사용할 수 있습니다. hermesh.io 계정이 있으면 초대할 수 있고, 세션 내용은 그대로 종단 간 암호화됩니다.",
+    "separate": "hermesh.io 계정은 자체 서버와 별개이므로 환경과 에이전트를 다시 연결해야 합니다.",
+    "learn": "Hermesh 서비스 알아보기",
+    "ok": "확인"
+  },
   "web": {
     "menu": "공유…",
     "title": "공유",
