@@ -47,7 +47,7 @@ import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlo
 import { pinnedCombos, togglePinnedCombo } from "./choiceMemory";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
 import { SkillPicker } from "./SkillPicker";
-import { skillSuggestKeys } from "./SkillSuggest";
+import { SkillSuggest, skillSuggestKeys } from "./SkillSuggest";
 import { SnippetPicker } from "./SnippetPicker";
 import { SnippetSuggest } from "./SnippetSuggest";
 import { ProjectPicker } from "./ProjectPicker";
@@ -340,11 +340,24 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         </div>
       )}
       <HiddenFileInput ref={file} onFiles={attachRef} />
+      {slashOpen && (
+        <SkillSuggest
+          items={slashHints}
+          active={slashIndex}
+          onActive={(i) => onSlashIndex?.(i)}
+          onPick={(item) => {
+            if (onSlashPick) onSlashPick(item);
+            else onChange(insertMention(value, item.mention));
+            onSlashClose?.();
+          }}
+          onClose={() => onSlashClose?.()}
+        />
+      )}
       {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
       {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
       {pickingProjects && <ProjectPicker projects={projects} onPick={(p) => putProject(p, false)} onClose={() => setPickingProjects(false)} />}
-      {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
-      {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} />}
+      {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} onClose={() => setSnippetClosed(true)} />}
+      {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} onClose={() => setProjectClosed(true)} />}
       {quoted}
       {attachments.length > 0 && (
         <div className="cmp-att">

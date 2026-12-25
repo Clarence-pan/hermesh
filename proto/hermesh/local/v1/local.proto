@@ -682,6 +682,10 @@ message GetStatusResponse {
   // agents may use this device's machine. Always on for machine_only.
   // While signed out they cannot, all the same.
   bool remote_control = 25;
+  // The relay is known to be a server of the owner's own. Not simply
+  // hosted unset, which is so too until this device has heard from the
+  // relay: the apps say on it that sharing needs the official service.
+  bool self_hosted = 26;
 }
 
 message RelayHealth {

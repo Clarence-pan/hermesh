@@ -3066,6 +3066,10 @@ type GetStatusResponse struct {
 	// agents may use this device's machine. Always on for machine_only.
 	// While signed out they cannot, all the same.
 	RemoteControl bool `protobuf:"varint,25,opt,name=remote_control,json=remoteControl,proto3" json:"remote_control,omitempty"`
+	// The relay is known to be a server of the owner's own. Not simply
+	// hosted unset, which is so too until this device has heard from the
+	// relay: the apps say on it that sharing needs the official service.
+	SelfHosted    bool `protobuf:"varint,26,opt,name=self_hosted,json=selfHosted,proto3" json:"self_hosted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3271,6 +3275,13 @@ func (x *GetStatusResponse) GetMcpInherited() bool {
 func (x *GetStatusResponse) GetRemoteControl() bool {
 	if x != nil {
 		return x.RemoteControl
+	}
+	return false
+}
+
+func (x *GetStatusResponse) GetSelfHosted() bool {
+	if x != nil {
+		return x.SelfHosted
 	}
 	return false
 }
@@ -15333,7 +15344,7 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\x02on\x18\x01 \x01(\bR\x02on\x12(\n" +
 	"\x10in_use_elsewhere\x18\x02 \x01(\bR\x0einUseElsewhere\x12\x16\n" +
 	"\x06alerts\x18\x03 \x01(\bR\x06alerts\"\x12\n" +
-	"\x10GetStatusRequest\"\xb5\a\n" +
+	"\x10GetStatusRequest\"\xd6\a\n" +
 	"\x11GetStatusResponse\x12 \n" +
 	"\vinitialized\x18\x01 \x01(\bR\vinitialized\x12\x19\n" +
 	"\bowner_id\x18\x02 \x01(\tR\aownerId\x12\x1b\n" +
@@ -15363,7 +15374,9 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\vmcp_allowed\x18\x17 \x01(\bR\n" +
 	"mcpAllowed\x12#\n" +
 	"\rmcp_inherited\x18\x18 \x01(\bR\fmcpInherited\x12%\n" +
-	"\x0eremote_control\x18\x19 \x01(\bR\rremoteControl\"z\n" +
+	"\x0eremote_control\x18\x19 \x01(\bR\rremoteControl\x12\x1f\n" +
+	"\vself_hosted\x18\x1a \x01(\bR\n" +
+	"selfHosted\"z\n" +
 	"\vRelayHealth\x12\x14\n" +
 	"\x05phase\x18\x01 \x01(\tR\x05phase\x12\x15\n" +
 	"\x06rtt_ms\x18\x02 \x01(\rR\x05rttMs\x12\x1f\n" +

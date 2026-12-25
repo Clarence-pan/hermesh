@@ -201,6 +201,15 @@
     "approvedBy": "Von {{name}} bestätigt",
     "approvedByYou": "Von dir bestätigt"
   },
+  "official": {
+    "publishTitle": "Zum Teilen brauchst du den Hermesh-Dienst",
+    "publishBody": "Damit aus einer Sitzung eine Webseite wird, braucht es Konten, eine Website und Speicher. Das hat dein eigener Server nicht. Mit einem Konto bei hermesh.io kannst du Sitzungen teilen. Was du teilst, wird auf den Servern von Hermesh gespeichert, und diese können es lesen.",
+    "shareTitle": "Zum Einladen brauchst du den Hermesh-Dienst",
+    "shareBody": "Zur Zusammenarbeit braucht es einen Server, den mehrere Personen nutzen, und dein eigener Server ist nur für dich da. Mit einem Konto bei hermesh.io kannst du andere einladen, und Sitzungen bleiben Ende-zu-Ende-verschlüsselt.",
+    "separate": "Ein Konto bei hermesh.io ist von deinem eigenen Server getrennt: Umgebungen und Agenten verbindest du dort neu.",
+    "learn": "Über den Hermesh-Dienst",
+    "ok": "OK"
+  },
   "web": {
     "menu": "Teilen …",
     "title": "Teilen",

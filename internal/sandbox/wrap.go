@@ -6,7 +6,11 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 )
+
+// profileMu 串行化本进程内的 profile 写入，避免并发探测互相踩临时文件。
+var profileMu sync.Mutex
 
 const sandboxExec = "/usr/bin/sandbox-exec"
 
@@ -63,16 +67,45 @@ func writeProfile(cfg Config) (string, error) {
 		return "", err
 	}
 	path := ProfilePath()
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+
+	profileMu.Lock()
+	defer profileMu.Unlock()
+
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
+	// 内容未变则跳过重写，减少探测热路径上的写盘。
+	if existing, readErr := os.ReadFile(path); readErr == nil && string(existing) == text {
+		return path, nil
+	}
+
+	tmp, err := os.CreateTemp(dir, "agents.sb-*.tmp")
+	if err != nil {
 		return "", err
 	}
-	if err := os.Rename(tmp, path); err != nil {
+	tmpPath := tmp.Name()
+	renamed := false
+	defer func() {
+		if !renamed {
+			_ = os.Remove(tmpPath)
+		}
+	}()
+	if err := tmp.Chmod(0o600); err != nil {
+		_ = tmp.Close()
 		return "", err
 	}
+	if _, err := tmp.Write([]byte(text)); err != nil {
+		_ = tmp.Close()
+		return "", err
+	}
+	if err := tmp.Close(); err != nil {
+		return "", err
+	}
+	if err := os.Rename(tmpPath, path); err != nil {
+		return "", err
+	}
+	renamed = true
 	return path, nil
 }
 

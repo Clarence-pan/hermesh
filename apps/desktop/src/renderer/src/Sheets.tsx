@@ -17,6 +17,8 @@ import { NewGrantSheet } from "./sheets/NewGrant";
 import { EnterCodeSheet, PairingSheet } from "./sheets/Pairing";
 import { ScopeSheet } from "./sheets/Scope";
 import { WakeSheet } from "./sheets/Wake";
+import { canShare } from "./share/model";
+import { OfficialOnly } from "./share/OfficialOnly";
 import { PublishSheet } from "./share/Publish";
 import { AcceptShareSheet, ShareSheet } from "./share/Share";
 import { InstallProviderSheet } from "./settings/ProviderMaintenance";
@@ -72,6 +74,7 @@ export function SheetHost() {
 }
 
 function Body({ sheet }: { sheet: Sheet }) {
+  const { status, sharing, published } = useStore();
   switch (sheet.kind) {
     case "newGrant":
       return <NewGrantSheet method={sheet.method} />;
@@ -116,12 +119,14 @@ function Body({ sheet }: { sheet: Sheet }) {
     case "migrate":
       return <MigrateSheet sheet={sheet} />;
     case "share":
+      if (status?.selfHosted && !canShare(sharing)) return <OfficialOnly what="share" />;
       return <ShareSheet machineId={sheet.machineId} sessionId={sheet.sessionId} title={sheet.title} />;
     case "usageLimits":
       return <UsageLimitsSheet />;
     case "shareAccept":
       return <AcceptShareSheet url={sheet.url} />;
     case "publish":
+      if (status?.selfHosted && !published?.available) return <OfficialOnly what="publish" />;
       return <PublishSheet sessionId={sheet.sessionId} title={sheet.title} />;
   }
 }

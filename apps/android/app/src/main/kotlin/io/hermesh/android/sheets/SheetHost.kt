@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import hermesh.identity.v1.Identity
 import io.hermesh.android.LocalModel
 import io.hermesh.android.SheetKind
+import io.hermesh.android.canShare
 import io.hermesh.android.onboarding.DemoPairingSheet
 import io.hermesh.android.ui.LocalSheetHeight
 import io.hermesh.android.ui.Sheet
@@ -81,8 +82,10 @@ internal fun SheetContent(kind: SheetKind) {
         is SheetKind.SessionInfo -> io.hermesh.android.session.SessionInfoSheet(kind.id)
         is SheetKind.SessionChanges -> io.hermesh.android.session.SessionChangesSheet(kind.id, kind.turn)
         SheetKind.Account -> AccountSheet()
-        is SheetKind.Share -> io.hermesh.android.session.SharePanel(kind.session)
-        is SheetKind.Publish -> io.hermesh.android.session.PublishPanel(kind.session)
+        is SheetKind.Share ->
+            if (model.status.selfHosted && !model.canShare) io.hermesh.android.session.OfficialOnly(publish = false) else io.hermesh.android.session.SharePanel(kind.session)
+        is SheetKind.Publish ->
+            if (model.status.selfHosted && !model.published.available) io.hermesh.android.session.OfficialOnly(publish = true) else io.hermesh.android.session.PublishPanel(kind.session)
         is SheetKind.ShareWho -> io.hermesh.android.session.ShareWhoSheet(kind.session)
         is SheetKind.AcceptShare -> io.hermesh.android.session.AcceptShareSheet(kind.link)
     }

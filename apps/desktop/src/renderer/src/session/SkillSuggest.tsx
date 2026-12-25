@@ -2,15 +2,17 @@ import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { SlashHint } from "@hermesh/core";
 import { skillSuggestKeys } from "./skillSuggestKeys";
+import { SuggestPopover } from "./SuggestPopover";
 
 export { skillSuggestKeys };
 
-/** `/` 唤起的可搜索提示：上下键移动，回车选中，Esc 关闭。 */
-export function SkillSuggest({ items, active, onActive, onPick }: {
+/** `/` 唤起的可搜索提示：上下键移动，回车选中，Esc 关闭。浮在输入框上方。 */
+export function SkillSuggest({ items, active, onActive, onPick, onClose }: {
   items: SlashHint[];
   active: number;
   onActive: (i: number) => void;
   onPick: (item: SlashHint) => void;
+  onClose?: () => void;
 }) {
   const { t } = useTranslation("thread");
   const list = useRef<HTMLDivElement>(null);
@@ -19,7 +21,7 @@ export function SkillSuggest({ items, active, onActive, onPick }: {
   }, [active]);
   if (items.length === 0) return null;
   return (
-    <div className="th-slash th-skill-suggest" role="listbox" data-testid="skill-suggest" ref={list}>
+    <SuggestPopover testId="skill-suggest" listRef={list} onClose={onClose}>
       {items.slice(0, 12).map((item, i) => (
         <button
           key={`${item.kind}:${item.mention}:${item.label}`}
@@ -38,6 +40,6 @@ export function SkillSuggest({ items, active, onActive, onPick }: {
           )}
         </button>
       ))}
-    </div>
+    </SuggestPopover>
   );
 }

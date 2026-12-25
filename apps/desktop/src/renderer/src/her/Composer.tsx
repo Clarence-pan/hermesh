@@ -189,13 +189,14 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
                 setSlashClosed(true);
                 area.current?.focus();
               }}
+              onClose={() => setSlashClosed(true)}
             />
           )}
           {pickingSkills && <SkillPicker skills={skills} onPick={citeSkill} onClose={() => setPickingSkills(false)} />}
           {pickingSnippets && <SnippetPicker snippets={snippets} onPick={(s) => putSnippet(s, false)} onClose={() => setPickingSnippets(false)} />}
           {pickingProjects && <ProjectPicker projects={projects} onPick={(p) => putProject(p, false)} onClose={() => setPickingProjects(false)} />}
-          {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} />}
-          {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} />}
+          {snippetOpen && <SnippetSuggest items={snippetHits} active={snippetActive} onActive={setSnippetIndex} onPick={(s) => putSnippet(s, true)} onClose={() => setSnippetClosed(true)} />}
+          {projectOpen && <ProjectSuggest items={projectHits} all={projects} active={projectActive} onActive={setProjectIndex} onPick={(p) => putProject(p, true)} onClose={() => setProjectClosed(true)} />}
           {attachments.length > 0 && (
             <div className="cmp-att">
               {attachments.map((a, i) => {

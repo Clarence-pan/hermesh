@@ -157,9 +157,12 @@ type Event struct {
 	BackgroundAwaited     bool
 	BackgroundStartedAt   time.Time
 	BackgroundCompletedAt time.Time
-	ErrorCode             string
-	ErrorMessage          string
-	Question              *sessionv1.UserInputPayload
+	// TasksAsOf, on an EventTurnCompleted, is up to when the agent knew of its
+	// background tasks (zero: the driver doesn't say): one that ended since wakes it yet.
+	TasksAsOf    time.Time
+	ErrorCode    string
+	ErrorMessage string
+	Question     *sessionv1.UserInputPayload
 }
 
 // NormalizeTodoStatus maps provider-specific checklist step states onto Hermesh's canonical set.

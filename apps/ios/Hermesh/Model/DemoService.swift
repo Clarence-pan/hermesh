@@ -134,6 +134,7 @@ final class DemoService {
 
         #if DEBUG
         if Self.sharingDemo { seedSharing(question: question) }
+        if Self.ownServerDemo { world.status.hosted = false; world.status.selfHosted = true; world.status.account = "" }
         if Self.publishDemo {
             world.publishedSessions.available = true
             world.sharing.accountName = "Demo"

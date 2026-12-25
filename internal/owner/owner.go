@@ -1404,7 +1404,7 @@ func (o *Owner) ownerStatus() *localv1.GetStatusResponse {
 		st.LocalMachineEnabled, st.LocalMachineId, st.LocalMachineName = true, o.localMachine.MachineID(), o.localMachine.Name()
 	}
 	if o.relayInfo != nil {
-		st.Hosted, st.ConsoleUrl = o.relayInfo.Hosted, o.relayInfo.ConsoleUrl
+		st.Hosted, st.SelfHosted, st.ConsoleUrl = o.relayInfo.Hosted, !o.relayInfo.Hosted, o.relayInfo.ConsoleUrl
 	}
 	if o.ownerID != "" {
 		st.McpUrl, st.AccountAvatarUrl = o.mcpURL, o.avatarURL
