@@ -214,6 +214,24 @@ test("bots: the demo's, a new one, and a conversation in messages that stays out
   await assert.rejects(rpc.request("bots/delete", { bot_id: bots[0].id }), /default bot/);
   await rpc.request("bots/delete", { bot_id: bot.id });
   await assert.rejects(rpc.request("bots/open", { bot_id: bot.id }), /not found/);
+  const listed = await rpc.request("bots/triggers", { bot_id: bots[0].id });
+  assert.ok(listed.triggers.some((t) => t.name === "磁盘空间不足" && t.when.includes("edge")));
+  const madeTrigger = await rpc.request("bots/trigger_create", {
+    bot_id: bots[0].id,
+    name: "队列积压",
+    prompt: "队列积压了，告诉我。",
+    script: "exit 1",
+    interval_secs: 30,
+    mode: "direct",
+    retries: 0,
+  });
+  assert.equal(madeTrigger.trigger.mode, "direct");
+  assert.equal(madeTrigger.trigger.retries, 0);
+  await rpc.request("bots/trigger_update", { bot_id: bots[0].id, trigger_id: madeTrigger.trigger.summary.id, retries: 3, mode: "edge" });
+  const one = await rpc.request("bots/trigger", { bot_id: bots[0].id, trigger_id: madeTrigger.trigger.summary.id });
+  assert.equal(one.trigger.retries, 3);
+  assert.equal(one.trigger.mode, "edge");
+  await rpc.request("bots/trigger_delete", { bot_id: bots[0].id, trigger_id: madeTrigger.trigger.summary.id });
   const made = await rpc.request("bots/create", { name: "选过", avatar: { kind: "mono", hue: "teal" }, model: "deepseek/deepseek-flash", thinking: "low" });
   const opened = await rpc.request("bots/open", { bot_id: made.bot.id });
   assert.equal(opened.snapshot.session.model, "deepseek/deepseek-flash");

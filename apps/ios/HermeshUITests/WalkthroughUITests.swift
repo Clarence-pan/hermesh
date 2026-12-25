@@ -195,6 +195,7 @@ extension HermeshUITests {
             shot("her page, work")
             if go("her-files") { sleep(2); shot("files"); back() }
             if go("her-routines") { sleep(2); shot("routines"); back() }
+            if go("her-triggers") { sleep(2); shot("triggers"); back() }
             if go("her-tab-abilities") {
                 sleep(1)
                 shot("her page, abilities")

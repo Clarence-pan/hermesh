@@ -1427,5 +1427,65 @@
       "html": "HTML",
       "structured": "Suggestions"
     }
+  },
+  "triggers": {
+    "title": "Triggers",
+    "back": "Back",
+    "new": "New",
+    "edit": "Edit",
+    "save": "Save",
+    "paused": "Paused",
+    "enabled": "Enabled",
+    "loading": "Loading…",
+    "name": "Name",
+    "interval": "Interval",
+    "intervalCustom": "Custom, e.g. 45s / 2m",
+    "mode": "Trigger Mode",
+    "edge": "Edge",
+    "direct": "Direct",
+    "edgeHint": "Wakes Her only when the check goes from unmatched to matched.",
+    "directHint": "Wakes Her every time the check matches.",
+    "retries": "Error Retries",
+    "retriesHint": "Extra attempts after a script error. 0 means none.",
+    "script": "Check Script",
+    "scriptHint": "Exit 0 matches, 1 does not, anything else is an error. Or print {\"triggered\": true}.",
+    "prompt": "Tell Her when it fires",
+    "runs": "Recent Checks",
+    "noRuns": "No runs yet.",
+    "earlier": "Earlier Runs",
+    "running": "Running…",
+    "lastFailed": "Last check failed · {{time}}",
+    "whenNext": "Next {{time}} · {{when}}",
+    "note": "Triggers run their check script on {{name}} at this interval. They do not run while it is off or asleep.",
+    "unavailable": "Triggers aren’t available",
+    "needsUpdate": "Her on this environment does not support triggers yet. Update it to use them.",
+    "invalid": "Fill in the name, script and prompt. The interval must be at least 5 seconds.",
+    "empty": {
+      "title": "No triggers yet",
+      "body": "Add a check script, and Her wakes when the condition holds."
+    },
+    "runNow": "Check Now",
+    "runNowNote": "Check Now really runs the script, and wakes Her only if it matches.",
+    "stop": "Stop",
+    "delete": {
+      "title": "Delete the trigger “{{name}}”?",
+      "message": "It will stop checking.",
+      "button": "Delete",
+      "done": "Deleted the trigger “{{name}}”"
+    },
+    "result": {
+      "delivered": "Delivered",
+      "quiet": "Handled",
+      "failed": "Failed",
+      "interrupted": "Interrupted",
+      "skipped": "Skipped",
+      "reported": "Reported"
+    },
+    "run": {
+      "title": "Check Details",
+      "result": "Result",
+      "note": "Note",
+      "report": "Report"
+    }
   }
 }

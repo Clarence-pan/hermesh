@@ -372,6 +372,16 @@ pub fn document() -> Value {
         (method::BOTS_ROUTINE_RUN_NOW, Some(name::<bot::BotRoutineParams>(g)), name::<api::Empty>(g)),
         (method::BOTS_ROUTINE_STOP, Some(name::<bot::BotRoutineParams>(g)), name::<api::Empty>(g)),
         (method::BOTS_ROUTINE_DELETE, Some(name::<bot::BotRoutineParams>(g)), name::<api::Empty>(g)),
+        (method::BOTS_TRIGGERS, Some(name::<bot::BotTriggersParams>(g)), name::<bot::BotTriggersResult>(g)),
+        (method::BOTS_TRIGGER, Some(name::<bot::BotTriggerParams>(g)), name::<bot::BotTriggerResult>(g)),
+        (method::BOTS_TRIGGER_CREATE, Some(name::<bot::BotTriggerCreateParams>(g)), name::<bot::BotTriggerResult>(g)),
+        (method::BOTS_TRIGGER_UPDATE, Some(name::<bot::BotTriggerUpdateParams>(g)), name::<bot::BotTriggerResult>(g)),
+        (method::BOTS_TRIGGER_RUNS, Some(name::<bot::BotTriggerRunsParams>(g)), name::<bot::BotTriggerRunsResult>(g)),
+        (method::BOTS_TRIGGER_RUN, Some(name::<bot::BotTriggerRunParams>(g)), name::<bot::BotTriggerRunResult>(g)),
+        (method::BOTS_TRIGGER_SET_ENABLED, Some(name::<bot::BotTriggerSetEnabledParams>(g)), name::<api::Empty>(g)),
+        (method::BOTS_TRIGGER_RUN_NOW, Some(name::<bot::BotTriggerParams>(g)), name::<api::Empty>(g)),
+        (method::BOTS_TRIGGER_STOP, Some(name::<bot::BotTriggerParams>(g)), name::<api::Empty>(g)),
+        (method::BOTS_TRIGGER_DELETE, Some(name::<bot::BotTriggerParams>(g)), name::<api::Empty>(g)),
         (method::CARDS_ANSWER, Some(name::<card::CardsAnswerParams>(g)), name::<card::CardsAnswerResult>(g)),
     ];
     let client_notifications = [

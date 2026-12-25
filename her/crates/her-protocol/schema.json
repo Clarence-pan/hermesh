@@ -71,6 +71,39 @@
       "$ref": "#/definitions/BotRoutineSetEnabledParams"
     },
     {
+      "$ref": "#/definitions/BotTriggerCreateParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerResult"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerRunParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerRunResult"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerRunsParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerRunsResult"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerSetEnabledParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggerUpdateParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggersParams"
+    },
+    {
+      "$ref": "#/definitions/BotTriggersResult"
+    },
+    {
       "$ref": "#/definitions/BotUpdateParams"
     },
     {
@@ -2367,6 +2400,271 @@
         "created_at",
         "id",
         "name"
+      ],
+      "type": "object"
+    },
+    "BotTriggerCreateParams": {
+      "description": "Parameters of `bots/trigger_create`.",
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "interval_secs": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/definitions/TriggerMode"
+        },
+        "name": {
+          "type": "string"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "retries": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "script": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "interval_secs",
+        "mode",
+        "name",
+        "prompt",
+        "retries",
+        "script"
+      ],
+      "type": "object"
+    },
+    "BotTriggerParams": {
+      "description": "Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`.",
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "trigger_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "trigger_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggerResult": {
+      "properties": {
+        "trigger": {
+          "$ref": "#/definitions/TriggerDetail"
+        }
+      },
+      "required": [
+        "trigger"
+      ],
+      "type": "object"
+    },
+    "BotTriggerRunParams": {
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "run_id": {
+          "type": "string"
+        },
+        "trigger_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "run_id",
+        "trigger_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggerRunResult": {
+      "properties": {
+        "run": {
+          "$ref": "#/definitions/RoutineRunInfo"
+        },
+        "transcript": {
+          "items": {
+            "$ref": "#/definitions/TranscriptItem"
+          },
+          "type": "array"
+        },
+        "trigger_deleted": {
+          "type": "boolean"
+        },
+        "trigger_name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "run",
+        "transcript",
+        "trigger_name"
+      ],
+      "type": "object"
+    },
+    "BotTriggerRunsParams": {
+      "properties": {
+        "before": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bot_id": {
+          "type": "string"
+        },
+        "limit": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "trigger_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "trigger_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggerRunsResult": {
+      "properties": {
+        "runs": {
+          "items": {
+            "$ref": "#/definitions/RoutineRunInfo"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "runs"
+      ],
+      "type": "object"
+    },
+    "BotTriggerSetEnabledParams": {
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "trigger_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "enabled",
+        "trigger_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggerUpdateParams": {
+      "description": "Parameters of `bots/trigger_update`. Fields left out stay as they are.",
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "interval_secs": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "mode": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/TriggerMode"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "prompt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retries": {
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "script": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trigger_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id",
+        "trigger_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggersParams": {
+      "description": "Parameters of `bots/triggers`.",
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "bot_id"
+      ],
+      "type": "object"
+    },
+    "BotTriggersResult": {
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "triggers": {
+          "items": {
+            "$ref": "#/definitions/TriggerSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "triggers"
       ],
       "type": "object"
     },
@@ -19959,6 +20257,11 @@
           "description": "Transcripts carry `task_end` items.",
           "type": "boolean"
         },
+        "triggers": {
+          "default": false,
+          "description": "触发任务：`bots/trigger*`。旧客户端忽略此字段。",
+          "type": "boolean"
+        },
         "workbooks": {
           "default": false,
           "description": "`doc/open` opens workbooks (xlsx, xlsm, xls, csv, tsv) as well as PDFs, and the workbook methods answer (docs/desktop/spreadsheet-design.md). A service without it refuses a workbook as \"not a PDF\".",
@@ -23641,6 +23944,122 @@
         }
       ]
     },
+    "TriggerDetail": {
+      "description": "All about a trigger.",
+      "properties": {
+        "created_at": {
+          "description": "RFC 3339.",
+          "type": "string"
+        },
+        "interval_secs": {
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "mode": {
+          "$ref": "#/definitions/TriggerMode"
+        },
+        "prompt": {
+          "description": "What Her is told when the check fires.",
+          "type": "string"
+        },
+        "retries": {
+          "description": "Extra attempts after a script error. 0 means none.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "script": {
+          "description": "The check script.",
+          "type": "string"
+        },
+        "summary": {
+          "$ref": "#/definitions/TriggerSummary"
+        }
+      },
+      "required": [
+        "created_at",
+        "interval_secs",
+        "mode",
+        "prompt",
+        "retries",
+        "script",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "TriggerMode": {
+      "description": "How a trigger decides to wake Her.",
+      "oneOf": [
+        {
+          "description": "Fire only when the check goes from unmatched to matched.",
+          "enum": [
+            "edge"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Fire every time the check matches.",
+          "enum": [
+            "direct"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "TriggerState": {
+      "description": "Where a trigger stands.",
+      "enum": [
+        "active",
+        "paused"
+      ],
+      "type": "string"
+    },
+    "TriggerSummary": {
+      "description": "A trigger as a list shows it.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "last_run": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/RoutineRunBrief"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "next_check": {
+          "description": "RFC 3339. None when it is paused.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "state": {
+          "$ref": "#/definitions/TriggerState"
+        },
+        "when": {
+          "description": "Interval and mode in a short phrase, such as `every 30s · edge`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "state",
+        "when"
+      ],
+      "type": "object"
+    },
     "UnderlineStyle": {
       "enum": [
         "none",
@@ -24570,6 +24989,9 @@
     "-32046": "no_model",
     "-32047": "card_ended",
     "-32048": "endpoint_unusable",
+    "-32049": "trigger_not_found",
+    "-32050": "trigger_busy",
+    "-32051": "triggers_unavailable",
     "-32600": "invalid_request",
     "-32601": "method_not_found",
     "-32602": "invalid_params",
@@ -24664,6 +25086,46 @@
     },
     "bots/subscribe": {
       "result": "BotsResult"
+    },
+    "bots/trigger": {
+      "params": "BotTriggerParams",
+      "result": "BotTriggerResult"
+    },
+    "bots/trigger_create": {
+      "params": "BotTriggerCreateParams",
+      "result": "BotTriggerResult"
+    },
+    "bots/trigger_delete": {
+      "params": "BotTriggerParams",
+      "result": "Empty"
+    },
+    "bots/trigger_run": {
+      "params": "BotTriggerRunParams",
+      "result": "BotTriggerRunResult"
+    },
+    "bots/trigger_run_now": {
+      "params": "BotTriggerParams",
+      "result": "Empty"
+    },
+    "bots/trigger_runs": {
+      "params": "BotTriggerRunsParams",
+      "result": "BotTriggerRunsResult"
+    },
+    "bots/trigger_set_enabled": {
+      "params": "BotTriggerSetEnabledParams",
+      "result": "Empty"
+    },
+    "bots/trigger_stop": {
+      "params": "BotTriggerParams",
+      "result": "Empty"
+    },
+    "bots/trigger_update": {
+      "params": "BotTriggerUpdateParams",
+      "result": "BotTriggerResult"
+    },
+    "bots/triggers": {
+      "params": "BotTriggersParams",
+      "result": "BotTriggersResult"
     },
     "bots/unread": {
       "params": "BotIdParams",
@@ -25385,6 +25847,16 @@
       "bots/routine_set_enabled": "experimental",
       "bots/routine_stop": "experimental",
       "bots/subscribe": "experimental",
+      "bots/trigger": "experimental",
+      "bots/trigger_create": "experimental",
+      "bots/trigger_delete": "experimental",
+      "bots/trigger_run": "experimental",
+      "bots/trigger_run_now": "experimental",
+      "bots/trigger_runs": "experimental",
+      "bots/trigger_set_enabled": "experimental",
+      "bots/trigger_stop": "experimental",
+      "bots/trigger_update": "experimental",
+      "bots/triggers": "experimental",
       "bots/unread": "experimental",
       "bots/unsubscribe": "experimental",
       "bots/update": "experimental",

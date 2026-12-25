@@ -167,6 +167,8 @@ pub(crate) struct Inner {
     pub(crate) bots: Arc<crate::bots::Registry>,
     /// Their routines (crate::routines).
     pub(crate) routines: Arc<crate::routines::Routines>,
+    /// 触发任务，与定时任务并列（crate::triggers）。
+    pub(crate) triggers: Arc<crate::triggers::Triggers>,
     /// The files they sent their owner (crate::deliveries).
     pub(crate) deliveries: Arc<crate::deliveries::Deliveries>,
     /// The connectors Her's conversation reaches, and its cards that wait for a sign-in
@@ -204,6 +206,7 @@ impl Server {
         let docs = Arc::new(her_docs::DocStore::new(options.home.root().join("docs"), options.doc_worker));
         let bots = Arc::new(crate::bots::Registry::new(options.home.clone()));
         let routines = crate::routines::Routines::new(options.home.clone(), bots.clone());
+        let triggers = crate::triggers::Triggers::new(options.home.clone(), bots.clone(), routines.clone());
         let deliveries = crate::deliveries::Deliveries::new(routines.clone(), bots.clone(), &options.home.sessions_dir());
         let server = Server(Arc::new(Inner {
             connections: connections.clone(),
@@ -217,6 +220,7 @@ impl Server {
             feed: Arc::new(ListFeed::default()),
             bots,
             routines,
+            triggers,
             deliveries,
             connectors: Arc::default(),
             mesh: Arc::default(),
@@ -247,6 +251,7 @@ impl Server {
             docx_watchers: Default::default(),
         }));
         server.0.routines.bind(Arc::downgrade(&server.0));
+        server.0.triggers.bind(Arc::downgrade(&server.0));
         server.0.connectors.bind(Arc::downgrade(&server.0));
         let weak = Arc::downgrade(&server.0);
         connections.on_change(Arc::new(move || {
@@ -362,6 +367,7 @@ impl Server {
             hub.shared.wait_closed().await;
         }
         self.0.routines.close().await;
+        self.0.triggers.close().await;
     }
 
     /// Makes room for one more session. A full server unloads the session that has gone

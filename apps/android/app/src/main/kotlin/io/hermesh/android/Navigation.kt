@@ -81,6 +81,12 @@ sealed class Route {
     data class ProgressAgent(val id: String) : Route()
     /** Her's scheduled tasks, from her page's top. */
     data object Routines : Route()
+    /** 触发任务，与定时任务并列。 */
+    data object Triggers : Route()
+    data object TriggerNew : Route()
+    data class Trigger(val id: String) : Route()
+    data class TriggerEdit(val id: String) : Route()
+    data class TriggerRun(val trigger: String, val run: String) : Route()
     /** The files Her sent (docs/her-deliverables.md §3.3), from her page's top. */
     data object HerFiles : Route()
     /** A session's file (docs/session-files.md §4): session, turn, path, line, last line. */

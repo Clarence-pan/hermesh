@@ -125,7 +125,7 @@ pub async fn serve_unix(
             _ = tick.tick(), if service.idle_exit.is_some() => {
                 // An extension's host only waits for the service: it keeps nothing running.
                 // Nor does the time of an enabled routine come if the service is gone.
-                if active.load(Ordering::Relaxed) > server.extension_hosts() || server.busy() || server.has_active_routines() {
+                if active.load(Ordering::Relaxed) > server.extension_hosts() || server.busy() || server.has_active_routines() || server.has_active_triggers() {
                     idle_since = tokio::time::Instant::now();
                 } else if service.idle_exit.is_some_and(|limit| idle_since.elapsed() >= limit) {
                     tracing::info!("idle; stopping the service");
