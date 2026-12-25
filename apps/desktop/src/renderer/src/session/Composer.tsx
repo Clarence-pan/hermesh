@@ -960,7 +960,7 @@ export function ModelButtons({ providers, sel, stale, preferredEffort, machineNa
             close();
             onModel(
               next,
-              changed
+              changed && next.instanceId === sel.instanceId
                 ? () => onNotice(t("picker.thinkingChanged", { model: selectionTitle(providers, next), from: levelTitle(changed.from, changed.from), to: levelTitle(changed.to, changed.to) }))
                 : undefined,
             );
@@ -1072,8 +1072,8 @@ function Effort({ reasoning, onLevel }: { reasoning: Reasoning; onLevel: (id: st
 }
 
 /**
- * The model: one column (§16). A search over every provider; the providers that can be used one under another, a
- * model a row; those not installed, turned off or not for this project left out. Choosing closes it.
+ * The model (§16): a tab per provider that can be used, its models under it as rows, and a search over every
+ * provider; those not installed, turned off or not for this project left out. Choosing closes it.
  */
 function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false, machineName, projectAgents, onSel, onLevel }: {
   providers: ProviderInstance[];
@@ -1089,10 +1089,38 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   const { t } = useTranslation("thread");
   const [query, setQuery] = useState("");
   const find = useRef<HTMLInputElement>(null);
-  useEffect(() => find.current?.focus(), []);
+  const tabList = useRef<HTMLDivElement>(null);
   const usable = providers.filter((p) => ["", "signedOut"].includes(providerUnusable(p, projectAgents)));
-  const groups = query.trim() ? findModels(usable, query).map((g) => ({ inst: g.inst, models: g.models })) : usable.map((inst) => ({ inst, models: inst.models }));
+  const [tab, setTab] = useState(() => (usable.some((p) => p.instanceId === sel.instanceId) ? sel.instanceId : usable[0]?.instanceId ?? ""));
+  const activeTab = usable.find((p) => p.instanceId === tab) ?? usable.find((p) => p.instanceId === sel.instanceId) ?? usable[0];
+  const searching = query.trim() !== "";
+  const tabs = usable.length > 1 && !searching;
+  const groups = searching ? findModels(usable, query) : activeTab && activeTab.models.length > 0 ? [{ inst: activeTab, models: activeTab.models }] : [];
+  useEffect(() => find.current?.focus(), []);
+  useEffect(() => {
+    const list = tabList.current;
+    const el = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
+    if (!list || !el) return;
+    const lr = list.getBoundingClientRect();
+    const er = el.getBoundingClientRect();
+    list.scrollLeft += er.left - lr.left - (lr.width - er.width) / 2;
+  }, [activeTab?.instanceId, tabs]);
   const reasoning = providers.some((p) => p.instanceId === sel.instanceId) ? reasoningOf(providers, sel) : undefined;
+  const moveTab = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (usable.length === 0) return;
+    const i = Math.max(0, usable.findIndex((p) => p.instanceId === activeTab?.instanceId));
+    const k =
+      e.key === "ArrowRight" ? (i + 1) % usable.length
+      : e.key === "ArrowLeft" ? (i - 1 + usable.length) % usable.length
+      : e.key === "Home" ? 0
+      : e.key === "End" ? usable.length - 1
+      : -1;
+    if (k < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setTab(usable[k].instanceId);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[k]?.focus();
+  };
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape" && query) {
       e.stopPropagation();
@@ -1113,17 +1141,42 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
         <input ref={find} value={query} placeholder={t("picker.find")} spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
       </label>
       {stale && <div className="th-mstale">{t("picker.lastKnown", { machine: machineName })}</div>}
+      {tabs && (
+        <div className="th-mtabs" role="tablist" aria-label={t("picker.providers")} ref={tabList} onKeyDown={moveTab} data-testid="model-tabs">
+          {usable.map((p) => (
+            <button
+              key={p.instanceId}
+              type="button"
+              role="tab"
+              aria-selected={p.instanceId === activeTab?.instanceId}
+              className={p.instanceId === activeTab?.instanceId ? "on" : ""}
+              data-testid={`model-tab-${p.instanceId}`}
+              onClick={() => setTab(p.instanceId)}
+            >
+              <AgentLogo agent={p.instanceId} size={14} />
+              <span>{p.displayName}</span>
+              {providerUnusable(p, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="th-mlist">
         {usable.length === 0 ? (
           <div className="mempty">{t("picker.none", { machine: machineName })}</div>
+        ) : groups.length === 0 ? (
+          <div className="mempty">
+            {searching ? t("picker.noMatch") : t("picker.noneForAgent", { agent: activeTab?.displayName ?? "" })}
+          </div>
         ) : (
           groups.map((g) => (
             <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
-              <div className="mgh th-mgh">
-                <AgentLogo agent={g.inst.instanceId} size={14} />
-                {g.inst.displayName}
-                {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
-              </div>
+              {(searching || usable.length === 1) && (
+                <div className="mgh th-mgh">
+                  <AgentLogo agent={g.inst.instanceId} size={14} />
+                  {g.inst.displayName}
+                  {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
+                </div>
+              )}
               {g.models.map((m) => (
                 <Item
                   key={m.slug}
@@ -1143,7 +1196,6 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
             </div>
           ))
         )}
-        {usable.length > 0 && groups.length === 0 && <div className="mempty">{t("picker.noMatch")}</div>}
       </div>
     </div>
   );

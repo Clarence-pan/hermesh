@@ -1625,18 +1625,30 @@ export function SessionPage() {
     if (fromId) {
       const fromName = findProviderInstance(providers, fromId)?.displayName || fromId;
       const toName = findProviderInstance(providers, next.instanceId)?.displayName || next.instanceId;
-      st.set({
-        sheet: {
-          kind: "confirm",
-          safe: true,
-          title: t("picker.switchProviderTitle", { to: toName }),
-          message: t(activeBgTasks.length > 0 ? "picker.switchProviderBgMessage" : "picker.switchProviderMessage", { from: fromName, to: toName }),
-          button: t("picker.switchProviderConfirm", { to: toName }),
-          run: async () => {
-            await applyConfigUpdate({ sel: next, explicitEffort });
-            afterApply?.();
+      // Switching provider in a conversation hands its history to the other agent at the next message. Running
+      // background tasks make that worth stopping for; otherwise switch at once and offer to go back.
+      if (activeBgTasks.length > 0) {
+        st.set({
+          sheet: {
+            kind: "confirm",
+            safe: true,
+            title: t("picker.switchProviderTitle", { to: toName }),
+            message: t("picker.switchProviderBgMessage", { from: fromName, to: toName }),
+            button: t("picker.switchProviderConfirm", { to: toName }),
+            run: async () => {
+              await applyConfigUpdate({ sel: next, explicitEffort });
+              afterApply?.();
+            },
           },
-        },
+        });
+        return;
+      }
+      const prev = modelSel;
+      void applyConfigUpdate({ sel: next, explicitEffort }).then(() => {
+        afterApply?.();
+        st.show(t("picker.switchedProvider", { from: fromName, to: toName }), () => {
+          void applyConfigUpdate({ sel: prev });
+        });
       });
       return;
     }
