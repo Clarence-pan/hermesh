@@ -136,8 +136,6 @@
     "notForProject": "このプロジェクトでは未設定",
     "off": "オフ",
     "isNew": "新着",
-    "refresh": "モデルを更新",
-    "refreshing": "モデルを更新中…",
     "level": {
       "minimal": "最小",
       "low": "低",

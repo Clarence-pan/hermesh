@@ -237,3 +237,64 @@ func TestResolveInstanceRefreshRediscoversModels(t *testing.T) {
 		t.Fatalf("cached models after refresh = %v", got)
 	}
 }
+
+func TestResolveInstanceRefreshDoesNotDoubleProbeAuthAndModels(t *testing.T) {
+	drv := &stubACPDriver{installed: true}
+	var authCalls, modelCalls []bool
+	models := []runtime.Model{{ID: "auto", Name: "Auto"}}
+
+	s := NewService(map[string]runtime.Driver{"acp": drv}, func(_ context.Context, agent string, refresh bool) ([]runtime.Model, runtime.Settings, bool) {
+		if agent != "qoder" {
+			return nil, runtime.Settings{}, false
+		}
+		modelCalls = append(modelCalls, refresh)
+		return slices.Clone(models), runtime.Settings{Model: models[0].ID}, true
+	})
+	s.SetAgentAuth(func(_ context.Context, agent string, refresh bool) (bool, bool) {
+		if agent != "qoder" {
+			return false, false
+		}
+		authCalls = append(authCalls, refresh)
+		if refresh {
+			models = []runtime.Model{{ID: "auto", Name: "Auto"}, {ID: "qwen3", Name: "Qwen3"}}
+		}
+		return true, true
+	})
+
+	cfg := &sessionv1.ProviderInstanceConfig{InstanceId: "qoder", Driver: "acp", AcpFlavor: "qoder", DisplayName: "Qoder", Enabled: true}
+	ctx := context.Background()
+
+	got := s.ResolveInstance(ctx, cfg, "", true)
+	if !slices.Equal(slugs(got), []string{"auto", "qwen3"}) {
+		t.Fatalf("models after refresh = %v", slugs(got))
+	}
+	if !slices.Equal(authCalls, []bool{true}) {
+		t.Fatalf("auth refresh calls = %v, want [true]", authCalls)
+	}
+	if !slices.Equal(modelCalls, []bool{false}) {
+		t.Fatalf("model refresh calls = %v, want [false] (already refreshed by auth)", modelCalls)
+	}
+}
+
+func TestResolveInstanceCancelledContextDoesNotPoisonCache(t *testing.T) {
+	s := NewService(nil, func(ctx context.Context, agent string, _ bool) ([]runtime.Model, runtime.Settings, bool) {
+		if agent != "codex" || ctx.Err() != nil {
+			return nil, runtime.Settings{}, false
+		}
+		return []runtime.Model{{ID: "gpt-5.4", Name: "GPT-5.4"}}, runtime.Settings{Model: "gpt-5.4"}, true
+	})
+	cfg := &sessionv1.ProviderInstanceConfig{InstanceId: "codex", Driver: "codex", DisplayName: "Codex", Enabled: true}
+
+	if got := slugs(s.ResolveInstance(context.Background(), cfg, "", false)); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("initial models = %v", got)
+	}
+
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	_ = s.ResolveInstance(cancelled, cfg, "", true)
+
+	// The cancelled refresh must not overwrite the cache with a broken/manifest-only snapshot.
+	if got := slugs(s.ResolveInstance(context.Background(), cfg, "", false)); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("models after cancelled refresh = %v, want [gpt-5.4]", got)
+	}
+}

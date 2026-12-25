@@ -322,14 +322,16 @@ func (s *Service) ResolveInstance(ctx context.Context, cfg *sessionv1.ProviderIn
 	auth := s.auth
 	s.mu.Unlock()
 	knownSignedOut := false
+	refreshed := false
 	if auth != nil && inst.Installed && inst.AuthLabel == "" && len(cfg.Env) == 0 && cfg.BinaryPath == "" {
 		if loggedIn, known := auth(ctx, mKey, refresh); known {
 			inst.Authenticated = loggedIn
 			knownSignedOut = !loggedIn
 		}
+		refreshed = refresh
 	}
 	if s.models != nil && (drv == nil || inst.Installed) && !knownSignedOut {
-		if ms, def, ok := s.models(ctx, mKey, refresh); ok && len(ms) > 0 {
+		if ms, def, ok := s.models(ctx, mKey, refresh && !refreshed); ok && len(ms) > 0 {
 			inst.Models = mergeModels(liveModels(cfg.Driver, ms, def), nil, cfg.CustomModels)
 		}
 	}
@@ -340,9 +342,11 @@ func (s *Service) ResolveInstance(ctx context.Context, cfg *sessionv1.ProviderIn
 		inst.Skills = append(inst.Skills, wsSkills...)
 	}
 
-	s.mu.Lock()
-	s.cache[cacheKey] = cachedSnapshot{at: time.Now(), inst: proto.Clone(inst).(*sessionv1.ProviderInstance)}
-	s.mu.Unlock()
+	if ctx.Err() == nil {
+		s.mu.Lock()
+		s.cache[cacheKey] = cachedSnapshot{at: time.Now(), inst: proto.Clone(inst).(*sessionv1.ProviderInstance)}
+		s.mu.Unlock()
+	}
 	return inst
 }
 

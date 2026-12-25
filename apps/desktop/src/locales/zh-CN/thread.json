@@ -136,8 +136,6 @@
     "notForProject": "这个项目不用它",
     "off": "已停用",
     "isNew": "新",
-    "refresh": "刷新模型",
-    "refreshing": "正在刷新模型…",
     "level": {
       "minimal": "最少",
       "low": "低",

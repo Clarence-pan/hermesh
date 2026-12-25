@@ -671,3 +671,333 @@ func TestListProvidersRefreshRechecksAgentModels(t *testing.T) {
 		t.Fatalf("cached models after refresh = %v", got)
 	}
 }
+
+// cachedACPProbe mimics an ACP discoverer whose 24h model cache only refreshes
+// after ResetCache() is called, and tracks concurrent Discover invocations.
+type cachedACPProbe struct {
+	name          string
+	mu            sync.Mutex
+	upstream      []rt.Model
+	cached        []rt.Model
+	runs          int
+	resets        int
+	inFlight      atomic.Int32
+	maxConcurrent atomic.Int32
+	onDiscover    func(ctx context.Context, run int)
+}
+
+func (p *cachedACPProbe) ResetCache() {
+	p.mu.Lock()
+	p.cached = nil
+	p.resets++
+	p.mu.Unlock()
+}
+
+func (p *cachedACPProbe) setUpstream(ms ...rt.Model) {
+	p.mu.Lock()
+	p.upstream = slices.Clone(ms)
+	p.mu.Unlock()
+}
+
+func (p *cachedACPProbe) Discover(ctx context.Context) rt.Info {
+	cur := p.inFlight.Add(1)
+	for {
+		prev := p.maxConcurrent.Load()
+		if cur <= prev || p.maxConcurrent.CompareAndSwap(prev, cur) {
+			break
+		}
+	}
+	defer p.inFlight.Add(-1)
+
+	p.mu.Lock()
+	p.runs++
+	run := p.runs
+	hook := p.onDiscover
+	p.mu.Unlock()
+
+	if hook != nil {
+		hook(ctx, run)
+	}
+	if ctx.Err() != nil {
+		return rt.Info{Name: p.name, Problem: rt.ProblemTimedOut}
+	}
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if len(p.cached) == 0 {
+		p.cached = slices.Clone(p.upstream)
+	}
+	return rt.Info{
+		Name:        p.name,
+		Available:   true,
+		Version:     "1.0.0",
+		LoggedIn:    true,
+		Models:      slices.Clone(p.cached),
+		Own:         rt.Settings{Model: p.cached[0].ID},
+		ModelsState: rt.ModelsKnown,
+	}
+}
+
+func (p *cachedACPProbe) counts() (runs, resets int) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.runs, p.resets
+}
+
+func TestListProvidersRefreshResetsACPCacheAndDiscoversOnce(t *testing.T) {
+	qoder := &cachedACPProbe{
+		name:     "qoder",
+		upstream: []rt.Model{{ID: "auto", Name: "Auto"}},
+	}
+	n, err := Open(Config{
+		DataDir: t.TempDir(),
+		// Empty AuthLabel exercises both AgentAuth and AgentModels in ResolveInstance.
+		Drivers: map[string]rt.Driver{"acp": &stubProviderDriver{probe: rt.ProbeResult{
+			Installed:     true,
+			Authenticated: true,
+			Compatibility: sessionv1.CompatibilityStatus_COMPATIBILITY_STATUS_SUPPORTED,
+		}}},
+		Discoverers: map[string]AgentDiscoverer{"qoder": qoder},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { n.Close() })
+	<-n.CheckAgents(false, AgentsOnce)
+
+	ctx := context.Background()
+	owner := toKernelPrincipal(&Principal{Kind: PrincipalOwner})
+	qoderModels := func(refresh bool) []string {
+		t.Helper()
+		res, err := n.Sessions().ListProviders(ctx, owner, "", refresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range res.Providers {
+			if p.InstanceId != "qoder" {
+				continue
+			}
+			var ids []string
+			for _, m := range p.Models {
+				ids = append(ids, m.Slug)
+			}
+			return ids
+		}
+		t.Fatal("qoder missing from ListProviders")
+		return nil
+	}
+
+	if got := qoderModels(false); !slices.Equal(got, []string{"auto"}) {
+		t.Fatalf("initial models = %v", got)
+	}
+	runsBefore, resetsBefore := qoder.counts()
+	qoder.setUpstream(rt.Model{ID: "auto", Name: "Auto"}, rt.Model{ID: "qwen3", Name: "Qwen3"})
+
+	if got := qoderModels(true); !slices.Equal(got, []string{"auto", "qwen3"}) {
+		t.Fatalf("models after refresh = %v, want ResetCache to surface qwen3", got)
+	}
+	runsAfter, resetsAfter := qoder.counts()
+	if runsAfter-runsBefore != 1 {
+		t.Fatalf("refresh=true ran Discover %d times, want 1 (no auth+models double probe)", runsAfter-runsBefore)
+	}
+	if resetsAfter <= resetsBefore {
+		t.Fatalf("refresh=true did not call ResetCache (before=%d after=%d)", resetsBefore, resetsAfter)
+	}
+	if got := qoderModels(false); !slices.Equal(got, []string{"auto", "qwen3"}) {
+		t.Fatalf("cached models after refresh = %v", got)
+	}
+	if runsCached, _ := qoder.counts(); runsCached != runsAfter {
+		t.Fatalf("refresh=false after refresh ran Discover %d times", runsCached-runsAfter)
+	}
+}
+
+func TestListProvidersRefreshCancelledContextDoesNotCorruptAgentState(t *testing.T) {
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var sawCancelled atomic.Bool
+	codex := &cachedACPProbe{
+		name:     "codex",
+		upstream: []rt.Model{{ID: "gpt-5.4", Name: "GPT-5.4"}},
+		onDiscover: func(ctx context.Context, run int) {
+			if run == 2 {
+				close(started)
+				<-release
+				if ctx.Err() != nil {
+					sawCancelled.Store(true)
+				}
+			}
+		},
+	}
+	var notified atomic.Int32
+	n, err := Open(Config{
+		DataDir: t.TempDir(),
+		Drivers: map[string]rt.Driver{"codex": &stubProviderDriver{probe: rt.ProbeResult{
+			Installed:     true,
+			Authenticated: true,
+			AuthLabel:     "Codex Account",
+			Compatibility: sessionv1.CompatibilityStatus_COMPATIBILITY_STATUS_SUPPORTED,
+		}}},
+		Discoverers:    map[string]AgentDiscoverer{"codex": codex},
+		OnStateChanged: func() { notified.Add(1) },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { n.Close() })
+	<-n.CheckAgents(false, AgentsOnce)
+
+	owner := toKernelPrincipal(&Principal{Kind: PrincipalOwner})
+	// Warm catalog cache with initial healthy state.
+	if _, err := n.Sessions().ListProviders(context.Background(), owner, "", false); err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Already-cancelled context must not trigger Discover, mutate state, or broadcast.
+	runsBefore, _ := codex.counts()
+	notifiedBefore := notified.Load()
+	alreadyCancelled, cancelNow := context.WithCancel(context.Background())
+	cancelNow()
+	if _, err := n.Sessions().ListProviders(alreadyCancelled, owner, "", true); err != nil {
+		t.Fatal(err)
+	}
+	if runsAfter, _ := codex.counts(); runsAfter != runsBefore {
+		t.Fatalf("cancelled ctx triggered Discover %d times", runsAfter-runsBefore)
+	}
+	if notified.Load() != notifiedBefore {
+		t.Fatalf("cancelled ctx broadcast state change")
+	}
+	if a := agent(n.Status(), "codex"); a == nil || !a.Available || !a.LoggedIn || len(a.Models) != 1 {
+		t.Fatalf("already-cancelled ctx corrupted agent state: %+v", a)
+	}
+
+	// 2. Cancelling mid-flight unblocks the caller promptly and does not overwrite healthy state with unavailable.
+	midCtx, cancelMid := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = n.Sessions().ListProviders(midCtx, owner, "", true)
+	}()
+	<-started
+	cancelMid()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+		t.Fatal("ListProviders did not return promptly after ctx cancel")
+	}
+	if a := agent(n.Status(), "codex"); a == nil || !a.Available || !a.LoggedIn || len(a.Models) != 1 {
+		t.Fatalf("mid-flight cancel corrupted agent state: %+v", a)
+	}
+
+	codex.setUpstream(rt.Model{ID: "gpt-5.4", Name: "GPT-5.4"}, rt.Model{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"})
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for len(agent(n.Status(), "codex").GetModels()) != 2 {
+		if time.Now().After(deadline) {
+			t.Fatalf("detached background check did not finish cleanly: %+v", agent(n.Status(), "codex"))
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	if sawCancelled.Load() {
+		t.Fatal("background Discover observed cancelled caller ctx")
+	}
+}
+
+func TestListProvidersRefreshCoordinatesWithCheckAgentsAndChecksOtherAgents(t *testing.T) {
+	inFlight := make(chan struct{})
+	releaseFirst := make(chan struct{})
+	codex := &cachedACPProbe{
+		name:     "codex",
+		upstream: []rt.Model{{ID: "gpt-5.4", Name: "GPT-5.4"}},
+		onDiscover: func(_ context.Context, run int) {
+			if run == 1 {
+				close(inFlight)
+				<-releaseFirst
+			}
+		},
+	}
+	claude := &cachedACPProbe{
+		name:     "claude",
+		upstream: []rt.Model{{ID: "opus", Name: "Opus"}},
+	}
+
+	n, err := Open(Config{
+		DataDir: t.TempDir(),
+		Drivers: map[string]rt.Driver{
+			"codex": &stubProviderDriver{probe: rt.ProbeResult{
+				Installed:     true,
+				Authenticated: true,
+				AuthLabel:     "Codex Account",
+				Compatibility: sessionv1.CompatibilityStatus_COMPATIBILITY_STATUS_SUPPORTED,
+			}},
+		},
+		Discoverers: map[string]AgentDiscoverer{"codex": codex, "claude": claude},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { n.Close() })
+
+	// Start single-agent check on codex first while claude has never been checked.
+	owner := toKernelPrincipal(&Principal{Kind: PrincipalOwner})
+	firstCheckDone := n.checkAgent("codex")
+	<-inFlight
+
+	// While codex is in flight, CheckAgents(false, AgentsOnce) must still check claude
+	// instead of mistaking single-agent pending state for a full check.
+	checkOnceDone := n.CheckAgents(false, AgentsOnce)
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if runs, _ := claude.counts(); runs > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("CheckAgents(false, AgentsOnce) skipped claude while codex single-agent refresh was pending")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	// Queue a concurrent ListProviders(refresh=true) on codex after upstream models change.
+	codex.setUpstream(rt.Model{ID: "gpt-5.4", Name: "GPT-5.4"}, rt.Model{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"})
+	secondModels := make(chan []string, 1)
+	go func() {
+		res, err := n.Sessions().ListProviders(context.Background(), owner, "", true)
+		if err != nil {
+			secondModels <- nil
+			return
+		}
+		for _, p := range res.Providers {
+			if p.InstanceId == "codex" {
+				var ids []string
+				for _, m := range p.Models {
+					ids = append(ids, m.Slug)
+				}
+				secondModels <- ids
+				return
+			}
+		}
+		secondModels <- nil
+	}()
+	// Give ListProviders(refresh=true) time to join pending and mark again=true before releasing pass 1.
+	for {
+		n.mu.Lock()
+		queued := n.again["codex"]
+		n.mu.Unlock()
+		if queued {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("concurrent refresh did not queue again on pending codex check")
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	close(releaseFirst)
+
+	<-firstCheckDone
+	if got := <-secondModels; !slices.Equal(got, []string{"gpt-5.4", "gpt-6.3-astra"}) {
+		t.Fatalf("concurrent refresh models = %v, want updated models", got)
+	}
+	<-checkOnceDone
+	if maxConc := codex.maxConcurrent.Load(); maxConc != 1 {
+		t.Fatalf("codex Discover ran %d times concurrently, want 1", maxConc)
+	}
+}

@@ -397,16 +397,10 @@ func (n *Machine) agentReady(instanceID string) bool {
 
 // agentModelList is what the agent's last check found (engine.go's AgentModels). Without refresh it never checks
 // the agent itself: listing providers asks it for every agent, often, and checking a missing one runs its CLI
-// each time. With refresh the agent is checked now, as a refresh of the model list asks.
+// each time. With refresh the agent is checked through the shared CheckAgents pipeline first.
 func (n *Machine) agentModelList(ctx context.Context, agent string, refresh bool) ([]rt.Model, rt.Settings, bool) {
 	if refresh {
-		n.mu.Lock()
-		p := n.cfg.Discoverers[agent]
-		disabled := n.disabled[agent]
-		n.mu.Unlock()
-		if p != nil && !disabled {
-			n.setAgentInfo(agent, p.Discover(ctx))
-		}
+		n.refreshAgent(ctx, agent)
 	}
 	n.mu.Lock()
 	i := n.infos[agent]
@@ -419,15 +413,12 @@ func (n *Machine) agentModelList(ctx context.Context, agent string, refresh bool
 }
 
 func (n *Machine) agentAuth(ctx context.Context, agent string, refresh bool) (loggedIn, known bool) {
+	if refresh {
+		n.refreshAgent(ctx, agent)
+	}
 	n.mu.Lock()
 	i, ok := n.infos[agent]
-	p := n.cfg.Discoverers[agent]
 	n.mu.Unlock()
-	if refresh && p != nil {
-		i = p.Discover(ctx)
-		n.setAgentInfo(agent, i)
-		ok = true
-	}
 	if !ok || !i.Available {
 		return false, false
 	}
