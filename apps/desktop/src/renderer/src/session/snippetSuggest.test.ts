@@ -59,3 +59,9 @@ test("plus menu and dollar suggest are wired in Her and coding-agent composers",
   assert.match(session, /composer-insert-snippet/);
   assert.match(her, /her-composer-insert-snippet/);
 });
+
+test("dollar suggest uses the same floating popover as slash and @", () => {
+  const root = path.join(import.meta.dirname, "..");
+  const src = fs.readFileSync(path.join(root, "session/SnippetSuggest.tsx"), "utf8");
+  assert.match(src, /SuggestPopover/);
+});

@@ -1,13 +1,15 @@
 import { useEffect, useRef } from "react";
 import { projectMention, projectMentionLabel, type ProjectRef } from "@hermesh/core";
+import { SuggestPopover } from "./SuggestPopover";
 
-/** `@` 唤起的项目提示：每行带环境名，同名项目不会合成一行。 */
-export function ProjectSuggest({ items, all, active, onActive, onPick }: {
+/** `@` 唤起的项目提示：每行带环境名，同名项目不会合成一行。浮在输入框上方。 */
+export function ProjectSuggest({ items, all, active, onActive, onPick, onClose }: {
   items: ProjectRef[];
   all: ProjectRef[];
   active: number;
   onActive: (i: number) => void;
   onPick: (item: ProjectRef) => void;
+  onClose?: () => void;
 }) {
   const list = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -15,7 +17,7 @@ export function ProjectSuggest({ items, all, active, onActive, onPick }: {
   }, [active]);
   if (items.length === 0) return null;
   return (
-    <div className="th-slash th-skill-suggest" role="listbox" data-testid="project-suggest" ref={list}>
+    <SuggestPopover testId="project-suggest" listRef={list} onClose={onClose}>
       {items.slice(0, 12).map((item, i) => (
         <button
           key={`${item.machineId}/${item.projectId}`}
@@ -32,6 +34,6 @@ export function ProjectSuggest({ items, all, active, onActive, onPick }: {
           <span className="th-skill-src">{item.machineName || item.machineId}</span>
         </button>
       ))}
-    </div>
+    </SuggestPopover>
   );
 }
