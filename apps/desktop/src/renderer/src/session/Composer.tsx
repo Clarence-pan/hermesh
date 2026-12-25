@@ -1095,7 +1095,7 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   const activeTab = usable.find((p) => p.instanceId === tab) ?? usable.find((p) => p.instanceId === sel.instanceId) ?? usable[0];
   const searching = query.trim() !== "";
   const tabs = usable.length > 1 && !searching;
-  const groups = searching ? findModels(usable, query) : activeTab && activeTab.models.length > 0 ? [{ inst: activeTab, models: activeTab.models }] : [];
+  const groups = searching ? findModels(usable, query) : activeTab ? [{ inst: activeTab, models: activeTab.models }] : [];
   useEffect(() => find.current?.focus(), []);
   useEffect(() => {
     const list = tabList.current;
@@ -1149,6 +1149,7 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
               type="button"
               role="tab"
               aria-selected={p.instanceId === activeTab?.instanceId}
+              tabIndex={p.instanceId === activeTab?.instanceId ? 0 : -1}
               className={p.instanceId === activeTab?.instanceId ? "on" : ""}
               data-testid={`model-tab-${p.instanceId}`}
               onClick={() => setTab(p.instanceId)}
@@ -1164,9 +1165,7 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
         {usable.length === 0 ? (
           <div className="mempty">{t("picker.none", { machine: machineName })}</div>
         ) : groups.length === 0 ? (
-          <div className="mempty">
-            {searching ? t("picker.noMatch") : t("picker.noneForAgent", { agent: activeTab?.displayName ?? "" })}
-          </div>
+          <div className="mempty">{t("picker.noMatch")}</div>
         ) : (
           groups.map((g) => (
             <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
@@ -1177,22 +1176,26 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
                   {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
                 </div>
               )}
-              {g.models.map((m) => (
-                <Item
-                  key={m.slug}
-                  checked={sel.instanceId === g.inst.instanceId && sel.model === m.slug}
-                  label={m.name}
-                  value={
-                    g.inst.instanceId === "her" && m.isDefault ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
-                    : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined
-                  }
-                  testId={`picker-model-${m.slug}`}
-                  onClick={() => {
-                    const r = selectModel(providers, sel, g.inst.instanceId, m.slug, preferredEffort);
-                    onSel(r.sel, r.changed);
-                  }}
-                />
-              ))}
+              {g.models.length === 0 ? (
+                <div className="mempty">{t("picker.noneForAgent", { agent: g.inst.displayName })}</div>
+              ) : (
+                g.models.map((m) => (
+                  <Item
+                    key={m.slug}
+                    checked={sel.instanceId === g.inst.instanceId && sel.model === m.slug}
+                    label={m.name}
+                    value={
+                      g.inst.instanceId === "her" && m.isDefault ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
+                      : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined
+                    }
+                    testId={`picker-model-${m.slug}`}
+                    onClick={() => {
+                      const r = selectModel(providers, sel, g.inst.instanceId, m.slug, preferredEffort);
+                      onSel(r.sel, r.changed);
+                    }}
+                  />
+                ))
+              )}
             </div>
           ))
         )}

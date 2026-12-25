@@ -133,12 +133,31 @@ test("a session on another machine: its folder added as a project, the model pic
     await expect(page.getByTestId("launch-worktree")).toHaveText("独立 worktree");
     await expect(page.getByTestId("branch-trigger")).toHaveText("基于 main");
 
-    // The model: one panel, the providers one under another. Search across them; choosing one closes it.
+    // The model: one panel with a tab per agent, and search across all agents; choosing one closes it.
     await input.click();
     await bar.getByRole("button", { name: "模型" }).click();
     const panel = page.getByTestId("model-traits-popover");
-    await expect(panel.getByTestId("picker-provider-scripted")).toContainText("Scripted Agent");
-    await panel.getByPlaceholder("搜索模型或 Agent").fill("fast");
+    const scriptedTab = panel.getByTestId("model-tab-scripted");
+    const geminiTab = panel.getByTestId("model-tab-gemini");
+    await expect(scriptedTab).toContainText("Scripted Agent");
+    await expect(scriptedTab).toHaveAttribute("aria-selected", "true");
+    await expect(scriptedTab).toHaveAttribute("tabindex", "0");
+    await expect(geminiTab).toHaveAttribute("tabindex", "-1");
+    await expect(panel.getByTestId("picker-provider-scripted")).toBeVisible();
+    await expect(panel.getByTestId("picker-provider-gemini")).toHaveCount(0);
+    // Arrow keys move across agent tabs and switch the visible models.
+    await scriptedTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(geminiTab).toHaveAttribute("aria-selected", "true");
+    await expect(panel.getByTestId("picker-provider-gemini")).toBeVisible();
+    await page.keyboard.press("ArrowLeft");
+    await expect(scriptedTab).toHaveAttribute("aria-selected", "true");
+    // Search spans all agents (hiding tabs) and clearing restores the tab bar.
+    const findModel = panel.getByPlaceholder("搜索模型或 Agent");
+    await findModel.fill("gemini");
+    await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
+    await expect(panel.getByTestId("picker-provider-gemini")).toContainText("Gemini CLI");
+    await findModel.fill("fast");
     await expect(panel.getByTestId("picker-model-scripted-pro")).toHaveCount(0);
     await expect(panel.getByTestId("picker-model-scripted-fast")).toBeVisible();
     await snap(page, "composer-model");

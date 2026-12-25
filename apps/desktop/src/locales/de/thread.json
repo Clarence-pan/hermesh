@@ -155,7 +155,6 @@
     "continueTask": "Die unterbrochene Aufgabe fortsetzen.",
     "switchedProvider": "Zu {{to}} gewechselt. Die nächste Nachricht übergibt die Zusammenfassung des Gesprächs mit {{from}}.",
     "switchProviderTitle": "Zu {{to}} wechseln?",
-    "switchProviderMessage": "Dateiänderungen im Arbeitsbereich bleiben erhalten. Mit deiner nächsten Nachricht wird die bisherige Unterhaltung mit {{from}} ohne vollständige Roh-Toolausgaben für {{to}} zusammengefasst.",
     "switchProviderBgMessage": "Dateiänderungen im Arbeitsbereich bleiben erhalten. Mit deiner nächsten Nachricht werden laufende Hintergrundaufgaben in {{from}} gestoppt und die bisherige Unterhaltung für {{to}} zusammengefasst.",
     "switchProviderConfirm": "Zu {{to}} wechseln"
   },

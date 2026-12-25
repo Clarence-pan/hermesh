@@ -154,7 +154,6 @@
     "continueTask": "중단된 작업을 이어서 진행하세요.",
     "switchedProvider": "{{to}}(으)로 전환했습니다. 다음 메시지에서 {{from}} 대화를 요약해 이어갑니다",
     "switchProviderTitle": "{{to}} 프로바이더로 전환할까요?",
-    "switchProviderMessage": "워크스페이스의 파일 변경 사항은 그대로 유지됩니다. 다음 메시지를 보낼 때 {{from}}에서 나눈 이전 대화가 요약되어 {{to}}에 전달됩니다(도구 원본 출력 전체는 제외).",
     "switchProviderBgMessage": "워크스페이스의 파일 변경 사항은 그대로 유지됩니다. 다음 메시지를 보낼 때 {{from}}에서 실행 중인 백그라운드 작업이 중지되고 이전 대화가 요약되어 {{to}}에 전달됩니다.",
     "switchProviderConfirm": "{{to}} 프로바이더로 전환"
   },
