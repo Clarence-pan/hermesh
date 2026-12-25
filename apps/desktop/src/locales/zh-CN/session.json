@@ -50,6 +50,7 @@
     "importedFrom": "从 {{agent}} 导入",
     "earlierOmitted": "更早的对话仍在 {{agent}} 中，这里显示最近 100 轮",
     "forkedCopy": "这个会话正在另一个程序里打开，这条消息在它的副本里继续。从这里起是副本，原来的会话不会收到这些消息。",
+    "contextCompacted": "已压缩上下文：agent 把之前的对话总结成了摘要，之后按摘要工作，更早的细节它可能记不清了。",
     "interruptedBy": "{{name}} 打断了这一轮",
     "quoteOwn": "你的一段",
     "quoteAgent": "回复中的一段",

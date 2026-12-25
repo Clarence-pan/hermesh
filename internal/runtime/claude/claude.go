@@ -788,6 +788,27 @@ func (s *session) Steer(_ context.Context, text string, atts []runtime.TurnAttac
 	return s.writeUserMessage(text, atts)
 }
 
+// Compact compacts the context on request (runtime.Compacter): Claude Code's /compact, as a control
+// request (not a user message, so it is not counted as one of the turn's messages); Claude Code
+// answers with a control_response, then a system compact_boundary line and a result.
+func (s *session) Compact(ctx context.Context) error {
+	if !s.Alive() {
+		return runtime.ErrSessionClosed
+	}
+	s.mu.Lock()
+	if s.inTurn || s.pendingWakeup || s.hasRunningAwaitedBgLocked() {
+		s.mu.Unlock()
+		return errors.New("the agent is working; compact after its turn ends")
+	}
+	s.mu.Unlock()
+	id := fmt.Sprintf("hermesh-compact-%d", s.reqSeq.Add(1))
+	return s.writeJSON(map[string]any{
+		"type":       "control_request",
+		"request_id": id,
+		"request":    map[string]any{"subtype": "compact"},
+	})
+}
+
 func (s *session) writeUserMessage(text string, atts []runtime.TurnAttachment) error {
 	var content any = text
 	var blocks []any
@@ -1168,6 +1189,11 @@ func (s *session) readLoop() {
 				}
 			case "task_started", "task_progress", "task_notification":
 				s.handleTaskSystemLine(l)
+			case "compact_boundary":
+				// Claude Code replaced the context so far with a summary (on its own near the
+				// limit, or after Compact): the owner should know the agent no longer has the
+				// earlier words.
+				s.emit(runtime.Event{Kind: runtime.EventNotice, ErrorCode: "context_compacted"})
 			case "task_updated":
 				s.handleTaskUpdatedLine(l)
 			case "background_tasks_changed":

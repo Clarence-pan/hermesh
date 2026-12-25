@@ -531,7 +531,7 @@ export function sessionTranscript(proj: SessionProjection | null | undefined): T
         }
         break;
       case TurnItemKind.SYSTEM_NOTICE:
-        if (it.code === "forked_copy") out.push({ kind: "notice", seq, code: it.code });
+        if (it.code === "forked_copy" || it.code === "context_compacted") out.push({ kind: "notice", seq, code: it.code });
         break;
       case TurnItemKind.ENVIRONMENT_MIGRATION:
         if (it.migration) {

@@ -1144,6 +1144,24 @@ func (s *session) Interrupt(ctx context.Context) error {
 	return err
 }
 
+// Compact compacts the thread's context on request (runtime.Compacter): Codex summarizes the
+// conversation so far in a turn of its own, and reports the contextCompaction item when it is done.
+func (s *session) Compact(ctx context.Context) error {
+	if !s.Alive() {
+		return runtime.ErrSessionClosed
+	}
+	s.mu.Lock()
+	busy := s.turnID != ""
+	s.mu.Unlock()
+	if busy {
+		return errors.New("the agent is working; compact after its turn ends")
+	}
+	cctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	_, err := s.call(cctx, "thread/compact/start", map[string]any{"threadId": s.codexThreadID})
+	return err
+}
+
 func (s *session) RewindConversation(ctx context.Context, targetUserItemID, _ string) (bool, error) {
 	if !s.Alive() || s.codexThreadID == "" || strings.TrimSpace(targetUserItemID) == "" {
 		return false, nil
@@ -2079,6 +2097,12 @@ func (s *session) handleThreadNotification(method string, params json.RawMessage
 			s.spec.Timeline.Event("model_stream")
 		}
 		switch p.Item.Type {
+		case "contextCompaction":
+			// Codex replaced the context so far with a summary (on its own near the window's limit, or
+			// after Compact): the owner should know the agent no longer has the earlier words.
+			if done {
+				s.emit(runtime.Event{Kind: runtime.EventNotice, ErrorCode: "context_compacted"})
+			}
 		case "reasoning":
 			if !done {
 				s.promoteYieldedRunningCmds()

@@ -212,6 +212,42 @@ func (sc *scripted) sent() []map[string]json.RawMessage {
 	return out
 }
 
+// TestCompactionNoticeAndCompact: Codex's contextCompaction item (its own compaction near the
+// window's limit, or after Compact) is a context_compacted notice; Compact asks thread/compact/start
+// for the thread.
+func TestCompactionNoticeAndCompact(t *testing.T) {
+	sc := startScripted(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "")
+	evs := sc.turn(
+		notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "c_1", "type": "contextCompaction"}}),
+		notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_1", "type": "agentMessage", "text": "done"}}),
+	)
+	var noticed int
+	for _, ev := range evs {
+		if ev.Kind == runtime.EventNotice && ev.ErrorCode == "context_compacted" {
+			noticed++
+		}
+	}
+	if noticed != 1 {
+		t.Fatalf("context_compacted notices = %d, want 1; events: %+v", noticed, evs)
+	}
+	compacter, ok := sc.sess.(runtime.Compacter)
+	if !ok {
+		t.Fatal("the Codex session is not a runtime.Compacter")
+	}
+	if err := compacter.Compact(context.Background()); err != nil {
+		t.Fatalf("Compact: %v", err)
+	}
+	var asked bool
+	for _, m := range sc.sent() {
+		if string(m["method"]) == `"thread/compact/start"` && strings.Contains(string(m["params"]), "th_1") {
+			asked = true
+		}
+	}
+	if !asked {
+		t.Fatal("Compact did not ask thread/compact/start for the thread")
+	}
+}
+
 // answerTo is the session's whole answer to Codex's request id.
 func (sc *scripted) answerTo(id string) map[string]json.RawMessage {
 	sc.t.Helper()
