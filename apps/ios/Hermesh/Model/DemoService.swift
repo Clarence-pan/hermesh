@@ -974,6 +974,8 @@ final class DemoService {
                     }
                 }
             })
+        case "ListOutbox":
+            return try encoded(Hermesh_Session_V1_ListOutboxResponse())
         case "GetSession":
             let req = (try? Hermesh_Session_V1_GetSessionRequest(jsonUTF8Data: data, options: dec)) ?? .init()
             if req.cachedOnly {
@@ -992,6 +994,17 @@ final class DemoService {
             #endif
             var p = projections[id] ?? .init()
             p.session = s
+            #if targetEnvironment(simulator)
+            if Self.sessionDetailRegression, id == "demo-queue-steer" {
+                // Local placeholder left behind after the machine started r12.
+                p.runs.append(.with {
+                    $0.runID = "offline_replayed"
+                    $0.queueOrder = 2000
+                    $0.status = .queued
+                    $0.prompt = p.items.first { $0.runID == "r12" && $0.kind == .userMessage }?.text ?? ""
+                })
+            }
+            #endif
             var hasEarlier = p.hasEarlierItems
             if req.itemLimit > 0 {
                 (p, hasEarlier) = paginateSessionProjection(p, itemLimit: req.itemLimit, beforeItemSeq: req.beforeItemSeq)
