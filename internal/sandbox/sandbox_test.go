@@ -1,9 +1,11 @@
 package sandbox
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -343,5 +345,130 @@ func TestGenerateProfileAllowsBridgeSocketWithoutWeakeningBlacklist(t *testing.T
 	}
 	if !strings.Contains(profile, `hermesh-u-[A-Za-z0-9_]{1,12}\.sock`) {
 		t.Fatalf("short-path unsandboxed socket allow missing:\n%s", profile)
+	}
+}
+
+func TestWriteProfileConcurrent(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("HERMESH_DATA_DIR", data)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	cfg := Config{Enabled: true, Rules: []Rule{{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW}}}
+	const n = 64
+	var wg sync.WaitGroup
+	errCh := make(chan error, n)
+	wg.Add(n)
+	for i := 0; i < n; i++ {
+		go func() {
+			defer wg.Done()
+			if _, err := writeProfile(cfg); err != nil {
+				errCh <- err
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Errorf("concurrent writeProfile: %v", err)
+	}
+
+	path := ProfilePath()
+	st, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Fatalf("profile mode %o, want 0600", st.Mode().Perm())
+	}
+	want, err := GenerateProfile(cfg, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("profile content mismatch")
+	}
+	leftover, err := filepath.Glob(filepath.Join(filepath.Dir(path), "agents.sb*.tmp"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(leftover) != 0 {
+		t.Fatalf("leftover temp files: %v", leftover)
+	}
+
+	// 内容未变时跳过重写：目录不可写仍应成功。
+	dir := filepath.Dir(path)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	if _, err := writeProfile(cfg); err != nil {
+		t.Fatalf("unchanged skip: %v", err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+
+	changed := Config{Enabled: true, Rules: []Rule{
+		{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW},
+		{Path: "~/notes.txt", Match: MatchFile, Deny: DenyWrite},
+	}}
+	if _, err := writeProfile(changed); err != nil {
+		t.Fatal(err)
+	}
+	updated, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(updated) == string(got) {
+		t.Fatal("changed config should rewrite profile")
+	}
+	st, err = os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.Mode().Perm() != 0o600 {
+		t.Fatalf("rewritten profile mode %o, want 0600", st.Mode().Perm())
+	}
+}
+
+func TestWrapConcurrentWhenSupported(t *testing.T) {
+	if !Supported() {
+		t.Skip("sandbox-exec is macOS only")
+	}
+	data := t.TempDir()
+	t.Setenv("HERMESH_DATA_DIR", data)
+	cfgPath := filepath.Join(t.TempDir(), "hermeshd.toml")
+	t.Setenv("HERMESH_CONFIG", cfgPath)
+	if err := Save(cfgPath, Config{Enabled: true}); err != nil {
+		t.Fatal(err)
+	}
+	Invalidate()
+
+	const n = 32
+	var wg sync.WaitGroup
+	errCh := make(chan error, n)
+	wg.Add(n)
+	for i := 0; i < n; i++ {
+		go func() {
+			defer wg.Done()
+			bin, args, err := Wrap("/usr/bin/true", nil)
+			if err != nil {
+				errCh <- err
+				return
+			}
+			if bin != sandboxExec || len(args) < 3 {
+				errCh <- fmt.Errorf("wrap shape %s %v", bin, args)
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Errorf("concurrent Wrap: %v", err)
 	}
 }

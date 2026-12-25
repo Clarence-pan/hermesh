@@ -724,7 +724,31 @@ func Command(ctx context.Context, bin string, args ...string) *exec.Cmd {
 
 // wrapSandbox 在 macOS 沙箱开启时把 agent 命令改写成 sandbox-exec。
 func wrapSandbox(bin string, args []string) (string, []string, error) {
-	return sandbox.Wrap(bin, args)
+	bin, args, err := sandbox.Wrap(bin, args)
+	if err != nil {
+		return "", nil, &sandboxError{err: err}
+	}
+	return bin, args, nil
+}
+
+// sandboxError 标记沙箱准备失败。whyFailed 据此返回 ProblemFailed，
+// 避免把 profile 写入的 rename ENOENT 误判成脚本缺解释器。
+type sandboxError struct {
+	err error
+}
+
+func (e *sandboxError) Error() string {
+	if e == nil || e.err == nil {
+		return "sandbox setup failed"
+	}
+	return e.err.Error()
+}
+
+func (e *sandboxError) Unwrap() error {
+	if e == nil {
+		return nil
+	}
+	return e.err
 }
 
 // StartAgentTerminal 启动 Coding agent 的终端命令，并套上与 StartProc 相同的沙箱。
