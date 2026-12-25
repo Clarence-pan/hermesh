@@ -657,3 +657,65 @@ func TestObservationToolsSchemaArgumentsAndTruncation(t *testing.T) {
 		t.Errorf("session_events seq arg: %q", got)
 	}
 }
+
+func TestSessionListMarksOwn(t *testing.T) {
+	doc := []byte(`{"ok":true,"sessions":[
+		{"session_id":"s_own","parent_session_id":"s_her_a"},
+		{"session_id":"s_other","parent_session_id":"s_her_b"},
+		{"session_id":"s_root","parent_session_id":null}
+	]}`)
+	got := annotateSessionList(doc, "s_her_a")
+	var parsed struct {
+		Sessions []struct {
+			ID     string  `json:"session_id"`
+			Parent *string `json:"parent_session_id"`
+			Own    bool    `json:"is_own"`
+		} `json:"sessions"`
+	}
+	if err := json.Unmarshal(got, &parsed); err != nil {
+		t.Fatal(err)
+	}
+	if len(parsed.Sessions) != 3 {
+		t.Fatalf("sessions: %s", got)
+	}
+	if parsed.Sessions[0].Parent == nil || *parsed.Sessions[0].Parent != "s_her_a" || !parsed.Sessions[0].Own {
+		t.Fatalf("own child: %+v", parsed.Sessions[0])
+	}
+	if parsed.Sessions[1].Own {
+		t.Fatalf("other parent must not be own: %+v", parsed.Sessions[1])
+	}
+	if parsed.Sessions[2].Parent != nil || parsed.Sessions[2].Own {
+		t.Fatalf("null parent must not be own: %+v", parsed.Sessions[2])
+	}
+	if !strings.Contains(string(got), `"parent_session_id": null`) && !strings.Contains(string(got), `"parent_session_id":null`) {
+		t.Fatalf("null parent key missing: %s", got)
+	}
+
+	l := testLink(t)
+	l.cfg.HerTask = func(conversation string) string {
+		if conversation == "her_c1" {
+			return "s_her_a"
+		}
+		return ""
+	}
+	if got := l.callerSessionID("her_c1"); got != "s_her_a" {
+		t.Fatalf("caller session id = %q", got)
+	}
+}
+
+func TestHerPromptReuseOwnSessionsOnly(t *testing.T) {
+	g := group()
+	joined := strings.Join(g.Guidelines, "\n")
+	for _, want := range []string{"session_list", "parent_session_id", "is_own", "session_id", "session_send", "session_start"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("guidelines lack %q:\n%s", want, joined)
+		}
+	}
+	if !strings.Contains(g.Tools[6].Description, "parent_session_id") || !strings.Contains(g.Tools[6].Description, "is_own") {
+		t.Errorf("session_list description: %s", g.Tools[6].Description)
+	}
+	env := formatEnvironment(topology{Machines: []topoMachine{{Name: "mac", Agents: []string{"codex"}, Projects: []topoProject{{Address: "mac/app"}}}}})
+	if !strings.Contains(env, "parent_session_id") || !strings.Contains(env, "session_id") {
+		t.Errorf("mesh environment lacks reuse rule: %s", env)
+	}
+}

@@ -424,6 +424,7 @@ func TestEventsStableSeqSingleDrillDownAndFilters(t *testing.T) {
 		proj: proj,
 		sessions: []*sessionv1.Session{
 			{SessionId: "s_preview", MachineId: "m_1", ProjectId: "demo", Status: sessionv1.SessionStatus_SESSION_STATUS_IDLE, Result: strings.Repeat("결론", 180) + "HIDDEN_IN_LIST"},
+			{SessionId: "s_child", MachineId: "m_1", ProjectId: "demo", Status: sessionv1.SessionStatus_SESSION_STATUS_IDLE, Lineage: &sessionv1.SessionLineage{ParentSessionId: "s_her_a", Relationship: "her"}},
 		},
 		hits: []*sessionv1.SessionSearchHit{
 			{Session: &sessionv1.Session{SessionId: "s_self", MachineId: "m_1", ProjectId: "demo"}, Matches: []*sessionv1.SessionSearchMatch{{Turn: 1, Kind: "prompt", Snippet: "self echo"}}},
@@ -520,6 +521,12 @@ func TestEventsStableSeqSingleDrillDownAndFilters(t *testing.T) {
 	}
 	if strings.Contains(listOut.String(), "HIDDEN_IN_LIST") || !strings.Contains(listOut.String(), "truncated; call session_get for full result") {
 		t.Fatalf("session list did not preview result:\n%s", listOut.String())
+	}
+	if !strings.Contains(listOut.String(), `"parent_session_id": null`) {
+		t.Fatalf("session list must include parent_session_id null for a root session:\n%s", listOut.String())
+	}
+	if !strings.Contains(listOut.String(), `"parent_session_id": "s_her_a"`) {
+		t.Fatalf("session list must include parent_session_id for a child coding session:\n%s", listOut.String())
 	}
 
 	// session search excludes HERMESH_SESSION by default, and --include-self keeps it

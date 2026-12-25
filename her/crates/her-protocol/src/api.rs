@@ -536,6 +536,9 @@ pub struct MeshHostParams {
     /// existed or whose capabilities changed at runtime.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub conversation_scopes: std::collections::BTreeMap<String, Vec<String>>,
+    /// Her kernel conversation id → Hermesh session id, injected into that conversation's mesh prompt.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub conversation_session_ids: std::collections::BTreeMap<String, String>,
 }
 
 /// One additional deferred tool group offered by the host, optionally scoped to conversations

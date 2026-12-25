@@ -3741,6 +3741,8 @@ export type MeshHostGroup = {
 export type MeshHostParams = {
   /** Scopes mapped by conversation session id, for conversations created before `place.scopes` existed or whose capabilities changed at runtime. */
   conversation_scopes?: { [key: string]: string[] };
+  /** Her kernel conversation id → Hermesh session id, injected into that conversation's mesh prompt. */
+  conversation_session_ids?: { [key: string]: string };
   /** Stable environment facts about what the group reaches, shown in the system prompt while the group is offered. */
   environment?: string | null;
   /** Additional host-provided deferred tool groups (e.g. channel-specific tools). */

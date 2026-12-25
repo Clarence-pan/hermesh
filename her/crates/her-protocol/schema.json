@@ -16405,6 +16405,13 @@
           "description": "Scopes mapped by conversation session id, for conversations created before `place.scopes` existed or whose capabilities changed at runtime.",
           "type": "object"
         },
+        "conversation_session_ids": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Her kernel conversation id → Hermesh session id, injected into that conversation's mesh prompt.",
+          "type": "object"
+        },
         "environment": {
           "description": "Stable environment facts about what the group reaches, shown in the system prompt while the group is offered.",
           "type": [
