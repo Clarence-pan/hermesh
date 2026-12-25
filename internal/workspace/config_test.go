@@ -74,13 +74,36 @@ func TestNormalizePrefixEmptyRestoresDefault(t *testing.T) {
 	}
 }
 
+func TestScratchDirNameLengthAndCharset(t *testing.T) {
+	seen := map[string]bool{}
+	for i := 0; i < 64; i++ {
+		name, err := scratchDirName()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(name) > scratchNameMax {
+			t.Fatalf("name %q length %d > %d", name, len(name), scratchNameMax)
+		}
+		if !validScratchDirName(name) {
+			t.Fatalf("invalid filesystem name %q", name)
+		}
+		if !strings.HasPrefix(name, scratchNamePrefix) {
+			t.Fatalf("name %q missing prefix %q", name, scratchNamePrefix)
+		}
+		if seen[name] {
+			t.Fatalf("duplicate generated name %q", name)
+		}
+		seen[name] = true
+	}
+}
+
 func TestAllocDirUniqueAndCreatesParents(t *testing.T) {
 	prefix := filepath.Join(t.TempDir(), "nested", "workspace")
-	a, err := AllocDir(prefix, "s_one")
+	a, err := AllocDir(prefix)
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := AllocDir(prefix, "s_two")
+	b, err := AllocDir(prefix)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,16 +113,63 @@ func TestAllocDirUniqueAndCreatesParents(t *testing.T) {
 	if filepath.Dir(a) != prefix || filepath.Dir(b) != prefix {
 		t.Fatalf("dirs not under prefix: %s %s", a, b)
 	}
-	if _, err := os.Stat(a); err != nil {
+	for _, dir := range []string{a, b} {
+		name := filepath.Base(dir)
+		if len(name) > scratchNameMax {
+			t.Fatalf("allocated name %q length %d > %d", name, len(name), scratchNameMax)
+		}
+		if !validScratchDirName(name) {
+			t.Fatalf("allocated invalid name %q", name)
+		}
+		if _, err := os.Stat(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAllocDirAvoidsExistingEntries(t *testing.T) {
+	prefix := t.TempDir()
+	takenDir := filepath.Join(prefix, "tmp-aaaaaaaa")
+	if err := os.Mkdir(takenDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	// 同名再分配一次，应落到带后缀的新目录。
-	c, err := AllocDir(prefix, "s_one")
+	takenFile := filepath.Join(prefix, "tmp-bbbbbbbb")
+	if err := os.WriteFile(takenFile, []byte("keep"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	names := []string{"tmp-aaaaaaaa", "tmp-bbbbbbbb", "tmp-cccccccc"}
+	i := 0
+	orig := newScratchName
+	newScratchName = func() (string, error) {
+		if i >= len(names) {
+			t.Fatalf("name generator exhausted after %d calls", i)
+		}
+		name := names[i]
+		i++
+		return name, nil
+	}
+	t.Cleanup(func() { newScratchName = orig })
+
+	got, err := AllocDir(prefix)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c == a {
-		t.Fatal("collision reused the existing directory")
+	if filepath.Base(got) != "tmp-cccccccc" {
+		t.Fatalf("got %q, want tmp-cccccccc after skipping existing dir and file", got)
+	}
+	if _, err := os.Stat(takenDir); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(takenFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(raw) != "keep" {
+		t.Fatalf("existing file was overwritten: %q", raw)
+	}
+	if i != 3 {
+		t.Fatalf("generator calls = %d, want 3", i)
 	}
 }
 
@@ -113,7 +183,7 @@ func TestAllocDirConcurrent(t *testing.T) {
 		wg.Add(1)
 		go func(i int) {
 			defer wg.Done()
-			dir, err := AllocDir(prefix, "")
+			dir, err := AllocDir(prefix)
 			if err != nil {
 				errc <- err
 				return
@@ -130,6 +200,10 @@ func TestAllocDirConcurrent(t *testing.T) {
 	for _, dir := range got {
 		if dir == "" {
 			t.Fatal("empty dir")
+		}
+		name := filepath.Base(dir)
+		if len(name) > scratchNameMax || !validScratchDirName(name) {
+			t.Fatalf("concurrent name %q", name)
 		}
 		if seen[dir] {
 			t.Fatalf("duplicate dir %s", dir)
