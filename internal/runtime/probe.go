@@ -78,9 +78,14 @@ func whyFailed(ctx context.Context, bin string, err error, printed string) (Prob
 		return ProblemTimedOut, ""
 	case errors.Is(err, syscall.EAGAIN) || noProcesses.MatchString(printed):
 		return ProblemNoProcesses, firstLine(printed, err)
-	case errors.Is(err, syscall.ENOENT):
-		// The script is there (it was found): what is missing is the
-		// interpreter its first line names.
+	}
+	// 沙箱准备失败（含 rename ENOENT）不是缺解释器。
+	var sandboxErr *sandboxError
+	if errors.As(err, &sandboxErr) {
+		return ProblemFailed, firstLine(printed, err)
+	}
+	if execMissingInterpreter(err) {
+		// 脚本已找到：缺的是 shebang 里的解释器。
 		if run := interpreter(bin); run != "" {
 			return ProblemMissingRuntime, run
 		}
@@ -92,6 +97,30 @@ func whyFailed(ctx context.Context, bin string, err error, printed string) (Prob
 		return ProblemMissingRuntime, filepath.Base(m[1])
 	}
 	return ProblemFailed, firstLine(printed, err)
+}
+
+// execMissingInterpreter 只认启动进程时的缺文件，不认 rename 等其它文件系统 ENOENT。
+func execMissingInterpreter(err error) bool {
+	if err == nil {
+		return false
+	}
+	var link *os.LinkError
+	if errors.As(err, &link) {
+		return false
+	}
+	if !errors.Is(err, syscall.ENOENT) && !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
+	var pe *os.PathError
+	if errors.As(err, &pe) {
+		switch pe.Op {
+		case "fork/exec", "exec", "start":
+			return true
+		default:
+			return false
+		}
+	}
+	return true
 }
 
 // interpreter is the program a script's "#!" line runs ("node" for
