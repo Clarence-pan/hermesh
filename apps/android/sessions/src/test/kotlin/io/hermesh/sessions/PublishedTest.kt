@@ -48,6 +48,8 @@ class PublishedTest {
         assertTrue(page(1, PublishMode.PUBLISH_MODE_PUBLIC).asks.isEmpty(), "with everyone let in, nobody has to ask")
 
         assertFalse(PublishedSessions.getDefaultInstance().canPublish(turns(1)), "the center serves no pages")
+        assertTrue(PublishedSessions.getDefaultInstance().canPublish(turns(1), selfHosted = true), "an own server's entry says what sharing needs")
+        assertFalse(PublishedSessions.getDefaultInstance().canPublish(turns(0), selfHosted = true))
         val list = PublishedSessions.newBuilder().setAvailable(true).build()
         assertTrue(list.canPublish(turns(1)))
         assertFalse(list.canPublish(turns(0)))

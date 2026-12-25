@@ -201,6 +201,15 @@
     "approvedBy": "Confirmed by {{name}}",
     "approvedByYou": "Confirmed by you"
   },
+  "official": {
+    "publishTitle": "Sharing needs the Hermesh service",
+    "publishBody": "Turning a session into a web page takes accounts, a website and storage, which your own server doesn’t have. With a hermesh.io account you can share sessions. What you share is stored on Hermesh’s servers, and they can read it.",
+    "shareTitle": "Inviting people needs the Hermesh service",
+    "shareBody": "Collaborating takes a server that several people use, and your own server serves only you. With a hermesh.io account you can invite others, and sessions stay end-to-end encrypted.",
+    "separate": "A hermesh.io account is separate from your own server: you connect your environments and agents to it anew.",
+    "learn": "About the Hermesh Service",
+    "ok": "OK"
+  },
   "web": {
     "menu": "Share…",
     "title": "Share",

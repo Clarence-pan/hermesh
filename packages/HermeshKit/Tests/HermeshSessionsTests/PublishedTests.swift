@@ -36,6 +36,7 @@ private func at(_ turns: UInt32, _ status: Hermesh_Session_V1_SessionStatus = .i
 
     var list = Hermesh_Local_V1_PublishedSessions()
     #expect(!list.canPublish(at(1)), "the center serves no pages")
+    #expect(list.canPublish(at(1), selfHosted: true) && !list.canPublish(at(0), selfHosted: true), "an own server's entry says what sharing needs")
     list.available = true
     #expect(list.canPublish(at(1)) && !list.canPublish(at(0)) && !list.canPublish(at(1, .running)))
     list.sessions = [page(turns: 1)]

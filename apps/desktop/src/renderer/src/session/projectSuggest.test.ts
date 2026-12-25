@@ -15,3 +15,14 @@ test("plus menu and @ suggest are wired in Her and coding-agent composers", () =
   assert.match(session, /composer-cite-project/);
   assert.match(her, /her-composer-cite-project/);
 });
+
+test("@ suggest is a floating popover in both composers", () => {
+  const root = path.join(import.meta.dirname, "..");
+  const src = fs.readFileSync(path.join(root, "session/ProjectSuggest.tsx"), "utf8");
+  assert.match(src, /SuggestPopover/);
+  assert.match(src, /project-suggest/);
+  const session = fs.readFileSync(path.join(root, "session/Composer.tsx"), "utf8");
+  const her = fs.readFileSync(path.join(root, "her/Composer.tsx"), "utf8");
+  assert.match(session, /onClose=\{\(\) => setProjectClosed\(true\)\}/);
+  assert.match(her, /onClose=\{\(\) => setProjectClosed\(true\)\}/);
+});

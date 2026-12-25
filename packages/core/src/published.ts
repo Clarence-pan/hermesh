@@ -12,9 +12,12 @@ export function pageOf(p: PublishedSessions | undefined, sessionId: string | und
   return sessionId ? p?.sessions.find((x) => x.sessionId === sessionId) : undefined;
 }
 
-/** Whether a session's menu has “Share…”: the center serves pages, it is no conversation with Her, and a turn ended to show. */
-export function canPublish(p: PublishedSessions | undefined, s: Session): boolean {
-  return p?.available === true && !isHerConversation(s) && (finishedTurns(s) > 0 || pageOf(p, s.sessionId) !== undefined);
+/**
+ * Whether a session's menu has “Share…”: the center serves pages, it is no conversation with Her, and a turn ended to show.
+ * On an own server (selfHosted) too, where the panel says what sharing needs.
+ */
+export function canPublish(p: PublishedSessions | undefined, s: Session, selfHosted = false): boolean {
+  return (p?.available === true || selfHosted) && !isHerConversation(s) && (finishedTurns(s) > 0 || pageOf(p, s.sessionId) !== undefined);
 }
 
 /** Who asks to see a page. With everyone let in, nobody has to. */

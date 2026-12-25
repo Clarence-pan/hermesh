@@ -1139,8 +1139,9 @@ private struct SessionMore: View {
         let forks = !session.isHerConversation && session.progress.turnCount > 0
         let remote = machine?.canShowRemoteDesktopInMenu == true
         // Her's conversations are the owner's alone (docs/collaboration.md §3.1).
-        let invite = !session.isHerConversation && model.canShare
-        let publish = model.published.canPublish(session)
+        // On an own server their panels say what they need (OfficialOnly).
+        let invite = !session.isHerConversation && (model.canShare || model.status.selfHosted)
+        let publish = model.published.canPublish(session, selfHosted: model.status.selfHosted)
         if invite || publish || forks || ContinueOnItems.shown(session, model) || !addable(machine).isEmpty || remote {
             Divider()
         }

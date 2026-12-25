@@ -4,7 +4,9 @@
 .fpv .md-dialog-in{box-sizing:border-box;height:100%;display:flex;flex-direction:column}
 .fpv-in{flex:1;min-height:0;display:flex;flex-direction:column}
 .fpv-head{flex:none;height:44px;box-sizing:border-box;padding:0 8px 0 16px;display:flex;align-items:center;gap:2px;border-bottom:.5px solid var(--sep)}
-.fpv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;color:var(--l1)}
+/* 预览头文件名可拖选复制，覆盖 body 的 user-select:none。 */
+.fpv-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600;color:var(--l1);user-select:text;-webkit-user-select:text;cursor:text;-webkit-app-region:no-drag}
+.fpv-name *{user-select:text;-webkit-user-select:text;cursor:text}
 .fpv-body{flex:1;min-height:0;display:flex;flex-direction:column;outline:none}
 .fpv-read{flex:1;min-height:0;overflow:auto;padding:var(--sp-2) var(--sp-3) var(--sp-4)}
 .fpv-col{max-width:var(--md-prose-width);margin:0 auto}

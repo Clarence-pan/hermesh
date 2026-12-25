@@ -166,6 +166,7 @@ class DemoService {
         finish("demo-finished-session", "Hello, world!")
         pairing(Identity.PairingKind.PAIRING_KIND_CLIENT)
         if (sharingDemo) seedSharing(question)
+        if (ownServerDemo) status = status.toBuilder().setHosted(false).setSelfHosted(true).clearAccount().build()
         if (publishDemo) {
             published = Local.PublishedSessions.newBuilder().setAvailable(true).build()
             sharing = sharing.toBuilder().setAccountName("Demo").build()
@@ -1682,6 +1683,8 @@ class DemoService {
         val sharingDemo: Boolean get() = BuildConfig.DEBUG && (LaunchArgs.has("-DemoSharing") || LaunchArgs.has("-DemoCollab"))
         /** -DemoPublish: the center serves web pages of sessions (docs/session-web-share.md); once one is shared, someone asks to see it. */
         val publishDemo: Boolean get() = BuildConfig.DEBUG && LaunchArgs.has("-DemoPublish")
+        /** -DemoOwnServer: the relay is the owner's own, which has neither sharing nor web pages. */
+        val ownServerDemo: Boolean get() = BuildConfig.DEBUG && LaunchArgs.has("-DemoOwnServer")
         val collabDemo: Boolean get() = BuildConfig.DEBUG && LaunchArgs.has("-DemoCollab")
 
         /** -DemoShareNotice <offer id>: as if a share notice about it was tapped. */

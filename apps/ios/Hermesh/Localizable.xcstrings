@@ -86963,6 +86963,174 @@
         }
       }
     },
+    "Sharing needs the Hermesh service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享需要官方服务"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共有には Hermesh サービスが必要です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공유하려면 Hermesh 서비스가 필요합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Teilen brauchst du den Hermesh-Dienst"
+          }
+        }
+      }
+    },
+    "Turning a session into a web page takes accounts, a website and storage, which your own server doesn’t have. With a hermesh.io account you can share sessions. What you share is stored on Hermesh’s servers, and they can read it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把会话变成网页需要账号、网站和存储，你自己的服务器没有这些。用 hermesh.io 的账号就能分享。分享出去的内容保存在 Hermesh 服务器上，服务器能读取。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "セッションを Web ページにするには、アカウント、Web サイト、ストレージが必要ですが、セルフホストサーバーにはありません。hermesh.io のアカウントがあれば共有できます。共有した内容は Hermesh のサーバーに保存され、サーバーは読み取れます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "세션을 웹 페이지로 만들려면 계정, 웹사이트, 저장 공간이 필요하지만 자체 서버에는 없습니다. hermesh.io 계정이 있으면 공유할 수 있습니다. 공유한 내용은 Hermesh 서버에 저장되며, 서버가 읽을 수 있습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Damit aus einer Sitzung eine Webseite wird, braucht es Konten, eine Website und Speicher. Das hat dein eigener Server nicht. Mit einem Konto bei hermesh.io kannst du Sitzungen teilen. Was du teilst, wird auf den Servern von Hermesh gespeichert, und diese können es lesen."
+          }
+        }
+      }
+    },
+    "Inviting people needs the Hermesh service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请协作需要官方服务"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共同作業への招待には Hermesh サービスが必要です"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공동 작업에 초대하려면 Hermesh 서비스가 필요합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Einladen brauchst du den Hermesh-Dienst"
+          }
+        }
+      }
+    },
+    "Collaborating takes a server that several people use, and your own server serves only you. With a hermesh.io account you can invite others, and sessions stay end-to-end encrypted.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协作需要一个多人都能使用的服务器，你自己的服务器只服务你一个人。用 hermesh.io 的账号就能邀请别人，会话内容仍然端到端加密。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共同作業には複数の人が使えるサーバーが必要ですが、セルフホストサーバーを使えるのはあなただけです。hermesh.io のアカウントがあれば招待できます。セッションの内容はエンドツーエンドで暗号化されたままです。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "공동 작업에는 여러 사람이 쓰는 서버가 필요하지만 자체 서버는 나만 사용할 수 있습니다. hermesh.io 계정이 있으면 초대할 수 있고, 세션 내용은 그대로 종단 간 암호화됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zur Zusammenarbeit braucht es einen Server, den mehrere Personen nutzen, und dein eigener Server ist nur für dich da. Mit einem Konto bei hermesh.io kannst du andere einladen, und Sitzungen bleiben Ende-zu-Ende-verschlüsselt."
+          }
+        }
+      }
+    },
+    "A hermesh.io account is separate from your own server: you connect your environments and agents to it anew.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hermesh.io 的账号和你自己的服务器是分开的，环境和 Agent 需要重新接入。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hermesh.io のアカウントはセルフホストサーバーとは別のものです。環境とエージェントは改めて接続する必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "hermesh.io 계정은 자체 서버와 별개이므로 환경과 에이전트를 다시 연결해야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ein Konto bei hermesh.io ist von deinem eigenen Server getrennt: Umgebungen und Agenten verbindest du dort neu."
+          }
+        }
+      }
+    },
+    "About the Hermesh Service": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "了解官方服务"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hermesh サービスについて"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hermesh 서비스 알아보기"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Über den Hermesh-Dienst"
+          }
+        }
+      }
+    },
     "Add a check script, and Her wakes when the condition holds.": {
       "localizations": {
         "zh-Hans": {

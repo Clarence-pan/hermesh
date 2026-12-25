@@ -35,6 +35,9 @@ fun PublishedSession.newerTurns(s: Session): Int? {
 /** The web page of a session, if it has one. */
 fun PublishedSessions.page(sessionID: String): PublishedSession? = sessionsList.firstOrNull { it.sessionId == sessionID }
 
-/** Whether a session's menu has “Share…”: the center serves pages, it is no conversation with Her, and a turn ended to show. */
-fun PublishedSessions.canPublish(s: Session): Boolean =
-    available && !s.isHerConversation && (s.finishedTurns > 0 || page(s.sessionId) != null)
+/**
+ * Whether a session's menu has “Share…”: the center serves pages, it is no conversation with Her, and a turn ended to show.
+ * On an own server (selfHosted) too, where the panel says what sharing needs.
+ */
+fun PublishedSessions.canPublish(s: Session, selfHosted: Boolean = false): Boolean =
+    (available || selfHosted) && !s.isHerConversation && (s.finishedTurns > 0 || page(s.sessionId) != null)

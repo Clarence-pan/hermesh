@@ -143,7 +143,9 @@ html[data-platform=win] .noside .sfp.max .sfp-strip,html[data-platform=linux] .n
 .sfp-bar{height:34px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px 0 14px;border-bottom:.5px solid var(--sep);min-width:0}
 .sfp-bar .tb{height:26px;min-width:26px}
 /* Right to left outside, left to right inside: a long path is cut at its start, its end (the name) kept. */
-.sfp-path,.sfp-addr{flex:1;min-width:0;font:12px var(--mono);color:var(--l2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+/* 路径可拖选、双击选词后复制；覆盖 body 的 user-select:none。栏本身不拖窗口，仍标 no-drag 以免以后并进标题栏。 */
+.sfp-path,.sfp-addr{flex:1;min-width:0;font:12px var(--mono);color:var(--l2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left;user-select:text;-webkit-user-select:text;cursor:text;-webkit-app-region:no-drag}
+.sfp-path *,.sfp-addr *{user-select:text;-webkit-user-select:text;cursor:text}
 .sfp-addr{line-height:24px;margin-right:6px;padding:0 10px;border-radius:7px;background:var(--fill)}
 .sfp-path b,.sfp-addr b{font-weight:inherit;color:var(--l1)}
 .sfp-body{flex:1;min-height:0;display:flex}

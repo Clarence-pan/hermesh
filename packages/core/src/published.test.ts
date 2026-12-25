@@ -28,6 +28,9 @@ test("a session is shared once a turn ended, where the center serves pages", () 
   expect(canPublish(there, session(1, SessionStatus.RUNNING))).toBe(false);
   expect(canPublish({ available: false, sessions: [] } as never, session(1))).toBe(false);
   expect(canPublish(undefined, session(1))).toBe(false);
+  // An own server serves none, and its menu entry says so.
+  expect(canPublish(undefined, session(1), true)).toBe(true);
+  expect(canPublish(undefined, session(0), true)).toBe(false);
 });
 
 test("nobody asks once everyone may see it", () => {
