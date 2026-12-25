@@ -700,6 +700,10 @@ type session struct {
 	pendingTodoOrder   []string
 	lastTodoSig        string
 	pendingWakeup      bool
+	compacting         bool
+	compactDone        chan error
+	compactErr         string
+	compactBoundary    bool
 	pendingControl     map[string]chan controlReply
 	retryNotice        atomic.Value // string
 }
@@ -762,6 +766,10 @@ func (s *session) StartTurn(ctx context.Context, in runtime.TurnInput) error {
 		return runtime.ErrSessionClosed
 	}
 	s.mu.Lock()
+	if s.compacting {
+		s.mu.Unlock()
+		return errors.New("context compaction is in progress")
+	}
 	s.turnCtx = ctx
 	s.inTurn = true
 	s.pendingWakeup = false
@@ -788,25 +796,74 @@ func (s *session) Steer(_ context.Context, text string, atts []runtime.TurnAttac
 	return s.writeUserMessage(text, atts)
 }
 
-// Compact compacts the context on request (runtime.Compacter): Claude Code's /compact, as a control
-// request (not a user message, so it is not counted as one of the turn's messages); Claude Code
-// answers with a control_response, then a system compact_boundary line and a result.
+func (s *session) finishCompact(err error) {
+	s.mu.Lock()
+	done := s.compactDone
+	s.compacting = false
+	s.compactDone = nil
+	s.compactErr = ""
+	s.compactBoundary = false
+	s.mu.Unlock()
+	if done != nil {
+		select {
+		case done <- err:
+		default:
+		}
+	}
+}
+
+func (s *session) isCompacting() bool {
+	s.mu.Lock()
+	c := s.compacting
+	s.mu.Unlock()
+	return c
+}
+
+// Compact compacts the context on request (runtime.Compacter): sends Claude Code's built-in
+// /compact slash command and waits for it to finish. Compaction runs isolated from user turns:
+// synthetic local-command output and result lines are swallowed rather than emitted as a turn,
+// and failures (status compact_result=failed, is_error, or missing compact_boundary) return an
+// error instead of succeeding silently.
 func (s *session) Compact(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if !s.Alive() {
 		return runtime.ErrSessionClosed
 	}
+	done := make(chan error, 1)
 	s.mu.Lock()
-	if s.inTurn || s.pendingWakeup || s.hasRunningAwaitedBgLocked() {
+	if s.inTurn || s.compacting || s.pendingWakeup || s.hasRunningAwaitedBgLocked() {
 		s.mu.Unlock()
 		return errors.New("the agent is working; compact after its turn ends")
 	}
+	s.compacting = true
+	s.compactDone = done
+	s.compactErr = ""
+	s.compactBoundary = false
 	s.mu.Unlock()
-	id := fmt.Sprintf("hermesh-compact-%d", s.reqSeq.Add(1))
-	return s.writeJSON(map[string]any{
-		"type":       "control_request",
-		"request_id": id,
-		"request":    map[string]any{"subtype": "compact"},
-	})
+
+	if err := s.writeJSON(map[string]any{
+		"type": "user",
+		"message": map[string]any{
+			"role":    "user",
+			"content": "/compact",
+		},
+	}); err != nil {
+		s.finishCompact(err)
+		return err
+	}
+
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		_ = s.Interrupt(context.Background())
+		return ctx.Err()
+	case <-s.proc.Done():
+		s.finishCompact(runtime.ErrSessionClosed)
+		return runtime.ErrSessionClosed
+	}
 }
 
 func (s *session) writeUserMessage(text string, atts []runtime.TurnAttachment) error {
@@ -1101,19 +1158,25 @@ func (r *rateLimitInfo) limits() (runtime.Limits, bool) {
 }
 
 type wireLine struct {
-	Type        string `json:"type"`
-	Subtype     string `json:"subtype"`
-	SessionID   string `json:"session_id"`
-	Model       string `json:"model"`
-	TaskID      string `json:"task_id"`
-	ToolUseID   string `json:"tool_use_id"`
-	Description string `json:"description"`
-	TaskType    string `json:"task_type"`
-	Status      string `json:"status"`
-	Summary     string `json:"summary"`
-	OutputFile  string `json:"output_file"`
-	Timestamp   string `json:"timestamp"`
-	Patch       *struct {
+	Type            string `json:"type"`
+	Subtype         string `json:"subtype"`
+	SessionID       string `json:"session_id"`
+	Model           string `json:"model"`
+	TaskID          string `json:"task_id"`
+	ToolUseID       string `json:"tool_use_id"`
+	Description     string `json:"description"`
+	TaskType        string `json:"task_type"`
+	Status          string `json:"status"`
+	CompactResult   string `json:"compact_result"`
+	CompactError    string `json:"compact_error"`
+	LocalCommand    string `json:"local_command"`
+	LocalCommandRun *struct {
+		Command string `json:"command"`
+	} `json:"local_command_run"`
+	Summary    string `json:"summary"`
+	OutputFile string `json:"output_file"`
+	Timestamp  string `json:"timestamp"`
+	Patch      *struct {
 		Status         string `json:"status"`
 		Description    string `json:"description"`
 		Error          string `json:"error"`
@@ -1159,6 +1222,7 @@ func (s *session) readLoop() {
 		if heldResult != nil {
 			s.emitResultLine(*heldResult)
 		}
+		s.finishCompact(runtime.ErrSessionClosed)
 		s.alive.Store(false)
 		s.closeEvents()
 	}()
@@ -1189,11 +1253,32 @@ func (s *session) readLoop() {
 				}
 			case "task_started", "task_progress", "task_notification":
 				s.handleTaskSystemLine(l)
+			case "status":
+				if l.CompactResult == "failed" {
+					msg := strings.TrimSpace(l.CompactError)
+					if msg == "" {
+						msg = "context compaction failed"
+					}
+					s.mu.Lock()
+					if s.compacting {
+						s.compactErr = msg
+					}
+					s.mu.Unlock()
+				}
 			case "compact_boundary":
 				// Claude Code replaced the context so far with a summary (on its own near the
 				// limit, or after Compact): the owner should know the agent no longer has the
 				// earlier words.
-				s.emit(runtime.Event{Kind: runtime.EventNotice, ErrorCode: "context_compacted"})
+				s.mu.Lock()
+				if s.compacting {
+					s.compactBoundary = true
+				}
+				s.mu.Unlock()
+				s.emit(runtime.Event{
+					Kind:      runtime.EventNotice,
+					Text:      "Context compacted: the agent summarized the conversation so far and works from the summary now.",
+					ErrorCode: "context_compacted",
+				})
 			case "task_updated":
 				s.handleTaskUpdatedLine(l)
 			case "background_tasks_changed":
@@ -1228,6 +1313,9 @@ func (s *session) readLoop() {
 			}
 
 		case "stream_event":
+			if s.isCompacting() {
+				return
+			}
 			s.spec.Timeline.Event("model_stream")
 			if l.ParentToolID != "" {
 				return
@@ -1299,7 +1387,7 @@ func (s *session) readLoop() {
 			}
 
 		case "assistant":
-			if l.ParentToolID != "" {
+			if l.ParentToolID != "" || s.isCompacting() || (l.LocalCommandRun != nil && l.LocalCommandRun.Command == "compact") {
 				return
 			}
 			if l.UUID != "" {
@@ -1485,6 +1573,9 @@ func (s *session) readLoop() {
 			}
 
 		case "user":
+			if s.isCompacting() {
+				return
+			}
 			if l.IsReplay {
 				s.mu.Lock()
 				s.seen++
@@ -1696,6 +1787,47 @@ func (s *session) readLoop() {
 			}
 
 		case "result":
+			s.mu.Lock()
+			if s.compacting {
+				compErr := s.compactErr
+				sawBoundary := s.compactBoundary
+				done := s.compactDone
+				s.compacting = false
+				s.compactDone = nil
+				s.compactErr = ""
+				s.compactBoundary = false
+				s.mu.Unlock()
+				var err error
+				switch {
+				case l.Subtype == "interrupted" || l.TerminalReason == "interrupted":
+					err = errors.New("context compaction interrupted")
+				case l.IsError:
+					msg := strings.TrimSpace(strings.Join(l.Errors, "; "))
+					if msg == "" {
+						msg = strings.TrimSpace(l.Result)
+					}
+					if msg == "" {
+						msg = "context compaction failed"
+					}
+					err = errors.New(msg)
+				case compErr != "":
+					err = errors.New(compErr)
+				case !sawBoundary:
+					msg := strings.TrimSpace(l.Result)
+					if msg == "" {
+						msg = "context compaction did not complete"
+					}
+					err = errors.New(msg)
+				}
+				if done != nil {
+					select {
+					case done <- err:
+					default:
+					}
+				}
+				return
+			}
+			s.mu.Unlock()
 			inTok := l.Usage.InputTokens + l.Usage.CacheCreate + l.Usage.CacheRead
 			s.emit(runtime.Event{
 				Kind: runtime.EventUsage,

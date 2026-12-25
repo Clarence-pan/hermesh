@@ -8116,7 +8116,7 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 					text = ev.Notice.FailureMessage
 				}
 			}
-			if text != "" {
+			if text != "" || ev.ErrorCode != "" {
 				runID := ""
 				if cur := pump.getActive(); cur != nil {
 					runID = cur.runID
