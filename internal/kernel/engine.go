@@ -3711,7 +3711,7 @@ func (e *Engine) StartSession(ctx context.Context, p *Principal, req *sessionv1.
 	}
 	// 开关打开时，临时工作区每次新建独立目录；关闭则沿用共享 scratch 目录。
 	if projectID == ScratchProjectID {
-		dir, allocErr := e.allocScratchWorkdir(sessionID)
+		dir, allocErr := e.allocScratchWorkdir()
 		if allocErr != nil {
 			return nil, allocErr
 		}

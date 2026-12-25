@@ -159,7 +159,7 @@ func (e *Engine) createRoutine(tx *store.Tx, note RoutineNote) (*routineMirror, 
 	title := routineTitle(note.Name)
 	actor := &sessionv1.Actor{Kind: sessionv1.ActorKind_ACTOR_KIND_OWNER, Id: "owner"}
 	scratchPath := ""
-	if dir, err := e.allocScratchWorkdir(sessionID); err == nil {
+	if dir, err := e.allocScratchWorkdir(); err == nil {
 		scratchPath = dir
 	}
 	sess := &sessionv1.Session{
