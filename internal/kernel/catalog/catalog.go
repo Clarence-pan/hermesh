@@ -84,7 +84,8 @@ type cachedSnapshot struct {
 
 // AgentModels gives the models a coding agent offers on this machine as the
 // agent itself lists them and what its sessions run with when none is named.
-type AgentModels func(agent string) (models []runtime.Model, def runtime.Settings, ok bool)
+// When refresh is true, implementations may re-probe the agent first.
+type AgentModels func(ctx context.Context, agent string, refresh bool) (models []runtime.Model, def runtime.Settings, ok bool)
 
 // AgentAuth reports whether an installed coding agent is signed in on this
 // machine (known is false when discovery has not checked it). When refresh is
@@ -328,7 +329,7 @@ func (s *Service) ResolveInstance(ctx context.Context, cfg *sessionv1.ProviderIn
 		}
 	}
 	if s.models != nil && (drv == nil || inst.Installed) && !knownSignedOut {
-		if ms, def, ok := s.models(mKey); ok && len(ms) > 0 {
+		if ms, def, ok := s.models(ctx, mKey, refresh); ok && len(ms) > 0 {
 			inst.Models = mergeModels(liveModels(cfg.Driver, ms, def), nil, cfg.CustomModels)
 		}
 	}

@@ -395,9 +395,19 @@ func (n *Machine) agentReady(instanceID string) bool {
 	return !disabled && ok && i.Available && i.LoggedIn
 }
 
-// agentModelList is what the agent's last check found (engine.go's AgentModels). It never checks the agent itself:
-// listing providers asks it for every agent, often, and checking a missing one runs its CLI each time.
-func (n *Machine) agentModelList(agent string) ([]rt.Model, rt.Settings, bool) {
+// agentModelList is what the agent's last check found (engine.go's AgentModels). Without refresh it never checks
+// the agent itself: listing providers asks it for every agent, often, and checking a missing one runs its CLI
+// each time. With refresh the agent is checked now, as a refresh of the model list asks.
+func (n *Machine) agentModelList(ctx context.Context, agent string, refresh bool) ([]rt.Model, rt.Settings, bool) {
+	if refresh {
+		n.mu.Lock()
+		p := n.cfg.Discoverers[agent]
+		disabled := n.disabled[agent]
+		n.mu.Unlock()
+		if p != nil && !disabled {
+			n.setAgentInfo(agent, p.Discover(ctx))
+		}
+	}
 	n.mu.Lock()
 	i := n.infos[agent]
 	n.mu.Unlock()

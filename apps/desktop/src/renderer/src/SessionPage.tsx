@@ -413,6 +413,7 @@ export function SessionPage() {
   const [providersMachineId, setProvidersMachineId] = useState<string>("");
   /** The providers shown are those last read on the machine, which is offline (choices.ts). */
   const [providersStale, setProvidersStale] = useState(false);
+  const [providersRefreshing, setProvidersRefreshing] = useState(false);
   const [maxCeiling, setMaxCeiling] = useState<RuntimeMode>(RuntimeMode.FULL_ACCESS);
 
   const projectsOn = (mid: string): { list: Project[]; stale: boolean } => {
@@ -854,6 +855,34 @@ export function SessionPage() {
       clearTimeout(timer);
     };
   }, [effectiveMachineId, effectiveProjectId, activeSessionId, isNewSession, remoteExistingSession, following, reachable, agentsStamp, observing]);
+  const refreshProviders = async () => {
+    const machineId = effectiveMachineId;
+    if (!machineId || observing || providersRefreshing) return;
+    setProvidersRefreshing(true);
+    try {
+      const res = await sessionApi.listProviders({ machineId, projectId: providerProjectId, refresh: true });
+      providerFetchRef.current = { key: providerKey, at: Date.now() };
+      keepProviders(machineId, res);
+      setProvidersStale(false);
+      setProvidersMachineId(machineId);
+      setProviders(res.providers);
+      if (res.maxRuntimeMode !== RuntimeMode.UNSPECIFIED) {
+        setMaxCeiling(res.maxRuntimeMode);
+      }
+      setModelSel((prev) => {
+        if (prev.instanceId === HER) return herSelection(res.providers, machineId, prev);
+        const inst = res.providers.find((p) => p.instanceId === prev.instanceId);
+        if (!inst) {
+          return agentSelection(res.providers, machineId, effectiveProjectId, project?.agents ?? [], prev, pendingAgentRef.current) ?? prev;
+        }
+        return inst.models.length === 0 || inst.models.some((m) => m.slug === prev.model) ? prev : defaultModelSelectionFor(inst);
+      });
+    } catch (e) {
+      st.show(errorText(e));
+    } finally {
+      setProvidersRefreshing(false);
+    }
+  };
   // A collaborator picks from the agents and models the session's machine allows it, without its accounts or settings (§3.3).
   const sharedOnline = shared?.online === true;
   useEffect(() => {
@@ -1751,6 +1780,8 @@ export function SessionPage() {
       projectAgents={forHer ? [] : project?.agents ?? []}
       onModel={handlePickModel}
       onNotice={(text) => st.show(text)}
+      onRefresh={observing ? undefined : refreshProviders}
+      refreshing={providersRefreshing}
     />
   );
   const composerProps = {
@@ -2230,6 +2261,7 @@ export function SessionPage() {
   const recovery = recoveryProviders.length > 0 && effectiveFailedSel.instanceId !== "" && (
     <ModelButtons providers={recoveryProviders} sel={effectiveFailedSel} projectAgents={project?.agents ?? []}
       machineName={effectiveMachineId} label={t(failure?.kind === FailureKind.QUOTA ? "picker.continueElsewhere" : "picker.tryAnotherModel")} onNotice={st.show}
+      onRefresh={observing ? undefined : refreshProviders} refreshing={providersRefreshing}
       onModel={(next) => {
         if (next.instanceId === failedProvider) {
           void continueFailedTurn(next);

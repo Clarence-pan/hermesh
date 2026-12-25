@@ -22,7 +22,7 @@ func TestResolveInstanceOffersTheAgentsOwnModels(t *testing.T) {
 		"claude":      {{ID: "opus", Name: "Opus", Efforts: []string{"low", "medium", "high", "max"}}, {ID: "haiku", Name: "Haiku"}},
 		"antigravity": {{ID: "small", Name: "SMALL", Efforts: []string{"low", "high"}}, {ID: "large", Name: "LARGE", Efforts: []string{"low", "high", "xhigh"}}},
 	}
-	s := NewService(nil, func(agent string) ([]runtime.Model, runtime.Settings, bool) {
+	s := NewService(nil, func(_ context.Context, agent string, _ bool) ([]runtime.Model, runtime.Settings, bool) {
 		ms, ok := live[agent]
 		def := runtime.Settings{}
 		if agent == "antigravity" {
@@ -161,7 +161,7 @@ func TestResolveInstanceReflectsAgentAuthAndInvalidation(t *testing.T) {
 	drv := &stubACPDriver{}
 	var loggedIn, authKnown bool
 	var models []runtime.Model
-	s := NewService(map[string]runtime.Driver{"acp": drv}, func(agent string) ([]runtime.Model, runtime.Settings, bool) {
+	s := NewService(map[string]runtime.Driver{"acp": drv}, func(_ context.Context, agent string, _ bool) ([]runtime.Model, runtime.Settings, bool) {
 		if agent != "qoder" || len(models) == 0 {
 			return nil, runtime.Settings{}, false
 		}
@@ -200,5 +200,40 @@ func TestResolveInstanceReflectsAgentAuthAndInvalidation(t *testing.T) {
 	ready := s.ResolveInstance(ctx, cfg, "", false)
 	if !ready.Installed || !ready.Authenticated || !slices.Equal(slugs(ready), []string{"auto", "qwen3"}) || !ready.Models[0].IsDefault {
 		t.Fatalf("after login: installed=%v auth=%v models=%v", ready.Installed, ready.Authenticated, ready.Models)
+	}
+}
+
+func TestResolveInstanceRefreshRediscoversModels(t *testing.T) {
+	var refreshCalls []bool
+	models := []runtime.Model{{ID: "gpt-5.4", Name: "GPT-5.4"}}
+	s := NewService(nil, func(_ context.Context, agent string, refresh bool) ([]runtime.Model, runtime.Settings, bool) {
+		refreshCalls = append(refreshCalls, refresh)
+		if agent != "codex" {
+			return nil, runtime.Settings{}, false
+		}
+		return slices.Clone(models), runtime.Settings{Model: models[0].ID}, true
+	})
+	cfg := &sessionv1.ProviderInstanceConfig{InstanceId: "codex", Driver: "codex", DisplayName: "Codex", Enabled: true}
+	ctx := context.Background()
+
+	first := s.ResolveInstance(ctx, cfg, "", false)
+	if got := slugs(first); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("initial models = %v", got)
+	}
+	models = append(models, runtime.Model{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"})
+	if got := slugs(s.ResolveInstance(ctx, cfg, "", false)); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("models without refresh = %v, want the cached list", got)
+	}
+	if !slices.Equal(refreshCalls, []bool{false}) {
+		t.Fatalf("model callbacks without refresh = %v", refreshCalls)
+	}
+	if got := slugs(s.ResolveInstance(ctx, cfg, "", true)); !slices.Equal(got, []string{"gpt-5.4", "gpt-6.3-astra"}) {
+		t.Fatalf("models after refresh = %v", got)
+	}
+	if !slices.Equal(refreshCalls, []bool{false, true}) {
+		t.Fatalf("model callbacks with refresh = %v", refreshCalls)
+	}
+	if got := slugs(s.ResolveInstance(ctx, cfg, "", false)); !slices.Equal(got, []string{"gpt-5.4", "gpt-6.3-astra"}) {
+		t.Fatalf("cached models after refresh = %v", got)
 	}
 }

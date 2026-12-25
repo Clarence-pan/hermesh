@@ -136,6 +136,8 @@
     "notForProject": "이 프로젝트에 설정되지 않음",
     "off": "꺼짐",
     "isNew": "신규",
+    "refresh": "모델 새로고침",
+    "refreshing": "모델 새로고침 중…",
     "level": {
       "minimal": "최소",
       "low": "낮음",

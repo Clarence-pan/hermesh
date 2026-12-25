@@ -914,7 +914,7 @@ export function GroupPlace({
  * In the box's bottom row: the model, its provider's logo and name, and how hard it thinks after it in grey, when it
  * has levels. One panel holds both: the level at its top, the models under it.
  */
-export function ModelButtons({ providers, sel, stale, preferredEffort, machineName, projectAgents, onModel, onNotice, label }: {
+export function ModelButtons({ providers, sel, stale, preferredEffort, machineName, projectAgents, onModel, onNotice, onRefresh, refreshing, label }: {
   label?: string;
   providers: ProviderInstance[];
   sel: ModelSelection;
@@ -924,6 +924,8 @@ export function ModelButtons({ providers, sel, stale, preferredEffort, machineNa
   projectAgents: string[];
   onModel: (sel: ModelSelection, afterApply?: () => void, explicitEffort?: string) => void;
   onNotice: (text: string) => void;
+  onRefresh?: () => Promise<void>;
+  refreshing?: boolean;
 }) {
   const { t } = useTranslation("thread");
   const inst = findProviderInstance(providers, sel.instanceId);
@@ -955,6 +957,8 @@ export function ModelButtons({ providers, sel, stale, preferredEffort, machineNa
           hideEffort={Boolean(label)}
           machineName={machineName}
           projectAgents={projectAgents}
+          onRefresh={onRefresh}
+          refreshing={refreshing}
           onLevel={(id) => reasoning && onModel(withReasoning(sel, reasoning.id, id), undefined, id)}
           onSel={(next, changed) => {
             close();
@@ -1075,7 +1079,7 @@ function Effort({ reasoning, onLevel }: { reasoning: Reasoning; onLevel: (id: st
  * The model: one column (§16). A search over every provider; the providers that can be used one under another, a
  * model a row; those not installed, turned off or not for this project left out. Choosing closes it.
  */
-function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false, machineName, projectAgents, onSel, onLevel }: {
+function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false, machineName, projectAgents, onSel, onLevel, onRefresh, refreshing = false }: {
   providers: ProviderInstance[];
   sel: ModelSelection;
   stale?: boolean;
@@ -1085,6 +1089,8 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   projectAgents: string[];
   onSel: (sel: ModelSelection, changed?: { from: string; to: string }) => void;
   onLevel: (id: string) => void;
+  onRefresh?: () => Promise<void>;
+  refreshing?: boolean;
 }) {
   const { t } = useTranslation("thread");
   const [query, setQuery] = useState("");
@@ -1145,6 +1151,20 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
         )}
         {usable.length > 0 && groups.length === 0 && <div className="mempty">{t("picker.noMatch")}</div>}
       </div>
+      {onRefresh && (
+        <div className="th-mfoot">
+          <button
+            type="button"
+            className={`th-mrefresh ${refreshing ? "spin" : ""}`}
+            data-testid="model-refresh"
+            disabled={refreshing}
+            onClick={() => void onRefresh()}
+          >
+            <Icon name="retry" className="sm" />
+            {refreshing ? t("picker.refreshing") : t("picker.refresh")}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

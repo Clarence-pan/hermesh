@@ -137,6 +137,8 @@
     "notForProject": "Not set up for this project",
     "off": "Turned off",
     "isNew": "New",
+    "refresh": "Refresh models",
+    "refreshing": "Refreshing models…",
     "level": {
       "minimal": "Minimal",
       "low": "Low",

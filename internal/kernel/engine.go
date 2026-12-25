@@ -389,7 +389,8 @@ type Config struct {
 	OnLimits         func(sess *sessionv1.Session, l runtime.Limits)
 	OnDeliverMessage func(ctx context.Context, p *Principal, req *sessionv1.DeliverMessageRequest) (*sessionv1.DeliverMessageResponse, error)
 	// AgentModels: each coding agent's own list of models, as the machine
-	// last read it; nil offers the manifest's.
+	// last read it (or reads it again now when refresh is true); nil offers
+	// the manifest's.
 	AgentModels catalog.AgentModels
 	// AgentAuth reports whether an installed coding agent is signed in on this
 	// machine so ListProviders reflects ACP authentication state accurately.

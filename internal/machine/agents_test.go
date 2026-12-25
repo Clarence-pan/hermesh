@@ -12,6 +12,7 @@ import (
 	"time"
 
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
+	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	rtacp "github.com/hermeshai/hermesh/internal/runtime/acp"
 	"github.com/hermeshai/hermesh/internal/shellenv"
@@ -160,10 +161,10 @@ func TestAgentModelsNeverCheckTheAgent(t *testing.T) {
 	<-n.CheckAgents(false, AgentsOnce)
 	runs := codex.runs.Load()
 	for range 3 {
-		if _, _, ok := n.agentModelList("codex"); ok {
+		if _, _, ok := n.agentModelList(context.Background(), "codex", false); ok {
 			t.Fatal("models of a missing agent")
 		}
-		if _, _, ok := n.agentModelList("never-checked"); ok {
+		if _, _, ok := n.agentModelList(context.Background(), "never-checked", false); ok {
 			t.Fatal("models of an agent never checked")
 		}
 	}
@@ -557,5 +558,116 @@ func TestForceCheckAgentsRefreshesLoginShellPathInstallDirAndOverrides(t *testin
 		if (pm.Provider == "minimax" || pm.Provider == "qoder-cn") && pm.Package != "" {
 			t.Fatalf("expected managed npm recipe hidden when login-shell binary override is set: %+v", pm)
 		}
+	}
+}
+
+type modelsProbe struct {
+	name   string
+	mu     sync.Mutex
+	models []rt.Model
+	runs   int
+}
+
+func (p *modelsProbe) Discover(context.Context) rt.Info {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.runs++
+	return rt.Info{
+		Name:        p.name,
+		Available:   true,
+		Version:     "1.0.0",
+		LoggedIn:    true,
+		Models:      slices.Clone(p.models),
+		Own:         rt.Settings{Model: p.models[0].ID},
+		ModelsState: rt.ModelsKnown,
+	}
+}
+
+func (p *modelsProbe) setModels(ms ...rt.Model) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.models = ms
+}
+
+func (p *modelsProbe) runCount() int {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.runs
+}
+
+type stubProviderDriver struct {
+	rt.Driver
+	probe rt.ProbeResult
+}
+
+func (d *stubProviderDriver) Capabilities(string) *sessionv1.ProviderCapabilities {
+	return &sessionv1.ProviderCapabilities{NativeResume: true}
+}
+
+func (d *stubProviderDriver) Probe(context.Context, *sessionv1.ProviderInstanceConfig, string) rt.ProbeResult {
+	return d.probe
+}
+
+// Refreshing ListProviders checks the agent again so a model the agent started
+// offering after its last check shows up without restarting hermeshd.
+func TestListProvidersRefreshRechecksAgentModels(t *testing.T) {
+	codex := &modelsProbe{name: "codex", models: []rt.Model{{ID: "gpt-5.4", Name: "GPT-5.4"}}}
+	n, err := Open(Config{
+		DataDir: t.TempDir(),
+		Drivers: map[string]rt.Driver{"codex": &stubProviderDriver{probe: rt.ProbeResult{
+			Installed:     true,
+			Authenticated: true,
+			AuthLabel:     "Codex Account",
+			Compatibility: sessionv1.CompatibilityStatus_COMPATIBILITY_STATUS_SUPPORTED,
+		}}},
+		Discoverers: map[string]AgentDiscoverer{"codex": codex},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { n.Close() })
+	<-n.CheckAgents(false, AgentsOnce)
+
+	ctx := context.Background()
+	owner := toKernelPrincipal(&Principal{Kind: PrincipalOwner})
+	modelIDs := func(refresh bool) []string {
+		t.Helper()
+		res, err := n.Sessions().ListProviders(ctx, owner, "", refresh)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range res.Providers {
+			if p.InstanceId != "codex" {
+				continue
+			}
+			var ids []string
+			for _, m := range p.Models {
+				ids = append(ids, m.Slug)
+			}
+			return ids
+		}
+		t.Fatal("codex missing from ListProviders")
+		return nil
+	}
+
+	if got := modelIDs(false); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("initial models = %v", got)
+	}
+	runs := codex.runCount()
+	codex.setModels(rt.Model{ID: "gpt-5.4", Name: "GPT-5.4"}, rt.Model{ID: "gpt-6.3-astra", Name: "GPT-6.3 Astra"})
+	if got := modelIDs(false); !slices.Equal(got, []string{"gpt-5.4"}) {
+		t.Fatalf("models without refresh = %v, want the last check's", got)
+	}
+	if got := codex.runCount(); got != runs {
+		t.Fatalf("refresh=false checked codex %d times", got-runs)
+	}
+	if got := modelIDs(true); !slices.Equal(got, []string{"gpt-5.4", "gpt-6.3-astra"}) {
+		t.Fatalf("models after refresh = %v", got)
+	}
+	if got := codex.runCount(); got != runs+1 {
+		t.Fatalf("refresh=true checked codex %d times, want 1", got-runs)
+	}
+	if got := modelIDs(false); !slices.Equal(got, []string{"gpt-5.4", "gpt-6.3-astra"}) {
+		t.Fatalf("cached models after refresh = %v", got)
 	}
 }
