@@ -482,6 +482,11 @@ class AppModel(demo: DemoService? = null) {
     private var workTask: Job? = null
     private var workVersion = 0L
     private var herKeptVersion = 0L
+    private var messageCopyVersion = 0L
+    private var messageCopyTask: Job? = null
+
+    /** Pending task copies grouped by machine. Empty when nothing is waiting or taken. */
+    var messageCopies by observed(emptyList<Local.MachineMessageCopies>())
 
     /** The core and the streams are paused: the app went to the background (docs/android-plan.md §5.3). */
     var isBackgroundPaused by observed(false)
@@ -1193,6 +1198,12 @@ class AppModel(demo: DemoService? = null) {
             herKeptVersion = r.herKeptVersion
             her.reloadKept()
         }
+        val copiesChanged = r.messageCopyVersion != 0L && r.messageCopyVersion != messageCopyVersion
+        if (r.messageCopyVersion != 0L) messageCopyVersion = r.messageCopyVersion
+        if (r.reset || copiesChanged) {
+            messageCopyTask?.cancel()
+            messageCopyTask = scope.launch { loadMessageCopies() }
+        }
         for (id in deletedSessionIDs) {
             conversations.forget(id)
             drafts.forget(id)
@@ -1207,6 +1218,13 @@ class AppModel(demo: DemoService? = null) {
             if (root == Root.Her && path.isEmpty() && machines.isEmpty()) root = Root.Overview
             if (!isDemo && root == Root.Overview && path.isEmpty() && machines.any { it.her.enabled }) root = Root.Her
         }
+    }
+
+    /** Pending tasks copied to this device. A failure leaves the last list on screen. */
+    private suspend fun loadMessageCopies() {
+        val api = api ?: return
+        val res = runCatching { api.listMessageCopies() }.getOrNull() ?: return
+        messageCopies = res.machinesList.filter { it.pendingCount > 0 }
     }
 
     /** The next older page, when the end of the list comes into view. */

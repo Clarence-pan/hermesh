@@ -4026,6 +4026,135 @@ func (x *DeltaEnvelope) GetCreatedAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// MessageCopyEnvelope is a sender-signed, end-to-end encrypted copy of one
+// task message. The relay stores it opaquely. The signature and the AES-GCM
+// AAD both bind owner_id, message_id, target_inbox, sender_id, and every
+// WrappedKey, so a relay cannot swap the ciphertext or drop a device's key.
+// Online deliverDirect never writes one of these: that path does not touch
+// the relay post office, so there is no relay copy and no relay state event.
+type MessageCopyEnvelope struct {
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	OwnerId string                 `protobuf:"bytes,1,opt,name=owner_id,json=ownerId,proto3" json:"owner_id,omitempty"`
+	// Same id as inbox.v1.Message.message_id.
+	MessageId string `protobuf:"bytes,2,opt,name=message_id,json=messageId,proto3" json:"message_id,omitempty"`
+	// "machine" or "client".
+	SenderKind string `protobuf:"bytes,3,opt,name=sender_kind,json=senderKind,proto3" json:"sender_kind,omitempty"`
+	// m_… or c_…, the authenticated sender.
+	SenderId string `protobuf:"bytes,4,opt,name=sender_id,json=senderId,proto3" json:"sender_id,omitempty"`
+	// Machine inbox the task was sent to.
+	TargetInbox string `protobuf:"bytes,5,opt,name=target_inbox,json=targetInbox,proto3" json:"target_inbox,omitempty"`
+	// 12-byte AES-256-GCM nonce.
+	Nonce []byte `protobuf:"bytes,6,opt,name=nonce,proto3" json:"nonce,omitempty"`
+	// AES-256-GCM ciphertext of the gzipped inbox.v1.MessageCopyPayload.
+	Ciphertext []byte `protobuf:"bytes,7,opt,name=ciphertext,proto3" json:"ciphertext,omitempty"`
+	// Per trusted device, one HPKE-wrapped DEK.
+	Keys          []*WrappedKey          `protobuf:"bytes,8,rep,name=keys,proto3" json:"keys,omitempty"`
+	CreatedAt     *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=created_at,json=createdAt,proto3" json:"created_at,omitempty"`
+	ExpiresAt     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=expires_at,json=expiresAt,proto3" json:"expires_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MessageCopyEnvelope) Reset() {
+	*x = MessageCopyEnvelope{}
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MessageCopyEnvelope) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MessageCopyEnvelope) ProtoMessage() {}
+
+func (x *MessageCopyEnvelope) ProtoReflect() protoreflect.Message {
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MessageCopyEnvelope.ProtoReflect.Descriptor instead.
+func (*MessageCopyEnvelope) Descriptor() ([]byte, []int) {
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{40}
+}
+
+func (x *MessageCopyEnvelope) GetOwnerId() string {
+	if x != nil {
+		return x.OwnerId
+	}
+	return ""
+}
+
+func (x *MessageCopyEnvelope) GetMessageId() string {
+	if x != nil {
+		return x.MessageId
+	}
+	return ""
+}
+
+func (x *MessageCopyEnvelope) GetSenderKind() string {
+	if x != nil {
+		return x.SenderKind
+	}
+	return ""
+}
+
+func (x *MessageCopyEnvelope) GetSenderId() string {
+	if x != nil {
+		return x.SenderId
+	}
+	return ""
+}
+
+func (x *MessageCopyEnvelope) GetTargetInbox() string {
+	if x != nil {
+		return x.TargetInbox
+	}
+	return ""
+}
+
+func (x *MessageCopyEnvelope) GetNonce() []byte {
+	if x != nil {
+		return x.Nonce
+	}
+	return nil
+}
+
+func (x *MessageCopyEnvelope) GetCiphertext() []byte {
+	if x != nil {
+		return x.Ciphertext
+	}
+	return nil
+}
+
+func (x *MessageCopyEnvelope) GetKeys() []*WrappedKey {
+	if x != nil {
+		return x.Keys
+	}
+	return nil
+}
+
+func (x *MessageCopyEnvelope) GetCreatedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreatedAt
+	}
+	return nil
+}
+
+func (x *MessageCopyEnvelope) GetExpiresAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ExpiresAt
+	}
+	return nil
+}
+
 // A setting: a new empty folder in a folder under the machine's home folder,
 // for a project (docs/thread-composer.md §4.3). git_init makes it a git
 // repository with one empty commit, so sessions can take worktrees of it.
@@ -4042,7 +4171,7 @@ type CreateFolder struct {
 
 func (x *CreateFolder) Reset() {
 	*x = CreateFolder{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4054,7 +4183,7 @@ func (x *CreateFolder) String() string {
 func (*CreateFolder) ProtoMessage() {}
 
 func (x *CreateFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[40]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4067,7 +4196,7 @@ func (x *CreateFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateFolder.ProtoReflect.Descriptor instead.
 func (*CreateFolder) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{40}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *CreateFolder) GetParent() string {
@@ -4102,7 +4231,7 @@ type SetMaxRuntimeMode struct {
 
 func (x *SetMaxRuntimeMode) Reset() {
 	*x = SetMaxRuntimeMode{}
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4114,7 +4243,7 @@ func (x *SetMaxRuntimeMode) String() string {
 func (*SetMaxRuntimeMode) ProtoMessage() {}
 
 func (x *SetMaxRuntimeMode) ProtoReflect() protoreflect.Message {
-	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[41]
+	mi := &file_hermesh_identity_v1_identity_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4127,7 +4256,7 @@ func (x *SetMaxRuntimeMode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMaxRuntimeMode.ProtoReflect.Descriptor instead.
 func (*SetMaxRuntimeMode) Descriptor() ([]byte, []int) {
-	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{41}
+	return file_hermesh_identity_v1_identity_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *SetMaxRuntimeMode) GetMode() RuntimeMode {
@@ -4434,7 +4563,25 @@ const file_hermesh_identity_v1_identity_proto_rawDesc = "" +
 	"ciphertext\x123\n" +
 	"\x04keys\x18\a \x03(\v2\x1f.hermesh.identity.v1.WrappedKeyR\x04keys\x129\n" +
 	"\n" +
-	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"U\n" +
+	"created_at\x18\b \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\"\x91\x03\n" +
+	"\x13MessageCopyEnvelope\x12\x19\n" +
+	"\bowner_id\x18\x01 \x01(\tR\aownerId\x12\x1d\n" +
+	"\n" +
+	"message_id\x18\x02 \x01(\tR\tmessageId\x12\x1f\n" +
+	"\vsender_kind\x18\x03 \x01(\tR\n" +
+	"senderKind\x12\x1b\n" +
+	"\tsender_id\x18\x04 \x01(\tR\bsenderId\x12!\n" +
+	"\ftarget_inbox\x18\x05 \x01(\tR\vtargetInbox\x12\x14\n" +
+	"\x05nonce\x18\x06 \x01(\fR\x05nonce\x12\x1e\n" +
+	"\n" +
+	"ciphertext\x18\a \x01(\fR\n" +
+	"ciphertext\x123\n" +
+	"\x04keys\x18\b \x03(\v2\x1f.hermesh.identity.v1.WrappedKeyR\x04keys\x129\n" +
+	"\n" +
+	"created_at\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x129\n" +
+	"\n" +
+	"expires_at\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"U\n" +
 	"\fCreateFolder\x12\x16\n" +
 	"\x06parent\x18\x01 \x01(\tR\x06parent\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x19\n" +
@@ -4497,7 +4644,7 @@ func file_hermesh_identity_v1_identity_proto_rawDescGZIP() []byte {
 }
 
 var file_hermesh_identity_v1_identity_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_hermesh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 45)
+var file_hermesh_identity_v1_identity_proto_msgTypes = make([]protoimpl.MessageInfo, 46)
 var file_hermesh_identity_v1_identity_proto_goTypes = []any{
 	(SignatureAlgorithm)(0),        // 0: hermesh.identity.v1.SignatureAlgorithm
 	(CustodialPolicy)(0),           // 1: hermesh.identity.v1.CustodialPolicy
@@ -4548,37 +4695,38 @@ var file_hermesh_identity_v1_identity_proto_goTypes = []any{
 	(*SyncRegistration)(nil),       // 46: hermesh.identity.v1.SyncRegistration
 	(*WrappedKey)(nil),             // 47: hermesh.identity.v1.WrappedKey
 	(*DeltaEnvelope)(nil),          // 48: hermesh.identity.v1.DeltaEnvelope
-	(*CreateFolder)(nil),           // 49: hermesh.identity.v1.CreateFolder
-	(*SetMaxRuntimeMode)(nil),      // 50: hermesh.identity.v1.SetMaxRuntimeMode
-	nil,                            // 51: hermesh.identity.v1.SetHerCommandConnector.EnvEntry
-	nil,                            // 52: hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
-	nil,                            // 53: hermesh.identity.v1.RevocationList.MinShareVersionsEntry
-	(*timestamppb.Timestamp)(nil),  // 54: google.protobuf.Timestamp
+	(*MessageCopyEnvelope)(nil),    // 49: hermesh.identity.v1.MessageCopyEnvelope
+	(*CreateFolder)(nil),           // 50: hermesh.identity.v1.CreateFolder
+	(*SetMaxRuntimeMode)(nil),      // 51: hermesh.identity.v1.SetMaxRuntimeMode
+	nil,                            // 52: hermesh.identity.v1.SetHerCommandConnector.EnvEntry
+	nil,                            // 53: hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
+	nil,                            // 54: hermesh.identity.v1.RevocationList.MinShareVersionsEntry
+	(*timestamppb.Timestamp)(nil),  // 55: google.protobuf.Timestamp
 }
 var file_hermesh_identity_v1_identity_proto_depIdxs = []int32{
 	0,  // 0: hermesh.identity.v1.Signed.alg:type_name -> hermesh.identity.v1.SignatureAlgorithm
 	10, // 1: hermesh.identity.v1.RootCert.root_keys:type_name -> hermesh.identity.v1.RootKey
-	54, // 2: hermesh.identity.v1.RootCert.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 2: hermesh.identity.v1.RootCert.issued_at:type_name -> google.protobuf.Timestamp
 	1,  // 3: hermesh.identity.v1.RootCert.custodial_policy:type_name -> hermesh.identity.v1.CustodialPolicy
 	9,  // 4: hermesh.identity.v1.RootChain.certs:type_name -> hermesh.identity.v1.Signed
-	54, // 5: hermesh.identity.v1.OwnerDeviceCert.issued_at:type_name -> google.protobuf.Timestamp
-	54, // 6: hermesh.identity.v1.PushRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 5: hermesh.identity.v1.OwnerDeviceCert.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 6: hermesh.identity.v1.PushRegistration.issued_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: hermesh.identity.v1.PairingRequest.kind:type_name -> hermesh.identity.v1.PairingKind
-	54, // 8: hermesh.identity.v1.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
-	54, // 9: hermesh.identity.v1.MachineCert.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 8: hermesh.identity.v1.PairingRequest.created_at:type_name -> google.protobuf.Timestamp
+	55, // 9: hermesh.identity.v1.MachineCert.issued_at:type_name -> google.protobuf.Timestamp
 	4,  // 10: hermesh.identity.v1.Grant.task_visibility:type_name -> hermesh.identity.v1.TaskVisibility
-	54, // 11: hermesh.identity.v1.Grant.not_before:type_name -> google.protobuf.Timestamp
-	54, // 12: hermesh.identity.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
+	55, // 11: hermesh.identity.v1.Grant.not_before:type_name -> google.protobuf.Timestamp
+	55, // 12: hermesh.identity.v1.Grant.expires_at:type_name -> google.protobuf.Timestamp
 	5,  // 13: hermesh.identity.v1.Grant.max_runtime_mode:type_name -> hermesh.identity.v1.RuntimeMode
 	6,  // 14: hermesh.identity.v1.Share.role:type_name -> hermesh.identity.v1.ShareRole
-	54, // 15: hermesh.identity.v1.Share.not_before:type_name -> google.protobuf.Timestamp
-	54, // 16: hermesh.identity.v1.Share.expires_at:type_name -> google.protobuf.Timestamp
+	55, // 15: hermesh.identity.v1.Share.not_before:type_name -> google.protobuf.Timestamp
+	55, // 16: hermesh.identity.v1.Share.expires_at:type_name -> google.protobuf.Timestamp
 	12, // 17: hermesh.identity.v1.ShareRequest.requester_chain:type_name -> hermesh.identity.v1.RootChain
 	9,  // 18: hermesh.identity.v1.ShareRequest.requester_device_cert:type_name -> hermesh.identity.v1.Signed
-	54, // 19: hermesh.identity.v1.ShareRequest.created_at:type_name -> google.protobuf.Timestamp
-	54, // 20: hermesh.identity.v1.EraseOrder.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 19: hermesh.identity.v1.ShareRequest.created_at:type_name -> google.protobuf.Timestamp
+	55, // 20: hermesh.identity.v1.EraseOrder.issued_at:type_name -> google.protobuf.Timestamp
 	9,  // 21: hermesh.identity.v1.EraseAck.device_cert:type_name -> hermesh.identity.v1.Signed
-	54, // 22: hermesh.identity.v1.AdminCommand.expires_at:type_name -> google.protobuf.Timestamp
+	55, // 22: hermesh.identity.v1.AdminCommand.expires_at:type_name -> google.protobuf.Timestamp
 	25, // 23: hermesh.identity.v1.AdminCommand.add_project:type_name -> hermesh.identity.v1.AddProject
 	26, // 24: hermesh.identity.v1.AdminCommand.remove_project:type_name -> hermesh.identity.v1.RemoveProject
 	30, // 25: hermesh.identity.v1.AdminCommand.set_paused:type_name -> hermesh.identity.v1.SetPaused
@@ -4587,8 +4735,8 @@ var file_hermesh_identity_v1_identity_proto_depIdxs = []int32{
 	34, // 28: hermesh.identity.v1.AdminCommand.set_her:type_name -> hermesh.identity.v1.SetHer
 	35, // 29: hermesh.identity.v1.AdminCommand.set_her_assistant_mode:type_name -> hermesh.identity.v1.SetHerAssistantMode
 	36, // 30: hermesh.identity.v1.AdminCommand.set_her_command_connector:type_name -> hermesh.identity.v1.SetHerCommandConnector
-	49, // 31: hermesh.identity.v1.AdminCommand.create_folder:type_name -> hermesh.identity.v1.CreateFolder
-	50, // 32: hermesh.identity.v1.AdminCommand.set_max_runtime_mode:type_name -> hermesh.identity.v1.SetMaxRuntimeMode
+	50, // 31: hermesh.identity.v1.AdminCommand.create_folder:type_name -> hermesh.identity.v1.CreateFolder
+	51, // 32: hermesh.identity.v1.AdminCommand.set_max_runtime_mode:type_name -> hermesh.identity.v1.SetMaxRuntimeMode
 	31, // 33: hermesh.identity.v1.AdminCommand.set_workspace_policy:type_name -> hermesh.identity.v1.SetWorkspacePolicy
 	24, // 34: hermesh.identity.v1.AdminCommand.maintain_provider:type_name -> hermesh.identity.v1.MaintainProvider
 	32, // 35: hermesh.identity.v1.AdminCommand.set_screen_policy:type_name -> hermesh.identity.v1.SetScreenPolicy
@@ -4599,32 +4747,35 @@ var file_hermesh_identity_v1_identity_proto_depIdxs = []int32{
 	27, // 40: hermesh.identity.v1.AdminCommand.set_project_group:type_name -> hermesh.identity.v1.SetProjectGroup
 	3,  // 41: hermesh.identity.v1.AddProject.workspace:type_name -> hermesh.identity.v1.Workspace
 	28, // 42: hermesh.identity.v1.SetProjectGroup.members:type_name -> hermesh.identity.v1.ProjectGroupMember
-	51, // 43: hermesh.identity.v1.SetHerCommandConnector.env:type_name -> hermesh.identity.v1.SetHerCommandConnector.EnvEntry
+	52, // 43: hermesh.identity.v1.SetHerCommandConnector.env:type_name -> hermesh.identity.v1.SetHerCommandConnector.EnvEntry
 	8,  // 44: hermesh.identity.v1.AgentDefaults.speed:type_name -> hermesh.identity.v1.AgentSpeed
 	7,  // 45: hermesh.identity.v1.NetworkProxyConfig.mode:type_name -> hermesh.identity.v1.ProxyMode
 	39, // 46: hermesh.identity.v1.SetNetworkProxy.config:type_name -> hermesh.identity.v1.NetworkProxyConfig
-	52, // 47: hermesh.identity.v1.RevocationList.min_grant_versions:type_name -> hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
-	53, // 48: hermesh.identity.v1.RevocationList.min_share_versions:type_name -> hermesh.identity.v1.RevocationList.MinShareVersionsEntry
+	53, // 47: hermesh.identity.v1.RevocationList.min_grant_versions:type_name -> hermesh.identity.v1.RevocationList.MinGrantVersionsEntry
+	54, // 48: hermesh.identity.v1.RevocationList.min_share_versions:type_name -> hermesh.identity.v1.RevocationList.MinShareVersionsEntry
 	12, // 49: hermesh.identity.v1.Credentials.root_chain:type_name -> hermesh.identity.v1.RootChain
 	9,  // 50: hermesh.identity.v1.Credentials.machine_cert:type_name -> hermesh.identity.v1.Signed
 	9,  // 51: hermesh.identity.v1.Credentials.grant:type_name -> hermesh.identity.v1.Signed
 	9,  // 52: hermesh.identity.v1.Credentials.device_cert:type_name -> hermesh.identity.v1.Signed
 	9,  // 53: hermesh.identity.v1.Credentials.share:type_name -> hermesh.identity.v1.Signed
-	54, // 54: hermesh.identity.v1.ContactCard.issued_at:type_name -> google.protobuf.Timestamp
-	54, // 55: hermesh.identity.v1.InboxRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 54: hermesh.identity.v1.ContactCard.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 55: hermesh.identity.v1.InboxRegistration.issued_at:type_name -> google.protobuf.Timestamp
 	9,  // 56: hermesh.identity.v1.Contact.card:type_name -> hermesh.identity.v1.Signed
 	9,  // 57: hermesh.identity.v1.Contact.device_cert:type_name -> hermesh.identity.v1.Signed
 	9,  // 58: hermesh.identity.v1.Contact.machine_cert:type_name -> hermesh.identity.v1.Signed
 	9,  // 59: hermesh.identity.v1.Contact.registration:type_name -> hermesh.identity.v1.Signed
-	54, // 60: hermesh.identity.v1.SyncRegistration.issued_at:type_name -> google.protobuf.Timestamp
+	55, // 60: hermesh.identity.v1.SyncRegistration.issued_at:type_name -> google.protobuf.Timestamp
 	47, // 61: hermesh.identity.v1.DeltaEnvelope.keys:type_name -> hermesh.identity.v1.WrappedKey
-	54, // 62: hermesh.identity.v1.DeltaEnvelope.created_at:type_name -> google.protobuf.Timestamp
-	5,  // 63: hermesh.identity.v1.SetMaxRuntimeMode.mode:type_name -> hermesh.identity.v1.RuntimeMode
-	64, // [64:64] is the sub-list for method output_type
-	64, // [64:64] is the sub-list for method input_type
-	64, // [64:64] is the sub-list for extension type_name
-	64, // [64:64] is the sub-list for extension extendee
-	0,  // [0:64] is the sub-list for field type_name
+	55, // 62: hermesh.identity.v1.DeltaEnvelope.created_at:type_name -> google.protobuf.Timestamp
+	47, // 63: hermesh.identity.v1.MessageCopyEnvelope.keys:type_name -> hermesh.identity.v1.WrappedKey
+	55, // 64: hermesh.identity.v1.MessageCopyEnvelope.created_at:type_name -> google.protobuf.Timestamp
+	55, // 65: hermesh.identity.v1.MessageCopyEnvelope.expires_at:type_name -> google.protobuf.Timestamp
+	5,  // 66: hermesh.identity.v1.SetMaxRuntimeMode.mode:type_name -> hermesh.identity.v1.RuntimeMode
+	67, // [67:67] is the sub-list for method output_type
+	67, // [67:67] is the sub-list for method input_type
+	67, // [67:67] is the sub-list for extension type_name
+	67, // [67:67] is the sub-list for extension extendee
+	0,  // [0:67] is the sub-list for field type_name
 }
 
 func init() { file_hermesh_identity_v1_identity_proto_init() }
@@ -4670,7 +4821,7 @@ func file_hermesh_identity_v1_identity_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_hermesh_identity_v1_identity_proto_rawDesc), len(file_hermesh_identity_v1_identity_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   45,
+			NumMessages:   46,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

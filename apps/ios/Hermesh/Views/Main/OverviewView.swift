@@ -30,6 +30,8 @@ struct OverviewView: View {
     /// Moves when the card in front changes: the map shows where it is.
     @State private var spot = 0
     @State private var onScreen = true
+    /// The pending copy opened from the overview.
+    @State private var copyID: String?
 
     private var liveAwake: Bool {
         onScreen && phase == .active && model.path.isEmpty && model.sheet == nil && !model.accountPresented && (!model.drawerOpen || model.menuBeside)
@@ -104,6 +106,7 @@ struct OverviewView: View {
         UnreachableNotice()
         if model.hasWorld {
             if model.isDemo { demo }
+            pendingCopies
             if !list.isEmpty { NeedsDeck(needs: list, team: team, step: step, front: $front) }
             RunningTiles(sessions: team.running, paused: !liveAwake)
             if team.running.isEmpty && team.finished.isEmpty && team.waiting.isEmpty && team.failed.isEmpty && !model.machines.isEmpty { first }
@@ -117,6 +120,54 @@ struct OverviewView: View {
             }
         } else { // nothing kept yet: the first launch, or after joining
             PageLoader(text: "Reading your machines…")
+        }
+    }
+
+    /// Pending tasks copied to this device, grouped by machine. Hidden when nothing is waiting or taken.
+    @ViewBuilder private var pendingCopies: some View {
+        let groups = model.messageCopies.filter { $0.pendingCount > 0 }
+        if !groups.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Pending tasks").font(.title3.weight(.semibold))
+                ForEach(groups, id: \.machineID) { group in
+                    let name = model.machines.first { $0.machineID == group.machineID }?.machineName ?? group.machineID
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text(name).font(.headline)
+                            Spacer()
+                            Text(verbatim: "\(group.pendingCount)").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                        }
+                        ForEach(group.latest.filter(\.pending), id: \.messageID) { item in
+                            Button { copyID = item.messageID } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack {
+                                        Text(item.subject.isEmpty ? item.summary : item.subject).font(.subheadline).lineLimit(1)
+                                        Spacer()
+                                        Text(item.state == "taken" ? "In progress" : "Waiting")
+                                            .font(.caption)
+                                            .foregroundStyle(item.state == "taken" ? Color.orange : .secondary)
+                                    }
+                                    if !item.summary.isEmpty && !item.subject.isEmpty {
+                                        Text(item.summary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                    }
+                                    if item.summaryOnly || item.textTruncated {
+                                        Text("Summary only").font(.caption2).foregroundStyle(.orange)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("copy-\(item.messageID)")
+                        }
+                    }
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
+            .padding(.horizontal, 16)
+            .sheet(isPresented: Binding(get: { copyID != nil }, set: { if !$0 { copyID = nil } })) {
+                if let copyID { MessageCopyDetail(id: copyID) }
+            }
         }
     }
 
@@ -335,6 +386,53 @@ private struct ActivityBar: View {
         .frame(height: 3)
         .background(Color(.tertiarySystemFill), in: Capsule())
         .clipShape(Capsule())
+    }
+}
+
+/// One copied task: the text the device could decrypt, plus attachment metadata.
+private struct MessageCopyDetail: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let id: String
+    @State private var detail: Hermesh_Local_V1_GetMessageCopyResponse?
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    if failed {
+                        Text("Couldn't open this task").foregroundStyle(.secondary)
+                    } else if let detail {
+                        let s = detail.summary
+                        Text(s.state == "taken" ? "In progress" : "Waiting").font(.caption).foregroundStyle(.secondary)
+                        if s.summaryOnly || s.textTruncated {
+                            Text("Summary only").font(.caption).foregroundStyle(.orange)
+                        }
+                        Text(detail.text).font(.body)
+                        // 附件按序号定位，避免 id: \.offset 被当成不稳定身份。
+                        ForEach(detail.attachments.indices, id: \.self) { i in
+                            let file = detail.attachments[i]
+                            let note = file.contentOmitted ? "content omitted, over 4 KiB" : file.contentType
+                            Text("\(file.filename) · \(file.sizeBytes) bytes · \(note)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+            }
+            .navigationTitle(detail?.summary.subject.isEmpty == false ? (detail?.summary.subject ?? "Pending task") : "Pending task")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+        }
+        .task(id: id) {
+            do { detail = try await model.api?.getMessageCopy(id: id) } catch { failed = true }
+            if detail == nil { failed = true }
+        }
     }
 }
 

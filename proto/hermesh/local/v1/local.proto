@@ -293,6 +293,11 @@ service LocalService {
   rpc AddPublishedSessionViewer(hermesh.publish.v1.AddPublishedSessionViewerRequest) returns (hermesh.publish.v1.AddPublishedSessionViewerResponse);
   rpc RemovePublishedSessionViewer(hermesh.publish.v1.RemovePublishedSessionViewerRequest) returns (hermesh.publish.v1.RemovePublishedSessionViewerResponse);
   rpc AnswerPublishedSessionRequest(hermesh.publish.v1.AnswerPublishedSessionRequestRequest) returns (hermesh.publish.v1.AnswerPublishedSessionRequestResponse);
+  // Task messages copied to this trusted device, grouped by machine.
+  // Pending is waiting plus taken. Watch bumps message_copy_version;
+  // the text of one message is GetMessageCopy.
+  rpc ListMessageCopies(ListMessageCopiesRequest) returns (ListMessageCopiesResponse);
+  rpc GetMessageCopy(GetMessageCopyRequest) returns (GetMessageCopyResponse);
 }
 
 message PublishSessionRequest {
@@ -348,6 +353,9 @@ message WatchResponse {
   Activity activity = 19;
   // With reset, and whole whenever it changed.
   PublishedSessions published_sessions = 20;
+  // Moves when a copied task message or its relay state changed: ask
+  // ListMessageCopies again. 0 means unchanged.
+  uint64 message_copy_version = 21;
 }
 
 // Sharing is what this device knows of the sessions people share with one
@@ -2001,6 +2009,61 @@ message CancelSessionMigrationRequest {
 }
 
 message CancelSessionMigrationResponse {}
+
+message ListMessageCopiesRequest {}
+
+// MessageCopySummary is one copied task, short enough for a list.
+message MessageCopySummary {
+  string message_id = 1;
+  string inbox = 2;
+  string session = 3;
+  string sender_id = 4;
+  string subject = 5;
+  // First line, shortened.
+  string summary = 6;
+  // waiting, taken, handled, held, refused, or expired.
+  string state = 7;
+  google.protobuf.Timestamp sent_at = 8;
+  google.protobuf.Timestamp state_at = 9;
+  // Quota reduced this copy to a subject and a short prefix.
+  bool summary_only = 10;
+  bool text_truncated = 11;
+  uint32 attachment_count = 12;
+  // waiting or taken: still on the machine.
+  bool pending = 13;
+}
+
+// MachineMessageCopies is one machine's copied tasks.
+message MachineMessageCopies {
+  string machine_id = 1;
+  // waiting + taken. taken is in progress, not finished.
+  uint32 pending_count = 2;
+  repeated MessageCopySummary latest = 3;
+}
+
+message ListMessageCopiesResponse {
+  repeated MachineMessageCopies machines = 1;
+}
+
+message GetMessageCopyRequest {
+  string message_id = 1;
+}
+
+// MessageCopyAttachmentView is what a trusted device may show. content is
+// empty when the file was larger than 4 KiB.
+message MessageCopyAttachmentView {
+  string filename = 1;
+  uint64 size_bytes = 2;
+  string content_type = 3;
+  bytes content = 4;
+  bool content_omitted = 5;
+}
+
+message GetMessageCopyResponse {
+  MessageCopySummary summary = 1;
+  string text = 2;
+  repeated MessageCopyAttachmentView attachments = 3;
+}
 
 // GetHerReflectionScopeRequest lists Her environments that can be scanned.
 message GetHerReflectionScopeRequest {}

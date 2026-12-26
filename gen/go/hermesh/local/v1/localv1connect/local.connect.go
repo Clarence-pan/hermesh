@@ -347,6 +347,12 @@ const (
 	// LocalServiceAnswerPublishedSessionRequestProcedure is the fully-qualified name of the
 	// LocalService's AnswerPublishedSessionRequest RPC.
 	LocalServiceAnswerPublishedSessionRequestProcedure = "/hermesh.local.v1.LocalService/AnswerPublishedSessionRequest"
+	// LocalServiceListMessageCopiesProcedure is the fully-qualified name of the LocalService's
+	// ListMessageCopies RPC.
+	LocalServiceListMessageCopiesProcedure = "/hermesh.local.v1.LocalService/ListMessageCopies"
+	// LocalServiceGetMessageCopyProcedure is the fully-qualified name of the LocalService's
+	// GetMessageCopy RPC.
+	LocalServiceGetMessageCopyProcedure = "/hermesh.local.v1.LocalService/GetMessageCopy"
 )
 
 // LocalServiceClient is a client for the hermesh.local.v1.LocalService service.
@@ -615,6 +621,11 @@ type LocalServiceClient interface {
 	AddPublishedSessionViewer(context.Context, *v13.AddPublishedSessionViewerRequest) (*v13.AddPublishedSessionViewerResponse, error)
 	RemovePublishedSessionViewer(context.Context, *v13.RemovePublishedSessionViewerRequest) (*v13.RemovePublishedSessionViewerResponse, error)
 	AnswerPublishedSessionRequest(context.Context, *v13.AnswerPublishedSessionRequestRequest) (*v13.AnswerPublishedSessionRequestResponse, error)
+	// Task messages copied to this trusted device, grouped by machine.
+	// Pending is waiting plus taken. Watch bumps message_copy_version;
+	// the text of one message is GetMessageCopy.
+	ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error)
+	GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error)
 }
 
 // NewLocalServiceClient constructs a client for the hermesh.local.v1.LocalService service. By
@@ -1294,6 +1305,18 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("AnswerPublishedSessionRequest")),
 			connect.WithClientOptions(opts...),
 		),
+		listMessageCopies: connect.NewClient[v1.ListMessageCopiesRequest, v1.ListMessageCopiesResponse](
+			httpClient,
+			baseURL+LocalServiceListMessageCopiesProcedure,
+			connect.WithSchema(localServiceMethods.ByName("ListMessageCopies")),
+			connect.WithClientOptions(opts...),
+		),
+		getMessageCopy: connect.NewClient[v1.GetMessageCopyRequest, v1.GetMessageCopyResponse](
+			httpClient,
+			baseURL+LocalServiceGetMessageCopyProcedure,
+			connect.WithSchema(localServiceMethods.ByName("GetMessageCopy")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -1410,6 +1433,8 @@ type localServiceClient struct {
 	addPublishedSessionViewer     *connect.Client[v13.AddPublishedSessionViewerRequest, v13.AddPublishedSessionViewerResponse]
 	removePublishedSessionViewer  *connect.Client[v13.RemovePublishedSessionViewerRequest, v13.RemovePublishedSessionViewerResponse]
 	answerPublishedSessionRequest *connect.Client[v13.AnswerPublishedSessionRequestRequest, v13.AnswerPublishedSessionRequestResponse]
+	listMessageCopies             *connect.Client[v1.ListMessageCopiesRequest, v1.ListMessageCopiesResponse]
+	getMessageCopy                *connect.Client[v1.GetMessageCopyRequest, v1.GetMessageCopyResponse]
 }
 
 // GetStatus calls hermesh.local.v1.LocalService.GetStatus.
@@ -2387,6 +2412,24 @@ func (c *localServiceClient) AnswerPublishedSessionRequest(ctx context.Context, 
 	return nil, err
 }
 
+// ListMessageCopies calls hermesh.local.v1.LocalService.ListMessageCopies.
+func (c *localServiceClient) ListMessageCopies(ctx context.Context, req *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error) {
+	response, err := c.listMessageCopies.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// GetMessageCopy calls hermesh.local.v1.LocalService.GetMessageCopy.
+func (c *localServiceClient) GetMessageCopy(ctx context.Context, req *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error) {
+	response, err := c.getMessageCopy.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // LocalServiceHandler is an implementation of the hermesh.local.v1.LocalService service.
 type LocalServiceHandler interface {
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
@@ -2653,6 +2696,11 @@ type LocalServiceHandler interface {
 	AddPublishedSessionViewer(context.Context, *v13.AddPublishedSessionViewerRequest) (*v13.AddPublishedSessionViewerResponse, error)
 	RemovePublishedSessionViewer(context.Context, *v13.RemovePublishedSessionViewerRequest) (*v13.RemovePublishedSessionViewerResponse, error)
 	AnswerPublishedSessionRequest(context.Context, *v13.AnswerPublishedSessionRequestRequest) (*v13.AnswerPublishedSessionRequestResponse, error)
+	// Task messages copied to this trusted device, grouped by machine.
+	// Pending is waiting plus taken. Watch bumps message_copy_version;
+	// the text of one message is GetMessageCopy.
+	ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error)
+	GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error)
 }
 
 // NewLocalServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -3328,6 +3376,18 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("AnswerPublishedSessionRequest")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceListMessageCopiesHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceListMessageCopiesProcedure,
+		svc.ListMessageCopies,
+		connect.WithSchema(localServiceMethods.ByName("ListMessageCopies")),
+		connect.WithHandlerOptions(opts...),
+	)
+	localServiceGetMessageCopyHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceGetMessageCopyProcedure,
+		svc.GetMessageCopy,
+		connect.WithSchema(localServiceMethods.ByName("GetMessageCopy")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.local.v1.LocalService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case LocalServiceGetStatusProcedure:
@@ -3552,6 +3612,10 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceRemovePublishedSessionViewerHandler.ServeHTTP(w, r)
 		case LocalServiceAnswerPublishedSessionRequestProcedure:
 			localServiceAnswerPublishedSessionRequestHandler.ServeHTTP(w, r)
+		case LocalServiceListMessageCopiesProcedure:
+			localServiceListMessageCopiesHandler.ServeHTTP(w, r)
+		case LocalServiceGetMessageCopyProcedure:
+			localServiceGetMessageCopyHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -4003,4 +4067,12 @@ func (UnimplementedLocalServiceHandler) RemovePublishedSessionViewer(context.Con
 
 func (UnimplementedLocalServiceHandler) AnswerPublishedSessionRequest(context.Context, *v13.AnswerPublishedSessionRequestRequest) (*v13.AnswerPublishedSessionRequestResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.AnswerPublishedSessionRequest is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) ListMessageCopies(context.Context, *v1.ListMessageCopiesRequest) (*v1.ListMessageCopiesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.ListMessageCopies is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) GetMessageCopy(context.Context, *v1.GetMessageCopyRequest) (*v1.GetMessageCopyResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.GetMessageCopy is not implemented"))
 }

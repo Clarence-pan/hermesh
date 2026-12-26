@@ -10,7 +10,6 @@ import (
 
 	"connectrpc.com/connect"
 
-	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/transport"
@@ -51,19 +50,12 @@ func (n *Machine) acceptSyncTargets(sts *relayv1.SyncTargets) {
 	}
 	var out []identity.SyncRecipient
 	for _, st := range sts.GetTargets() {
-		dc, _, err := trust.VerifyDeviceCert(st.DeviceCert)
+		// 每台设备的证书和 SyncRegistration 自签名都要过 Trust，坏的跳过。
+		rec, err := identity.RecipientFromSync(trust, owner, st.GetRegistration(), st.GetDeviceCert())
 		if err != nil {
 			continue
 		}
-		reg := &identityv1.SyncRegistration{}
-		pub, err := identity.SelfSigned(st.Registration, reg, func(r *identityv1.SyncRegistration) []byte { return r.DevicePublicKey })
-		if err != nil || reg.OwnerId != owner || !bytes.Equal(reg.DevicePublicKey, dc.DevicePublicKey) || len(reg.SyncPublicKey) != 32 {
-			continue
-		}
-		out = append(out, identity.SyncRecipient{
-			DeviceKeyID: identity.KeyID(pub),
-			PublicKey:   append([]byte(nil), reg.SyncPublicKey...),
-		})
+		out = append(out, rec)
 	}
 	n.deltas.mu.Lock()
 	n.deltas.targets = out

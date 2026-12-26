@@ -932,6 +932,13 @@ final class DemoService {
         })
         case "ListPairingRequests": return try encoded(Hermesh_Local_V1_ListPairingRequestsResponse.with { $0.pairings = world.pairings })
         case "ListSessions": return try encoded(Hermesh_Local_V1_ListSessionsResponse.with { $0.sessions = world.sessions })
+        case "ListMessageCopies": return try encoded(Self.demoMessageCopies())
+        case "GetMessageCopy":
+            let req = (try? Hermesh_Local_V1_GetMessageCopyRequest(jsonUTF8Data: data, options: dec)) ?? .init()
+            guard let detail = Self.demoMessageCopy(req.messageID) else {
+                throw NSError(domain: "hermesh.demo", code: 404, userInfo: [NSLocalizedDescriptionKey: "no such message copy"])
+            }
+            return try encoded(detail)
         case "RefreshGitStatus":
             let req = (try? Hermesh_Session_V1_RefreshGitStatusRequest(jsonUTF8Data: data, options: dec)) ?? .init()
             let wanted = Set(req.sessionIds)
@@ -2892,5 +2899,63 @@ final class DemoService {
             }
         }
         return out
+    }
+}
+
+extension DemoService {
+    /// 概览上的待办抄送。taken 是进行中。超过 4 KiB 的附件只有元数据。
+    static func demoMessageCopies() -> Hermesh_Local_V1_ListMessageCopiesResponse {
+        .with {
+            $0.machines = [.with {
+                $0.machineID = "demo-mac"
+                $0.pendingCount = 2
+                $0.latest = [
+                    demoSummary(id: "msg_demo_waiting", state: "waiting", subject: "Ship the patch", summary: "Ship the patch", summaryOnly: false),
+                    demoSummary(id: "msg_demo_taken", state: "taken", subject: "Rotate the token", summary: "Rotate the token", summaryOnly: true),
+                ]
+            }]
+        }
+    }
+
+    static func demoMessageCopy(_ id: String) -> Hermesh_Local_V1_GetMessageCopyResponse? {
+        let taken = id == "msg_demo_taken"
+        guard id == "msg_demo_waiting" || taken else { return nil }
+        return .with {
+            $0.summary = demoSummary(
+                id: id,
+                state: taken ? "taken" : "waiting",
+                subject: taken ? "Rotate the token" : "Ship the patch",
+                summary: taken ? "Rotate the token" : "Ship the patch",
+                summaryOnly: taken
+            )
+            if taken {
+                $0.text = "Rotate the token"
+                $0.attachments = [.with {
+                    $0.filename = "trace.log"; $0.sizeBytes = 8192; $0.contentType = "text/plain"; $0.contentOmitted = true
+                }]
+            } else {
+                $0.text = "Ship the patch\nThen watch the logs."
+                $0.attachments = [.with {
+                    $0.filename = "note.txt"; $0.sizeBytes = 4; $0.contentType = "text/plain"; $0.content = Data("note".utf8)
+                }]
+            }
+        }
+    }
+
+    private static func demoSummary(id: String, state: String, subject: String, summary: String, summaryOnly: Bool) -> Hermesh_Local_V1_MessageCopySummary {
+        .with {
+            $0.messageID = id
+            $0.inbox = "demo-mac"
+            $0.session = "s_demo"
+            $0.senderID = "demo-client"
+            $0.subject = subject
+            $0.summary = summary
+            $0.state = state
+            $0.pending = true
+            $0.summaryOnly = summaryOnly
+            $0.attachmentCount = 1
+            $0.sentAt = .init(date: .now.addingTimeInterval(-120))
+            $0.stateAt = .init(date: .now.addingTimeInterval(-30))
+        }
     }
 }
