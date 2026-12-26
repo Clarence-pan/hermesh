@@ -54,7 +54,9 @@ private struct PageView: View {
         @Bindable var model = model
         let menuCoversPage = sideBars && !model.menuBeside && model.drawerOpen
         NavigationStack(path: $model.path) {
-            rootPage.navigationDestination(for: Route.self) { routePage($0) }
+            // Beside the page, not around it: a menu opened in a sheet of the page would have the sheet made anew, and
+            // never show (iOS 26.5).
+            rootPage.background { Color.clear.navigationDestination(for: Route.self) { routePage($0) } }
         }
         .environment(\.menuCoversPage, menuCoversPage)
         .overlay(alignment: .top) { // in the middle of a root page's bar while its title is large
