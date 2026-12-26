@@ -92,17 +92,36 @@ func (e *Engine) SessionOfNative(driver, ref string) string {
 	if ref == "" {
 		return ""
 	}
+	return e.nativeToSession(driver)[ref]
+}
+
+// HerNativeToSession 把 Her 内核会话 id 映射到对应的 Hermesh 会话 id。
+func (e *Engine) HerNativeToSession() map[string]string {
+	return e.nativeToSession("her")
+}
+
+func (e *Engine) nativeToSession(driver string) map[string]string {
+	out := map[string]string{}
 	sessions, err := e.st.ListSessions("", true, 0)
 	if err != nil {
-		return ""
+		return out
 	}
 	for _, s := range sessions {
 		pss, _ := e.st.ProviderSessions(s.SessionId)
 		for _, ps := range pss {
-			if ps.Driver == driver && (ps.GetNativeSessionId() == ref || ps.ResumeCursor == ref) {
-				return s.SessionId
+			if ps.Driver != driver {
+				continue
+			}
+			if id := ps.GetNativeSessionId(); id != "" {
+				out[id] = s.SessionId
+			}
+			if id := ps.ResumeCursor; id != "" {
+				out[id] = s.SessionId
 			}
 		}
+		if s.GetProviderSessionRef() != "" && isHerConversation(s) && driver == "her" {
+			out[s.GetProviderSessionRef()] = s.SessionId
+		}
 	}
-	return ""
+	return out
 }

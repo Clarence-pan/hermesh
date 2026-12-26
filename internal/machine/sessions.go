@@ -276,6 +276,10 @@ func (n *Machine) openSessions() error {
 			n.syncChannelSessionTitle(sess)
 			n.changes().session(sess.SessionId)
 			n.sessionChanged(sess.SessionId)
+			// Her 会话对话的内核 id 落盘后，刷新 mesh 提示词里的 session_id。
+			if n.her != nil && (sess.GetAgent() == "her" || sess.GetModelSelection().GetInstanceId() == "her") {
+				n.her.MeshChanged()
+			}
 		},
 		OnSessionDeleted: func(sessionID string) {
 			n.forgetWorkspace(sessionID)

@@ -602,6 +602,14 @@ func (n *Machine) herTask(conversation string) string {
 	return n.sessions.SessionOfNative("her", conversation)
 }
 
+// herConversationSessionIDs 列出 Her 内核会话 id → Hermesh 会话 id，供 mesh 提示词注入。
+func (n *Machine) herConversationSessionIDs() map[string]string {
+	if n.sessions == nil {
+		return nil
+	}
+	return n.sessions.HerNativeToSession()
+}
+
 func (n *Machine) herNewsLocked() []herNews {
 	var queue []herNews
 	if b, _ := n.st.Get(kHerNews); len(b) > 0 {
