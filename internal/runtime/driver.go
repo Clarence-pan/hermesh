@@ -303,6 +303,13 @@ type Titler interface {
 	SetTitle(ctx context.Context, title string) error
 }
 
+// Compacter is implemented by a live Session that can compact its context on request, as the
+// agent's own /compact does: the conversation so far is replaced by a summary, and what the agent
+// reports of it comes back as a notice. Not supported by every provider.
+type Compacter interface {
+	Compact(ctx context.Context) error
+}
+
 type TitleGenRequest struct {
 	Prompt    string
 	Images    []TurnAttachment

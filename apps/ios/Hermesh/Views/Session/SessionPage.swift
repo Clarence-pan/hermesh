@@ -976,26 +976,12 @@ struct SessionPage: View {
         let projectTitle = targetProjectID == scratchProject ? String(localized: "Temporary Workspace") : targetProjectID
         let projectFirst = ["ja", "ko"].contains(locale.language.languageCode?.identifier ?? AppLocale.current)
         let projectRow = HStack(spacing: 0) {
-            Menu {
-                Section(stale ? String(localized: "Projects on \(targetMachine?.machineName ?? "") · last known") : String(localized: "Projects on \(targetMachine?.machineName ?? "")")) {
-                    ForEach(here, id: \.projectID) { p in
-                        Button { selectProject(p.projectID) } label: {
-                            Label { Text(p.projectID); Text(p.isGroup ? String(localized: "Project group of \(p.members.count) repositories") : p.path) } icon: { if p.projectID == targetProjectID { Image(systemName: "checkmark") } }
-                        }
-                        .accessibilityIdentifier("project-\(p.projectID)")
-                    }
-                    Button { selectProject(scratchProject) } label: {
-                        Label { Text("Temporary Workspace") } icon: { if targetProjectID == scratchProject { Image(systemName: "checkmark") } }
-                    }
-                    .accessibilityIdentifier(isActive ? "project-scratch" : "")
-                }
-                Button("Add Project…", systemImage: "plus") { model.sheet = .addProject(targetMachineID, forSession: true) }
-                    .disabled(!targetOnline)
-                    .accessibilityIdentifier("thread-add-project")
-            } label: {
-                Text(verbatim: projectTitle).lineLimit(1).underline(color: .secondary)
-            }
-            .tint(.primary)
+            SessionProjectPicker(
+                title: projectTitle, selected: targetProjectID, projects: here,
+                heading: stale ? String(localized: "Projects on \(targetMachine?.machineName ?? "") · last known") : String(localized: "Projects on \(targetMachine?.machineName ?? "")"),
+                online: targetOnline, onPick: selectProject,
+                onAdd: { model.sheet = .addProject(targetMachineID, forSession: true) }
+            )
             .accessibilityIdentifier(isActive ? "thread-project" : "")
             Text("What should we build in · end")
         }
@@ -1424,6 +1410,10 @@ struct SessionPage: View {
                         onResume: { resumeHeldQueue() },
                         collaborator: collab ? me : nil
                     )
+                    .task(id: online && !model.isBackgroundPaused ? queued.map(\.runID) : []) {
+                        guard online, !model.isBackgroundPaused else { return }
+                        await reconcileOfflineQueue(queued, machineID: s.machineID)
+                    }
                     .disabled(observing && !collab)
                 }
             }
@@ -4093,6 +4083,26 @@ struct SessionPage: View {
         }
     }
 
+    private func reconcileOfflineQueue(_ queued: [Hermesh_Session_V1_Run], machineID: String) async {
+        guard queued.contains(where: { $0.runID.hasPrefix("offline_") }), let api = model.api else { return }
+        let sid = sessionID
+        var delay = 1
+        while !Task.isCancelled {
+            if let outbox = try? await api.listOutbox(machineID: machineID) {
+                guard !Task.isCancelled, sid == sessionID else { return }
+                // Only remove IDs present before the lookup. A new send may have arrived meanwhile.
+                let expired = expiredOfflineRunIDs(queued: queued, outbox: outbox)
+                if !expired.isEmpty {
+                    projection?.runs.removeAll { expired.contains($0.runID) }
+                    deferredTailProjection?.runs.removeAll { expired.contains($0.runID) }
+                    return
+                }
+            }
+            try? await Task.sleep(for: .seconds(delay))
+            delay = min(delay * 2, 15)
+        }
+    }
+
     private func steerAllQueuedRuns(_ runs: [Hermesh_Session_V1_Run]) {
         guard !runs.isEmpty, !batchManagingQueue, managingRuns.isEmpty, let api = model.api else { return }
         let allOwner = runs.allSatisfy { queuedRunSender(of: projection, run: $0) == nil }
@@ -4292,6 +4302,81 @@ private struct SessionCiteSheets: ViewModifier {
                     draft = insertProjectMention(draft, start: draft.count, caret: draft.count, mention: projectMention(project, projects: projects)).text
                 }
             }
+    }
+}
+
+private struct SessionProjectPicker: View {
+    let title: String
+    let selected: String
+    let projects: [Project]
+    let heading: String
+    let online: Bool
+    let onPick: (String) -> Void
+    let onAdd: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            Text(verbatim: title).lineLimit(1).underline(color: .secondary)
+        }
+        .tint(.primary)
+        .popover(isPresented: $open) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: heading)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 8)
+                    ForEach(projects, id: \.projectID) { p in
+                        row(p.projectID, title: p.projectID, detail: p.isGroup ? String(localized: "Project group of \(p.members.count) repositories") : p.path)
+                            .accessibilityIdentifier("project-\(p.projectID)")
+                    }
+                    row(scratchProject, title: String(localized: "Temporary Workspace"))
+                        .accessibilityIdentifier("project-scratch")
+                    Divider()
+                    Button {
+                        open = false
+                        onAdd()
+                    } label: {
+                        Label("Add Project…", systemImage: "plus")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!online)
+                    .accessibilityIdentifier("thread-add-project")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: 288)
+            .font(.body)
+            .buttonStyle(.plain)
+            .multilineTextAlignment(.leading)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func row(_ id: String, title: String, detail: String = "") -> some View {
+        Button {
+            open = false
+            onPick(id)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer()
+                if selected == id { Image(systemName: "checkmark") }
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected == id ? .isSelected : [])
     }
 }
 

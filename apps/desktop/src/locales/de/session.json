@@ -51,6 +51,7 @@
     "importedFrom": "Aus {{agent}} importiert",
     "earlierOmitted": "Frühere Durchläufe bleiben in {{agent}}; hier werden die letzten 100 angezeigt",
     "forkedCopy": "Ein anderes Programm hält diese Sitzung geöffnet, daher lief diese Nachricht in einer Kopie weiter. Ab hier ist dies die Kopie; das Original erhält diese Nachrichten nicht.",
+    "contextCompacted": "Kontext verdichtet: Der Agent hat das Gespräch bis hierher zusammengefasst und arbeitet nun mit der Zusammenfassung; frühere Details können ihm fehlen.",
     "interruptedBy": "{{name}} hat diesen Durchlauf abgebrochen",
     "quoteOwn": "Deine Nachricht",
     "quoteAgent": "Aus der Antwort",
