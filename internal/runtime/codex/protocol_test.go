@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -1041,7 +1042,7 @@ func TestReadOnlySession(t *testing.T) {
 		"web_search": "disabled",
 		"features": {"apps": false, "plugins": false},
 		"default_permissions": "hermesh",
-		"permissions": {"hermesh": {"extends": ":read-only", "filesystem": {"`+filepath.ToSlash(filepath.Join("/codex-home", "auth.json"))+`": "deny"}}}
+		"permissions": {"hermesh": {"extends": ":read-only", "filesystem": {`+strconv.Quote(filepath.Join("/codex-home", "auth.json"))+`: "deny"}}}
 	}`)
 	sc.sess.SetModes(context.Background(), identityv1.RuntimeMode_RUNTIME_MODE_FULL_ACCESS, 0)
 	sc.turn()
