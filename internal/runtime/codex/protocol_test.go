@@ -124,6 +124,34 @@ func runScriptedAppServer(logPath string) {
 					<-answered("compact_interrupt")
 					write(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_hold", "status": "interrupted"}}})
 				}()
+			case "delayed_start":
+				reply(map[string]any{})
+				go func() {
+					time.Sleep(150 * time.Millisecond)
+					write(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_delayed", "status": "inProgress"}}})
+					<-answered("compact_interrupt_delayed")
+					write(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_delayed", "status": "interrupted"}}})
+				}()
+			case "delayed_rpc":
+				id := m.ID
+				go func() {
+					time.Sleep(150 * time.Millisecond)
+					write(map[string]any{"id": id, "result": map[string]any{}})
+					write(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_inflight", "status": "inProgress"}}})
+					<-answered("compact_interrupt_inflight")
+					write(map[string]any{"method": "turn/completed", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_inflight", "status": "interrupted"}}})
+				}()
+			case "delayed_rpc_error":
+				id := m.ID
+				go func() {
+					time.Sleep(150 * time.Millisecond)
+					write(map[string]any{"id": id, "error": map[string]any{"code": -32601, "message": "delayed reject"}})
+				}()
+			case "ignore_interrupt":
+				reply(map[string]any{})
+				go func() {
+					write(map[string]any{"method": "turn/started", "params": map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_stuck", "status": "inProgress"}}})
+				}()
 			default:
 				reply(map[string]any{})
 				go func() {
@@ -134,17 +162,29 @@ func runScriptedAppServer(logPath string) {
 				}()
 			}
 		case "turn/interrupt":
-			reply(map[string]any{})
 			var p struct {
 				TurnID string `json:"turnId"`
 			}
 			_ = json.Unmarshal(m.Params, &p)
-			if p.TurnID == "compact_turn_hold" {
+			if p.TurnID == "compact_turn_stuck" {
+				write(map[string]any{"id": m.ID, "error": map[string]any{"code": -32000, "message": "interrupt failed"}})
+				continue
+			}
+			reply(map[string]any{})
+			closeOnce := func(key string) {
 				select {
-				case <-answered("compact_interrupt"):
+				case <-answered(key):
 				default:
-					close(answered("compact_interrupt"))
+					close(answered(key))
 				}
+			}
+			switch p.TurnID {
+			case "compact_turn_hold":
+				closeOnce("compact_interrupt")
+			case "compact_turn_delayed":
+				closeOnce("compact_interrupt_delayed")
+			case "compact_turn_inflight":
+				closeOnce("compact_interrupt_inflight")
 			}
 		default:
 			reply(map[string]any{})
@@ -393,25 +433,23 @@ func TestCodexCompactRejectsBusyAndIsolatesTurn(t *testing.T) {
 			t.Fatalf("Compact err = %v, want context.Canceled", err)
 		}
 
-		// Wait for the interrupted compaction turn to finish draining and verify it emits no turn event.
-		var startedAfter bool
-		waitUntil := time.Now().Add(3 * time.Second)
-		for time.Now().Before(waitUntil) {
-			select {
-			case ev := <-sc.sess.Events():
-				if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
-					t.Fatalf("cancelled compaction leaked turn event: %+v", ev)
-				}
-			default:
-			}
-			if err := sc.sess.StartTurn(context.Background(), runtime.TurnInput{RunID: "r_after", Prompt: `[]`}); err == nil {
-				startedAfter = true
-				break
-			}
-			time.Sleep(25 * time.Millisecond)
+		// Compact must wait for turn/completed before returning, leaving the session unlocked
+		// and without leaking any turn lifecycle event.
+		cs.mu.Lock()
+		stillCompacting := cs.compacting
+		cs.mu.Unlock()
+		if stillCompacting {
+			t.Fatal("compacting remained true after cancelled Compact returned")
 		}
-		if !startedAfter {
-			t.Fatal("session did not release compaction lock after interrupt")
+		select {
+		case ev := <-sc.sess.Events():
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
+				t.Fatalf("cancelled compaction leaked turn event: %+v", ev)
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
+		if err := sc.sess.StartTurn(context.Background(), runtime.TurnInput{RunID: "r_after", Prompt: `[]`}); err != nil {
+			t.Fatalf("StartTurn immediately after cancelled Compact failed: %v", err)
 		}
 		// Drain the normal turn completion.
 		timeout := time.After(3 * time.Second)
@@ -424,6 +462,142 @@ func TestCodexCompactRejectsBusyAndIsolatesTurn(t *testing.T) {
 			case <-timeout:
 				t.Fatal("normal turn did not complete after cancelled Compact")
 			}
+		}
+	})
+
+	t.Run("cancel_before_turn_started_interrupts_when_started", func(t *testing.T) {
+		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "delayed_start"})
+		cs := sc.sess.(*session)
+		cctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+		defer cancel()
+		if err := sc.sess.(runtime.Compacter).Compact(cctx); err != context.DeadlineExceeded {
+			t.Fatalf("Compact err = %v, want context.DeadlineExceeded", err)
+		}
+		cs.mu.Lock()
+		stillCompacting, tid := cs.compacting, cs.turnID
+		cs.mu.Unlock()
+		if stillCompacting || tid != "" {
+			t.Fatalf("unexpected state after cancel before turn/started: compacting=%v turnID=%q", stillCompacting, tid)
+		}
+		var interrupted bool
+		for _, p := range sc.params("turn/interrupt") {
+			if string(p["turnId"]) == `"compact_turn_delayed"` {
+				interrupted = true
+			}
+		}
+		if !interrupted {
+			t.Fatalf("expected turn/interrupt for compact_turn_delayed, got %+v", sc.params("turn/interrupt"))
+		}
+		select {
+		case ev := <-sc.sess.Events():
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
+				t.Fatalf("cancelled compaction leaked turn event: %+v", ev)
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
+		sc.turn(notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "ok"}}))
+	})
+
+	t.Run("cancel_while_rpc_inflight_isolates_and_interrupts", func(t *testing.T) {
+		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "delayed_rpc"})
+		cs := sc.sess.(*session)
+		cctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+		defer cancel()
+		if err := sc.sess.(runtime.Compacter).Compact(cctx); err != context.DeadlineExceeded {
+			t.Fatalf("Compact err = %v, want context.DeadlineExceeded", err)
+		}
+		cs.mu.Lock()
+		stillCompacting, tid := cs.compacting, cs.turnID
+		cs.mu.Unlock()
+		if stillCompacting || tid != "" {
+			t.Fatalf("unexpected state after in-flight RPC cancel: compacting=%v turnID=%q", stillCompacting, tid)
+		}
+		var interrupted bool
+		for _, p := range sc.params("turn/interrupt") {
+			if string(p["turnId"]) == `"compact_turn_inflight"` {
+				interrupted = true
+			}
+		}
+		if !interrupted {
+			t.Fatalf("expected turn/interrupt for compact_turn_inflight, got %+v", sc.params("turn/interrupt"))
+		}
+		select {
+		case ev := <-sc.sess.Events():
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
+				t.Fatalf("in-flight cancelled compaction leaked turn event: %+v", ev)
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
+		sc.turn(notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "ok"}}))
+	})
+
+	t.Run("cancel_while_rpc_inflight_rejected_clears_immediately", func(t *testing.T) {
+		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "delayed_rpc_error"})
+		cs := sc.sess.(*session)
+		cctx, cancel := context.WithTimeout(context.Background(), 40*time.Millisecond)
+		defer cancel()
+		start := time.Now()
+		if err := sc.sess.(runtime.Compacter).Compact(cctx); err != context.DeadlineExceeded {
+			t.Fatalf("Compact err = %v, want context.DeadlineExceeded", err)
+		}
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Fatalf("Compact waited %v instead of returning promptly on late JSON-RPC rejection", elapsed)
+		}
+		cs.mu.Lock()
+		stillCompacting := cs.compacting
+		cs.mu.Unlock()
+		if stillCompacting {
+			t.Fatal("compacting remained true after late JSON-RPC rejection")
+		}
+		sc.turn(notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "ok"}}))
+	})
+
+	t.Run("cancel_fallback_clears_when_interrupt_ignored", func(t *testing.T) {
+		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "ignore_interrupt"})
+		cs := sc.sess.(*session)
+		cs.compactCancelGrace = 150 * time.Millisecond
+		cctx, cancel := context.WithCancel(context.Background())
+		resCh := make(chan error, 1)
+		go func() { resCh <- sc.sess.(runtime.Compacter).Compact(cctx) }()
+
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			cs.mu.Lock()
+			ready := cs.compacting && cs.compactTurnID == "compact_turn_stuck"
+			cs.mu.Unlock()
+			if ready {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		start := time.Now()
+		cancel()
+		if err := <-resCh; err != context.Canceled {
+			t.Fatalf("Compact err = %v, want context.Canceled", err)
+		}
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Fatalf("Compact fallback took too long: %v", elapsed)
+		}
+		cs.mu.Lock()
+		stillCompacting := cs.compacting
+		cs.mu.Unlock()
+		if stillCompacting {
+			t.Fatal("compacting remained true after fallback grace timeout")
+		}
+		sc.turn(notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "ok"}}))
+	})
+
+	t.Run("cancel_after_completion_skips_interrupt", func(t *testing.T) {
+		sc := startScripted(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "")
+		cs := sc.sess.(*session)
+		done := make(chan error, 1)
+		done <- nil
+		// Simulate turn/completed already having cleared compacting before cancelCompact runs.
+		if err := cs.cancelCompact(done, 0, nil, context.Canceled); err != nil {
+			t.Fatalf("cancelCompact after completion = %v, want nil", err)
+		}
+		if got := sc.params("turn/interrupt"); len(got) != 0 {
+			t.Fatalf("unexpected turn/interrupt sent after completion: %+v", got)
 		}
 	})
 

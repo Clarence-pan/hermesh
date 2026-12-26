@@ -704,6 +704,7 @@ type session struct {
 	compactDone        chan error
 	compactErr         string
 	compactBoundary    bool
+	compactCancelGrace time.Duration
 	pendingControl     map[string]chan controlReply
 	retryNotice        atomic.Value // string
 }
@@ -796,20 +797,50 @@ func (s *session) Steer(_ context.Context, text string, atts []runtime.TurnAttac
 	return s.writeUserMessage(text, atts)
 }
 
-func (s *session) finishCompact(err error) {
-	s.mu.Lock()
+const defaultCompactCancelGrace = 5 * time.Second
+
+func (s *session) compactGrace() time.Duration {
+	if s.compactCancelGrace > 0 {
+		return s.compactCancelGrace
+	}
+	return defaultCompactCancelGrace
+}
+
+func (s *session) clearCompactLocked() chan error {
 	done := s.compactDone
 	s.compacting = false
 	s.compactDone = nil
 	s.compactErr = ""
 	s.compactBoundary = false
-	s.mu.Unlock()
+	return done
+}
+
+func (s *session) finishCompact(err error) {
+	s.mu.Lock()
+	done := s.clearCompactLocked()
 	if done != nil {
 		select {
 		case done <- err:
 		default:
 		}
 	}
+	s.mu.Unlock()
+}
+
+func (s *session) finishCompactIf(target chan error, err error) {
+	s.mu.Lock()
+	if s.compactDone != target {
+		s.mu.Unlock()
+		return
+	}
+	done := s.clearCompactLocked()
+	if done != nil {
+		select {
+		case done <- err:
+		default:
+		}
+	}
+	s.mu.Unlock()
 }
 
 func (s *session) isCompacting() bool {
@@ -817,6 +848,38 @@ func (s *session) isCompacting() bool {
 	c := s.compacting
 	s.mu.Unlock()
 	return c
+}
+
+func (s *session) cancelCompact(done chan error, cancelErr error) error {
+	s.mu.Lock()
+	stillCompacting := s.compacting && s.compactDone == done
+	s.mu.Unlock()
+	if !stillCompacting {
+		// Compaction already settled (result arrived concurrently with ctx.Done);
+		// avoid sending an untargeted interrupt that could abort a newly started turn.
+		select {
+		case err := <-done:
+			return err
+		default:
+			return cancelErr
+		}
+	}
+	if err := s.Interrupt(context.Background()); err != nil {
+		s.finishCompactIf(done, cancelErr)
+		return cancelErr
+	}
+	timer := time.NewTimer(s.compactGrace())
+	defer timer.Stop()
+	select {
+	case <-done:
+		return cancelErr
+	case <-s.proc.Done():
+		s.finishCompactIf(done, runtime.ErrSessionClosed)
+		return cancelErr
+	case <-timer.C:
+		s.finishCompactIf(done, cancelErr)
+		return cancelErr
+	}
 }
 
 // Compact compacts the context on request (runtime.Compacter): sends Claude Code's built-in
@@ -850,7 +913,7 @@ func (s *session) Compact(ctx context.Context) error {
 			"content": "/compact",
 		},
 	}); err != nil {
-		s.finishCompact(err)
+		s.finishCompactIf(done, err)
 		return err
 	}
 
@@ -858,10 +921,9 @@ func (s *session) Compact(ctx context.Context) error {
 	case err := <-done:
 		return err
 	case <-ctx.Done():
-		_ = s.Interrupt(context.Background())
-		return ctx.Err()
+		return s.cancelCompact(done, ctx.Err())
 	case <-s.proc.Done():
-		s.finishCompact(runtime.ErrSessionClosed)
+		s.finishCompactIf(done, runtime.ErrSessionClosed)
 		return runtime.ErrSessionClosed
 	}
 }
@@ -1791,12 +1853,6 @@ func (s *session) readLoop() {
 			if s.compacting {
 				compErr := s.compactErr
 				sawBoundary := s.compactBoundary
-				done := s.compactDone
-				s.compacting = false
-				s.compactDone = nil
-				s.compactErr = ""
-				s.compactBoundary = false
-				s.mu.Unlock()
 				var err error
 				switch {
 				case l.Subtype == "interrupted" || l.TerminalReason == "interrupted":
@@ -1819,15 +1875,20 @@ func (s *session) readLoop() {
 					}
 					err = errors.New(msg)
 				}
+				done := s.clearCompactLocked()
 				if done != nil {
 					select {
 					case done <- err:
 					default:
 					}
 				}
+				s.mu.Unlock()
 				return
 			}
 			s.mu.Unlock()
+			if l.LocalCommand == "compact" {
+				return
+			}
 			inTok := l.Usage.InputTokens + l.Usage.CacheCreate + l.Usage.CacheRead
 			s.emit(runtime.Event{
 				Kind: runtime.EventUsage,

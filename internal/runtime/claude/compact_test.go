@@ -220,21 +220,21 @@ done
 		if !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("Compact err = %v, want context.DeadlineExceeded", err)
 		}
-		// Give fake-claude a moment to process the interrupt and emit the interrupted result;
-		// it must be swallowed (no EventTurnInterrupted) and release the compacting lock.
-		deadline := time.Now().Add(3 * time.Second)
-		for time.Now().Before(deadline) {
-			select {
-			case ev := <-sess.Events():
-				if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
-					t.Fatalf("unexpected turn event after cancelled Compact: %+v", ev)
-				}
-			default:
+		// Compact must wait for the interrupted compaction result before returning,
+		// releasing the compacting lock and swallowing the interrupted result.
+		cs := sess.(*session)
+		if cs.isCompacting() {
+			t.Fatal("compacting remained true after cancelled Compact returned")
+		}
+		select {
+		case ev := <-sess.Events():
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
+				t.Fatalf("unexpected turn event after cancelled Compact: %+v", ev)
 			}
-			if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r_after", Prompt: "next"}); err == nil {
-				break
-			}
-			time.Sleep(25 * time.Millisecond)
+		case <-time.After(100 * time.Millisecond):
+		}
+		if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r_after", Prompt: "next"}); err != nil {
+			t.Fatalf("StartTurn immediately after cancelled Compact failed: %v", err)
 		}
 		waitDone := time.After(3 * time.Second)
 		for {
@@ -246,6 +246,122 @@ done
 			case <-waitDone:
 				t.Fatal("subsequent turn did not complete after cancelled Compact")
 			}
+		}
+	})
+
+	t.Run("cancel_after_result_skips_interrupt", func(t *testing.T) {
+		dir, bin := writeFakeClaude(t, `#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"claude_sess_1","model":"claude-sonnet-4-6"}'
+while IFS= read -r line; do
+  case "$line" in
+    *'"subtype":"initialize"'*)
+      echo '{"type":"control_response","response":{"subtype":"success","request_id":"hermesh-init","response":{}}}'
+      ;;
+    *'"subtype":"interrupt"'*)
+      echo "interrupted" >> "`+`interrupts.log`+`"
+      ;;
+  esac
+done
+`)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		sess, err := (&Driver{Binary: bin}).StartSession(ctx, runtime.StartSpec{SessionID: "s_race_done", Workdir: dir})
+		if err != nil {
+			t.Fatalf("StartSession: %v", err)
+		}
+		defer sess.Close()
+		cs := sess.(*session)
+		// Simulate result already having cleared compacting and resolved done, with a new user turn now active.
+		done := make(chan error, 1)
+		done <- nil
+		cs.mu.Lock()
+		cs.inTurn = true
+		cs.mu.Unlock()
+		if err := cs.cancelCompact(done, context.Canceled); err != nil {
+			t.Fatalf("cancelCompact after settled result = %v, want nil", err)
+		}
+		time.Sleep(100 * time.Millisecond)
+		if b, err := os.ReadFile(filepath.Join(dir, "interrupts.log")); err == nil && len(b) > 0 {
+			t.Fatalf("spurious interrupt sent after compaction settled: %q", string(b))
+		}
+	})
+
+	t.Run("cancel_fallback_and_swallows_late_compact_result", func(t *testing.T) {
+		dir, bin := writeFakeClaude(t, `#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"claude_sess_1","model":"claude-sonnet-4-6"}'
+while IFS= read -r line; do
+  case "$line" in
+    *'"subtype":"initialize"'*)
+      echo '{"type":"control_response","response":{"subtype":"success","request_id":"hermesh-init","response":{}}}'
+      ;;
+    *'"content":"/compact"'*)
+      echo '{"type":"system","subtype":"status","status":"compacting"}'
+      ;;
+    *'"subtype":"interrupt"'*)
+      # Intentionally ignore interrupt so Compact hits the bounded fallback cleanup.
+      ;;
+    *'"type":"user"'*)
+      echo '{"type":"user","isReplay":true,"uuid":"u3","message":{"role":"user","content":"after"}}'
+      # Late synthetic output and result from the abandoned /compact arrive mid-turn.
+      echo '{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Interrupted"}]},"local_command_run":{"command":"compact","args":""}}'
+      echo '{"type":"result","subtype":"interrupted","local_command":"compact"}'
+      echo '{"type":"assistant","uuid":"a3","message":{"content":[{"type":"text","text":"after fallback"}]}}'
+      echo '{"type":"result","subtype":"success","usage":{"input_tokens":8,"output_tokens":4}}'
+      ;;
+  esac
+done
+`)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		sess, err := (&Driver{Binary: bin}).StartSession(ctx, runtime.StartSpec{SessionID: "s_fallback", Workdir: dir})
+		if err != nil {
+			t.Fatalf("StartSession: %v", err)
+		}
+		defer sess.Close()
+		sess.(*session).compactCancelGrace = 150 * time.Millisecond
+		cctx, ccancel := context.WithTimeout(ctx, 50*time.Millisecond)
+		defer ccancel()
+		start := time.Now()
+		err = sess.(runtime.Compacter).Compact(cctx)
+		if !errors.Is(err, context.DeadlineExceeded) {
+			t.Fatalf("Compact err = %v, want context.DeadlineExceeded", err)
+		}
+		if elapsed := time.Since(start); elapsed > 2*time.Second {
+			t.Fatalf("Compact fallback took too long: %v", elapsed)
+		}
+		if sess.(*session).isCompacting() {
+			t.Fatal("compacting remained true after fallback cleanup")
+		}
+
+		// Start a new user turn; late local_command=="compact" result must be swallowed and
+		// must not interrupt or terminate the real user turn.
+		if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r_after_fb", Prompt: "after"}); err != nil {
+			t.Fatalf("StartTurn after fallback: %v", err)
+		}
+		var gotReply, completed bool
+		waitDone := time.After(3 * time.Second)
+		for !completed {
+			select {
+			case ev := <-sess.Events():
+				switch ev.Kind {
+				case runtime.EventTurnInterrupted:
+					t.Fatalf("late local_command=compact result leaked EventTurnInterrupted: %+v", ev)
+				case runtime.EventAssistantMessage:
+					if ev.Text == "Interrupted" {
+						t.Fatalf("late synthetic compact assistant message leaked: %+v", ev)
+					}
+					if ev.Text == "after fallback" {
+						gotReply = true
+					}
+				case runtime.EventTurnCompleted:
+					completed = true
+				}
+			case <-waitDone:
+				t.Fatal("follow-up turn did not complete after fallback")
+			}
+		}
+		if !gotReply {
+			t.Fatal("missing assistant reply after fallback")
 		}
 	})
 }
