@@ -30,6 +30,7 @@ import { PASTE_TEXT_MAX, PASTED_NAME, pastedFiles, pastedText, withPasted } from
 import { attachmentSnapshot, attachmentUrl, isImageAttachment, loadAttachmentBlob, subscribeAttachments } from "./attachments";
 import { openAttachmentLightbox } from "./files/ImageLightbox";
 import { usePane, usePaneActive } from "../split/pane";
+import { otherProvidersPreview, resolveActiveProvider, showAgentSwitcher, stepAgentOptionIndex } from "./modelPicker";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -1072,8 +1073,9 @@ function Effort({ reasoning, onLevel }: { reasoning: Reasoning; onLevel: (id: st
 }
 
 /**
- * The model (§16): a tab per provider that can be used, its models under it as rows, and a search over every
- * provider; those not installed, turned off or not for this project left out. Choosing closes it.
+ * The model (§16): a search over every provider, a quiet single-row agent switcher when multiple providers are usable
+ * (expanding inline to list every provider with its model count or sign-in state), and the chosen provider's models
+ * under it. Choosing a model closes the panel.
  */
 function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false, machineName, projectAgents, onSel, onLevel }: {
   providers: ProviderInstance[];
@@ -1088,43 +1090,52 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
 }) {
   const { t } = useTranslation("thread");
   const [query, setQuery] = useState("");
+  const [agentListOpen, setAgentListOpen] = useState(false);
   const find = useRef<HTMLInputElement>(null);
-  const tabList = useRef<HTMLDivElement>(null);
+  const switcherBtn = useRef<HTMLButtonElement>(null);
+  const agentList = useRef<HTMLDivElement>(null);
   const usable = providers.filter((p) => ["", "signedOut"].includes(providerUnusable(p, projectAgents)));
   const [tab, setTab] = useState(() => (usable.some((p) => p.instanceId === sel.instanceId) ? sel.instanceId : usable[0]?.instanceId ?? ""));
-  const activeTab = usable.find((p) => p.instanceId === tab) ?? usable.find((p) => p.instanceId === sel.instanceId) ?? usable[0];
+  const activeTab = resolveActiveProvider(usable, tab, sel.instanceId);
   const searching = query.trim() !== "";
-  const tabs = usable.length > 1 && !searching;
+  const multi = showAgentSwitcher(usable.length, query);
   const groups = searching ? findModels(usable, query) : activeTab ? [{ inst: activeTab, models: activeTab.models }] : [];
   useEffect(() => find.current?.focus(), []);
   useEffect(() => {
-    const list = tabList.current;
-    const el = list?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
-    if (!list || !el) return;
-    const lr = list.getBoundingClientRect();
-    const er = el.getBoundingClientRect();
-    list.scrollLeft += er.left - lr.left - (lr.width - er.width) / 2;
-  }, [activeTab?.instanceId, tabs]);
+    if (!multi || !agentListOpen) return;
+    const list = agentList.current;
+    const selected = list?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]');
+    selected?.focus();
+  }, [multi, agentListOpen]);
   const reasoning = providers.some((p) => p.instanceId === sel.instanceId) ? reasoningOf(providers, sel) : undefined;
-  const moveTab = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (usable.length === 0) return;
-    const i = Math.max(0, usable.findIndex((p) => p.instanceId === activeTab?.instanceId));
-    const k =
-      e.key === "ArrowRight" ? (i + 1) % usable.length
-      : e.key === "ArrowLeft" ? (i - 1 + usable.length) % usable.length
-      : e.key === "Home" ? 0
-      : e.key === "End" ? usable.length - 1
-      : -1;
-    if (k < 0) return;
+  const onAgentListKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setAgentListOpen(false);
+      switcherBtn.current?.focus();
+      return;
+    }
+    const opts = [...(agentList.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+    if (opts.length === 0) return;
+    const focused = opts.indexOf(document.activeElement as HTMLElement);
+    const activeIdx = Math.max(0, usable.findIndex((p) => p.instanceId === activeTab?.instanceId));
+    const next = stepAgentOptionIndex(focused >= 0 ? focused : activeIdx, opts.length, e.key);
+    if (next < 0) return;
     e.preventDefault();
     e.stopPropagation();
-    setTab(usable[k].instanceId);
-    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[k]?.focus();
+    opts[next]?.focus();
   };
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape" && query) {
       e.stopPropagation();
       setQuery("");
+      return;
+    }
+    if (e.key === "Escape" && agentListOpen) {
+      e.stopPropagation();
+      setAgentListOpen(false);
+      return;
     }
     // With nothing searched, ← and → set how hard it thinks.
     if (!hideEffort && !query && reasoning && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
@@ -1133,73 +1144,147 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
       if (i >= 0 && i < reasoning.choices.length) onLevel(reasoning.choices[i].id);
     }
   };
+  const others = otherProvidersPreview(usable, activeTab?.instanceId, 3);
   return (
     <div className="th-mpanel" data-testid="model-traits-popover">
       {!hideEffort && reasoning && reasoning.choices.length > 1 && <Effort reasoning={reasoning} onLevel={onLevel} />}
       <label className="th-mfind">
         <Icon name="search" className="sm" />
-        <input ref={find} value={query} placeholder={t("picker.find")} spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
+        <input
+          ref={find}
+          value={query}
+          placeholder={t("picker.find")}
+          spellCheck={false}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (e.target.value.trim()) setAgentListOpen(false);
+          }}
+          onKeyDown={keys}
+        />
       </label>
       {stale && <div className="th-mstale">{t("picker.lastKnown", { machine: machineName })}</div>}
-      {tabs && (
-        <div className="th-mtabs" role="tablist" aria-label={t("picker.providers")} ref={tabList} onKeyDown={moveTab} data-testid="model-tabs">
-          {usable.map((p) => (
-            <button
-              key={p.instanceId}
-              type="button"
-              role="tab"
-              aria-selected={p.instanceId === activeTab?.instanceId}
-              tabIndex={p.instanceId === activeTab?.instanceId ? 0 : -1}
-              className={p.instanceId === activeTab?.instanceId ? "on" : ""}
-              data-testid={`model-tab-${p.instanceId}`}
-              onClick={() => setTab(p.instanceId)}
-            >
-              <AgentLogo agent={p.instanceId} size={14} />
-              <span>{p.displayName}</span>
-              {providerUnusable(p, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
-            </button>
-          ))}
+      {multi && activeTab && (
+        <div className="th-magents">
+          <button
+            ref={switcherBtn}
+            type="button"
+            className={`th-magent-btn ${agentListOpen ? "open" : ""}`}
+            aria-expanded={agentListOpen}
+            aria-haspopup="listbox"
+            data-testid="model-agent-switcher"
+            onClick={() => setAgentListOpen((open) => !open)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                e.stopPropagation();
+                setAgentListOpen(true);
+              } else if (e.key === "Escape" && agentListOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                setAgentListOpen(false);
+              }
+            }}
+          >
+            <AgentLogo agent={activeTab.instanceId} size={15} />
+            <span className="th-magent-cur">{activeTab.displayName}</span>
+            {providerUnusable(activeTab, projectAgents) === "signedOut" && <span className="th-why">{t("picker.signedOut")}</span>}
+            <span className="th-magent-trail">
+              {!agentListOpen && (
+                <span className="th-magent-stack" aria-hidden="true">
+                  {others.map((p) => (
+                    <span key={p.instanceId} className="th-magent-mini">
+                      <AgentLogo agent={p.instanceId} size={12} />
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span className="th-magent-chev">
+                <Icon name="chevUD" className="sm" />
+              </span>
+            </span>
+          </button>
         </div>
       )}
-      <div className="th-mlist">
-        {usable.length === 0 ? (
-          <div className="mempty">{t("picker.none", { machine: machineName })}</div>
-        ) : groups.length === 0 ? (
-          <div className="mempty">{t("picker.noMatch")}</div>
-        ) : (
-          groups.map((g) => (
-            <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
-              {(searching || usable.length === 1) && (
-                <div className="mgh th-mgh">
-                  <AgentLogo agent={g.inst.instanceId} size={14} />
-                  {g.inst.displayName}
-                  {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
-                </div>
-              )}
-              {g.models.length === 0 ? (
-                <div className="mempty">{t("picker.noneForAgent", { agent: g.inst.displayName })}</div>
-              ) : (
-                g.models.map((m) => (
-                  <Item
-                    key={m.slug}
-                    checked={sel.instanceId === g.inst.instanceId && sel.model === m.slug}
-                    label={m.name}
-                    value={
-                      g.inst.instanceId === "her" && m.isDefault ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
-                      : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined
-                    }
-                    testId={`picker-model-${m.slug}`}
-                    onClick={() => {
-                      const r = selectModel(providers, sel, g.inst.instanceId, m.slug, preferredEffort);
-                      onSel(r.sel, r.changed);
-                    }}
-                  />
-                ))
-              )}
-            </div>
-          ))
-        )}
-      </div>
+      {multi && agentListOpen ? (
+        <div
+          className="th-magent-list"
+          role="listbox"
+          aria-label={t("picker.providers")}
+          ref={agentList}
+          onKeyDown={onAgentListKey}
+          data-testid="model-tabs"
+        >
+          <div className="mgh">{t("picker.switchAgent", { n: usable.length })}</div>
+          {usable.map((p) => {
+            const active = p.instanceId === activeTab?.instanceId;
+            const isCurrent = p.instanceId === sel.instanceId;
+            const signedOut = providerUnusable(p, projectAgents) === "signedOut";
+            return (
+              <button
+                key={p.instanceId}
+                type="button"
+                role="option"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={`mi th-magent-opt ${active ? "on" : ""} ${signedOut ? "dim" : ""}`}
+                data-testid={`model-tab-${p.instanceId}`}
+                onMouseMove={(e) => e.currentTarget.focus()}
+                onClick={() => {
+                  setTab(p.instanceId);
+                  setAgentListOpen(false);
+                  find.current?.focus();
+                }}
+              >
+                <span className="ck">{active && <Icon name="check" className="sm" />}</span>
+                <AgentLogo agent={p.instanceId} size={15} />
+                <span className="th-magent-name">{p.displayName}</span>
+                {isCurrent && !signedOut && <span className="th-magent-cur-tag">{t("picker.currentAgent")}</span>}
+                <span className="val">{signedOut ? t("picker.signedOut") : t("picker.modelCount", { count: p.models.length })}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="th-mlist">
+          {usable.length === 0 ? (
+            <div className="mempty">{t("picker.none", { machine: machineName })}</div>
+          ) : groups.length === 0 ? (
+            <div className="mempty">{t("picker.noMatch")}</div>
+          ) : (
+            groups.map((g) => (
+              <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
+                {(searching || usable.length === 1) && (
+                  <div className="mgh th-mgh">
+                    <AgentLogo agent={g.inst.instanceId} size={14} />
+                    {g.inst.displayName}
+                    {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
+                  </div>
+                )}
+                {g.models.length === 0 ? (
+                  <div className="mempty">{t("picker.noneForAgent", { agent: g.inst.displayName })}</div>
+                ) : (
+                  g.models.map((m) => (
+                    <Item
+                      key={m.slug}
+                      checked={sel.instanceId === g.inst.instanceId && sel.model === m.slug}
+                      label={m.name}
+                      value={
+                        g.inst.instanceId === "her" && m.isDefault ? <span className="th-badge-new th-badge-def">{t("launch.defaultModel")}</span>
+                        : m.badge ? <span className="th-badge-new">{t("picker.isNew")}</span> : undefined
+                      }
+                      testId={`picker-model-${m.slug}`}
+                      onClick={() => {
+                        const r = selectModel(providers, sel, g.inst.instanceId, m.slug, preferredEffort);
+                        onSel(r.sel, r.changed);
+                      }}
+                    />
+                  ))
+                )}
+              </div>
+            ))
+          )}
+        </div>
+      )}
     </div>
   );
 }

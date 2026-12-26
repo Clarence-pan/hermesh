@@ -1863,12 +1863,16 @@ test("switching across providers in an active session uses agent tabs and switch
   const { app, page } = await launch();
   try {
     const pickAgentModel = async (openBtn: Locator, panel: Locator, providerId: string, modelSlug: string) => {
+      const switcher = panel.getByTestId("model-agent-switcher");
       const tab = panel.getByTestId(`model-tab-${providerId}`);
       const item = panel.getByTestId(`picker-model-${modelSlug}`);
       for (let tries = 0; ; tries++) {
         if (!(await panel.isVisible())) await openBtn.click();
         try {
-          if (await tab.isVisible()) await tab.click({ timeout: 3000 });
+          if (await switcher.isVisible()) {
+            if ((await switcher.getAttribute("aria-expanded")) !== "true") await switcher.click({ timeout: 3000 });
+            await tab.click({ timeout: 3000 });
+          }
           await item.click({ timeout: 3000 });
           return;
         } catch (e) {
@@ -1877,7 +1881,7 @@ test("switching across providers in an active session uses agent tabs and switch
       }
     };
 
-    // 1. In a brand-new session, the model panel separates agents by tab and switching needs no confirmation or toast.
+    // 1. In a brand-new session, the model panel uses an inline agent switcher and switching needs no confirmation or toast.
     await page.getByTestId("nav-new-thread").click();
     const bar = page.getByTestId("composer-bar");
     const modelBtn = bar.getByRole("button", { name: "模型" });
@@ -1885,11 +1889,15 @@ test("switching across providers in an active session uses agent tabs and switch
     const toast = page.locator(".toast");
 
     await modelBtn.click();
+    const switcher = panel.getByTestId("model-agent-switcher");
+    await expect(switcher).toBeVisible();
+    await expect(switcher).toContainText("Scripted Agent");
+    await expect(panel.getByTestId("picker-provider-gemini")).toHaveCount(0);
+    await switcher.click();
     await expect(panel.getByTestId("model-tabs")).toBeVisible();
     await expect(panel.getByTestId("model-tab-scripted")).toHaveAttribute("aria-selected", "true");
-    await expect(panel.getByTestId("picker-provider-gemini")).toHaveCount(0);
     await panel.getByTestId("model-tab-gemini").click();
-    await expect(panel.getByTestId("model-tab-gemini")).toHaveAttribute("aria-selected", "true");
+    await expect(switcher).toContainText("Gemini CLI");
     await expect(panel.getByTestId("picker-provider-scripted")).toHaveCount(0);
     await panel.getByTestId("picker-model-gemini-3-pro").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -1997,6 +2005,7 @@ test("switching models between turns draws a minimalist divider between the reco
 
     // Cross-provider switch (Scripted Pro -> Gemini 3 Pro) draws both provider names on the divider before Turn 3.
     await modelBtn.click();
+    await panel.getByTestId("model-agent-switcher").click();
     await panel.getByTestId("model-tab-gemini").click();
     await panel.getByTestId("picker-model-gemini-3-pro").click();
     await expect(page.getByRole("dialog")).toHaveCount(0);

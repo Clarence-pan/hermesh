@@ -156,7 +156,11 @@
     "switchedProvider": "Switched to {{to}}. The next message hands off {{from}}'s conversation as a summary.",
     "switchProviderTitle": "Switch to {{to}}?",
     "switchProviderBgMessage": "Workspace file changes are kept. On your next message, running background tasks in {{from}} will stop and earlier conversation will be summarized for {{to}}.",
-    "switchProviderConfirm": "Switch to {{to}}"
+    "switchProviderConfirm": "Switch to {{to}}",
+    "switchAgent": "Switch agent ({{n}})",
+    "currentAgent": "Current",
+    "modelCount_one": "{{count}} model",
+    "modelCount_other": "{{count}} models"
   },
   "composer": {
     "placeholder": "Reply, steer mid-turn, or queue a follow-up…",

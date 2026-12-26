@@ -246,8 +246,8 @@ const twoProviders = (): ProviderInstance[] => [
   }),
 ];
 
-test("model panel agent tabs, keyboard navigation, cross-agent search, and single signed-out empty agent header", async () => {
-  // 1. Multi-agent tabs + roving tabindex + ArrowRight/ArrowLeft/Home/End + search.
+test("model panel inline agent switcher, keyboard navigation, cross-agent search, and single signed-out empty agent header", async () => {
+  // 1. Multi-agent single-row switcher + inline list + ArrowDown/ArrowUp/Home/End/Escape + search.
   {
     const stub = await startStub({
       providers: twoProviders(),
@@ -258,38 +258,61 @@ test("model panel agent tabs, keyboard navigation, cross-agent search, and singl
       await page.getByTestId("nav-new-thread").click();
       await page.getByTestId("model-picker-trigger").click();
       const panel = page.getByTestId("model-traits-popover");
-      const claudeTab = panel.getByTestId("model-tab-claude");
-      const geminiTab = panel.getByTestId("model-tab-gemini");
+      const switcher = panel.getByTestId("model-agent-switcher");
 
-      await expect(panel.getByTestId("model-tabs")).toBeVisible();
-      await expect(claudeTab).toHaveAttribute("aria-selected", "true");
-      await expect(claudeTab).toHaveAttribute("tabindex", "0");
-      await expect(geminiTab).toHaveAttribute("aria-selected", "false");
-      await expect(geminiTab).toHaveAttribute("tabindex", "-1");
+      // Collapsed by default: quiet single-row switcher shows active agent, model list is directly visible.
+      await expect(switcher).toBeVisible();
+      await expect(switcher).toContainText("Claude Code");
+      await expect(switcher).toHaveAttribute("aria-expanded", "false");
+      await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
       await expect(panel.getByTestId("picker-provider-claude")).toBeVisible();
       await expect(panel.getByTestId("picker-provider-gemini")).toHaveCount(0);
 
-      await claudeTab.focus();
-      await page.keyboard.press("ArrowRight");
-      await expect(geminiTab).toHaveAttribute("aria-selected", "true");
-      await expect(geminiTab).toHaveAttribute("tabindex", "0");
-      await expect(claudeTab).toHaveAttribute("tabindex", "-1");
+      // Clicking switcher expands inline agent list showing model counts and current marker.
+      await switcher.click();
+      await expect(switcher).toHaveAttribute("aria-expanded", "true");
+      const agentList = panel.getByTestId("model-tabs");
+      const claudeOpt = panel.getByTestId("model-tab-claude");
+      const geminiOpt = panel.getByTestId("model-tab-gemini");
+      await expect(agentList).toBeVisible();
+      await expect(claudeOpt).toHaveAttribute("aria-selected", "true");
+      await expect(claudeOpt).toContainText("当前");
+      await expect(claudeOpt).toContainText("2 个模型");
+      await expect(geminiOpt).toHaveAttribute("aria-selected", "false");
+      await expect(geminiOpt).toContainText("1 个模型");
+
+      // Vertical keyboard navigation + Enter selects Gemini and collapses the inline list.
+      await expect(claudeOpt).toBeFocused();
+      await page.keyboard.press("ArrowDown");
+      await expect(geminiOpt).toBeFocused();
+      await page.keyboard.press("Home");
+      await expect(claudeOpt).toBeFocused();
+      await page.keyboard.press("End");
+      await expect(geminiOpt).toBeFocused();
+      await page.keyboard.press("Enter");
+
+      await expect(switcher).toHaveAttribute("aria-expanded", "false");
+      await expect(switcher).toContainText("Gemini CLI");
+      await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
       await expect(panel.getByTestId("picker-provider-gemini")).toBeVisible();
       await expect(panel.getByTestId("picker-provider-claude")).toHaveCount(0);
 
-      await page.keyboard.press("Home");
-      await expect(claudeTab).toHaveAttribute("aria-selected", "true");
-      await page.keyboard.press("End");
-      await expect(geminiTab).toHaveAttribute("aria-selected", "true");
+      // Escape while inline list is open collapses the list without closing the model popover.
+      await switcher.click();
+      await expect(panel.getByTestId("model-tabs")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
+      await expect(panel).toBeVisible();
 
-      // Search covers every agent and hides tabs; clearing restores tabs.
+      // Search covers every agent and hides the switcher; clearing restores the switcher.
       const find = panel.getByPlaceholder("搜索模型或 Agent");
       await find.fill("opus");
+      await expect(panel.getByTestId("model-agent-switcher")).toHaveCount(0);
       await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
       await expect(panel.getByTestId("picker-provider-claude")).toContainText("Claude Code");
       await expect(panel.getByTestId("picker-model-claude-opus")).toBeVisible();
       await find.fill("");
-      await expect(panel.getByTestId("model-tabs")).toBeVisible();
+      await expect(panel.getByTestId("model-agent-switcher")).toBeVisible();
     } finally {
       await app.close();
       await stub.close();
@@ -297,7 +320,7 @@ test("model panel agent tabs, keyboard navigation, cross-agent search, and singl
     }
   }
 
-  // 2. Single signed-out provider with 0 models still renders its provider header with "未登录" and empty state.
+  // 2. Single signed-out provider with 0 models hides the switcher and renders its provider header with "未登录" and empty state.
   {
     const stub = await startStub({
       providers: [
@@ -320,6 +343,7 @@ test("model panel agent tabs, keyboard navigation, cross-agent search, and singl
       await page.getByRole("button", { name: "模型" }).click();
       const panel = page.getByTestId("model-traits-popover");
       const group = panel.getByTestId("picker-provider-qoder");
+      await expect(panel.getByTestId("model-agent-switcher")).toHaveCount(0);
       await expect(panel.getByTestId("model-tabs")).toHaveCount(0);
       await expect(group).toBeVisible();
       await expect(group).toContainText("Qoder");
@@ -349,6 +373,7 @@ test("cross-provider switch in active session: immediate switch + safe undo + er
       const pickModel = async (providerId: string, slug: string) => {
         await page.getByTestId("model-picker-trigger").click();
         const panel = page.getByTestId("model-traits-popover");
+        await panel.getByTestId("model-agent-switcher").click();
         await panel.getByTestId(`model-tab-${providerId}`).click();
         await panel.getByTestId(`picker-model-${slug}`).click();
       };
@@ -436,6 +461,7 @@ test("cross-provider switch in active session: immediate switch + safe undo + er
       await page.getByText("跨 Agent 切换会话").click();
       await page.getByRole("button", { name: "模型" }).click();
       const panel = page.getByTestId("model-traits-popover");
+      await panel.getByTestId("model-agent-switcher").click();
       await panel.getByTestId("model-tab-gemini").click();
       await panel.getByTestId("picker-model-gemini-3-pro").click();
 

@@ -156,7 +156,11 @@
     "switchedProvider": "Zu {{to}} gewechselt. Die nächste Nachricht übergibt die Zusammenfassung des Gesprächs mit {{from}}.",
     "switchProviderTitle": "Zu {{to}} wechseln?",
     "switchProviderBgMessage": "Dateiänderungen im Arbeitsbereich bleiben erhalten. Mit deiner nächsten Nachricht werden laufende Hintergrundaufgaben in {{from}} gestoppt und die bisherige Unterhaltung für {{to}} zusammengefasst.",
-    "switchProviderConfirm": "Zu {{to}} wechseln"
+    "switchProviderConfirm": "Zu {{to}} wechseln",
+    "switchAgent": "Agent wechseln ({{n}})",
+    "currentAgent": "Aktuell",
+    "modelCount_one": "{{count}} Modell",
+    "modelCount_other": "{{count}} Modelle"
   },
   "composer": {
     "placeholder": "Antworten, laufenden Schritt lenken oder Folgeauftrag einreihen…",

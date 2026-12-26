@@ -155,7 +155,10 @@
     "switchedProvider": "{{to}} に切り替えました。次のメッセージで {{from}} の会話を要約して引き継ぎます",
     "switchProviderTitle": "{{to}} に切り替えますか？",
     "switchProviderBgMessage": "ワークスペースのファイル変更は保持されます。次のメッセージ送信時、{{from}} で実行中のバックグラウンドタスクは停止し、これまでの会話が要約されて {{to}} に引き継がれます。",
-    "switchProviderConfirm": "{{to}} に切り替え"
+    "switchProviderConfirm": "{{to}} に切り替え",
+    "switchAgent": "エージェントを切り替え（{{n}}）",
+    "currentAgent": "現在",
+    "modelCount_other": "{{count}} モデル"
   },
   "composer": {
     "placeholder": "返信、ターン途中の指示、または次のターンの予約を入力…",
