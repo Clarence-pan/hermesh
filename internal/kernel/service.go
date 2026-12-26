@@ -165,6 +165,10 @@ func (s *Service) ResolvePullRequests(ctx context.Context, req *sessionv1.Resolv
 	return s.engine.ResolvePullRequests(ctx, s.principal(ctx), req)
 }
 
+func (s *Service) OpenSideChat(ctx context.Context, req *sessionv1.OpenSideChatRequest) (*sessionv1.OpenSideChatResponse, error) {
+	return s.engine.OpenSideChat(ctx, s.principal(ctx), req)
+}
+
 func (s *Service) ForkSession(ctx context.Context, req *sessionv1.ForkSessionRequest) (*sessionv1.ForkSessionResponse, error) {
 	return s.engine.ForkSession(ctx, s.principal(ctx), req)
 }

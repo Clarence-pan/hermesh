@@ -425,6 +425,7 @@
   "quoting": {
     "reply": "返信",
     "mark": "マーク",
+    "side": "サイドで質問",
     "notePlaceholder": "質問やコメントを入力（任意）",
     "done": "完了",
     "cancel": "キャンセル",

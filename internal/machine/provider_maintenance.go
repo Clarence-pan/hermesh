@@ -22,6 +22,7 @@ import (
 	iv "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	mv "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/kernel/store"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/runtime/acp"
 	"github.com/hermeshai/hermesh/internal/shellenv"
@@ -646,7 +647,7 @@ func (n *Machine) providerInUse(id string) bool {
 	if n.sessions == nil || n.sessions.SessionSummary().Running == 0 {
 		return false
 	}
-	all, err := n.sessions.ListAllSessions(false)
+	all, err := n.sessions.Store().QuerySessions(store.SessionFilter{IncludeSide: true})
 	if err != nil {
 		return true
 	}

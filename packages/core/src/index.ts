@@ -6,6 +6,7 @@ export * from "./machines";
 export * from "./notices";
 export * from "./scope";
 export * from "./seen";
+export * from "./sideChat";
 export * from "./sessions";
 export * from "./published";
 export * from "./unread";

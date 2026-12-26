@@ -141,8 +141,9 @@ export function Composer({ above, onHeight, value, onChange, onAsText, onSend, p
  * Files dragged over the window: true while they are, so the composer shows it takes them; dropped
  * anywhere in the window, they go to `drop` (the window would otherwise open the file in itself).
  * While split, to the pane they are over, or the current one from beside the panes.
+ * `within`: a composer of its own inside the page (the side chat's) takes only those over it, and the page's the rest.
  */
-export function useFileDrop(drop: (files: File[]) => void): boolean {
+export function useFileDrop(drop: (files: File[]) => void, within?: ".side-chat"): boolean {
   const [over, setOver] = useState(false);
   const latest = useRef(drop);
   latest.current = drop;
@@ -152,6 +153,8 @@ export function useFileDrop(drop: (files: File[]) => void): boolean {
   useEffect(() => {
     let depth = 0;
     const mine = (e: DragEvent) => {
+      const over = (e.target as Element).closest?.(".side-chat");
+      if (within || over) return Boolean(within && over);
       const { split, active, root } = pane.current;
       if (!split) return true;
       const at = (e.target as Element).closest?.(".pane");
@@ -191,7 +194,7 @@ export function useFileDrop(drop: (files: File[]) => void): boolean {
       window.removeEventListener("dragleave", leave);
       window.removeEventListener("drop", put);
     };
-  }, []);
+  }, [within]);
   return over;
 }
 

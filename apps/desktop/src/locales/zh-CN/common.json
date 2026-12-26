@@ -425,6 +425,7 @@
   "quoting": {
     "reply": "回复",
     "mark": "标记",
+    "side": "旁问",
     "notePlaceholder": "问一句，或说点什么（可不写）",
     "done": "完成",
     "cancel": "取消",

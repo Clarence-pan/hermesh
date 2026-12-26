@@ -72,6 +72,7 @@ func (d *Driver) Capabilities(_ string) *sessionv1.ProviderCapabilities {
 		SupportsImages:        true,
 		SupportsFiles:         true,
 		ReportsContextWindow:  true,
+		SideChat:              true,
 		SupportedRuntimeModes: []identityv1.RuntimeMode{
 			identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED,
 			identityv1.RuntimeMode_RUNTIME_MODE_AUTO_EDITS,
@@ -485,7 +486,10 @@ func (d *Driver) Probe(ctx context.Context, cfg *sessionv1.ProviderInstanceConfi
 	return res
 }
 
-func mapSandboxAndPolicy(rm identityv1.RuntimeMode, im sessionv1.InteractionMode) (sandbox, approvalPolicy string) {
+func mapSandboxAndPolicy(readOnly bool, rm identityv1.RuntimeMode, im sessionv1.InteractionMode) (sandbox, approvalPolicy string) {
+	if readOnly {
+		return "read-only", "never"
+	}
 	if im == sessionv1.InteractionMode_INTERACTION_MODE_PLAN {
 		return "read-only", "on-request"
 	}
@@ -545,10 +549,11 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	startCtx := cmp.Or(spec.StartCtx, ctx)
 	// thread/backgroundTerminals/list and terminate are experimental: without
 	// experimentalApi Codex refuses them.
-	if _, err := s.call(startCtx, "initialize", map[string]any{
+	hello, err := s.call(startCtx, "initialize", map[string]any{
 		"clientInfo":   map[string]any{"name": "hermesh", "version": "2.0.0"},
 		"capabilities": map[string]any{"experimentalApi": true},
-	}); err != nil {
+	})
+	if err != nil {
 		proc.Stop(time.Second)
 		return nil, fmt.Errorf("codex initialize: %w", err)
 	}
@@ -562,7 +567,7 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 		spec.Timeline.Mark("workspace_wait")
 	}
 
-	sandbox, approval := mapSandboxAndPolicy(spec.EffectiveMode, spec.InteractionMode)
+	sandbox, approval := mapSandboxAndPolicy(spec.ReadOnly, spec.EffectiveMode, spec.InteractionMode)
 	params := map[string]any{
 		"cwd":            spec.Workdir,
 		"sandbox":        sandbox,
@@ -572,6 +577,20 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 		params["developerInstructions"] = sys
 	}
 	applyThreadSelectionParams(params, spec.Selection, spec.MCPServers, sandbox, spec.ExtraEnv)
+	if spec.ReadOnly {
+		var h struct {
+			UserAgent string `json:"userAgent"` // "hermesh/0.180.0 (…"
+		}
+		_ = json.Unmarshal(hello, &h)
+		err := runtime.CheckSideChatVersion("Codex", readOnlyMinVersion, versionRE.FindString(h.UserAgent))
+		if err == nil {
+			err = s.applyReadOnlyParams(startCtx, params, env)
+		}
+		if err != nil {
+			proc.Stop(time.Second)
+			return nil, err
+		}
+	}
 
 	method := "thread/start"
 	if spec.ResumeCursor != "" {
@@ -658,6 +677,55 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	s.proc.SnapshotBaseline()
 	spec.Timeline.Mark("proc_baseline")
 	return s, nil
+}
+
+// readOnlyMinVersion is the first Codex whose permission profiles extend another and deny a path.
+const readOnlyMinVersion = "0.133.0"
+
+// applyReadOnlyParams leaves a read-only thread nothing that acts outside the sandbox: no MCP servers, connectors,
+// plugins or web search of the owner's. The sandbox itself, which its sub-agents have too, is a profile that denies
+// reading a file: Codex runs a command the owner has always allowed (~/.codex/rules) outside any other, and this one
+// also keeps its own credentials from the agent.
+func (s *session) applyReadOnlyParams(ctx context.Context, params map[string]any, env []string) error {
+	raw, err := s.call(ctx, "config/read", map[string]any{"cwd": s.spec.Workdir})
+	var cfg struct {
+		Config struct {
+			MCPServers map[string]json.RawMessage `json:"mcp_servers"`
+		} `json:"config"`
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &cfg)
+	}
+	if err != nil {
+		return fmt.Errorf("codex config/read: %w", err)
+	}
+	config, _ := params["config"].(map[string]any)
+	if config == nil {
+		config = map[string]any{}
+		params["config"] = config
+	}
+	servers := map[string]any{}
+	for name := range cfg.Config.MCPServers {
+		servers[name] = map[string]any{"enabled": false}
+	}
+	config["mcp_servers"] = servers
+	config["web_search"] = "disabled"
+	config["features"] = map[string]any{"apps": false, "plugins": false}
+	home := runtime.EnvValue(env, "CODEX_HOME")
+	if home == "" {
+		dir, err := os.UserHomeDir()
+		if err != nil {
+			return err
+		}
+		home = filepath.Join(dir, ".codex")
+	}
+	delete(params, "sandbox") // it would set the profile aside
+	config["default_permissions"] = "hermesh"
+	config["permissions"] = map[string]any{"hermesh": map[string]any{
+		"extends":    ":read-only",
+		"filesystem": map[string]any{filepath.Join(home, "auth.json"): "deny"},
+	}}
+	return nil
 }
 
 func applyThreadSelectionParams(params map[string]any, sel *sessionv1.ModelSelection, mcpServers []runtime.MCPServer, sandbox string, extraEnv map[string]string) {
@@ -1053,7 +1121,7 @@ func (s *session) StartTurn(ctx context.Context, in runtime.TurnInput) error {
 		s.mu.Unlock()
 	}()
 
-	sandbox, approval := mapSandboxAndPolicy(rm, im)
+	sandbox, approval := mapSandboxAndPolicy(s.spec.ReadOnly, rm, im)
 	params := map[string]any{
 		"threadId":       s.codexThreadID,
 		"input":          buildTurnInput(in.Prompt, in.Attachments),

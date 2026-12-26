@@ -101,6 +101,9 @@ const (
 	// SessionServiceForkSessionProcedure is the fully-qualified name of the SessionService's
 	// ForkSession RPC.
 	SessionServiceForkSessionProcedure = "/hermesh.session.v1.SessionService/ForkSession"
+	// SessionServiceOpenSideChatProcedure is the fully-qualified name of the SessionService's
+	// OpenSideChat RPC.
+	SessionServiceOpenSideChatProcedure = "/hermesh.session.v1.SessionService/OpenSideChat"
 	// SessionServiceDeleteSessionProcedure is the fully-qualified name of the SessionService's
 	// DeleteSession RPC.
 	SessionServiceDeleteSessionProcedure = "/hermesh.session.v1.SessionService/DeleteSession"
@@ -220,6 +223,8 @@ type SessionServiceClient interface {
 	RollbackCheckpoint(context.Context, *v1.RollbackCheckpointRequest) (*v1.RollbackCheckpointResponse, error)
 	GetDiff(context.Context, *v1.GetDiffRequest) (*v1.GetDiffResponse, error)
 	ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error)
+	// The session's side chat: the one it has, else a new empty one (docs/side-chat.md).
+	OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error)
 	DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error)
 	// Conversations an agent keeps itself, outside Hermesh, in a project's folder, that the
 	// owner can bring in as sessions to go on with (docs/session-import.md).
@@ -420,6 +425,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("ForkSession")),
 			connect.WithClientOptions(opts...),
 		),
+		openSideChat: connect.NewClient[v1.OpenSideChatRequest, v1.OpenSideChatResponse](
+			httpClient,
+			baseURL+SessionServiceOpenSideChatProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("OpenSideChat")),
+			connect.WithClientOptions(opts...),
+		),
 		deleteSession: connect.NewClient[v1.DeleteSessionRequest, v1.DeleteSessionResponse](
 			httpClient,
 			baseURL+SessionServiceDeleteSessionProcedure,
@@ -616,6 +627,7 @@ type sessionServiceClient struct {
 	rollbackCheckpoint        *connect.Client[v1.RollbackCheckpointRequest, v1.RollbackCheckpointResponse]
 	getDiff                   *connect.Client[v1.GetDiffRequest, v1.GetDiffResponse]
 	forkSession               *connect.Client[v1.ForkSessionRequest, v1.ForkSessionResponse]
+	openSideChat              *connect.Client[v1.OpenSideChatRequest, v1.OpenSideChatResponse]
 	deleteSession             *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
 	listImportableSessions    *connect.Client[v1.ListImportableSessionsRequest, v1.ListImportableSessionsResponse]
 	importSession             *connect.Client[v1.ImportSessionRequest, v1.ImportSessionResponse]
@@ -839,6 +851,15 @@ func (c *sessionServiceClient) GetDiff(ctx context.Context, req *v1.GetDiffReque
 // ForkSession calls hermesh.session.v1.SessionService.ForkSession.
 func (c *sessionServiceClient) ForkSession(ctx context.Context, req *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error) {
 	response, err := c.forkSession.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// OpenSideChat calls hermesh.session.v1.SessionService.OpenSideChat.
+func (c *sessionServiceClient) OpenSideChat(ctx context.Context, req *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error) {
+	response, err := c.openSideChat.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
 	}
@@ -1107,6 +1128,8 @@ type SessionServiceHandler interface {
 	RollbackCheckpoint(context.Context, *v1.RollbackCheckpointRequest) (*v1.RollbackCheckpointResponse, error)
 	GetDiff(context.Context, *v1.GetDiffRequest) (*v1.GetDiffResponse, error)
 	ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error)
+	// The session's side chat: the one it has, else a new empty one (docs/side-chat.md).
+	OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error)
 	DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error)
 	// Conversations an agent keeps itself, outside Hermesh, in a project's folder, that the
 	// owner can bring in as sessions to go on with (docs/session-import.md).
@@ -1301,6 +1324,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		SessionServiceForkSessionProcedure,
 		svc.ForkSession,
 		connect.WithSchema(sessionServiceMethods.ByName("ForkSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceOpenSideChatHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceOpenSideChatProcedure,
+		svc.OpenSideChat,
+		connect.WithSchema(sessionServiceMethods.ByName("OpenSideChat")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sessionServiceDeleteSessionHandler := connect.NewUnaryHandlerSimple(
@@ -1519,6 +1548,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceGetDiffHandler.ServeHTTP(w, r)
 		case SessionServiceForkSessionProcedure:
 			sessionServiceForkSessionHandler.ServeHTTP(w, r)
+		case SessionServiceOpenSideChatProcedure:
+			sessionServiceOpenSideChatHandler.ServeHTTP(w, r)
 		case SessionServiceDeleteSessionProcedure:
 			sessionServiceDeleteSessionHandler.ServeHTTP(w, r)
 		case SessionServiceListImportableSessionsProcedure:
@@ -1674,6 +1705,10 @@ func (UnimplementedSessionServiceHandler) GetDiff(context.Context, *v1.GetDiffRe
 
 func (UnimplementedSessionServiceHandler) ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.ForkSession is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.OpenSideChat is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error) {

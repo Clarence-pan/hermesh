@@ -523,6 +523,13 @@ type androidEmulator struct{ adbBin, serial string }
 // Mac with a fake agent and the control server the tests drive it by, and starts the app on its first page.
 func androidSetup(t *testing.T, variant string) (androidEmulator, string) {
 	t.Helper()
+	d, _, control := androidWorld(t, variant)
+	return d, control
+}
+
+// androidWorld is androidSetup, with the owner's Mac.
+func androidWorld(t *testing.T, variant string) (androidEmulator, *ownerMac, string) {
+	t.Helper()
 	d, apk := androidBuild(t, variant)
 
 	fake := filepath.Join(binaries(t), "fakeacp")
@@ -545,7 +552,7 @@ func androidSetup(t *testing.T, variant string) (androidEmulator, string) {
 	})
 	control := newIPhoneControl(t, w, sessions)
 	d.start(t, apk)
-	return d, control
+	return d, w, control
 }
 
 // androidBuild builds the app, for the emulator it runs on.

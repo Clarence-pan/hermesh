@@ -8,9 +8,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"time"
+
+	"golang.org/x/mod/semver"
 
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
@@ -213,6 +216,9 @@ type StartSpec struct {
 	ForkOnResume    bool
 	ExtraEnv        map[string]string
 	Gate            GateFunc
+	// ReadOnly: the agent only reads and searches, whatever the modes say, and has no tools
+	// but its own for it (docs/side-chat.md §7.1). It lasts as long as the agent does.
+	ReadOnly bool
 	// StartCtx, when non-nil, bounds only process startup and session handshake
 	// (e.g. to an active run's cancellation context) without shortening the
 	// long-lived warm lease context passed to Driver.StartSession.
@@ -784,4 +790,13 @@ func MarshalToolInput(v any) string {
 		return ""
 	}
 	return FormatToolJSON(bytes.TrimSpace(buf.Bytes()))
+}
+
+// CheckSideChatVersion refuses an agent known to be older than the first that can be held to
+// reading only. One that does not say its version is taken to be new enough.
+func CheckSideChatVersion(agent, first, version string) error {
+	if v := "v" + version; semver.IsValid(v) && semver.Compare(v, "v"+first) < 0 {
+		return Fail(sessionv1.FailureKind_FAILURE_KIND_START_FAILED, fmt.Sprintf("side chats need %s %s or later; this is %s", agent, first, version))
+	}
+	return nil
 }

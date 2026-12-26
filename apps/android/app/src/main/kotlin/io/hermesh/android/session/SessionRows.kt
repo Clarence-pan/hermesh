@@ -246,6 +246,14 @@ class SessionQuoting {
     var reply: (QuoteDraft) -> Unit = {}
     var mark: (QuoteDraft) -> Unit = {}
 
+    /** Words may be asked about in the session's side chat (docs/side-chat.md §10), and what asks. */
+    var canAskAside by mutableStateOf(false)
+    var aside: (QuoteDraft) -> Unit = {}
+
+    /** These are a side chat's own messages: an answer, or a question of the owner's, may be taken to the main chat. */
+    var sideChat = false
+    var bring: (row: Long, own: Boolean, text: String) -> Unit = { _, _, _ -> }
+
     /** Brings the message a sent quote quotes into view, its words marked a moment. */
     var show: (QuoteDraft) -> Unit = {}
 }
@@ -349,7 +357,22 @@ private fun StepItem(item: TranscriptItem, session: Session, previousTurn: Insta
                 ) {
                     AgentWords(item.seq, item.text, live)
                     if (settled && deliverables.isNotEmpty()) ReplyDeliverablesStack(session.sessionId, session.machineId, item.runId, deliverables, changedPaths)
-                    if (!copyText.isNullOrEmpty() && !live) ReplyCopyButton(copyText)
+                    if (!copyText.isNullOrEmpty() && !live) {
+                        val quoting = LocalSessionQuoting.current
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ReplyCopyButton(copyText)
+                            if (quoting?.sideChat == true) {
+                                Row(
+                                    Modifier.heightIn(min = 34.dp).tap(id = "side-bring") { quoting.bring(item.seq, false, copyText) },
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Sym("arrowshape.turn.up.left", 14.dp, color = p.secondaryLabel)
+                                    T(L("Take to Main Chat"), style = Type.footnote, color = p.secondaryLabel, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -711,17 +734,13 @@ fun PromptBubble(
                     val ink = if (!isOther) p.bubbleText else p.label
                     Styled(color = ink) {
                         if (quotes.isNotEmpty() && quoting != null) {
-                            QuotedInBubble(quotes.map { QuoteDraft(it) }, quoting.name, wholeAsReply = false, onBlue = !isOther, show = quoting.show)
+                            QuotedInBubble(quotes.map { QuoteDraft(it) }, quoting.name, wholeAsReply = false, onBlue = !isOther, head = if (quoting.sideChat) L("From the main chat") else null, show = quoting.show)
                         }
                         if (text.isNotEmpty()) {
                             val marks = quoting?.marks?.get(seq) ?: emptyList()
                             val flash = quoting?.flash?.takeIf { it.seq == seq }?.text
                             val ref = quoting?.takeIf { seq > 0 && it.canQuote }?.itemID?.invoke(seq)
-                            fun quote(words: String, partial: Boolean, mark: Boolean) {
-                                val to = quoting ?: return
-                                val q = QuoteDraft(ref = ref ?: return, own = true, text = words, partial = partial, mark = mark)
-                                if (mark) to.mark(q) else to.reply(q)
-                            }
+                            fun quoted(words: String, partial: Boolean, mark: Boolean = false) = QuoteDraft(ref = ref.orEmpty(), own = true, text = words, partial = partial, mark = mark)
                             CollapsibleBubbleText(
                                 text = markedWords(text, marks, flash, p.mark, p.markLine),
                                 color = ink,
@@ -730,9 +749,10 @@ fun PromptBubble(
                             ) { inner ->
                                 io.hermesh.android.QuotingSelection(
                                     whole = text,
-                                    reply = ref?.let { { w: String, partial: Boolean -> quote(w, partial, false) } },
-                                    mark = ref?.let { { w: String, partial: Boolean -> quote(w, partial, true) } },
-                                    message = promptWholeMessage(context, model, text, attachments, turn, turnActions),
+                                    reply = ref?.let { { w: String, partial: Boolean -> quoting.reply(quoted(w, partial)) } },
+                                    mark = ref?.let { { w: String, partial: Boolean -> quoting.mark(quoted(w, partial, mark = true)) } },
+                                    aside = ref?.takeIf { quoting.canAskAside }?.let { { w: String, partial: Boolean -> quoting.aside(quoted(w, partial)) } },
+                                    message = promptWholeMessage(context, model, text, attachments, turn, turnActions, quoting?.takeIf { it.sideChat && seq > 0 }?.let { { it.bring(seq, true, text) } }),
                                     tint = if (!isOther) Color.White else null,
                                 ) { inner() }
                             }
@@ -755,8 +775,10 @@ private fun promptWholeMessage(
     attachments: List<AttachmentRef>,
     turn: Int,
     turnActions: PromptTurnActions?,
+    bring: (() -> Unit)?,
 ): List<io.hermesh.android.MessageAction> {
     val out = mutableListOf(io.hermesh.android.MessageAction(L("Copy Whole Message")) { copyText(context, text, model) })
+    if (bring != null) out += io.hermesh.android.MessageAction(L("Take to Main Chat"), bring)
     if (turnActions != null && turn > 0) {
         out += io.hermesh.android.MessageAction(L("Rewind to Here…")) { turnActions.rewind(turn, text, attachments) }
         out += io.hermesh.android.MessageAction(L("Fork from Here")) { turnActions.fork(turn, text, attachments) }
@@ -930,13 +952,14 @@ fun HerChip(name: String, busy: Boolean = false, modifier: Modifier = Modifier, 
  * first two and how many more. A tap brings the quoted message into view.
  */
 @Composable
-fun QuotedInBubble(quotes: List<QuoteDraft>, name: String, wholeAsReply: Boolean = true, onBlue: Boolean = true, show: (QuoteDraft) -> Unit) {
+fun QuotedInBubble(quotes: List<QuoteDraft>, name: String, wholeAsReply: Boolean = true, onBlue: Boolean = true, head: String? = null, show: (QuoteDraft) -> Unit) {
     val p = colors
     var all by remember { mutableStateOf(false) }
     val panel = if (onBlue) Color.White.copy(alpha = 0.16f) else p.fill2
     @Composable
     fun card(q: QuoteDraft, lines: Int) {
-        val who = when {
+        val who = head ?: when {
+            q.side -> L("Side Chat")
             !q.own && q.partial -> L("%@’s Words", name)
             q.own && q.partial -> L("Your Words")
             !q.own -> name
@@ -1198,6 +1221,7 @@ fun SelectableMessage(text: String, own: Boolean, seq: Long, content: @Composabl
         whole = text,
         reply = { words, partial -> quoting.reply(QuoteDraft(ref = ref, own = own, text = words, partial = partial)) },
         mark = { words, partial -> quoting.mark(QuoteDraft(ref = ref, own = own, text = words, partial = partial, mark = true)) },
+        aside = if (quoting.canAskAside) ({ words, partial -> quoting.aside(QuoteDraft(ref = ref, own = own, text = words, partial = partial)) }) else null,
         message = listOf(
             io.hermesh.android.MessageAction(L("Reply to Whole Message")) { quoting.reply(QuoteDraft(ref = ref, own = own, text = text, partial = false)) },
             io.hermesh.android.MessageAction(L("Copy Whole Message")) { copyText(context, text, model) },

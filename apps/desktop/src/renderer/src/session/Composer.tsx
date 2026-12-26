@@ -64,7 +64,7 @@ const HiddenFileInput = memo(function HiddenFileInput({
  * The box (docs/thread-composer.md §17): the text, growing with what is written, over a row that holds ＋, the model
  * and how hard it thinks, Stop and Send. It is always both: it does not fold to one line while empty.
  */
-export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note }: {
+export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, side = false }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -87,9 +87,9 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   /** Nothing can be sent there (its Hermesh needs an update). */
   blocked?: boolean;
   /** The permission mode, chosen from ＋. */
-  mode: RuntimeMode;
-  maxCeiling: RuntimeMode;
-  onMode: (m: RuntimeMode) => void;
+  mode?: RuntimeMode;
+  maxCeiling?: RuntimeMode;
+  onMode?: (m: RuntimeMode) => void;
   /** The model and how hard it thinks (ModelButtons). */
   model: ReactNode;
   /** What the message replies to or marks (docs/message-select-reply.md §4), above the text: QuotesTray. */
@@ -102,6 +102,8 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   submitText?: string;
   /** A line in the bar beside Send, such as who the message waits for. */
   note?: string;
+  /** A side chat's (docs/side-chat.md): it has no permission mode to choose, and what is typed or dropped elsewhere in the window goes to the conversation's box. */
+  side?: boolean;
 }) {
   const { t } = useTranslation("thread");
   const area = useRef<HTMLDivElement>(null);
@@ -117,18 +119,18 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     }
   }, [attachments.map((a) => a.blobSha256).join("\0")]);
   const ready = !sending && !blocked && (value.trim() !== "" || attachments.length > 0 || sendsAlone);
-  const shellShortcut = /^[\t ]*!(?!\[)/.test(value);
+  const shellShortcut = !side && /^[\t ]*!(?!\[)/.test(value);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const steerKeys = isMac ? "⌘↩" : "Ctrl+Enter";
   const queueKeys = isMac ? "⌥↩" : "Alt+Enter";
   // Files dragged anywhere over the window come here, as to Her's box.
-  const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()));
+  const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()), side ? ".side-chat" : undefined);
   // Typing anywhere on the page (not in another field, no shortcut) goes into the box, of the current pane while split.
   const { root } = usePane();
   const active = usePaneActive();
   useEffect(() => {
     const type = (e: globalThis.KeyboardEvent) => {
-      if (!active.current) return;
+      if (!active.current || side) return;
       const el = document.activeElement;
       if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.isComposing) return;
       if (/^[1-9]$/.test(e.key) && (root.current ?? document).querySelector('[data-testid="pending-question-banner"]')) return;
@@ -137,7 +139,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     };
     window.addEventListener("keydown", type, true);
     return () => window.removeEventListener("keydown", type, true);
-  }, [active, root]);
+  }, [active, root, side]);
   const sendLabel = offline
     ? t("composer.queueOffline")
     : running && !waitingInput && !shellShortcut
@@ -184,7 +186,11 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
       window.removeEventListener("blur", closeSendMenu);
     };
   }, [sendMenuAt]);
-  const plus = (
+  const plus = side ? (
+    <button type="button" className="cmp-plus" title={t("composer.attach")} aria-label={t("composer.attach")} onClick={() => file.current?.click()}>
+      <Icon name="plus" />
+    </button>
+  ) : (
     <MenuButton
       className="cmp-plus"
       title={t("composer.attach")}
@@ -196,7 +202,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           <div className="msep" role="separator" />
           <div className="mgh">{t("mode.title")}</div>
           {ORDERED_RUNTIME_MODES.map((m) => {
-            const allowed = isRuntimeModeAllowed(m, maxCeiling);
+            const allowed = isRuntimeModeAllowed(m, maxCeiling ?? RuntimeMode.UNSPECIFIED);
             return (
               <Item
                 key={m}
@@ -205,7 +211,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
                 desc={allowed ? t(`mode.${modeKey(m)}Hint`) : t("mode.ceilingMachine")}
                 disabled={!allowed || modeNote !== undefined}
                 testId={`runtime-mode-${m}`}
-                onClick={() => (close(), onMode(m))}
+                onClick={() => (close(), onMode?.(m))}
               />
             );
           })}
@@ -217,7 +223,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   return (
     <div
       className={`cmp th-cmp ${dropping ? "dropping" : ""} ${shellShortcut ? "shell-mode" : ""} ${blocked ? "locked" : ""}`}
-      data-testid="thread-composer"
+      data-testid={side ? "side-composer" : "thread-composer"}
       onMouseDown={(e) => e.target instanceof HTMLElement && e.target.matches(".cmp,.cmp-row,.cmp-att,.th-bar") && (e.preventDefault(), area.current?.focus())}
       // A screenshot, a picture or files copied in Finder are attached, as from ＋; words paste as words, and words
       // too long for the box as a file of them (as Her's).
@@ -268,7 +274,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           value={value}
           placeholder={placeholder}
           label={placeholder}
-          testId="thread-composer-input"
+          testId={side ? "side-composer-input" : "thread-composer-input"}
           onChange={onChange}
           onKeyDown={(e) => {
             if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing) return;
@@ -304,7 +310,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         <span className="th-grow" />
         {note && <span className="cmp-note" data-testid="composer-note">{note}</span>}
         {running && onStop && (
-          <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid="composer-stop-btn" onClick={onStop}>
+          <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid={side ? "side-stop" : "composer-stop-btn"} onClick={onStop}>
             <Icon name="stop" />
           </button>
         )}
@@ -317,7 +323,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           aria-label={sendLabel}
           aria-haspopup={canAltSend ? "menu" : undefined}
           aria-expanded={canAltSend ? !!sendMenuAt : undefined}
-          data-testid="composer-submit-btn"
+          data-testid={side ? "side-submit" : "composer-submit-btn"}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             heldOpen.current = false;

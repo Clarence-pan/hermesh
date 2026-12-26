@@ -425,6 +425,7 @@
   "quoting": {
     "reply": "답장",
     "mark": "표시",
+    "side": "따로 질문",
     "notePlaceholder": "질문하거나 메모 남기기 (선택 사항)",
     "done": "완료",
     "cancel": "취소",

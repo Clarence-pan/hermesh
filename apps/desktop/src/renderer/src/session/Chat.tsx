@@ -1,3 +1,4 @@
+import { BringBack } from "./side/bringBack";
 import { PdfCards } from "../PdfChat";
 import { splitPdf, type PdfQuote } from "../pdfContext";
 import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from "react";
@@ -798,6 +799,7 @@ export function UserBubble({ byline, tone = "self", fromName, text, itemId, stat
 }) {
   const { t } = useTranslation("session");
   const show = useContext(QuoteShow);
+  const bring = useContext(BringBack);
   const pdf = splitPdf(text);
   text = pdf.text;
   const hasAtt = (!!attachments && attachments.length > 0) || pdf.quotes.length > 0;
@@ -810,8 +812,8 @@ export function UserBubble({ byline, tone = "self", fromName, text, itemId, stat
       {hasText && (
         <div className="bub sel-text">
           {quotes?.map((q, i) => (
-            <button key={i} className="mq" data-testid="message-quote" onClick={() => show?.({ ref: q.itemId, own: q.own, text: q.text, partial: q.partial })}>
-              <b>{q.own ? t("chat.quoteOwn") : t("chat.quoteAgent")}</b>
+            <button key={i} className="mq" data-testid="message-quote" onClick={() => show?.({ ref: q.itemId, own: q.own, text: q.text, partial: q.partial, side: q.side })}>
+              <b>{t(bring ? "side.quoting" : q.side ? "side.title" : q.own ? "chat.quoteOwn" : "chat.quoteAgent")}</b>
               <span className="mq-w">“{q.text}”</span>
               {q.note && <span className="mq-n">{q.note}</span>}
             </button>
@@ -820,7 +822,7 @@ export function UserBubble({ byline, tone = "self", fromName, text, itemId, stat
         </div>
       )}
       {note}
-      {!note && <Copy text={text} at={at} from={fromName} onRewind={onRewind} onFork={onFork} />}
+      {!note && <Copy text={text} at={at} from={fromName} onRewind={onRewind} onFork={onFork} onBring={bring && itemId && text ? () => bring({ itemId, own: true, text }) : undefined} />}
     </div>
   );
 }
@@ -913,6 +915,7 @@ export function AgentText({
   checkpoint?: Checkpoint;
 }) {
   const home = useContext(FilesHomeContext);
+  const bring = useContext(BringBack);
   const settled = end && !live;
   const changedPaths = useMemo(
     () => (settled && checkpoint ? checkpoint.files.filter((f) => f.status !== "D").map((f) => f.path) : null),
@@ -933,7 +936,7 @@ export function AgentText({
           <ReplyDeliverables items={deliverables} runId={runId} changedPaths={changedPaths} />
         )}
       </FilesRunContext.Provider>
-      {end && !live && <Copy text={copyText ?? text} at={at} />}
+      {end && !live && <Copy text={copyText ?? text} at={at} onBring={bring && itemId ? () => bring({ itemId, own: false, text }) : undefined} />}
     </div>
   );
 }
@@ -1104,7 +1107,7 @@ function WakeLine({ reason, onOpen }: { reason: string; onOpen?: (reason: string
 
 /** Under a message on hover: when it was sent, and Copy. */
 /** On hover under a message: who sent it (`from`, when it isn't the owner), when, and Copy. */
-function Copy({ text, at, from, onRewind, onFork }: { text: string; at?: Date; from?: string; onRewind?: () => void; onFork?: () => void }) {
+function Copy({ text, at, from, onRewind, onFork, onBring }: { text: string; at?: Date; from?: string; onRewind?: () => void; onFork?: () => void; onBring?: () => void }) {
   const { t } = useTranslation("session");
   const [done, setDone] = useState(false);
   const [menu, setMenu] = useState<{ anchor: HTMLElement; keyboard: boolean } | null>(null);
@@ -1137,6 +1140,12 @@ function Copy({ text, at, from, onRewind, onFork }: { text: string; at?: Date; f
           onClick={() => navigator.clipboard.writeText(text).then(() => (setDone(true), setTimeout(() => setDone(false), 1500)))}
         >
           <Icon name={done ? "check" : "copy"} className="sm" />
+        </button>
+      )}
+      {onBring && (
+        <button type="button" className="tb side-bring" data-testid="side-bring" onClick={onBring}>
+          <Icon name="reply" className="sm" />
+          {t("side.bring")}
         </button>
       )}
       {menuItems.length > 0 && (

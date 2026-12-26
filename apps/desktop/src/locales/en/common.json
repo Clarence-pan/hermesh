@@ -449,6 +449,7 @@
   "quoting": {
     "reply": "Reply",
     "mark": "Mark",
+    "side": "Ask Aside",
     "notePlaceholder": "Ask, or say something (optional)",
     "done": "Done",
     "cancel": "Cancel",

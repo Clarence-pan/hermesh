@@ -63,7 +63,6 @@ import {
   isSessionRunningOrWaiting,
   language,
   mergeSessionProjectionPage,
-  parseTransientRetry,
   pendingRequestOf,
   pickAgentMachine,
   sessionPullRequests,
@@ -76,14 +75,11 @@ import {
   queuedRunText,
   reasoningOf,
   sessionFailure,
-  sessionFocusText,
   sessionLiveReplies,
-  sessionWaitKind,
-  sessionWork,
-  liveReasoningText,
   machineCan,
   sessionTranscript,
-  statusTitle,
+  sideChatUnread,
+  sideCommand,
   turnReplies,
   updatedDate,
   windowTodoSteps,
@@ -112,6 +108,7 @@ import { Background, BackgroundLine, openBackground } from "./session/Background
 import { ChatFrame, Failed, People, PromptNote, QuoteShow, Row, Stale, Unread, UserBubble, rowHeights, rowsOf, type ChatRow } from "./session/Chat";
 import { SessionTurnRail } from "./session/TurnRail";
 import { MigrationBanner, PendingMigrationBanner } from "./session/MigrationBanner";
+import { quoteOf } from "./her/reply";
 import { addQuote, flashWords, MarkedWords, QuotesTray, SelectionPill, sendsAlone, type Quote } from "./quoting";
 import type { VirtualRows } from "./session/useVirtualRows";
 import { isImageAttachment, keepAttachmentBlob } from "./session/attachments";
@@ -131,6 +128,7 @@ import {
   subscribeDrafts,
 } from "./session/draftMemory";
 import { ComposerPlace, GroupPlace, LaunchAsk, MachinePicker, ModelButtons, ThreadComposer, type Branches, type Place } from "./session/Composer";
+import { workLine } from "./session/workLine";
 import { SessionGitCapsule } from "./session/GitCapsule";
 import { Inspector } from "./session/Inspector";
 import { SessionRequest } from "./session/Request";
@@ -167,7 +165,9 @@ import { stripTerminalEscapes } from "./session/terminalText";
 import { FilesHomeContext, type FilesHome } from "./session/files/files";
 import { preloadCodeView } from "./session/files/FileView";
 import { SidePanel } from "./session/files/SidePanel";
-import { panelOf, setOpen as setPanelOpen, usePanelOpen } from "./session/files/panel";
+import { closeSideTab, openSideTab, panelOf, setMax as setPanelMax, setOpen as setPanelOpen, usePanelOpen, useSideShown } from "./session/files/panel";
+import { SideBar, SideChat } from "./session/side/SideChat";
+import { askSide, focusSide, setSideQuotes, sideDraftKey } from "./session/side/state";
 import { offersShare, personName, sharedSession } from "./share/model";
 import { PublishedChip } from "./share/Publish";
 import { collaborates, personById, roleKey } from "./share/roles";
@@ -1414,6 +1414,23 @@ export function SessionPage() {
       }
       return;
     }
+    // A side question goes at once, whatever the session is doing.
+    const aside = activeSessionId && hasSide ? sideCommand(text) : null;
+    if (activeSessionId && aside !== null) {
+      if (!openSide()) return;
+      const key = sessionDraftKey(activeSessionId);
+      const q = { text: aside, attachments, quotes: sentQuotes.filter((x) => !x.side) };
+      setSlashOpenKey(null);
+      clearDraft(key);
+      setQuotesBy((m) => ({ ...m, [activeSessionId]: [] }));
+      if (!aside && attachments.length === 0) return setSideQuotes(activeSessionId, q.quotes);
+      askSide(activeSessionId, currentSession?.sideChat?.sessionId ?? "", { ...q, text: aside || ts("side.explain") }).catch((e) => {
+        st.show(errorText(e));
+        restoreDraft(sideDraftKey(activeSessionId), { text: aside, attachments: q.attachments });
+        setSideQuotes(activeSessionId, q.quotes);
+      });
+      return;
+    }
     if (activeSessionId) {
       const liveMig = st.migrations[activeSessionId];
       if (isMigrationActivePhase(liveMig?.phase) && text) {
@@ -1579,8 +1596,7 @@ export function SessionPage() {
     }
   };
 
-  const handleAttachFiles = async (files: File[]) => {
-    const targetKey = draftKey;
+  const handleAttachFiles = async (files: File[], targetKey = draftKey) => {
     const targetMachineId = effectiveMachineId;
     for (const f of files) {
       try {
@@ -1942,6 +1958,7 @@ export function SessionPage() {
   // The side panel or the background tasks take the session's right, one at a time:
   // the info card steps aside while one is open and cannot be shown until it is put away.
   const filesOpen = usePanelOpen(activeSessionId ?? "");
+  const sideInView = useSideShown(activeSessionId ?? "") && !pane.away;
   // The side panel opening (a reply's file, the toolbar) puts the background tasks away.
   useEffect(() => {
     if (!pane.split && filesOpen && st.background) st.set({ background: false, bgTask: null });
@@ -2307,51 +2324,7 @@ export function SessionPage() {
       }}
     />
   );
-  const work = useMemo(() => {
-    if (currentSession?.status === SessionStatus.PREPARING) return { text: t("work.starting") };
-    if (currentSession?.status === SessionStatus.QUEUED && !currentSession.offlineQueued && !currentSession.queueHeld) {
-      return { text: statusTitle(SessionStatus.QUEUED) };
-    }
-    if (currentSession?.status !== SessionStatus.RUNNING) return undefined;
-    const kind = sessionWork(activeProjection);
-    const rawFocus = sessionFocusText(activeProjection);
-    const since = dateOf(activeRun?.startedAt);
-    const thinking = liveReasoningText(activeProjection);
-    if (kind === "waiting") {
-      const retry = parseTransientRetry(rawFocus);
-      if (retry) {
-        const text =
-          retry.kind === "network"
-            ? retry.attempt ? t("work.retryNetworkAttempt", { attempt: retry.attempt }) : t("work.retryNetwork")
-            : retry.kind === "rate_limit"
-              ? retry.attempt ? t("work.retryRateLimitAttempt", { attempt: retry.attempt }) : t("work.retryRateLimit")
-              : retry.kind === "server"
-                ? retry.attempt ? t("work.retryServerAttempt", { attempt: retry.attempt }) : t("work.retryServer")
-                : retry.attempt ? t("work.retryGenericAttempt", { attempt: retry.attempt }) : t("work.retryGeneric");
-        return { text, since, thinking };
-      }
-      if (rawFocus) return { text: rawFocus, since, thinking };
-      const waitKind = sessionWaitKind(activeProjection);
-      const [text, stepKey] =
-        waitKind === "generating_content"
-          ? [t("work.generating"), "work.generatingStep" as const]
-          : waitKind === "analyzing_results"
-            ? [t("work.analyzing"), "work.analyzingStep" as const]
-            : [t("work.waiting"), "work.waitingStep" as const];
-      return {
-        text,
-        stepKey,
-        since,
-        quietSince: dateOf(currentSession.progress?.quietSince),
-        thinking,
-      };
-    }
-    return {
-      text: rawFocus ?? t(`work.${kind}`),
-      since,
-      thinking,
-    };
-  }, [activeProjection, activeRun?.startedAt, currentSession, t]);
+  const work = useMemo(() => workLine(activeProjection, currentSession, t), [activeProjection, currentSession, t]);
   const todoWin = useMemo(() => windowTodoSteps(todoSteps, work?.text), [todoSteps, work?.text]);
   const writing = useMemo(() => sessionLiveReplies(activeProjection), [activeProjection]);
   // Whose files the replies' links are (docs/session-files.md §3): the session's machine, this Mac or another.
@@ -2412,8 +2385,8 @@ export function SessionPage() {
     () => rowsOf(steps, ends, failure).map((r) => (writing.has(r.it.seq) ? { ...r, live: true } : r)),
     [steps, ends, failure?.message, writing],
   );
-  const liveRefs = useRef({ st, allBgTasks, rows });
-  liveRefs.current = { st, allBgTasks, rows };
+  const liveRefs = useRef({ st, allBgTasks, rows, openSide: (): unknown => false });
+  liveRefs.current = { ...liveRefs.current, st, allBgTasks, rows };
   const handleOpenWakeTask = useCallback((reason: string) => {
     const { allBgTasks: tasks, st: curSt } = liveRefs.current;
     const matched = tasks.find((bt) => bt.title === reason || bt.command === reason);
@@ -2452,9 +2425,62 @@ export function SessionPage() {
     if (!q.mark) requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus());
   };
   const agentLabel = codingAgentTitle(currentSession?.agent ?? "");
+  // The session's side chat (docs/side-chat.md): the owner's only, beside an agent that can answer in one. A machine from
+  // before side chats says it needs an update.
+  const sideReady = targetMachine?.status?.abilities.includes("side_chat") === true;
+  const mainAgent = findProviderInstance(providers, currentSession?.modelSelection?.instanceId || currentSession?.agent || "");
+  // Until the machine's agents are read, it is taken to be one that can.
+  const hasSide = Boolean(activeSessionId && currentSession && !shared && !isHerSession && !currentSession.offlineQueued) &&
+    (archived ? (currentSession?.sideChat?.turnCount ?? 0) > 0 : !sideReady || !mainAgent || mainAgent.capabilities?.sideChat === true);
+  useEffect(() => {
+    if (activeSessionId && currentSession && !hasSide) closeSideTab(panelOf(activeSessionId));
+  }, [activeSessionId, currentSession, hasSide]);
+  const openSide = (q?: Quote) => {
+    if (!activeSessionId) return false;
+    if (!sideReady) {
+      st.show(ts("side.needsUpdate", { name: targetMachine?.machineName ?? "" }));
+      return false;
+    }
+    if (q) setSideQuotes(activeSessionId, [q]);
+    openSideTab(panelOf(activeSessionId));
+    focusSide(activeSessionId);
+    return true;
+  };
+  liveRefs.current.openSide = () => openSide();
+  const focusMain = () => requestAnimationFrame(() => (pane.root.current ?? document).querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus());
+  const toMain = () => {
+    if (activeSessionId) setPanelMax(panelOf(activeSessionId), false);
+    focusMain();
+  };
+  // An answer goes back as a quote the owner adds to; a question of their own, as words to send.
+  const bringBack = (m: { itemId: string; own: boolean; text: string }) => {
+    if (!activeSessionId) return;
+    if (m.own) restoreDraft(sessionDraftKey(activeSessionId), { text: m.text, attachments: [] });
+    else addQuoted({ ...quoteOf(m.itemId, false, m.text), side: true });
+    toMain();
+  };
+  const sideUnread = sideChatUnread(currentSession?.sideChat) && !sideInView;
+  // ⌘; opens the side chat, and puts it away again.
+  const sideKey = useRef<() => void>(() => {});
+  sideKey.current = () => {
+    if (!hasSide || !activeSessionId) return;
+    if (!sideInView) return void openSide();
+    setPanelOpen(panelOf(activeSessionId), false);
+    focusMain();
+  };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!paneActive.current || !(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key !== ";") return;
+      e.preventDefault();
+      sideKey.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [paneActive]);
   // A sent quote, clicked: its message brought into view, the words quoted from it washed a moment.
   const showQuote = useCallback((q: Quote) => {
-    const { rows: curRows, st: curSt } = liveRefs.current;
+    const { rows: curRows, st: curSt, openSide: side } = liveRefs.current;
+    if (q.side) return void side();
     const r = curRows.find((x) => (x.it.kind === "user" || x.it.kind === "agent") && x.it.itemId === q.ref);
     const shown = r && reveal.current?.(r.key, {
       then: (el) => {
@@ -2595,6 +2621,7 @@ export function SessionPage() {
     }, ts("actions.forked"));
   }, [activeSessionId, st, ts, pane.root, paneActive]);
 
+  const canAskSide = hasSide && !archived;
   const slashSuggestions = useMemo(() => {
     if (!slashOpen) return [];
     const q = prompt.startsWith("/") ? prompt.slice(1).toLowerCase() : "";
@@ -2602,10 +2629,12 @@ export function SessionPage() {
       canRewindOrFork && rewindTurnChoices.length > 0
         ? [{ label: "/rewind", desc: t("rewind.slashDesc", { ns: "sheets" }), builtin: "rewind" as const }]
         : [];
-    const cmds = (activeInst?.slashCommands ?? []).map((c) => ({ label: c.name, desc: c.description, builtin: undefined }));
+    const side = canAskSide ? [{ label: "/btw", desc: ts("side.title"), builtin: undefined }] : [];
+    // The side chat's are Hermesh's, whatever the agent calls so.
+    const cmds = (activeInst?.slashCommands ?? []).filter((c) => !canAskSide || sideCommand(c.name) === null).map((c) => ({ label: c.name, desc: c.description, builtin: undefined }));
     const skills = (activeInst?.skills ?? []).map((s) => ({ label: `/${s.name}`, desc: s.description || s.path, builtin: undefined }));
-    return [...builtins, ...cmds, ...skills].filter((x) => x.label.toLowerCase().includes(q));
-  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, t]);
+    return [...builtins, ...side, ...cmds, ...skills].filter((x) => x.label.toLowerCase().includes(q));
+  }, [slashOpen, prompt, activeInst, canRewindOrFork, rewindTurnChoices.length, canAskSide, t, ts]);
 
   const slashRow = slashSuggestions.length > 0 && (
     <div className="th-slash">
@@ -2624,6 +2653,7 @@ export function SessionPage() {
             }
             setDraftText(draftKey, x.label + " ");
             setSlashOpenKey(null);
+            if (x.label === "/btw") focusMain();
           }}
         >
           {x.label}
@@ -2809,11 +2839,13 @@ export function SessionPage() {
           data-testid="toolbar-panel-btn"
           onClick={() => {
             if (filesOpen) return setPanelOpen(panelOf(activeSessionId), false);
+            if (sideUnread) return void openSide();
             const hasChanges = observing || (currentSession?.progress?.diffStat?.filesChanged ?? 0) > 0;
             setPanelOpen(panelOf(activeSessionId), true, hasChanges);
           }}
         >
           <Icon name="panelRight" />
+          {!filesOpen && sideUnread && <span className="dot-u tb-dot" role="img" aria-label={ts("side.unread")} data-testid="panel-side-unread" />}
         </button>
       )}
       <ClosePane />
@@ -3021,6 +3053,34 @@ export function SessionPage() {
     );
   }
 
+  const sidePage = activeSessionId && currentSession && hasSide ? {
+    open: () => void openSide(),
+    asked: currentSession.sideChat?.turnCount ?? 0,
+    unread: sideUnread,
+    page: (
+      <QuoteShow.Provider value={(q) => (setPanelMax(panelOf(activeSessionId), false), showQuote(q))}>
+        <GitMarkdownContext.Provider value={gitMarkdownCtx}>
+          <People.Provider value={people}>
+            <SideBar main={currentSession} archived={archived} />
+            <div className="sfp-body">
+              <SideChat
+                main={currentSession}
+                machine={targetMachine}
+                providers={providers}
+                projectAgents={project?.agents ?? []}
+                reachable={reachable && machineOnline}
+                archived={archived}
+                onAttach={(files, key) => void handleAttachFiles(files, key)}
+                onBring={bringBack}
+                onMain={toMain}
+              />
+            </div>
+          </People.Provider>
+        </GitMarkdownContext.Provider>
+      </QuoteShow.Provider>
+    ),
+  } : undefined;
+
   const activeMigration = activeSessionId ? st.migrations[activeSessionId] : undefined;
   const isMigratingNow = isMigrationActivePhase(activeMigration?.phase);
   const pendingMigId = abandonableMigrationId(currentSession?.lineage, !!activeMigration);
@@ -3149,6 +3209,7 @@ export function SessionPage() {
                             root={root}
                             canMark
                             onQuote={addQuoted}
+                            onSide={canAskSide ? openSide : undefined}
                             blocked={canQuote ? undefined : () => st.show(tc("quoting.needsUpdate", { name: targetMachine?.machineName ?? "" }))}
                             testId="quote-pill"
                           />
@@ -3297,14 +3358,14 @@ export function SessionPage() {
                             blocked={collabOffline}
                             modeNote={collab ? tsh("collab.modeNote", { name: sharerName }) : undefined}
                             submitText={editingProposal ? tsh("proposal.save") : review ? tsh("proposal.submit") : undefined}
-                            note={editingProposal ? tsh("proposal.editing") : review ? tsh("proposal.waitsFor", { name: sharerName }) : undefined}
+                            note={editingProposal ? tsh("proposal.editing") : review ? tsh("proposal.waitsFor", { name: sharerName }) : canAskSide && sideCommand(prompt) !== null ? ts("side.goesThere") : undefined}
                             quoted={<>
                               <PdfDraft />
                               <QuotesTray
                                 quotes={quotes}
                                 onChange={setQuotes}
-                                replyLabel={quotes[0]?.own ? tc("quoting.quotingYours") : tc("quoting.quotingTheirs", { name: agentLabel })}
-                                who={(q) => (q.own ? tc("quoting.yours") : tc("quoting.theirs", { name: agentLabel }))}
+                                replyLabel={quotes[0]?.side ? ts("side.fromSide") : quotes[0]?.own ? tc("quoting.quotingYours") : tc("quoting.quotingTheirs", { name: agentLabel })}
+                                who={(q) => (q.side ? ts("side.fromSide") : q.own ? tc("quoting.yours") : tc("quoting.theirs", { name: agentLabel }))}
                                 onFocus={() => (pane.root.current ?? document).querySelector<HTMLElement>('[data-testid="thread-composer-input"]')?.focus()}
                               />
                             </>}
@@ -3327,7 +3388,7 @@ export function SessionPage() {
         )}
       </div>
       {activeSessionId && background && !filesOpen && <Beside><Background tasks={allBgTasks} onStop={observing ? undefined : handleStopBackgroundTask} /></Beside>}
-      {activeSessionId && filesHome && <Beside><SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} /></Beside>}
+      {activeSessionId && filesHome && <Beside><SidePanel key={activeSessionId} home={filesHome} running={running} ready={!filesHome.machine || filesHome.local || following} checkpoints={activeProjection?.checkpoints} changesOnly={observing} side={sidePage} /></Beside>}
     </div>
     </PdfContext.Provider>
   );

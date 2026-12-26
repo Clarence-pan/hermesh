@@ -570,6 +570,7 @@ func (d *Driver) Capabilities(flavor string) *sessionv1.ProviderCapabilities {
 		SupportsImages:        true,
 		SupportsFiles:         true,
 		ReportsContextWindow:  true,
+		SideChat:              readOnlyOf(flavor) != nil,
 		SupportedRuntimeModes: modes,
 	}
 }
@@ -687,6 +688,15 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	env := d.buildEnv(spec.Instance, instEnv, spec.ExtraEnv)
 	prov, cmd := d.resolveLaunch(ctx, spec.Instance, env)
 	spec.Timeline.Mark("resolve")
+	if spec.ReadOnly {
+		ro := readOnlyOf(prov.Name())
+		if ro == nil {
+			return nil, runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_START_FAILED, prov.Name()+" cannot be held to reading only")
+		}
+		if err := ro.launch(prov, &cmd, env); err != nil {
+			return nil, runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_START_FAILED, err.Error())
+		}
+	}
 	return prov.startRuntimeSession(ctx, cmd, env, spec)
 }
 
@@ -817,6 +827,9 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	}
 	spec.Timeline.Mark("initialize")
 	var caps struct {
+		AgentInfo struct {
+			Version string `json:"version"`
+		} `json:"agentInfo"`
 		AuthMethods       []acpAuthMethod `json:"authMethods"`
 		AgentCapabilities struct {
 			LoadSession         bool `json:"loadSession"`
@@ -842,6 +855,12 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	_ = json.Unmarshal(initRes, &caps)
 	s.supportsImages = caps.AgentCapabilities.PromptCapabilities.Image
 	s.supportsSteeringExt = caps.Meta.Steering.Supported
+	ro := readOnlyOf(p.Name())
+	if spec.ReadOnly {
+		if err := runtime.CheckSideChatVersion(p.Name(), ro.minVersion, caps.AgentInfo.Version); err != nil {
+			return abort("initialize", err)
+		}
+	}
 
 	authID := selectAuthMethod(p.Name(), p.Auth, caps.AuthMethods, env)
 	if authID != "" {
@@ -893,7 +912,22 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 		}
 	}
 	var sessRes json.RawMessage
-	if spec.ResumeCursor != "" {
+	if spec.ResumeCursor != "" && spec.ForkOnResume {
+		params["sessionId"] = spec.ResumeCursor
+		res, err := s.call(attemptCtx, "session/fork", params)
+		if err != nil {
+			return abort("session/fork", err)
+		}
+		var nr struct {
+			SessionID string `json:"sessionId"`
+		}
+		_ = json.Unmarshal(res, &nr)
+		if nr.SessionID == "" {
+			return abort("session/fork", errors.New("acp session/fork returned empty sessionId"))
+		}
+		sessRes, s.sessionID = res, nr.SessionID
+		spec.Timeline.Mark("session_fork")
+	} else if spec.ResumeCursor != "" {
 		params["sessionId"] = spec.ResumeCursor
 		tryResume := func() (json.RawMessage, error) {
 			var res json.RawMessage
@@ -1001,7 +1035,14 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 		} `json:"modes"`
 	}
 	_ = json.Unmarshal(sessRes, &sessModes)
-	if sessModes.Modes.CurrentModeID != wantMode {
+	switch {
+	case spec.ReadOnly:
+		if err := s.setMode(attemptCtx, ro.mode); err != nil {
+			return abort("session/set_mode", err)
+		}
+	case spec.ForkOnResume && ro != nil && ro.ownMode != "":
+		_ = s.setMode(attemptCtx, ro.ownMode)
+	case sessModes.Modes.CurrentModeID != wantMode:
 		_ = s.SetModes(attemptCtx, spec.EffectiveMode, spec.InteractionMode)
 	}
 	spec.Timeline.Mark("set_mode")
@@ -4217,12 +4258,20 @@ func (s *session) SetSelection(ctx context.Context, sel *sessionv1.ModelSelectio
 }
 
 func (s *session) SetModes(ctx context.Context, _ identityv1.RuntimeMode, im sessionv1.InteractionMode) error {
+	if s.spec.ReadOnly {
+		return nil
+	}
 	modeID := "default"
 	if im == sessionv1.InteractionMode_INTERACTION_MODE_PLAN {
 		modeID = "plan"
 	}
-	_, _ = s.call(ctx, "session/set_mode", map[string]any{"sessionId": s.sessionID, "modeId": modeID})
+	_ = s.setMode(ctx, modeID)
 	return nil
+}
+
+func (s *session) setMode(ctx context.Context, modeID string) error {
+	_, err := s.call(ctx, "session/set_mode", map[string]any{"sessionId": s.sessionID, "modeId": modeID})
+	return err
 }
 
 func (s *session) Interrupt(context.Context) error {

@@ -302,7 +302,8 @@ func (p *Principal) canViewSession(s *sessionv1.Session) bool {
 		return false
 	}
 	// The owner's conversations with Her are theirs alone: no agent sees them, Her's tools included.
-	if isHerConversation(s) {
+	// So are their side chats (docs/side-chat.md §5).
+	if isHerConversation(s) || store.SideOf(s) != "" {
 		return p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER
 	}
 	if p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_OWNER || p.Actor.GetKind() == sessionv1.ActorKind_ACTOR_KIND_HER {
@@ -819,7 +820,7 @@ func (e *Engine) VCS() *vcs.Manager               { return e.vcs }
 func (e *Engine) Catalog() *catalog.Service       { return e.cat }
 
 func (e *Engine) BusyCount() int {
-	sessions, err := e.st.ListSessions("", false, 0)
+	sessions, err := e.st.QuerySessions(store.SessionFilter{IncludeSide: true})
 	if err != nil {
 		return 0
 	}
@@ -1196,7 +1197,7 @@ func putSessionSyncedIfChanged(tx *store.Tx, s *sessionv1.Session) (bool, error)
 // in-flight runs become INTERRUPTED, LIVE_RPC requests downgrade to RESUME_TURN
 // so they remain answerable, and QUEUED runs stay intact in queue order.
 func (e *Engine) recoverOrphans() error {
-	sessions, err := e.st.ListSessions("", true, 0)
+	sessions, err := e.st.QuerySessions(store.SessionFilter{IncludeArchived: true, IncludeSide: true})
 	if err != nil {
 		return err
 	}
@@ -1516,7 +1517,7 @@ func (e *Engine) SetMachineID(machineID string) {
 }
 
 func (e *Engine) rebindSessionsMachineID(machineID string) error {
-	all, err := e.ListAllSessions(true)
+	all, err := e.st.QuerySessions(store.SessionFilter{IncludeArchived: true, IncludeSide: true})
 	if err != nil {
 		return err
 	}
@@ -1589,7 +1590,7 @@ func (e *Engine) inspectSessionGitStatusBatch(ctx context.Context, sess *session
 	if sess == nil {
 		return nil
 	}
-	if sess.Agent == "her" || sess.GetModelSelection().GetInstanceId() == "her" || sess.ProjectId == "" {
+	if sess.Agent == "her" || sess.GetModelSelection().GetInstanceId() == "her" || sess.ProjectId == "" || store.SideOf(sess) != "" {
 		return nil
 	}
 	prevGS := sess.GetGitStatus()
@@ -2345,7 +2346,7 @@ func (e *Engine) startGitHubPRSync(candidates []*sessionv1.Session, force bool) 
 
 	e.gitSyncMu.Lock()
 	for _, s := range candidates {
-		if s == nil || s.ActiveRunId != "" {
+		if s == nil || s.ActiveRunId != "" || store.SideOf(s) != "" {
 			continue
 		}
 		if waitCh := e.prSyncInFlight[s.SessionId]; waitCh != nil {
@@ -3171,6 +3172,11 @@ func (e *Engine) publish(events []*sessionv1.SessionEvent, deletedSessionIDs []s
 				sess = s
 			}
 		}
+		// A side chat is told of on its session, and to whoever has it open: no list, notice
+		// or count has it (docs/side-chat.md §4.3).
+		if store.SideOf(sess) != "" {
+			continue
+		}
 		if sess != nil && !seenSession[ev.SessionId] {
 			seenSession[ev.SessionId] = true
 			updatedSessions = append(updatedSessions, sess)
@@ -3861,7 +3867,10 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 	} else if ok {
 		return &cached, nil
 	}
-	quotes, err := e.checkQuotes(req.SessionId, req.Quotes)
+	if err := e.checkSideDispatch(preSess); err != nil {
+		return nil, err
+	}
+	quotes, err := e.checkQuotes(preSess, req.Quotes)
 	if err != nil {
 		return nil, err
 	}
@@ -3929,7 +3938,7 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 	// (docs/agent-messages.md §7.2); the owner's goes past the question, as
 	// the apps' composer does, and so does a collaborator's and a message
 	// naming another model.
-	if _, shell := ParseShellShortcut(p.Actor, req.Text); !shell && intent == sessionv1.DispatchIntent_DISPATCH_INTENT_AUTO && req.ModelSelection == nil &&
+	if _, shell := shellShortcut(sess, p.Actor, req.Text); !shell && intent == sessionv1.DispatchIntent_DISPATCH_INTENT_AUTO && req.ModelSelection == nil &&
 		sess.Status == sessionv1.SessionStatus_SESSION_STATUS_WAITING_INPUT && sess.PendingRequestId != "" &&
 		p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_OWNER && p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_HER &&
 		p.Actor.GetKind() != sessionv1.ActorKind_ACTOR_KIND_PERSON {
@@ -4010,10 +4019,18 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 		}
 	}
 
+	if store.SideOf(sess) != "" {
+		if err := e.checkSideAgent(sess.ProjectId, sel.GetInstanceId()); err != nil {
+			unlock()
+			return nil, err
+		}
+		reqMode, effMode, imode = sess.RuntimeMode, sess.RuntimeMode, sessionv1.InteractionMode_INTERACTION_MODE_CODE
+	}
+
 	isActive := sess.ActiveRunId != "" && (sess.Status == sessionv1.SessionStatus_SESSION_STATUS_RUNNING ||
 		sess.Status == sessionv1.SessionStatus_SESSION_STATUS_PREPARING ||
 		sess.Status == sessionv1.SessionStatus_SESSION_STATUS_WAITING_INPUT)
-	_, isShellShortcut := ParseShellShortcut(p.Actor, req.Text)
+	_, isShellShortcut := shellShortcut(sess, p.Actor, req.Text)
 
 	providerStarting := false
 	// Mid-turn STEER path when an active run is running! (Shell shortcuts run in their own turn.)
@@ -4835,6 +4852,9 @@ func (e *Engine) resolveWorkdir(sess *sessionv1.Session) (string, error) {
 }
 
 func (e *Engine) resolveWorkdirCtx(ctx context.Context, sess *sessionv1.Session) (string, error) {
+	if store.SideOf(sess) != "" {
+		return e.sideWorkdir(ctx, sess)
+	}
 	if IsGroupSession(sess) {
 		return e.restoreGroup(ctx, sess)
 	}
@@ -4922,6 +4942,10 @@ const workspaceErrorCode = "workspace_error"
 // later turn finds it (resolveWorkdir), a released worktree restored. newWorktree: it is a
 // worktree checked out just now.
 func (e *Engine) workdirForRun(ctx context.Context, sess *sessionv1.Session, run *sessionv1.Run, runs []*sessionv1.Run) (workdir string, newWorktree bool, err error) {
+	if store.SideOf(sess) != "" {
+		workdir, err = e.sideWorkdir(ctx, sess)
+		return workdir, false, err
+	}
 	first := run.Ordinal == 1
 	var prev *sessionv1.Run
 	for _, r := range runs {
@@ -5152,13 +5176,15 @@ func (e *Engine) buildStartSpec(runCtx context.Context, sess *sessionv1.Session,
 		Gate:            e.makeGate(sess.SessionId, workdir),
 		StartCtx:        runCtx,
 	}
-	if e.cfg.MCPServers != nil {
+	parentID := store.SideOf(sess)
+	spec.ReadOnly = parentID != ""
+	if e.cfg.MCPServers != nil && !spec.ReadOnly {
 		spec.MCPServers = e.cfg.MCPServers(sess.SessionId)
 	}
-	if e.cfg.SystemPrompt != nil {
+	if e.cfg.SystemPrompt != nil && !spec.ReadOnly {
 		spec.SystemPrompt = e.cfg.SystemPrompt(sess.SessionId)
 	}
-	if note := e.groupLayoutNote(sess.SessionId); note != "" {
+	if note := e.groupLayoutNote(cmp.Or(parentID, sess.SessionId)); note != "" {
 		spec.SystemPrompt = strings.TrimSpace(spec.SystemPrompt + "\n\n" + note)
 	}
 	if e.cfg.OnLimits != nil {
@@ -5167,11 +5193,14 @@ func (e *Engine) buildStartSpec(runCtx context.Context, sess *sessionv1.Session,
 	if e.cfg.ReadDirs != nil {
 		spec.ReadDirs = e.cfg.ReadDirs(sess.ProjectId)
 	}
-	if e.cfg.ExtraEnv != nil {
+	if e.cfg.ExtraEnv != nil && !spec.ReadOnly {
 		spec.ExtraEnv = e.cfg.ExtraEnv(sess.SessionId)
 	}
 	if spec.ExtraEnv == nil {
 		spec.ExtraEnv = map[string]string{}
+	}
+	if spec.ReadOnly {
+		spec.ExtraEnv["GIT_OPTIONAL_LOCKS"] = "0" // git status writes no index
 	}
 	// The agent knows it is a Hermesh session; the hooks a user installed for
 	// it then leave it alone, its machine handing it its messages (hermesh hook).
@@ -5274,10 +5303,13 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 
 	// The baseline checkpoint (ordinal 0) before the very first run, so even run 1 can be
 	// rewound: taken while the agent starts, and waited for before the turn is attached.
+	parentID := store.SideOf(sess)
 	existingCkpts, _ := e.st.Checkpoints(sessionID)
 	prevTreeOID := ""
 	baseline := make(chan struct{})
-	if len(existingCkpts) == 0 {
+	if parentID != "" { // it changes nothing there would be to go back to
+		close(baseline)
+	} else if len(existingCkpts) == 0 {
 		go func() {
 			defer close(baseline)
 			if <-wsDone; wsErr != nil {
@@ -5306,7 +5338,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 	}
 
 	runPrompt := agentPrompt(curRun.Prompt, curRun.Quotes)
-	if shellCmd, isShell := ParseShellShortcut(curRun.GetAuthor(), curRun.Prompt); isShell {
+	if shellCmd, isShell := shellShortcut(sess, curRun.GetAuthor(), curRun.Prompt); isShell {
 		<-baseline
 		var interrupted bool
 		runPrompt, interrupted = e.execOwnerShellCommand(runCtx, sess, curRun, workdir, prevTreeOID, shellCmd)
@@ -5331,6 +5363,14 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 	caps := drv.Capabilities(instCfg.AcpFlavor)
 	defer e.clearRetryWake(sessionID)
 
+	var side *sideTurn
+	if parentID != "" {
+		if side, err = e.newSideTurn(sess, runs, curRun); err != nil {
+			e.finishRunFailed(sessionID, runID, "session_start_failed", err.Error(), runtime.FailureOf(err, sessionv1.FailureKind_FAILURE_KIND_START_FAILED))
+			return
+		}
+	}
+
 	retryCount := 0
 	var retryPromptOverride string
 	for allowWarmLease := true; ; allowWarmLease = false {
@@ -5346,6 +5386,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 					break
 				}
 			}
+		}
+		if side != nil && currentPS == nil {
+			currentPS = side.forkOf(sessionID, instCfg)
 		}
 		var liveLease *runtime.LeaseEntry
 		if allowWarmLease && currentPS != nil {
@@ -5423,6 +5466,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 				if freshContext {
 					return ""
 				}
+				if side != nil {
+					return side.handoff()
+				}
 				priorItems, _ := e.st.TurnItems(sessionID)
 				var historyItems []*sessionv1.TurnItem
 				for _, it := range priorItems {
@@ -5448,7 +5494,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 				forkOnResume = currentPS.ForkOnResume
 				activePS = currentPS
 			} else {
-				if len(unstartedPrompts) == 0 {
+				if len(unstartedPrompts) == 0 || side != nil {
 					handoffPrefix = buildHandoff()
 				}
 				activePS = &sessionv1.ProviderSession{
@@ -5696,6 +5742,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			if postRewindNotice != "" {
 				promptToSend = postRewindNotice + "\n\n" + promptToSend
 			}
+			if side != nil {
+				promptToSend = side.preamble(activePS, handoffPrefix != "") + "\n\n" + promptToSend
+			}
 			if handoffPrefix != "" {
 				promptToSend = handoffPrefix + "\n\n" + promptToSend
 			}
@@ -5742,6 +5791,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			return
 		}
 		tl.Mark("turn_send")
+		if side != nil {
+			side.told()
+		}
 		e.drainPendingSteerRuns(runCtx, sessionID, runID, activeLease)
 
 		select {
@@ -5788,7 +5840,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 // whose process can be started before its folder is set up (runtime.EarlyStarter). The
 // worktree's folder is made here, empty: only then is it known to be the session's own.
 func (e *Engine) startsEarly(sess *sessionv1.Session, run *sessionv1.Run) (string, bool) {
-	if run.Ordinal != 1 || sess.ActiveProviderSessionId != "" || sess.GetWorkspaceStrategy().GetMode() != identityv1.Workspace_WORKSPACE_WORKTREE {
+	if store.SideOf(sess) != "" || run.Ordinal != 1 || sess.ActiveProviderSessionId != "" || sess.GetWorkspaceStrategy().GetMode() != identityv1.Workspace_WORKSPACE_WORKTREE {
 		return "", false
 	}
 	if _, isShell := ParseShellShortcut(run.GetAuthor(), run.Prompt); isShell {
@@ -5870,7 +5922,7 @@ func (e *Engine) drainPendingSteerRuns(ctx context.Context, sessionID, activeRun
 			unlock()
 			return
 		}
-		_, isShell := ParseShellShortcut(qRun.GetAuthor(), qRun.Prompt)
+		_, isShell := shellShortcut(sess, qRun.GetAuthor(), qRun.Prompt)
 		if isShell || (qRun.ModelSelection != nil && !SelectionsEqual(lease.Selection, qRun.ModelSelection)) {
 			unlock()
 			return
@@ -5914,7 +5966,11 @@ func (e *Engine) captureTurnCheckpoint(sessionID, runID string, ordinal uint32, 
 		return nil, nil
 	}
 	existingCkpts, _ := e.st.Checkpoints(sessionID)
-	if sess, err := e.st.Session(sessionID); err == nil && IsGroupSession(sess) {
+	sess, err := e.st.Session(sessionID)
+	if err == nil && store.SideOf(sess) != "" {
+		return nil, nil
+	}
+	if err == nil && IsGroupSession(sess) {
 		cp := e.captureGroupCheckpoint(e.bgCtx, sess, newID("ckpt"), runID, ordinal, false)
 		e.pinTurnImages(e.bgCtx, sessionID, runID, ordinal, workdir, "")
 		if cp == nil {
@@ -9294,6 +9350,9 @@ func (e *Engine) makeGate(sessionID, workdir string) runtime.GateFunc {
 		if err != nil {
 			return runtime.ToolGateResult{}, err
 		}
+		if store.SideOf(sess) != "" {
+			return e.sideGate(sess.ProjectId, workdir, req), nil
+		}
 		if !req.Background && sess.ActiveProviderSessionId != "" {
 			if pump := e.getLeasePump(sess.ActiveProviderSessionId); pump != nil {
 				if sess.ActiveRunId == "" {
@@ -10409,7 +10468,7 @@ func (e *Engine) ManageQueue(ctx context.Context, p *Principal, req *sessionv1.M
 			unlock()
 			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("run is no longer queued"))
 		}
-		_, isShellShortcut := ParseShellShortcut(qRun.GetAuthor(), qRun.Prompt)
+		_, isShellShortcut := shellShortcut(sess, qRun.GetAuthor(), qRun.Prompt)
 		lease := e.sup.Get(sess.ActiveProviderSessionId)
 		canLiveSteer := !isShellShortcut &&
 			qRun.Intent != sessionv1.DispatchIntent_DISPATCH_INTENT_FRESH_CONTEXT &&
@@ -10567,7 +10626,7 @@ func (e *Engine) ManageQueue(ctx context.Context, p *Principal, req *sessionv1.M
 						return connect.NewError(connect.CodeFailedPrecondition, errors.New("run is no longer queued"))
 					}
 					moving := queued[idx]
-					_, isShell := ParseShellShortcut(moving.GetAuthor(), moving.Prompt)
+					_, isShell := shellShortcut(sNow, moving.GetAuthor(), moving.Prompt)
 					sameSel := moving.ModelSelection == nil || SelectionsEqual(sNow.ModelSelection, moving.ModelSelection)
 					targetID := cmp.Or(moving.GetModelSelection().GetInstanceId(), sNow.GetModelSelection().GetInstanceId())
 					instCfg, drv, _ := e.resolveInstanceConfig(nil, sNow.ProjectId, targetID)
@@ -11019,6 +11078,9 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 	if immediateCleanup || unarchivingNow {
 		e.cancelArchiveCleanup(req.SessionId)
 	}
+	if archivingNow {
+		e.followSide(ctx, req.SessionId, true, req.ArchiveGraceSeconds)
+	}
 	if immediateCleanup && sess.ActiveDaemonCount > 0 && lease != nil {
 		if bc, ok := lease.Session.(runtime.BackgroundController); ok {
 			_ = bc.StopBackgroundTask(ctx, "")
@@ -11267,6 +11329,9 @@ func (e *Engine) UpdateSession(ctx context.Context, p *Principal, req *sessionv1
 				}
 			}
 		}
+	}
+	if unarchivingNow {
+		e.followSide(ctx, req.SessionId, false, 0)
 	}
 	if unarchivingNow && !wasCleanupPending {
 		if e.cfg.DataDir != "" {
@@ -12220,6 +12285,17 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("conversation fork is not supported for Her"))
 	}
 
+	// A side chat turned into a session of its own works as the one it belongs to does.
+	base := srcProj.Session
+	if parentID := store.SideOf(base); parentID != "" {
+		if base, err = e.st.Session(parentID); err != nil {
+			return nil, connect.NewError(connect.CodeNotFound, errors.New("the side chat's session is gone"))
+		}
+		if srcProj.Session.GetProgress().GetTurnCount() == 0 {
+			return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("nothing was asked in the side chat"))
+		}
+	}
+
 	upTo := req.UpToRunOrdinal
 	if req.BeforeRunOrdinal > 0 {
 		upTo = req.BeforeRunOrdinal - 1
@@ -12254,9 +12330,9 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 	if err := e.projectAllowsInstance(srcProj.Session.ProjectId, sel.GetInstanceId()); err != nil {
 		return nil, err
 	}
-	if srcProj.Session.InteractionMode == sessionv1.InteractionMode_INTERACTION_MODE_PLAN {
+	if base.InteractionMode == sessionv1.InteractionMode_INTERACTION_MODE_PLAN {
 		instCfg, _, _ := e.resolveInstanceConfig(p, srcProj.Session.ProjectId, sel.GetInstanceId())
-		if err := checkProviderInteractionMode(instCfg, srcProj.Session.InteractionMode); err != nil {
+		if err := checkProviderInteractionMode(instCfg, base.InteractionMode); err != nil {
 			return nil, err
 		}
 	}
@@ -12266,7 +12342,7 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 	// same folder, branch and repositories, its files not put back to the turn it forks from
 	// (docs/session-fork.md). req.Workspace is not used.
 	wsStrategy := &sessionv1.WorkspaceStrategy{}
-	if s := srcProj.Session.GetWorkspaceStrategy(); s != nil {
+	if s := base.GetWorkspaceStrategy(); s != nil {
 		wsStrategy = proto.Clone(s).(*sessionv1.WorkspaceStrategy)
 	}
 
@@ -12277,6 +12353,9 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 	var forkTitleSeq uint64 = 1
 	if title == "" {
 		title = runtime.LocalizedSeedFallback(forkLocale, "fork", srcProj.Session.Title)
+		if base != srcProj.Session && len(copiedRuns) > 0 {
+			title, _ = runtime.DeriveSeedTitle(copiedRuns[0].Prompt, copiedRuns[0].Attachments, forkLocale)
+		}
 		forkTitleState = sessionv1.TitleState_TITLE_STATE_SEED
 		forkTitleSeq = 0
 	}
@@ -12298,15 +12377,15 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 		Status:               sessionv1.SessionStatus_SESSION_STATUS_IDLE,
 		CreatedBy:            createdBy,
 		ModelSelection:       sel,
-		RuntimeMode:          srcProj.Session.RuntimeMode,
-		EffectiveRuntimeMode: policy.EffectiveMode(e.machineMax(), p.GrantCeiling, srcProj.Session.RuntimeMode),
+		RuntimeMode:          base.RuntimeMode,
+		EffectiveRuntimeMode: policy.EffectiveMode(e.machineMax(), p.GrantCeiling, base.RuntimeMode),
 		MaxRuntimeMode:       policy.EffectiveCeiling(e.machineMax(), p.GrantCeiling),
-		InteractionMode:      srcProj.Session.InteractionMode,
+		InteractionMode:      base.InteractionMode,
 		WorkspaceStrategy:    wsStrategy,
 		Actor:                proto.Clone(p.Actor).(*sessionv1.Actor),
 		Progress:             &sessionv1.SessionProgress{TurnCount: uint32(len(copiedRuns))},
 		Lineage: &sessionv1.SessionLineage{
-			ParentSessionId:      req.SourceSessionId,
+			ParentSessionId:      base.SessionId,
 			ForkedFromRunOrdinal: upTo,
 			Relationship:         "fork",
 			Controllable:         true,
@@ -12326,7 +12405,12 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 			}
 			if srcPS != nil && srcPS.ResumeCursor != "" && srcPS.InstanceId == sel.GetInstanceId() {
 				instCfg, drv, _ := e.resolveInstanceConfig(nil, srcProj.Session.ProjectId, sel.GetInstanceId())
-				if drv != nil && drv.Capabilities(instCfg.GetAcpFlavor()).GetNativeFork() {
+				var caps *sessionv1.ProviderCapabilities
+				if drv != nil {
+					caps = drv.Capabilities(instCfg.GetAcpFlavor())
+				}
+				// A side chat is copied whole: only its agent knows the main conversation too.
+				if caps.GetNativeFork() || base != srcProj.Session && caps.GetSideChat() {
 					// Truncated forks require a turn anchor so later turns on the source session are excluded.
 					hasLaterSourceRuns := false
 					for _, r := range srcProj.Runs {
@@ -12348,6 +12432,9 @@ func (e *Engine) ForkSession(ctx context.Context, p *Principal, req *sessionv1.F
 							ResumeAtItemId:    lastCopied.NativeLastItemId,
 							ForkOnResume:      true,
 							ProcessAlive:      false,
+						}
+						if base != srcProj.Session {
+							forkPS.PostRewindNotice = sidePromoted
 						}
 						forked.ActiveProviderSessionId = forkPS.ProviderSessionId
 					}
@@ -12430,6 +12517,12 @@ func (e *Engine) DeleteSession(ctx context.Context, p *Principal, sessionID stri
 	if !p.canViewSession(sess) {
 		unlock()
 		return connect.NewError(connect.CodePermissionDenied, errors.New("permission denied"))
+	}
+	if side, sErr := e.st.SideChat(sessionID); sErr == nil {
+		if err := e.DeleteSession(ctx, OwnerPrincipal("owner", "Owner"), side.SessionId); err != nil {
+			unlock()
+			return err
+		}
 	}
 	e.cancelTitleGen(sessionID)
 	e.cancelArchiveCleanup(sessionID)
@@ -12514,7 +12607,7 @@ func (e *Engine) DeleteSession(ctx context.Context, p *Principal, sessionID stri
 		}
 	}
 	candidateBlobs = append(candidateBlobs, e.st.SessionTurnImageDigests(sessionID)...)
-	_, err = e.st.Mutate(func(tx *store.Tx) error {
+	events, err := e.st.Mutate(func(tx *store.Tx) error {
 		return tx.DeleteSession(sessionID)
 	})
 	if err != nil {
@@ -12539,7 +12632,11 @@ func (e *Engine) DeleteSession(ctx context.Context, p *Principal, sessionID stri
 	}
 	e.st.PruneBlobs(candidateBlobs)
 	unlock()
-	e.publish(nil, []string{sessionID})
+	if store.SideOf(sess) != "" { // its session says so; no list had it
+		e.publish(events, nil)
+	} else {
+		e.publish(nil, []string{sessionID})
+	}
 
 	// Potentially slow filesystem and provider-side cleanup (removing large worktrees,
 	// session directories, or external provider conversations) runs asynchronously so

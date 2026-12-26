@@ -277,6 +277,14 @@ extension AppAPI {
         return try await call("\(sessionSvc)/ForkSession", req, timeout: 30)
     }
 
+    /// The session's side chat (docs/side-chat.md): the one it has, or a new empty one.
+    func openSideChat(_ sessionID: String) async throws -> Hermesh_Session_V1_Session {
+        var r = Hermesh_Session_V1_OpenSideChatRequest()
+        r.parentSessionID = sessionID
+        let res: Hermesh_Session_V1_OpenSideChatResponse = try await call("\(sessionSvc)/OpenSideChat", r, timeout: 20)
+        return res.session
+    }
+
     func getSessionDiff(_ sessionID: String, checkpointID: String = "", machineID: String = "", statOnly: Bool = false) async throws -> Hermesh_Session_V1_GetDiffResponse {
         var r = Hermesh_Session_V1_GetDiffRequest()
         r.machineID = machineID

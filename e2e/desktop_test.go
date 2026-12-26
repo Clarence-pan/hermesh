@@ -191,8 +191,11 @@ func TestDesktop(t *testing.T) {
 			if name == "limits" {
 				otherMacLimits(t, f)
 			}
-			if name == "quotes" {
+			if name == "quotes" || name == "side-chat" {
 				otherMacOld(t, f)
+			}
+			if name == "side-chat" {
+				otherMacFake(t, f, "side-mac", "另一台电脑上的会话", "say 这台电脑上的 Hermesh 是新版本。")
 			}
 			if name == "windows" {
 				f.OldSigner = t.TempDir()
@@ -1086,20 +1089,25 @@ func otherMacThreads(t *testing.T, f desktopFixture) int {
 // otherMacOld adds old-mac, a machine whose hermeshd is from before quotes (HERMESH_TEST_BEFORE_HER), with a session
 // that has a reply to select words in (quotes.spec.ts: Reply and 标记 there say it needs an update).
 func otherMacOld(t *testing.T, f desktopFixture) {
+	otherMacFake(t, f, "old-mac", "旧电脑上的会话", "say 这台电脑上的 Hermesh 还是旧版本。", "HERMESH_TEST_BEFORE_HER=1")
+}
+
+// otherMacFake joins a machine whose agent is the fake, with a session on it.
+func otherMacFake(t *testing.T, f desktopFixture, name, title, prompt string, env ...string) {
 	w := f.owner
 	ctx := context.Background()
 	home, err := w.app.client.GetStatus(ctx, &localv1.GetStatusRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	mac, _ := w.otherMac("old-mac", []string{"HERMESH_TEST_BEFORE_HER=1", "HERMESH_FAKE_PROVIDERS=1", "HERMESH_FAKE_AGENTS=gemini"})
-	st := w.joinTyped(mac, home, "old-mac")
+	mac, _ := w.otherMac(name, append(env, "HERMESH_FAKE_PROVIDERS=1", "HERMESH_FAKE_AGENTS=gemini"))
+	st := w.joinTyped(mac, home, name)
 	if _, err := mac.AddProject(ctx, &localv1.AddProjectRequest{MachineId: st.LocalMachineId, ProjectId: "old", Path: gitRepo(t, map[string]string{"README.md": "# old\n"})}); err != nil {
 		t.Fatal(err)
 	}
-	eventually(t, time.Minute, "a session on old-mac", func() bool {
-		s := firstSession(w.cli(2*time.Minute, "session", "start", "--project", "old-mac/old", "-o", "json", "--agent", "gemini", "--title", "旧电脑上的会话",
-			"--prompt", "say 这台电脑上的 Hermesh 还是旧版本。", "--wait").stdout)
+	eventually(t, time.Minute, "a session on "+name, func() bool {
+		s := firstSession(w.cli(2*time.Minute, "session", "start", "--project", name+"/old", "-o", "json", "--agent", "gemini", "--title", title,
+			"--prompt", prompt, "--wait").stdout)
 		return s.Status == "idle"
 	})
 }
