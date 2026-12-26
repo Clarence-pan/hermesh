@@ -555,7 +555,9 @@ func TestCodexCompactRejectsBusyAndIsolatesTurn(t *testing.T) {
 	t.Run("cancel_fallback_clears_when_interrupt_ignored", func(t *testing.T) {
 		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "ignore_interrupt"})
 		cs := sc.sess.(*session)
+		cs.mu.Lock()
 		cs.compactCancelGrace = 150 * time.Millisecond
+		cs.mu.Unlock()
 		cctx, cancel := context.WithCancel(context.Background())
 		resCh := make(chan error, 1)
 		go func() { resCh <- sc.sess.(runtime.Compacter).Compact(cctx) }()
@@ -580,11 +582,77 @@ func TestCodexCompactRejectsBusyAndIsolatesTurn(t *testing.T) {
 		}
 		cs.mu.Lock()
 		stillCompacting := cs.compacting
+		_, recordedAbandoned := cs.abandonedCompactTurnIDs["compact_turn_stuck"]
 		cs.mu.Unlock()
 		if stillCompacting {
 			t.Fatal("compacting remained true after fallback grace timeout")
 		}
-		sc.turn(notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "ok"}}))
+		if !recordedAbandoned {
+			t.Fatal("expected compact_turn_stuck recorded in abandonedCompactTurnIDs")
+		}
+		// Start a new user turn during which the abandoned compaction turn's late turn/completed
+		// (and a mismatched turn ID's turn/completed) arrive mid-turn; neither may disrupt the user turn.
+		evs := sc.turn(
+			notify("turn/completed", map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "compact_turn_stuck", "status": "interrupted"}}),
+			notify("turn/completed", map[string]any{"threadId": "th_1", "turn": map[string]any{"id": "turn_stranger", "status": "interrupted"}}),
+			notify("item/completed", map[string]any{"threadId": "th_1", "item": map[string]any{"id": "m_after", "type": "agentMessage", "text": "still alive"}}),
+		)
+		var sawReply, sawCompleted bool
+		for _, ev := range evs {
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnFailed {
+				t.Fatalf("late abandoned turn/completed disrupted user turn: %+v", evs)
+			}
+			if ev.Kind == runtime.EventAssistantMessage && ev.Text == "still alive" {
+				sawReply = true
+			}
+			if ev.Kind == runtime.EventTurnCompleted {
+				sawCompleted = true
+			}
+		}
+		if !sawReply || !sawCompleted {
+			t.Fatalf("expected user turn to finish cleanly after late abandoned turn/completed; events: %+v", evs)
+		}
+		cs.mu.Lock()
+		_, stillAbandoned := cs.abandonedCompactTurnIDs["compact_turn_stuck"]
+		cs.mu.Unlock()
+		if stillAbandoned {
+			t.Fatal("expected compact_turn_stuck removed from abandonedCompactTurnIDs once consumed")
+		}
+	})
+
+	t.Run("late_abandoned_turn_completed_while_idle_is_swallowed", func(t *testing.T) {
+		sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_AUTO, 0, "", map[string]string{"SCRIPT_COMPACT_MODE": "ignore_interrupt"})
+		cs := sc.sess.(*session)
+		cs.mu.Lock()
+		cs.compactCancelGrace = 150 * time.Millisecond
+		cs.mu.Unlock()
+		cctx, cancel := context.WithCancel(context.Background())
+		resCh := make(chan error, 1)
+		go func() { resCh <- sc.sess.(runtime.Compacter).Compact(cctx) }()
+
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			cs.mu.Lock()
+			ready := cs.compacting && cs.compactTurnID == "compact_turn_stuck"
+			cs.mu.Unlock()
+			if ready {
+				break
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		cancel()
+		if err := <-resCh; err != context.Canceled {
+			t.Fatalf("Compact err = %v, want context.Canceled", err)
+		}
+		// Deliver the abandoned compaction's late turn/completed while idle: must emit nothing.
+		cs.handleNotification("turn/completed", json.RawMessage(`{"turn":{"id":"compact_turn_stuck","status":"interrupted"}}`))
+		select {
+		case ev := <-sc.sess.Events():
+			if ev.Kind == runtime.EventTurnInterrupted || ev.Kind == runtime.EventTurnCompleted {
+				t.Fatalf("late abandoned turn/completed while idle leaked event: %+v", ev)
+			}
+		case <-time.After(100 * time.Millisecond):
+		}
 	})
 
 	t.Run("cancel_after_completion_skips_interrupt", func(t *testing.T) {

@@ -801,34 +801,35 @@ type session struct {
 	pendingInitTitle string
 	initTitleDone    chan struct{}
 
-	mu                 sync.Mutex
-	pending            map[int64]chan rpcRes
-	sessionCtx         context.Context
-	sessionCancel      context.CancelFunc
-	turnCtx            context.Context
-	turnID             string
-	startingTurn       bool
-	compacting         bool
-	compactCanceled    bool
-	compactTurnID      string
-	compactDone        chan error
-	compactCancelGrace time.Duration
-	turnCompleted      bool
-	msgItemID          string
-	msgUsed            bool
-	lastTurnErr        string
-	retryNotice        atomic.Value                   // string
-	runningCmds        map[string]*codexCmdState      // itemId -> running command state
-	bgCmds             map[string]*codexCmdState      // taskId (itemId or processId) -> background terminal state
-	bgSubagents        map[string]*codexSubagentState // child threadId -> background subagent state
-	selection          *sessionv1.ModelSelection
-	effectiveMode      identityv1.RuntimeMode
-	interactionMode    sessionv1.InteractionMode
-	sandbox            string                        // the sandbox mode the thread runs with
-	sandboxes          map[string]json.RawMessage    // sandbox mode -> the policy Codex answered for it
-	fileChanges        map[string][]fileChange       // fileChange itemId -> its changes, for its approval
-	serverReqs         map[string]context.CancelFunc // Codex's pending requests to us, by id
-	usage, turnBase    tokenCounts                   // the thread's token totals: now, and when this turn started
+	mu                      sync.Mutex
+	pending                 map[int64]chan rpcRes
+	sessionCtx              context.Context
+	sessionCancel           context.CancelFunc
+	turnCtx                 context.Context
+	turnID                  string
+	startingTurn            bool
+	compacting              bool
+	compactCanceled         bool
+	compactTurnID           string
+	compactDone             chan error
+	compactCancelGrace      time.Duration
+	abandonedCompactTurnIDs map[string]struct{}
+	turnCompleted           bool
+	msgItemID               string
+	msgUsed                 bool
+	lastTurnErr             string
+	retryNotice             atomic.Value                   // string
+	runningCmds             map[string]*codexCmdState      // itemId -> running command state
+	bgCmds                  map[string]*codexCmdState      // taskId (itemId or processId) -> background terminal state
+	bgSubagents             map[string]*codexSubagentState // child threadId -> background subagent state
+	selection               *sessionv1.ModelSelection
+	effectiveMode           identityv1.RuntimeMode
+	interactionMode         sessionv1.InteractionMode
+	sandbox                 string                        // the sandbox mode the thread runs with
+	sandboxes               map[string]json.RawMessage    // sandbox mode -> the policy Codex answered for it
+	fileChanges             map[string][]fileChange       // fileChange itemId -> its changes, for its approval
+	serverReqs              map[string]context.CancelFunc // Codex's pending requests to us, by id
+	usage, turnBase         tokenCounts                   // the thread's token totals: now, and when this turn started
 }
 
 type fileChange struct {
@@ -1177,8 +1178,11 @@ func (s *session) Interrupt(ctx context.Context) error {
 const defaultCompactCancelGrace = 5 * time.Second
 
 func (s *session) compactGrace() time.Duration {
-	if s.compactCancelGrace > 0 {
-		return s.compactCancelGrace
+	s.mu.Lock()
+	d := s.compactCancelGrace
+	s.mu.Unlock()
+	if d > 0 {
+		return d
 	}
 	return defaultCompactCancelGrace
 }
@@ -1209,6 +1213,28 @@ func (s *session) finishCompactIf(target chan error, err error) {
 	if s.compactDone != target {
 		s.mu.Unlock()
 		return
+	}
+	done := s.clearCompactLocked()
+	if done != nil {
+		select {
+		case done <- err:
+		default:
+		}
+	}
+	s.mu.Unlock()
+}
+
+func (s *session) abandonCompactIf(target chan error, err error) {
+	s.mu.Lock()
+	if s.compactDone != target {
+		s.mu.Unlock()
+		return
+	}
+	if s.compactTurnID != "" {
+		if s.abandonedCompactTurnIDs == nil {
+			s.abandonedCompactTurnIDs = map[string]struct{}{}
+		}
+		s.abandonedCompactTurnIDs[s.compactTurnID] = struct{}{}
 	}
 	done := s.clearCompactLocked()
 	if done != nil {
@@ -1275,7 +1301,7 @@ func (s *session) cancelCompact(done chan error, rpcID int64, rpcCh chan rpcRes,
 			s.finishCompactIf(done, runtime.ErrSessionClosed)
 			return cancelErr
 		case <-timer.C:
-			s.finishCompactIf(done, cancelErr)
+			s.abandonCompactIf(done, cancelErr)
 			return cancelErr
 		}
 	}
@@ -2857,6 +2883,17 @@ func (s *session) handleThreadNotification(method string, params json.RawMessage
 			}
 			s.mu.Unlock()
 			return
+		}
+		if p.Turn.ID != "" {
+			if _, abandoned := s.abandonedCompactTurnIDs[p.Turn.ID]; abandoned {
+				delete(s.abandonedCompactTurnIDs, p.Turn.ID)
+				s.mu.Unlock()
+				return
+			}
+			if s.turnID != "" && p.Turn.ID != s.turnID {
+				s.mu.Unlock()
+				return
+			}
 		}
 		s.turnID = ""
 		s.turnCompleted = true

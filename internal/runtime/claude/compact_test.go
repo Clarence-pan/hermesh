@@ -258,7 +258,7 @@ while IFS= read -r line; do
       echo '{"type":"control_response","response":{"subtype":"success","request_id":"hermesh-init","response":{}}}'
       ;;
     *'"subtype":"interrupt"'*)
-      echo "interrupted" >> "`+`interrupts.log`+`"
+      echo "interrupted" >> interrupts.log
       ;;
   esac
 done
@@ -318,7 +318,10 @@ done
 			t.Fatalf("StartSession: %v", err)
 		}
 		defer sess.Close()
-		sess.(*session).compactCancelGrace = 150 * time.Millisecond
+		cs := sess.(*session)
+		cs.mu.Lock()
+		cs.compactCancelGrace = 150 * time.Millisecond
+		cs.mu.Unlock()
 		cctx, ccancel := context.WithTimeout(ctx, 50*time.Millisecond)
 		defer ccancel()
 		start := time.Now()
@@ -362,6 +365,88 @@ done
 		}
 		if !gotReply {
 			t.Fatal("missing assistant reply after fallback")
+		}
+		cs.mu.Lock()
+		abandoned := cs.abandonedCompacts
+		cs.mu.Unlock()
+		if abandoned != 0 {
+			t.Fatalf("abandonedCompacts = %d, want 0 after consuming late compact result", abandoned)
+		}
+	})
+
+	t.Run("user_typed_slash_compact_via_start_turn_completes", func(t *testing.T) {
+		dir, bin := writeFakeClaude(t, `#!/bin/sh
+echo '{"type":"system","subtype":"init","session_id":"claude_sess_1","model":"claude-sonnet-4-6"}'
+while IFS= read -r line; do
+  case "$line" in
+    *'"subtype":"initialize"'*)
+      echo '{"type":"control_response","response":{"subtype":"success","request_id":"hermesh-init","response":{}}}'
+      ;;
+    *'"content":"/compact"'*)
+      echo '{"type":"user","isReplay":true,"uuid":"u_slash","message":{"role":"user","content":"/compact"}}'
+      echo '{"type":"system","subtype":"compact_boundary","compact_metadata":{"trigger":"manual","pre_tokens":4000}}'
+      echo '{"type":"assistant","message":{"model":"<synthetic>","content":[{"type":"text","text":"Compacted"}]},"local_command_run":{"command":"compact","args":""}}'
+      echo '{"type":"result","subtype":"success","is_error":false,"result":"Compacted","local_command":"compact","usage":{"input_tokens":0,"output_tokens":0}}'
+      ;;
+    *'"type":"user"'*)
+      echo '{"type":"user","isReplay":true,"uuid":"u_next","message":{"role":"user","content":"next"}}'
+      echo '{"type":"assistant","uuid":"a_next","message":{"content":[{"type":"text","text":"ready"}]}}'
+      echo '{"type":"result","subtype":"success","usage":{"input_tokens":5,"output_tokens":2}}'
+      ;;
+  esac
+done
+`)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		sess, err := (&Driver{Binary: bin}).StartSession(ctx, runtime.StartSpec{SessionID: "s_user_slash", Workdir: dir})
+		if err != nil {
+			t.Fatalf("StartSession: %v", err)
+		}
+		defer sess.Close()
+
+		// User types /compact directly as a normal prompt via StartTurn (not Compact()).
+		if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r_slash", Prompt: "/compact"}); err != nil {
+			t.Fatalf("StartTurn(/compact): %v", err)
+		}
+		var sawNotice, sawCompleted bool
+		waitDone := time.After(3 * time.Second)
+		for !sawCompleted {
+			select {
+			case ev := <-sess.Events():
+				if ev.Kind == runtime.EventNotice && ev.ErrorCode == "context_compacted" {
+					sawNotice = true
+				}
+				if ev.Kind == runtime.EventTurnCompleted {
+					sawCompleted = true
+				}
+			case <-waitDone:
+				t.Fatal("StartTurn(/compact) did not emit EventTurnCompleted")
+			}
+		}
+		if !sawNotice {
+			t.Fatal("missing context_compacted notice for user-typed /compact")
+		}
+		cs := sess.(*session)
+		cs.mu.Lock()
+		inTurn := cs.inTurn
+		cs.mu.Unlock()
+		if inTurn {
+			t.Fatal("inTurn remained true after StartTurn(/compact) completed")
+		}
+		// Subsequent turn works normally.
+		if err := sess.StartTurn(ctx, runtime.TurnInput{RunID: "r_next", Prompt: "next"}); err != nil {
+			t.Fatalf("StartTurn after /compact: %v", err)
+		}
+		waitNext := time.After(3 * time.Second)
+		for {
+			select {
+			case ev := <-sess.Events():
+				if ev.Kind == runtime.EventTurnCompleted {
+					return
+				}
+			case <-waitNext:
+				t.Fatal("follow-up turn did not complete")
+			}
 		}
 	})
 }

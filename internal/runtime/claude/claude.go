@@ -701,6 +701,8 @@ type session struct {
 	lastTodoSig        string
 	pendingWakeup      bool
 	compacting         bool
+	compactCanceling   bool
+	abandonedCompacts  int
 	compactDone        chan error
 	compactErr         string
 	compactBoundary    bool
@@ -767,7 +769,7 @@ func (s *session) StartTurn(ctx context.Context, in runtime.TurnInput) error {
 		return runtime.ErrSessionClosed
 	}
 	s.mu.Lock()
-	if s.compacting {
+	if s.compacting || s.compactCanceling {
 		s.mu.Unlock()
 		return errors.New("context compaction is in progress")
 	}
@@ -786,6 +788,10 @@ func (s *session) StartTurn(ctx context.Context, in runtime.TurnInput) error {
 
 func (s *session) Steer(_ context.Context, text string, atts []runtime.TurnAttachment) error {
 	s.mu.Lock()
+	if s.compacting || s.compactCanceling {
+		s.mu.Unlock()
+		return errors.New("context compaction is in progress")
+	}
 	if !s.inTurn && !s.hasRunningAwaitedBgLocked() && !s.pendingWakeup {
 		s.mu.Unlock()
 		return errors.New("no active turn to steer")
@@ -800,8 +806,11 @@ func (s *session) Steer(_ context.Context, text string, atts []runtime.TurnAttac
 const defaultCompactCancelGrace = 5 * time.Second
 
 func (s *session) compactGrace() time.Duration {
-	if s.compactCancelGrace > 0 {
-		return s.compactCancelGrace
+	s.mu.Lock()
+	d := s.compactCancelGrace
+	s.mu.Unlock()
+	if d > 0 {
+		return d
 	}
 	return defaultCompactCancelGrace
 }
@@ -843,6 +852,23 @@ func (s *session) finishCompactIf(target chan error, err error) {
 	s.mu.Unlock()
 }
 
+func (s *session) abandonCompactIf(target chan error, err error) {
+	s.mu.Lock()
+	if s.compactDone != target {
+		s.mu.Unlock()
+		return
+	}
+	s.abandonedCompacts++
+	done := s.clearCompactLocked()
+	if done != nil {
+		select {
+		case done <- err:
+		default:
+		}
+	}
+	s.mu.Unlock()
+}
+
 func (s *session) isCompacting() bool {
 	s.mu.Lock()
 	c := s.compacting
@@ -853,6 +879,9 @@ func (s *session) isCompacting() bool {
 func (s *session) cancelCompact(done chan error, cancelErr error) error {
 	s.mu.Lock()
 	stillCompacting := s.compacting && s.compactDone == done
+	if stillCompacting {
+		s.compactCanceling = true
+	}
 	s.mu.Unlock()
 	if !stillCompacting {
 		// Compaction already settled (result arrived concurrently with ctx.Done);
@@ -864,8 +893,12 @@ func (s *session) cancelCompact(done chan error, cancelErr error) error {
 			return cancelErr
 		}
 	}
-	if err := s.Interrupt(context.Background()); err != nil {
-		s.finishCompactIf(done, cancelErr)
+	intErr := s.Interrupt(context.Background())
+	s.mu.Lock()
+	s.compactCanceling = false
+	s.mu.Unlock()
+	if intErr != nil {
+		s.abandonCompactIf(done, cancelErr)
 		return cancelErr
 	}
 	timer := time.NewTimer(s.compactGrace())
@@ -877,7 +910,7 @@ func (s *session) cancelCompact(done chan error, cancelErr error) error {
 		s.finishCompactIf(done, runtime.ErrSessionClosed)
 		return cancelErr
 	case <-timer.C:
-		s.finishCompactIf(done, cancelErr)
+		s.abandonCompactIf(done, cancelErr)
 		return cancelErr
 	}
 }
@@ -896,7 +929,7 @@ func (s *session) Compact(ctx context.Context) error {
 	}
 	done := make(chan error, 1)
 	s.mu.Lock()
-	if s.inTurn || s.compacting || s.pendingWakeup || s.hasRunningAwaitedBgLocked() {
+	if s.inTurn || s.compacting || s.compactCanceling || s.pendingWakeup || s.hasRunningAwaitedBgLocked() {
 		s.mu.Unlock()
 		return errors.New("the agent is working; compact after its turn ends")
 	}
@@ -1449,7 +1482,13 @@ func (s *session) readLoop() {
 			}
 
 		case "assistant":
-			if l.ParentToolID != "" || s.isCompacting() || (l.LocalCommandRun != nil && l.LocalCommandRun.Command == "compact") {
+			if l.ParentToolID != "" {
+				return
+			}
+			s.mu.Lock()
+			suppressCompact := s.compacting || (l.LocalCommandRun != nil && l.LocalCommandRun.Command == "compact" && s.abandonedCompacts > 0)
+			s.mu.Unlock()
+			if suppressCompact {
 				return
 			}
 			if l.UUID != "" {
@@ -1885,10 +1924,12 @@ func (s *session) readLoop() {
 				s.mu.Unlock()
 				return
 			}
-			s.mu.Unlock()
-			if l.LocalCommand == "compact" {
+			if l.LocalCommand == "compact" && s.abandonedCompacts > 0 {
+				s.abandonedCompacts--
+				s.mu.Unlock()
 				return
 			}
+			s.mu.Unlock()
 			inTok := l.Usage.InputTokens + l.Usage.CacheCreate + l.Usage.CacheRead
 			s.emit(runtime.Event{
 				Kind: runtime.EventUsage,
