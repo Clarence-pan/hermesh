@@ -653,7 +653,7 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
     case "workspace":
       return <WorkspaceLine id={rowKey} row={it} />;
     case "notice":
-      return <div className="tnote">{t("chat.forkedCopy")}</div>;
+      return <div className="tnote">{t(it.code === "context_compacted" ? "chat.contextCompacted" : "chat.forkedCopy")}</div>;
     case "autoApproval":
       return (
         <div className="tnote" data-testid={it.denied ? "auto-denied" : "auto-approved"}>
