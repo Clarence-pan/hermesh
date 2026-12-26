@@ -24,7 +24,7 @@ func Wrap(bin string, args []string) (string, []string, error) {
 	if filepath.Base(bin) == "sandbox-exec" {
 		return bin, args, nil
 	}
-	profile, err := writeProfile(cfg)
+	profile, err := writeCurrentProfile()
 	if err != nil {
 		return "", nil, err
 	}
@@ -57,7 +57,20 @@ func CommandLine(bin string, args []string, profile string) (string, []string) {
 	return wrappedBin, wrappedArgs
 }
 
+// writeCurrentProfile 在锁内重读 Current，避免旧快照覆盖更新的规则。
+func writeCurrentProfile() (string, error) {
+	profileMu.Lock()
+	defer profileMu.Unlock()
+	return writeProfileLocked(Current())
+}
+
 func writeProfile(cfg Config) (string, error) {
+	profileMu.Lock()
+	defer profileMu.Unlock()
+	return writeProfileLocked(cfg)
+}
+
+func writeProfileLocked(cfg Config) (string, error) {
 	home, err := userHome()
 	if err != nil {
 		return "", err
@@ -67,9 +80,6 @@ func writeProfile(cfg Config) (string, error) {
 		return "", err
 	}
 	path := ProfilePath()
-
-	profileMu.Lock()
-	defer profileMu.Unlock()
 
 	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {

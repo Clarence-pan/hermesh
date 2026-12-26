@@ -90,9 +90,14 @@ func Scan(herHome string, opt Options) (Result, error) {
 		if d.IsDir() {
 			return nil
 		}
-		if strings.HasSuffix(path, ".jsonl") {
-			files = append(files, path)
+		if !strings.HasSuffix(path, ".jsonl") {
+			return nil
 		}
+		// 不跟随指向 sessions 目录之外的符号链接，避免扫到未脱敏的外部文件。
+		if !underRoot(root, path) {
+			return nil
+		}
+		files = append(files, path)
 		return nil
 	})
 	sort.Strings(files)
@@ -152,9 +157,12 @@ func readSession(path, herHome string, opt Options) (Session, bool) {
 		lines     []string
 	)
 	rel, _ := filepath.Rel(herHome, path)
+	if rel == "" || strings.HasPrefix(rel, "..") {
+		rel = filepath.Base(path)
+	}
 	lines = append(lines, "session "+h.ID)
 	if h.Cwd != "" {
-		lines = append(lines, "cwd "+h.Cwd)
+		lines = append(lines, "cwd "+Redact(h.Cwd))
 	}
 
 	for sc.Scan() {
@@ -196,8 +204,8 @@ func readSession(path, herHome string, opt Options) (Session, bool) {
 	return Session{
 		ID:           h.ID,
 		Path:         rel,
-		Title:        title,
-		Cwd:          h.Cwd,
+		Title:        Redact(title),
+		Cwd:          Redact(h.Cwd),
 		Bot:          len(h.Bot) > 0 && string(h.Bot) != "null",
 		StartedAt:    started,
 		UpdatedAt:    updated,
@@ -301,24 +309,43 @@ func clip(s string, n int) string {
 }
 
 // CorpusMarkdown 把多环境扫描结果写成反思 agent 可读的只读材料。
+// 只写相对标识，不写真实 HER_HOME 或会话文件的绝对路径。
 func CorpusMarkdown(envs []EnvScan) string {
 	var b strings.Builder
 	b.WriteString("# Her session scan corpus\n\n")
-	b.WriteString("This folder is a read-only extract. Do not modify any files.\n\n")
+	b.WriteString("This folder is a read-only extract. Do not modify any files.\n")
+	b.WriteString("Session logs are summarized here; original JSONL files are not available.\n\n")
 	for _, env := range envs {
-		fmt.Fprintf(&b, "## Environment %s (%s)\n\n", env.Name, env.MachineID)
-		fmt.Fprintf(&b, "- her home: `%s`\n- sessions in range: %d\n- files seen: %d\n- truncated: %v\n\n",
-			env.Result.HerHome, len(env.Result.Sessions), env.Result.ScannedFiles, env.Result.Truncated)
+		fmt.Fprintf(&b, "## Environment %s (%s)\n\n", Redact(env.Name), env.MachineID)
+		fmt.Fprintf(&b, "- sessions in range: %d\n- files seen: %d\n- truncated: %v\n\n",
+			len(env.Result.Sessions), env.Result.ScannedFiles, env.Result.Truncated)
 		for _, s := range env.Result.Sessions {
-			fmt.Fprintf(&b, "### %s\n\n", s.Title)
-			fmt.Fprintf(&b, "- id: `%s`\n- path: `%s`\n- updated: %s\n- messages: %d\n- tool failures: %d\n- approvals: %d\n\n",
-				s.ID, s.Path, s.UpdatedAt.Format(time.RFC3339), s.MessageCount, s.ToolFailures, s.Approvals)
+			fmt.Fprintf(&b, "### %s\n\n", Redact(s.Title))
+			fmt.Fprintf(&b, "- id: `%s`\n- path: `%s`\n- cwd: `%s`\n- updated: %s\n- messages: %d\n- tool failures: %d\n- approvals: %d\n\n",
+				s.ID, Redact(s.Path), Redact(s.Cwd), s.UpdatedAt.Format(time.RFC3339), s.MessageCount, s.ToolFailures, s.Approvals)
 			b.WriteString("```\n")
-			b.WriteString(s.Excerpt)
+			b.WriteString(Redact(s.Excerpt))
 			b.WriteString("\n```\n\n")
 		}
 	}
-	return b.String()
+	return Redact(b.String())
+}
+
+// underRoot 判断 path 解析符号链接后仍落在 root 内。
+func underRoot(root, path string) bool {
+	realRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		realRoot = root
+	}
+	realPath, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(realRoot, realPath)
+	if err != nil {
+		return false
+	}
+	return rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator))
 }
 
 // EnvScan 是一个环境的扫描结果，带显示名。

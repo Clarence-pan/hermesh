@@ -112,6 +112,8 @@ struct Trigger {
     failures: u32,
     running: Option<CancellationToken>,
     last_run: Option<(String, RoutineRunBrief)>,
+    /// 检查脚本正在跑。只在内存里，防止 run_now 与 poll_at 重叠。
+    checking: bool,
 }
 
 impl Trigger {
@@ -292,6 +294,7 @@ fn trigger_from(row: &Row<'_>) -> rusqlite::Result<Trigger> {
         failures: row.get::<_, i64>("failures")? as u32,
         running: None,
         last_run: None,
+        checking: false,
     })
 }
 
@@ -606,7 +609,7 @@ impl Triggers {
             state
                 .triggers
                 .iter()
-                .filter(|t| t.due(now) && self.bots.exists(&t.bot))
+                .filter(|t| t.due(now) && !t.checking && self.bots.exists(&t.bot))
                 .map(|t| t.id.clone())
                 .collect()
         };
@@ -628,45 +631,54 @@ impl Triggers {
         force: bool,
     ) -> Result<Option<TriggerFire>, TriggerError> {
         let trigger = {
-            let state = self.state.lock();
-            state.triggers.iter().find(|t| t.id == id).cloned()
+            let mut state = self.state.lock();
+            let Some(kept) = state.triggers.iter_mut().find(|t| t.id == id) else {
+                return Ok(None);
+            };
+            if kept.checking {
+                return if force {
+                    Err(TriggerError::Busy)
+                } else {
+                    Ok(None)
+                };
+            }
+            if !force && !kept.due(now) {
+                return Ok(None);
+            }
+            if !force && !kept.enabled {
+                return Ok(None);
+            }
+            kept.checking = true;
+            kept.clone()
         };
-        let Some(trigger) = trigger else {
-            return Ok(None);
+        let _guard = CheckGuard {
+            triggers: self,
+            id: trigger.id.clone(),
         };
-        if !force && !trigger.due(now) {
-            return Ok(None);
-        }
-        if !force && !trigger.enabled {
-            return Ok(None);
-        }
         let cwd = self.home.bot_files_dir(&trigger.bot);
         let (verdict, _) = run_with_retries(&trigger.script, &cwd, trigger.retries).await;
-        self.apply_verdict(trigger, verdict, now, force).await
+        self.apply_verdict(&trigger.id, verdict, now, force).await
     }
 
     async fn apply_verdict(
         &self,
-        mut trigger: Trigger,
+        id: &str,
         verdict: CheckVerdict,
         now: Timestamp,
         force: bool,
     ) -> Result<Option<TriggerFire>, TriggerError> {
         let _changing = self.changing.lock().await;
-        // 重新读，避免检查期间被改过。
-        if let Some(kept) = self
+        // 只改检查结果字段，保留检查期间用户刚改过的脚本、间隔等定义。
+        let Some(mut trigger) = self
             .state
             .lock()
             .triggers
             .iter()
-            .find(|t| t.id == trigger.id)
+            .find(|t| t.id == id)
             .cloned()
-        {
-            trigger.running = kept.running;
-            trigger.enabled = kept.enabled;
-            trigger.failures = kept.failures;
-            trigger.last_matched = kept.last_matched;
-        }
+        else {
+            return Ok(None);
+        };
         let db = self.db().await?;
         trigger.last_check = Some(now);
         match verdict {
@@ -959,6 +971,7 @@ impl Triggers {
             failures: 0,
             running: None,
             last_run: None,
+            checking: false,
         };
         let row = trigger.clone();
         let at = stamp(now);
@@ -1061,7 +1074,7 @@ impl Triggers {
 
     pub(crate) async fn run_now(self: &Arc<Self>, bot: &str, id: &str) -> Result<(), TriggerError> {
         let trigger = self.find(bot, id)?;
-        if trigger.running.is_some() {
+        if trigger.running.is_some() || trigger.checking {
             return Err(TriggerError::Busy);
         }
         if let Some(fire) = self.check_one(id, Timestamp::now(), true).await? {
@@ -1075,6 +1088,27 @@ impl Triggers {
             stop.cancel();
         }
         Ok(())
+    }
+}
+
+/// 检查结束（含出错、panic）时清掉 in-flight 标记。
+struct CheckGuard<'a> {
+    triggers: &'a Triggers,
+    id: String,
+}
+
+impl Drop for CheckGuard<'_> {
+    fn drop(&mut self) {
+        if let Some(trigger) = self
+            .triggers
+            .state
+            .lock()
+            .triggers
+            .iter_mut()
+            .find(|t| t.id == self.id)
+        {
+            trigger.checking = false;
+        }
     }
 }
 
@@ -1559,5 +1593,99 @@ mod tests {
         let listed = triggers.list("b1").await.unwrap();
         assert_eq!(listed.triggers.len(), 1);
         assert!(listed.triggers[0].when.contains("every 1m"));
+    }
+
+    #[tokio::test]
+    async fn run_now_is_busy_while_a_scheduled_check_is_in_flight() {
+        let dir = tempfile::tempdir().unwrap();
+        let started = dir.path().join("started");
+        let script = format!(
+            "echo start >> {0}; sleep 2; echo end >> {0}; exit 1",
+            started.display()
+        );
+        let (_routines, triggers) = env(&dir).await;
+        triggers
+            .create(spec(&script, 5, ProtoMode::Edge, 0))
+            .await
+            .unwrap();
+        let id = triggers.state.lock().triggers[0].id.clone();
+        let later = Timestamp::now()
+            .checked_add(SignedDuration::from_secs(5))
+            .unwrap();
+        let poll = {
+            let triggers = triggers.clone();
+            tokio::spawn(async move { triggers.poll_at(later).await })
+        };
+        for _ in 0..100 {
+            if started.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(started.exists(), "scheduled check did not start");
+        let busy = triggers.run_now("b1", &id).await;
+        assert_eq!(busy, Err(TriggerError::Busy));
+        poll.await.unwrap();
+        let log = std::fs::read_to_string(&started).unwrap();
+        assert_eq!(
+            log.matches("start").count(),
+            1,
+            "overlapping check ran twice: {log}"
+        );
+        assert!(!triggers.state.lock().triggers[0].checking);
+    }
+
+    #[tokio::test]
+    async fn trigger_update_during_check_keeps_the_new_script() {
+        let dir = tempfile::tempdir().unwrap();
+        let started = dir.path().join("started");
+        let script = format!(
+            "echo start >> {0}; sleep 2; echo old; exit 1",
+            started.display()
+        );
+        let (_routines, triggers) = env(&dir).await;
+        let created = triggers
+            .create(spec(&script, 5, ProtoMode::Direct, 0))
+            .await
+            .unwrap();
+        let later = Timestamp::now()
+            .checked_add(SignedDuration::from_secs(5))
+            .unwrap();
+        let poll = {
+            let triggers = triggers.clone();
+            tokio::spawn(async move { triggers.poll_at(later).await })
+        };
+        for _ in 0..100 {
+            if started.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+        assert!(started.exists(), "check did not start");
+        triggers
+            .update(BotTriggerUpdateParams {
+                bot_id: "b1".into(),
+                trigger_id: created.summary.id.clone(),
+                name: Some("新名字".into()),
+                prompt: Some("新提示".into()),
+                script: Some("echo fresh; exit 1".into()),
+                interval_secs: Some(15),
+                mode: Some(ProtoMode::Edge),
+                retries: Some(1),
+            })
+            .await
+            .unwrap();
+        poll.await.unwrap();
+        let kept = triggers.find("b1", &created.summary.id).unwrap();
+        assert_eq!(kept.script, "echo fresh; exit 1");
+        assert_eq!(kept.name, "新名字");
+        assert_eq!(kept.prompt, "新提示");
+        assert_eq!(kept.interval_secs, 15);
+        assert_eq!(kept.mode, TriggerMode::Edge);
+        assert_eq!(kept.retries, 1);
+        let next = later.checked_add(SignedDuration::from_secs(15)).unwrap();
+        assert!(triggers.poll_at(next).await.is_empty());
+        let kept = triggers.find("b1", &created.summary.id).unwrap();
+        assert_eq!(kept.last_output.as_deref(), Some("fresh"));
     }
 }

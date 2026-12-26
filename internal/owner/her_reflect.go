@@ -25,15 +25,17 @@ import (
 // 反思运行：扫描多环境 JSONL，再拉起只读 her exec，事件推进 Watch 流。
 
 type reflectionRun struct {
-	id        string
-	cancel    context.CancelFunc
-	mu        sync.Mutex
-	events    []*localv1.HerReflectionEvent
-	subs      []chan *localv1.HerReflectionEvent
-	done      bool
-	sessionID string
-	corpus    string
-	follow    chan string
+	id           string
+	cancel       context.CancelFunc
+	mu           sync.Mutex
+	events       []*localv1.HerReflectionEvent
+	subs         []chan *localv1.HerReflectionEvent
+	done         bool
+	sessionID    string
+	corpus       string
+	isolatedHome string
+	lastReport   string
+	follow       chan string
 }
 
 type reflectionHub struct {
@@ -307,11 +309,26 @@ func (o *Owner) runHerReflection(ctx context.Context, run *reflectionRun, target
 	}
 	run.corpus = corpusDir
 	defer os.RemoveAll(corpusDir)
+	if err := herhost.WriteCorpusJailMarker(corpusDir); err != nil {
+		run.emit(&localv1.HerReflectionEvent{Kind: "error", Text: err.Error()})
+		return
+	}
 	corpus := herreflect.CorpusMarkdown(scans)
 	if err := os.WriteFile(filepath.Join(corpusDir, "CORPUS.md"), []byte(corpus), 0o600); err != nil {
 		run.emit(&localv1.HerReflectionEvent{Kind: "error", Text: err.Error()})
 		return
 	}
+	realHome := herhost.DefaultHerHome()
+	if l := o.local(); l != nil && l.HerHome() != "" {
+		realHome = l.HerHome()
+	}
+	isolated, err := herhost.PrepareIsolatedHome(realHome)
+	if err != nil {
+		run.emit(&localv1.HerReflectionEvent{Kind: "error", Text: err.Error()})
+		return
+	}
+	run.isolatedHome = isolated
+	defer os.RemoveAll(isolated)
 	run.emit(&localv1.HerReflectionEvent{Kind: "finding", Text: fmt.Sprintf("Collected %d environments into a read-only corpus", len(scans))})
 
 	prompt := herreflect.Prompt
@@ -340,9 +357,10 @@ func (o *Owner) runHerReflection(ctx context.Context, run *reflectionRun, target
 			run.emit(&localv1.HerReflectionEvent{Kind: "progress", Text: "watermark not updated on " + env.MachineName + ": " + err.Error()})
 		}
 	}
+	run.lastReport = report
 	run.emit(&localv1.HerReflectionEvent{Kind: "report", ReportMarkdown: report, Text: report, WatermarkUpdated: updated})
 
-	// 报告出来后仍可跟进：同一 run 上继续只读追问。
+	// 报告出来后仍可跟进：同一 run 上继续只读追问。--no-save 不能 --resume，把上一份报告带进提示。
 	for {
 		select {
 		case <-ctx.Done():
@@ -350,12 +368,17 @@ func (o *Owner) runHerReflection(ctx context.Context, run *reflectionRun, target
 			return
 		case text := <-run.follow:
 			run.emit(&localv1.HerReflectionEvent{Kind: "progress", Text: "Follow-up"})
-			next, err := o.runReflectionAgent(ctx, run, corpusDir, herreflect.FollowUpPrefix+text, scans)
+			follow := herreflect.FollowUpPrefix + text
+			if prev := strings.TrimSpace(run.lastReport); prev != "" {
+				follow += "\n\nPrevious report:\n" + prev
+			}
+			next, err := o.runReflectionAgent(ctx, run, corpusDir, follow, scans)
 			if err != nil {
 				run.emit(&localv1.HerReflectionEvent{Kind: "error", Text: err.Error()})
 				return
 			}
 			report = next
+			run.lastReport = report
 			run.emit(&localv1.HerReflectionEvent{Kind: "report", ReportMarkdown: report, Text: report, WatermarkUpdated: updated})
 		}
 	}
@@ -395,12 +418,8 @@ func (o *Owner) runReflectionAgent(ctx context.Context, run *reflectionRun, corp
 	if bin == "" {
 		return "", errors.New("Her is not installed on this computer; turn Her on, or set HERMESH_REFLECTION_DEMO=1 for a local dry run")
 	}
-	herHome := ""
-	if l := o.local(); l != nil {
-		herHome = l.HerHome()
-	}
 	run.emit(&localv1.HerReflectionEvent{Kind: "progress", Text: "Starting Her reflection agent"})
-	cmd, stdout, err := herhost.StartReflectExec(ctx, bin, corpus, herHome, run.sessionID, prompt+"\n\nRead CORPUS.md in the current directory.")
+	cmd, stdout, err := herhost.StartReflectExec(ctx, bin, corpus, run.isolatedHome, prompt+"\n\nRead CORPUS.md in the current directory.")
 	if err != nil {
 		return "", err
 	}
