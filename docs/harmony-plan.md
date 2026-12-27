@@ -583,9 +583,9 @@ netConn.on('netLost', () => {
   - ArkWeb JavaScriptProxy、`onInterceptRequest` 与 `createPdf` 接口参考；PDF Kit `pdfService` 参考
   - AVCodec Kit 视频硬件解码（Surface 模式与低延迟属性）开发指南
 - 仓库内对照文档与代码：
-  - [android-plan.md](docs/android-plan.md) 及 [README.md](docs/android-experiments/README.md)
-  - Go 移动内核入口：[main.go](cmd/hermesh-mobile/main.go)、[mobile.go](internal/mobile/mobile.go)
-  - Rust Office 移动桥接：[lib.rs](her/crates/her-office-mobile/src/lib.rs)
+  - [android-plan.md](android-plan.md) 及 [README.md](android-experiments/README.md)
+  - Go 移动内核入口：[main.go](../cmd/hermesh-mobile/main.go)、[mobile.go](../internal/mobile/mobile.go)
+  - Rust Office 移动桥接：[lib.rs](../her/crates/her-office-mobile/src/lib.rs)
   - 可复用 TypeScript 协议包：`packages/proto`、`packages/her-protocol`、`packages/her-client`、`packages/core`
 
 ---

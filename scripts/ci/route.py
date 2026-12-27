@@ -49,6 +49,7 @@ RULES = (
     # release.yml calls the android-beta workflow, which the packaging job checks with it.
     ((".github/workflows/android-beta.yml",), ("android", "packaging")),
     (("apps/android/",), ("android",)),
+    (("apps/harmony/",), ("app",)),
     (("packages/HermeshKit/Tests/", "packages/HermeshKit/test.sh"), ("hermeshkit",)),
     # The Android app's kit, sessions and her modules follow these, and use their strings.
     (("packages/HermeshKit/Sources/",), ("ios", "hermeshkit", "mac_signer", "android")),
