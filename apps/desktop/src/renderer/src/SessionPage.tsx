@@ -1224,12 +1224,34 @@ export function SessionPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [providers, activeSessionId, effectiveMachineId, effectiveProjectId, paneActive]);
 
+  const liveConfigRef = useRef({
+    activeSessionId,
+    modelSel,
+    runtimeMode,
+    interactionMode,
+    spoken,
+    turnCount: activeProjection?.session?.progress?.turnCount ?? 0,
+    runCount: activeProjection?.runs.length ?? 0,
+  });
+  liveConfigRef.current = {
+    activeSessionId,
+    modelSel,
+    runtimeMode,
+    interactionMode,
+    spoken,
+    turnCount: activeProjection?.session?.progress?.turnCount ?? 0,
+    runCount: activeProjection?.runs.length ?? 0,
+  };
+
   const applyConfigUpdate = async (patch: {
     sel?: ModelSelection;
     rm?: RuntimeMode;
     im?: InteractionMode;
     explicitEffort?: string;
-  }) => {
+  }): Promise<boolean> => {
+    const prevSel = modelSel;
+    const prevRm = runtimeMode;
+    const prevIm = interactionMode;
     const nextSel = patch.sel ?? modelSel;
     const nextRm = patch.rm ?? runtimeMode;
     const nextIm = patch.im ?? interactionMode;
@@ -1276,21 +1298,32 @@ export function SessionPage() {
     }
     if (patch.im) setInteractionMode(patch.im);
     if (activeSessionId) {
+      const targetSessionId = activeSessionId;
       try {
         const res = await sessionApi.updateSession({
-          sessionId: activeSessionId,
+          sessionId: targetSessionId,
           modelSelection: nextSel,
           runtimeMode: nextRm,
           interactionMode: nextIm,
         });
-        if (res.session) {
+        if (res.session && liveConfigRef.current.activeSessionId === targetSessionId) {
           setProjection((p) => (p ? { ...p, session: res.session } : p));
         }
+        return true;
       } catch (e) {
+        if (liveConfigRef.current.activeSessionId === targetSessionId) {
+          if (patch.sel && equals(ModelSelectionSchema, liveConfigRef.current.modelSel, patch.sel)) setModelSel(prevSel);
+          if (patch.rm !== undefined && liveConfigRef.current.runtimeMode === patch.rm) setRuntimeMode(prevRm);
+          if (patch.im && liveConfigRef.current.interactionMode === patch.im) setInteractionMode(prevIm);
+        }
         st.show(errorText(e));
+        return false;
       }
     }
+    return true;
   };
+  const applyConfigUpdateRef = useRef(applyConfigUpdate);
+  applyConfigUpdateRef.current = applyConfigUpdate;
 
   // Messages to a session go out one after another, in the order sent: the box is free at once, and an
   // Enter while the last one is still on its way to the machine is not lost.
@@ -1676,22 +1709,50 @@ export function SessionPage() {
     if (fromId) {
       const fromName = findProviderInstance(providers, fromId)?.displayName || fromId;
       const toName = findProviderInstance(providers, next.instanceId)?.displayName || next.instanceId;
-      st.set({
-        sheet: {
-          kind: "confirm",
-          safe: true,
-          title: t("picker.switchProviderTitle", { to: toName }),
-          message: t(activeBgTasks.length > 0 ? "picker.switchProviderBgMessage" : "picker.switchProviderMessage", { from: fromName, to: toName }),
-          button: t("picker.switchProviderConfirm", { to: toName }),
-          run: async () => {
-            await applyConfigUpdate({ sel: next, explicitEffort });
-            afterApply?.();
+      // Switching provider in a conversation hands its history to the other agent at the next message. Running
+      // background tasks make that worth stopping for; otherwise switch at once and offer to go back.
+      if (activeBgTasks.length > 0) {
+        st.set({
+          sheet: {
+            kind: "confirm",
+            safe: true,
+            title: t("picker.switchProviderTitle", { to: toName }),
+            message: t("picker.switchProviderBgMessage", { from: fromName, to: toName }),
+            button: t("picker.switchProviderConfirm", { to: toName }),
+            run: async () => {
+              if (await applyConfigUpdateRef.current({ sel: next, explicitEffort })) afterApply?.();
+            },
           },
-        },
+        });
+        return;
+      }
+      const switchSessionId = activeSessionId;
+      const prev = modelSel;
+      const switchSpoken = liveConfigRef.current.spoken;
+      const switchRunCount = liveConfigRef.current.runCount;
+      const switchTurnCount = liveConfigRef.current.turnCount;
+      void applyConfigUpdate({ sel: next, explicitEffort }).then((ok) => {
+        if (!ok || liveConfigRef.current.activeSessionId !== switchSessionId) return;
+        afterApply?.();
+        st.show(t("picker.switchedProvider", { from: fromName, to: toName }), () => {
+          const cur = liveConfigRef.current;
+          if (
+            cur.activeSessionId !== switchSessionId ||
+            cur.spoken !== switchSpoken ||
+            cur.runCount !== switchRunCount ||
+            cur.turnCount !== switchTurnCount ||
+            !equals(ModelSelectionSchema, cur.modelSel, next)
+          ) {
+            return;
+          }
+          void applyConfigUpdateRef.current({ sel: prev });
+        });
       });
       return;
     }
-    void applyConfigUpdate({ sel: next, explicitEffort }).then(() => afterApply?.());
+    void applyConfigUpdate({ sel: next, explicitEffort }).then((ok) => {
+      if (ok) afterApply?.();
+    });
   };
   const choice = { machineId: effectiveMachineId, projectId: effectiveProjectId, worktree: place.worktree, sel: modelSel, mode: clampedMode, plan: false };
   const forHer = !activeSessionId && !!herAt && who === "her";
@@ -2086,6 +2147,7 @@ export function SessionPage() {
       </div>
       {queuedRuns.map((qr, idx) => {
         const rowBusy = managingRunId === qr.runId;
+        const steerRequested = running && !waitingInput && qr.intent === DispatchIntent.STEER && !currentSession?.queueHeld;
         // A collaborator changes or removes only their own; the order is the owner's (§3.3).
         const ownRun = Boolean(shared) && qr.author?.id === me;
         const sender = ownRun ? undefined : queuedRunSender(activeProjection, qr);
@@ -2124,7 +2186,7 @@ export function SessionPage() {
                     }
                   }}
                 >
-                  {t("queue.steerNow")}
+                  {t(steerRequested ? "queue.retrySteer" : "queue.steerNow")}
                 </button>}
                 {idx > 0 && !shared && (
                   <button

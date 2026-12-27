@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 共同祖先（上次同步） | `01dec3193eaf1c221a4e7d53ff7bc8020b65a495`（2026-12-25，「后台任务在 Agent 刚说完话时结束」；此前已含上游 #327 自托管分享/邀请与 CI SHA pin） |
-| Fork `main` HEAD | `2b2142182f6690cc1609b3e8cdd553b65efcd8a9`（2026-12-26，合并 #47） |
-| 相对祖先 | fork 多 132 commit；`git diff --stat 01dec319 origin/main`：582 files，+76007 / −20703 |
-| 上游现状 | 撰写时 `upstream/main` 为 `f9f4d05e`（2026-12-26），祖先之后另有 10 commit（模型列表刷新、上下文压缩、排队消息等），尚未合入本 fork |
+| 共同祖先（上次同步） | `70e6ad2a98063c552aebf05e8ceead0d932ac510`（2026-12-26，「桌面模型选择器改为行内 Agent 切换」；此前已含模型列表刷新、上下文压缩、排队消息与 CI SHA pin） |
+| Fork `main` HEAD | 基于 `e25374246075103dbea58da06a51e49715cf6193` 合入上游 `70e6ad2a` 的同步分支（2026-12-26） |
+| 相对祖先 | fork 多 139 commit；`git diff --stat 70e6ad2a`：590 files，+76745 / −20720 |
+| 上游现状 | `upstream/main` 为 `70e6ad2a`（2026-12-26），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
 
@@ -16,7 +16,7 @@
 - **Pi 编码代理**（#2）：ACP 走 `pi-acp`，需 PATH 上有 `pi`。`internal/runtime/acp/agents.go`，`packages/ui/src/agents.ts`。
 - **实时思考与工具状态**（#3、#5）：会话流保留 `thinking` 行，工具调用标 `pending` / `running` / `done` / `failed`。`packages/core/src/transcript.ts`；iOS / Android 同步。
 - **只读旁路对话与进度摘要**（#5、#27、#30）：会话 ⋯ 菜单可开只读 fork；桌面右侧多标签 sidecar，并从左侧任务列表隐藏。进度摘要同一菜单、文档图标。`packages/core/src/readonlyFork.ts`，`apps/desktop/src/renderer/src/session/SidecarPanel.tsx`。
-- **置顶 agent+model**（#5、#10）：选择器顶部最多 24 条，行首显示该模型所属 agent 标志。桌面 `session-composer`，iOS `threadComposer`，Android `SessionChoiceStore`。
+- **置顶 agent+model**（#5、#10）：选择器顶部最多 24 条，行首显示该模型所属 agent 标志。桌面在上游行内 Agent 切换器之上保留该分区，iOS `threadComposer`，Android `SessionChoiceStore`。
 - **ACP 进程 pid**（#7）：会话记录 `agent_pid` / `agent_host`，检查器可复制。`internal/kernel/agent_proc.go`。
 - **Her 日志页**（#9）：Settings 旁第四页，独立投影约 2000 行。`packages/her-client/src/logs.ts`，iOS `HermeshHer/Logs.swift`，Android `her/Logs.kt`。
 - **定时任务进边栏**（#11）：routine 运行映射为普通会话，`lineage.relationship` 为 `routine`，带时钟标记。`internal/kernel/routine_session.go`，`internal/herhost/routine.go`。

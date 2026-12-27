@@ -390,7 +390,8 @@ type Config struct {
 	OnLimits         func(sess *sessionv1.Session, l runtime.Limits)
 	OnDeliverMessage func(ctx context.Context, p *Principal, req *sessionv1.DeliverMessageRequest) (*sessionv1.DeliverMessageResponse, error)
 	// AgentModels: each coding agent's own list of models, as the machine
-	// last read it; nil offers the manifest's.
+	// last read it (or reads it again now when refresh is true); nil offers
+	// the manifest's.
 	AgentModels catalog.AgentModels
 	// AgentAuth reports whether an installed coding agent is signed in on this
 	// machine so ListProviders reflects ACP authentication state accurately.
@@ -4045,9 +4046,11 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 		sess.Status == sessionv1.SessionStatus_SESSION_STATUS_WAITING_INPUT)
 	_, isShellShortcut := ParseShellShortcut(p.Actor, req.Text)
 
+	providerStarting := false
 	// Mid-turn STEER path when an active run is running! (Shell shortcuts run in their own turn.)
 	if isActive && !isShellShortcut && intent != sessionv1.DispatchIntent_DISPATCH_INTENT_QUEUE && intent != sessionv1.DispatchIntent_DISPATCH_INTENT_FRESH_CONTEXT {
 		lease := e.sup.Get(sess.ActiveProviderSessionId)
+		providerStarting = lease == nil && sess.Status == sessionv1.SessionStatus_SESSION_STATUS_RUNNING && sess.PendingRequestId == ""
 		canLiveSteer := sess.Status == sessionv1.SessionStatus_SESSION_STATUS_RUNNING &&
 			sess.PendingRequestId == "" &&
 			lease != nil && SelectionsEqual(lease.Selection, sel)
@@ -4231,12 +4234,29 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 			(queueIntent && len(queued) > 0)
 
 		if shouldQueue {
+			// RUNNING can precede the provider connection. Preserve AUTO's live
+			// delivery until StartTurn, ahead of explicit next-turn messages.
+			queuedIntent := intent
+			deferAuto := providerStarting && intent == sessionv1.DispatchIntent_DISPATCH_INTENT_AUTO &&
+				sameSel && targetCaps.GetMidTurnSteer() && !ownerGatePending && !sNow.QueueHeld
+			if deferAuto {
+				queuedIntent = sessionv1.DispatchIntent_DISPATCH_INTENT_STEER
+			}
 			qOrder := 1000.0
 			if len(queued) > 0 {
+				qOrder = queued[len(queued)-1].QueueOrder + 1000
 				if !ownerGatePending && (steerInterrupt || intent == sessionv1.DispatchIntent_DISPATCH_INTENT_STEER) {
-					qOrder = queued[0].QueueOrder - 1000.0
-				} else {
-					qOrder = queued[len(queued)-1].QueueOrder + 1000.0
+					qOrder = queued[0].QueueOrder - 1000
+				} else if deferAuto {
+					// Keep successive follow-ups in send order.
+					i := slices.IndexFunc(queued, func(r *sessionv1.Run) bool {
+						return r.Intent != sessionv1.DispatchIntent_DISPATCH_INTENT_STEER
+					})
+					if i == 0 {
+						qOrder = queued[0].QueueOrder - 1000
+					} else if i > 0 {
+						qOrder = (queued[i-1].QueueOrder + queued[i].QueueOrder) / 2
+					}
 				}
 			}
 			qRun := &sessionv1.Run{
@@ -4250,7 +4270,7 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 				Prompt:                 req.Text,
 				Attachments:            req.Attachments,
 				Quotes:                 quotes,
-				Intent:                 intent,
+				Intent:                 queuedIntent,
 				ModelSelection:         proto.Clone(sel).(*sessionv1.ModelSelection),
 				RuntimeMode:            effMode,
 				InteractionMode:        imode,
@@ -8142,7 +8162,7 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 					text = ev.Notice.FailureMessage
 				}
 			}
-			if text != "" {
+			if text != "" || ev.ErrorCode != "" {
 				runID := ""
 				if cur := pump.getActive(); cur != nil {
 					runID = cur.runID
