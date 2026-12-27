@@ -597,6 +597,9 @@ func (o *Owner) relay(ctx context.Context) (*peer.Client, error) {
 		}
 		if dead != nil {
 			o.mu.Unlock()
+			for id, n := range dead.ReleaseDirect() {
+				o.storeDirectMachine(id, n)
+			}
 			_ = dead.Close()
 			continue
 		}
@@ -995,24 +998,19 @@ func (o *Owner) prewarmDirect(ctx context.Context, ids []string) func(*peer.Clie
 	}
 	return func(c *peer.Client) {
 		cancel()
+		if c == nil {
+			return // the tunnels stay the owner's own, usable without the relay
+		}
 		for {
 			select {
 			case h := <-hits:
-				if c == nil {
-					o.forgetDirectMachine(h.id, h.n)
-				} else {
-					o.adoptDirectMachine(c, h.id, h.n)
-				}
+				o.adoptDirectMachine(c, h.id, h.n)
 			default:
 				go func() {
 					wg.Wait()
 					close(hits)
 					for h := range hits {
-						if c == nil {
-							o.forgetDirectMachine(h.id, h.n)
-						} else {
-							o.adoptDirectMachine(c, h.id, h.n)
-						}
+						o.adoptDirectMachine(c, h.id, h.n)
 					}
 				}()
 				return
@@ -3316,14 +3314,15 @@ func (o *Owner) admin(ctx context.Context, machineID string, build func(*identit
 	return res.Message, nil
 }
 
-// machineClient reaches a machine end to end over this device's connection.
+// machineClient reaches a machine end to end, directly also while the relay
+// is out of reach.
 func (o *Owner) machineClient(ctx context.Context, machineID string) (*peer.Machine, error) {
-	c, err := o.relay(ctx)
+	_, n, err := o.machine(ctx, machineID)
 	if err != nil {
-		return nil, err
-	}
-	n, err := c.Machine(ctx, machineID)
-	if err != nil {
+		var ce *connect.Error
+		if errors.As(err, &ce) {
+			return nil, err
+		}
 		return nil, connect.NewError(connect.CodeUnavailable, err)
 	}
 	return n, nil

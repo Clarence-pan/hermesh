@@ -1729,6 +1729,21 @@ func (c *Client) HasReplacement(machineID string, old *Machine) bool {
 	return cur != nil && cur != old && cur.h2.Alive()
 }
 
+// ReleaseDirect hands over the live direct tunnels, which Close then leaves
+// open: they do not depend on the client's relay connection.
+func (c *Client) ReleaseDirect() map[string]*Machine {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := map[string]*Machine{}
+	for id, n := range c.machines {
+		if n.direct && n.h2.Alive() {
+			out[id] = n
+			delete(c.machines, id)
+		}
+	}
+	return out
+}
+
 // ForgetMachine drops the tunnel used by a failed call. A later failure of
 // an old tunnel must not close the replacement another caller has made.
 func (c *Client) ForgetMachine(n *Machine) {
