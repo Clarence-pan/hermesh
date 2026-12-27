@@ -349,6 +349,7 @@ Antigravity의 경우 별도의 공식 ACP 서버를 설치한 뒤 대상 환경
 
 ```bash
 docker run -d --name hermesh-relay --restart unless-stopped \
+  --sysctl net.ipv4.tcp_slow_start_after_idle=0 \
   -p 80:80 -p 443:443 -v hermesh-relay:/data \
   -e HERMESH_RELAY_DOMAIN=relay.example.com -e HERMESH_RELAY_MCP=1 \
   hermeshai/hermesh-relay

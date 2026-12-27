@@ -349,6 +349,7 @@ Antigravity 需要安装独立的官方 ACP 服务，并在机器上运行 `herm
 
 ```bash
 docker run -d --name hermesh-relay --restart unless-stopped \
+  --sysctl net.ipv4.tcp_slow_start_after_idle=0 \
   -p 80:80 -p 443:443 -v hermesh-relay:/data \
   -e HERMESH_RELAY_DOMAIN=relay.example.com -e HERMESH_RELAY_MCP=1 \
   hermeshai/hermesh-relay
