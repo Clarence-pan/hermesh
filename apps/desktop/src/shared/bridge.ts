@@ -186,8 +186,10 @@ export type Bridge = {
   closeOfficeCopy(id: string): void;
   /** A session's file saved to Downloads (a number added when its name is taken), and shown there. */
   saveSessionFile(file: SessionFileRef, name: string): Promise<void>;
-  /** A session's file in Finder, when the session works on this Mac and the file is there; false otherwise. */
+  /** A session's file or folder in the system's file browser, when the session works on this computer and it is there; false otherwise. */
   revealSessionFile(file: SessionFileRef): Promise<boolean>;
+  /** A terminal in a session's folder, or in the folder its file is in, as `revealSessionFile`. */
+  openSessionFileInTerminal(file: SessionFileRef): Promise<boolean>;
   /** Saves a file from an assistant's folder on its machine to Downloads, and shows it there; `sha`: a file Her sent, from this computer's copy when it has one. */
   saveHerFile(machineId: string, botId: string, path: string, sha?: string): Promise<void>;
   /** macOS's share menu for a file from an assistant's folder, at `at` in the window (nothing elsewhere); `sha`: a file Her sent. */

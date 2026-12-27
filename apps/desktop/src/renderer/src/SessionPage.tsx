@@ -2333,6 +2333,8 @@ export function SessionPage() {
   const sessionMachineLocal = Boolean(sessionMachineObj?.local);
   const sessionMachineOnline = sessionMachineLocal || (st.status?.relayConnected !== false && Boolean(sessionMachineObj?.online));
   const sessionMachineLabel = sessionMachineObj?.machineName || sessionMachine;
+  const sessionMachineWindows = (sessionMachineObj?.status?.platform ?? "").startsWith("windows");
+  const sessionOutsideChecked = sessionMachineLocal && !observing && Boolean(sessionMachineObj?.status?.abilities.includes("outside_files_checked"));
   const filesHome = useMemo<FilesHome | null>(
     () =>
       activeSessionId
@@ -2340,13 +2342,15 @@ export function SessionPage() {
             session: activeSessionId,
             machine: sessionMachine,
             local: sessionMachineLocal,
+            windows: sessionMachineWindows,
+            outsideChecked: sessionOutsideChecked,
             online: sessionMachineOnline,
             machineName: sessionMachineLabel,
             shared: observing,
             running: observing && running,
           }
         : null,
-    [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineOnline, sessionMachineLabel, observing, running],
+    [activeSessionId, sessionMachine, sessionMachineLocal, sessionMachineWindows, sessionOutsideChecked, sessionMachineOnline, sessionMachineLabel, observing, running],
   );
   seedSessionGitStatus(currentSession?.gitStatus);
   const currentGitStatus = currentSession?.gitStatus;

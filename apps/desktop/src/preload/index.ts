@@ -89,6 +89,7 @@ const bridge: Bridge = {
   closeOfficeCopy: id => ipcRenderer.send("office-close-copy", id),
   saveSessionFile: (file, name) => ask("session-file-save", file, name),
   revealSessionFile: (file) => ask("session-file-reveal", file),
+  openSessionFileInTerminal: (file) => ask("session-file-terminal", file),
   openHerConsole: (machineId: string, page?: string) => ask("her-console", machineId, page),
   saveHerFile: (machineId: string, botId: string, path: string, sha?: string) => ask("her-save-file", machineId, botId, path, sha),
   readHerFile: (machineId: string, botId: string, path: string, sha?: string) => ask("her-read-file", machineId, botId, path, sha),

@@ -30,7 +30,7 @@ import { Code } from "./Code";
 import { Markdown } from "./Markdown";
 import { TerminalOutput } from "./TerminalOutput";
 import { FilesHomeContext, FilesRunContext, sizeText, useFileInfo } from "./files/files";
-import { fileMenu, openSessionFile } from "./files/open";
+import { attachmentMenu, fileMenu, openSessionFile } from "./files/open";
 import { partialInput, partialOutput, useToolInput, useToolOutput } from "./output";
 import { BubbleText } from "./BubbleText";
 import { useRowKept, useRowState } from "./useRowState";
@@ -716,6 +716,7 @@ function MigrationDivider({ row, sessionId }: { row: MigrationRow; sessionId: st
 }
 
 function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQuote[]; attachments: AttachmentRef[]; sessionId?: string; machineId?: string }) {
+  const stRef = useStoreRef();
   const urls = useSyncExternalStore(subscribeAttachments, attachmentSnapshot);
   useEffect(() => {
     for (const a of attachments) {
@@ -732,9 +733,10 @@ function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQ
   const files = attachments.filter(a => !region(a));
   // A picture, the Lightbox (one that could not be read too: it says why there, and tries again); a page, Markdown,
   // code or text, a tab of the side panel; the rest, Quick Look.
+  const fileOf = (a: AttachmentRef) => ({ session: sessionId ?? "", run: "", path: a.name, blob: { machine: machineId ?? "", sha: a.blobSha256 } });
   const open = (a: AttachmentRef) => {
     if (isImageAttachment(a)) return openAttachmentLightbox(sessionId ?? "", machineId ?? "", pictures, pictures.indexOf(a));
-    const file = { session: sessionId ?? "", run: "", path: a.name, blob: { machine: machineId ?? "", sha: a.blobSha256 } };
+    const file = fileOf(a);
     if (opensInApp(a.name) && sessionId) return openAttachment(file, a.sizeBytes);
     void window.hermesh?.quickLookSessionFile(file, a.name);
   };
@@ -763,6 +765,11 @@ function UserAttachments({ attachments, sessionId, machineId, pdf }: { pdf: PdfQ
             meta={!url && a.sizeBytes > 0n ? sizeText(a.sizeBytes) : undefined}
             views
             onOpen={() => open(a)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              void attachmentMenu(stRef.current, fileOf(a), () => open(a), !isImageAttachment(a) && opensInApp(a.name) && Boolean(sessionId));
+            }}
           />
         );
       })}

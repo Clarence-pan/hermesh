@@ -402,8 +402,8 @@ export const win: Platform = {
   openFolder(dir, to) {
     if (!fs.statSync(dir, { throwIfNoEntry: false })?.isDirectory()) return;
     if (to === "files") return void spawn("explorer.exe", [dir], { detached: true, stdio: "ignore" }).unref();
-    // A tab of Windows Terminal there, else a PowerShell window.
-    const wt = spawn("wt.exe", ["-d", dir], { detached: true, stdio: "ignore" });
+    // A tab of Windows Terminal there, else a PowerShell window. A bare ; would start another command of wt's.
+    const wt = spawn("wt.exe", ["-d", dir.replaceAll(";", "\\;")], { detached: true, stdio: "ignore" });
     wt.on("error", () => spawn("cmd.exe", ["/c", "start", "", "powershell.exe", "-NoExit"], { cwd: dir, detached: true, stdio: "ignore", windowsHide: true }).unref());
     wt.unref();
   },

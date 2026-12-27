@@ -184,6 +184,7 @@ func TestDesktop(t *testing.T) {
 			}
 			if name == "session-files" {
 				f.OtherMac = otherMacFiles(t, f)
+				localFiles(t, f)
 			}
 			if name == "project-icons" {
 				f.OtherMac = iconProjects(t, &f)
@@ -1202,6 +1203,31 @@ func otherMacSession(t *testing.T, f desktopFixture) int {
 		f.Sessions[title] = s.SessionID
 	}
 	return daemon.cmd.Process.Pid
+}
+
+// localFiles runs a session on this Mac (本机文件) whose reply links a file and
+// a folder of its own, an archive outside its folder, and a file not there; and
+// names in inline code the archive again, one not there, routes and .git.
+func localFiles(t *testing.T, f desktopFixture) {
+	w := f.owner
+	ctx := context.Background()
+	st, err := w.app.client.GetStatus(ctx, &localv1.GetStatusRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.app.client.AddProject(ctx, &localv1.AddProjectRequest{MachineId: st.LocalMachineId, ProjectId: "here", Path: gitRepo(t, map[string]string{"README.md": "# here\n"})}); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "site-1.0.zip")
+	if err := os.WriteFile(archive, []byte("PK"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	prompt := "write docs/guide.md # 指南\nsay 打包好了：[guide.md](docs/guide.md)，目录 [docs](docs/)，压缩包 [site-1.0.zip](" + filepath.ToSlash(archive) + ")，旧的 [gone.md](gone.md)。也在 `" + filepath.ToSlash(archive) + "`，不是 `" + filepath.ToSlash(archive) + ".old`，接口 `/api/v1/users`、`/library`，仓库 `.git/`；说明见 `guide.md`。"
+	s := firstSession(w.cli(2*time.Minute, "session", "start", "--project", "here", "-o", "json", "--agent", "gemini", "--title", "本机文件", "--prompt", prompt, "--wait").stdout)
+	if s.SessionID == "" {
+		t.Fatal("本机文件: no session")
+	}
+	f.Sessions["本机文件"] = s.SessionID
 }
 
 // otherMacFiles joins a second Mac, files-mac, with a project whose session
