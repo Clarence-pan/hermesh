@@ -46,6 +46,7 @@ jobs:
       ios: ${{ steps.route.outputs.ios }}
       hermeshkit: ${{ steps.route.outputs.hermeshkit }}
       android: ${{ steps.route.outputs.android }}
+      harmony: ${{ steps.route.outputs.harmony }}
       ios_suite: ${{ steps.route.outputs.ios_suite }}
       ios_shards: ${{ steps.ios.outputs.shards }}
       ios_multi: ${{ steps.ios.outputs.multi }}
@@ -107,6 +108,14 @@ jobs:
              result=$(python3 -I "$router" "$GITHUB_EVENT_NAME" "$BASE" "$HEAD_SHA") &&
              grep -Eq '^hermeshkit=(true|false)$' <<< "$result"; then
             decision="$result"
+          fi
+          # Bootstrap compatibility while base main's route.py predates the harmony flag.
+          if ! grep -Eq '^harmony=(true|false)$' <<< "$decision" && ! grep -Eq '^mode=full$' <<< "$decision"; then
+            if [ -n "$BASE" ] && [ -z "$(git diff --name-only "$BASE" HEAD -- apps/harmony .github/workflows/harmony-beta.yml)" ]; then
+              decision="$decision"$'\n'"harmony=false"
+            else
+              decision="$decision"$'\n'"harmony=true"
+            fi
           fi
           printf '%s\n' "$decision" | tee -a "$GITHUB_OUTPUT"
       # Pull requests run a fast single-job Debug compile check (app + UI tests) with no
@@ -624,6 +633,78 @@ jobs:
           name: hermesh-android-debug
           path: apps/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 7
+  # The HarmonyOS NEXT app (apps/harmony): compiles the Go core and Rust Office engine for aarch64-unknown-linux-ohos,
+  # builds the C++ Node-API bridge, syncs iOS/HermeshKit assets, and packages the release HAP on Linux.
+  harmony:
+    needs: changes
+    if: needs.changes.outputs.mode == 'full' || needs.changes.outputs.harmony == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Linux system libraries for HarmonyOS resource compiler
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgl1-mesa-dev
+      - name: Prepare the device Office engine
+        env:
+          BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
+        run: apps/mobile/office/setup.sh aarch64-unknown-linux-ohos
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: her -> apps/harmony/.native-cache/office
+          key: ci-harmony-office-ohos-${{ hashFiles('her/rust-toolchain.toml', 'her/.cargo/config.toml', 'her/Cargo.lock') }}
+          cache-on-failure: true
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: corepack enable && pnpm install --frozen-lockfile
+      - name: Cache HarmonyOS Command Line Tools
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/ohos-sdk
+          key: ohos-sdk-linux-amd64-26.0.0.821
+      - name: HarmonyOS Command Line Tools and NDK
+        run: |
+          SDK_DIR="$HOME/ohos-sdk"
+          if [ ! -x "$SDK_DIR/command-line-tools/bin/ohpm" ]; then
+            mkdir -p "$SDK_DIR"
+            TMP_SDK="$(mktemp -d)"
+            for part in aa ab; do
+              curl -fsSL -o "$TMP_SDK/ohos-sdk-linux-amd64.tar.gz.$part" \
+                "https://github.com/ErBWs/ohos-sdk/releases/download/26.0.0.821/ohos-sdk-linux-amd64.tar.gz.$part"
+            done
+            cat "$TMP_SDK"/ohos-sdk-linux-amd64.tar.gz.a[ab] > "$TMP_SDK/ohos-sdk-linux-amd64.tar.gz"
+            echo "0cbdf7ac5c1be1e42694d448ffaee0c0be0ba9a948197e2bc5b61ca5bdc481f2  $TMP_SDK/ohos-sdk-linux-amd64.tar.gz" | sha256sum -c -
+            tar -xzf "$TMP_SDK/ohos-sdk-linux-amd64.tar.gz" -C "$SDK_DIR"
+            rm -rf "$TMP_SDK"
+          fi
+          chmod +x "$SDK_DIR/command-line-tools/bin/"* "$SDK_DIR/command-line-tools/tool/node/bin/"* 2>/dev/null || true
+          echo "$SDK_DIR/command-line-tools/bin" >> "$GITHUB_PATH"
+          echo "$SDK_DIR/command-line-tools/tool/node/bin" >> "$GITHUB_PATH"
+          echo "DEVECO_SDK_HOME=$SDK_DIR/command-line-tools/sdk" >> "$GITHUB_ENV"
+          echo "HOS_SDK_HOME=$SDK_DIR/command-line-tools/sdk" >> "$GITHUB_ENV"
+          echo "OHOS_NDK_HOME=$SDK_DIR/command-line-tools/sdk/default/openharmony" >> "$GITHUB_ENV"
+      - name: release HAP build
+        env:
+          BETTEROFFICE_TOKEN: ${{ secrets.BETTEROFFICE_TOKEN }}
+        run: apps/harmony/scripts/package-harmony.sh "$RUNNER_TEMP/harmony-out" 0.0.0-dev
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: hermesh-harmony-unsigned
+          path: ${{ runner.temp }}/harmony-out/Hermesh-harmony-arm64-unsigned.hap
+          if-no-files-found: error
+          retention-days: 7
   # Her integration and console E2E on Linux, off the macOS critical path.
   her-integration:
     needs: changes
@@ -891,11 +972,11 @@ jobs:
           go-version-file: go.mod
       # From the Go module proxy, not Docker Hub, whose anonymous pulls a shared runner is often refused (429).
       - name: Validate release workflows
-        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes= .github/workflows/{release,android-beta,relay-image,promote}.yml
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck= -pyflakes= .github/workflows/{release,android-beta,harmony-beta,relay-image,promote}.yml
       - name: Check packaging scripts and test their dependencies
         run: |
           for file in apps/desktop/scripts/*.mjs; do node --check "$file"; done
-          for file in scripts/release*.sh apps/ios/scripts/testflight.sh; do bash -n "$file"; done
+          for file in scripts/release*.sh apps/ios/scripts/testflight.sh apps/harmony/scripts/*.sh; do bash -n "$file"; done
           for file in apps/desktop/build/linux/{postinst,postrm,prerm}; do sh -n "$file"; done
           python3 -m py_compile apps/desktop/build/dmg/settings.py
           node --test apps/desktop/scripts/*.test.mjs
@@ -910,7 +991,7 @@ jobs:
 
   ci-ok:
     if: always()
-    needs: [changes, go, go-e2e, screen-linux, windows, windows-arm, app-js, her-integration, app, desktop-linux, ios-build, ios-demo, android, mac-native, packaging]
+    needs: [changes, go, go-e2e, screen-linux, windows, windows-arm, app-js, her-integration, app, desktop-linux, ios-build, ios-demo, android, harmony, mac-native, packaging]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
@@ -930,7 +1011,7 @@ jobs:
               else
                 ({go: "go", "screen-linux": "screen_linux", windows: "windows",
                   "windows-arm": "windows_arm", "app-js": "app", "ios-demo": "ios", android: "android",
-                  "mac-native": "mac_swift", packaging: "packaging"} | to_entries)
+                  harmony: "harmony", "mac-native": "mac_swift", packaging: "packaging"} | to_entries)
                 # Jobs whose flag holds in a full run too (and on PRs where heavy E2E/builds are skipped).
                 + ({"go-e2e": "go_e2e_job", "ios-build": "ios_multi", app: "app_macos",
                     "her-integration": "her_job", "desktop-linux": "desktop_linux"} | to_entries | map(.exact = true))

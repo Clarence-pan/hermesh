@@ -11,7 +11,17 @@ REPO_ROOT="$(cd "$APP_DIR/../.." && pwd)"
 OVERLAY_DIR="$REPO_ROOT/docs/harmony-experiments/ohos-go-overlay"
 
 export PATH="$HOME/.cargo/bin:$PATH:/usr/local/go/bin:/opt/homebrew/bin"
-OHOS_SDK_NATIVE="${OHOS_SDK_NATIVE:-/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/native}"
+if [ -z "${OHOS_SDK_NATIVE:-}" ]; then
+  if [ -n "${OHOS_NDK_HOME:-}" ] && [ -d "$OHOS_NDK_HOME/native" ]; then
+    OHOS_SDK_NATIVE="$OHOS_NDK_HOME/native"
+  elif [ -n "${DEVECO_SDK_HOME:-}" ] && [ -d "$DEVECO_SDK_HOME/default/openharmony/native" ]; then
+    OHOS_SDK_NATIVE="$DEVECO_SDK_HOME/default/openharmony/native"
+  elif [ -n "${HOS_SDK_HOME:-}" ] && [ -d "$HOS_SDK_HOME/default/openharmony/native" ]; then
+    OHOS_SDK_NATIVE="$HOS_SDK_HOME/default/openharmony/native"
+  else
+    OHOS_SDK_NATIVE="/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/native"
+  fi
+fi
 LLVM="$OHOS_SDK_NATIVE/llvm/bin"
 SYSROOT="$OHOS_SDK_NATIVE/sysroot"
 CC_BIN="$LLVM/aarch64-unknown-linux-ohos-clang"
@@ -37,7 +47,11 @@ if [ ! -f "$CMARK_DIR/.done" ]; then
   echo "› fetching swift-cmark 0.9.0"
   TMP_CM="$(mktemp -d "${TMPDIR:-/tmp}/hermesh-cmark.XXXXXX")"
   curl -fsSL -o "$TMP_CM/cmark.tar.gz" "https://github.com/swiftlang/swift-cmark/archive/$CMARK_COMMIT.tar.gz"
-  echo "$CMARK_SHA  $TMP_CM/cmark.tar.gz" | shasum -a 256 -c - >/dev/null
+  if command -v sha256sum >/dev/null 2>&1; then
+    echo "$CMARK_SHA  $TMP_CM/cmark.tar.gz" | sha256sum -c - >/dev/null
+  else
+    echo "$CMARK_SHA  $TMP_CM/cmark.tar.gz" | shasum -a 256 -c - >/dev/null
+  fi
   tar xzf "$TMP_CM/cmark.tar.gz" -C "$TMP_CM"
   rm -rf "$CMARK_DIR"
   mv "$TMP_CM/swift-cmark-$CMARK_COMMIT" "$CMARK_DIR"
@@ -64,6 +78,11 @@ if [ ! -f "$CORE_OUT/libher_office_mobile.a" ] || [ -n "${FORCE:-}" ]; then
   echo "› building her-office-mobile for aarch64-unknown-linux-ohos"
   (
     cd "$REPO_ROOT/her"
+    if [ -n "${BETTEROFFICE_TOKEN:-}" ]; then
+      export CARGO_NET_GIT_FETCH_WITH_CLI=true GIT_CONFIG_COUNT=1
+      export GIT_CONFIG_KEY_0="url.https://x-access-token:${BETTEROFFICE_TOKEN}@github.com/Eliseowzy/betteroffice.insteadOf"
+      export GIT_CONFIG_VALUE_0="https://github.com/Eliseowzy/betteroffice"
+    fi
     if ! rustup target list --installed | grep -q '^aarch64-unknown-linux-ohos$'; then
       rustup target add aarch64-unknown-linux-ohos
     fi
