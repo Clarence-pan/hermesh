@@ -1089,6 +1089,19 @@ func (c *Client) openRelayTunnel(ctx context.Context, machineID string) (*Machin
 	if err != nil {
 		return nil, nil, err
 	}
+	m, err := c.tunnelOver(ctx, conn, machineID, transport.NewTunnelClient)
+	if err != nil {
+		return nil, nil, err
+	}
+	m.h2 = &relayTunnel{tunnelConn: m.h2, open: func() (*Machine, error) {
+		// Without probes of its own: the relay closes it once the machine is
+		// gone (peerQuiet in pkg/relay), and it goes when the first one does.
+		return c.tunnelOver(context.Background(), conn, machineID, transport.NewH2Client)
+	}}
+	return m, conn, nil
+}
+
+func (c *Client) tunnelOver(ctx context.Context, conn *transport.RelayConn, machineID string, newH2 func(net.Conn) (*transport.H2Client, error)) (*Machine, error) {
 	started := time.Now()
 	open, creds, trust := func() (net.Conn, error) { return conn.OpenTunnel(machineID) }, c.d.Credentials, c.d.Trust
 	if sm := c.d.shared(machineID); sm != nil {
@@ -1096,7 +1109,7 @@ func (c *Client) openRelayTunnel(ctx context.Context, machineID string) (*Machin
 	}
 	raw, err := open()
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	hctx, cancel := context.WithTimeout(ctx, c.tunnelTimeout())
 	defer cancel()
@@ -1106,19 +1119,110 @@ func (c *Client) openRelayTunnel(ctx context.Context, machineID string) (*Machin
 		err = fmt.Errorf("connect to %s: %w", machineID, conn.Explain(err))
 		var timeout net.Error
 		if !errors.Is(err, context.Canceled) && !errors.Is(err, transport.ErrAdmission) && errors.As(err, &timeout) && timeout.Timeout() {
-			return nil, nil, &tunnelTimeout{err: err, conn: conn}
+			return nil, &tunnelTimeout{err: err, conn: conn}
 		}
-		return nil, nil, err
+		return nil, err
 	}
-	h2, err := transport.NewTunnelClient(tc)
+	h2, err := newH2(tc)
 	if err != nil {
 		tc.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	m := newMachine(machineID, sub.MachineName, h2)
 	m.path = "relay"
 	m.RecordRTT(time.Since(started))
-	return m, conn, nil
+	return m, nil
+}
+
+// relayTunnel is a relayed tunnel with, once asked for, a second one beside
+// it (Machine.Bulk), which closes with it.
+type relayTunnel struct {
+	tunnelConn
+	open func() (*Machine, error)
+
+	mu     sync.Mutex
+	closed bool
+	bulk   *bulkTunnel
+}
+
+type bulkTunnel struct {
+	done chan struct{} // closed when the attempt to open n ends
+	n    *Machine      // nil: it failed
+}
+
+// HasBulk reports whether Bulk can have a second tunnel to the machine.
+func (n *Machine) HasBulk() bool {
+	_, ok := n.h2.(*relayTunnel)
+	return ok
+}
+
+// Bulk is a second tunnel to a machine reached through the relay, for what
+// is large: what every call sends and gets on the first one waits in line
+// behind all that was sent there before. It is opened when first asked for;
+// nil when there is none.
+func (n *Machine) Bulk(ctx context.Context) *Machine {
+	t, ok := n.h2.(*relayTunnel)
+	if !ok {
+		return nil
+	}
+	t.mu.Lock()
+	b := t.bulk
+	if b != nil {
+		select {
+		case <-b.done:
+			if b.n == nil || !b.n.Alive() {
+				b = nil
+			}
+		default:
+		}
+	}
+	if b == nil && !t.closed {
+		b = &bulkTunnel{done: make(chan struct{})}
+		t.bulk = b
+		go func() {
+			m, err := t.open()
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			if err == nil && t.closed {
+				m.Close()
+			} else if err == nil {
+				b.n = m
+			}
+			close(b.done)
+		}()
+	}
+	t.mu.Unlock()
+	if b == nil {
+		return nil
+	}
+	select {
+	case <-b.done:
+		return b.n
+	case <-ctx.Done():
+		return nil
+	}
+}
+
+func (t *relayTunnel) Close() error {
+	t.mu.Lock()
+	t.closed = true
+	if b := t.bulk; b != nil {
+		select {
+		case <-b.done:
+			if b.n != nil {
+				b.n.Close()
+			}
+		default: // closed once open
+		}
+	}
+	t.mu.Unlock()
+	return t.tunnelConn.Close()
+}
+
+func (t *relayTunnel) Retire(ctx context.Context) error {
+	t.MarkRetired()
+	<-ctx.Done()
+	return t.Close()
 }
 
 // machineInProcess reaches machineID inside this process when Dialer.InProcess
