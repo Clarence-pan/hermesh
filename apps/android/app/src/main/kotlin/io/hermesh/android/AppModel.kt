@@ -106,6 +106,9 @@ import kotlin.reflect.KProperty
 
 private const val TAG = "hermesh.connectivity"
 
+/** The owner key (its id) this phone was last told it lost. */
+private const val KEY_LOST_TOLD = "keyLostTold"
+
 /** A Compose state with Swift's didSet: `changed(old, new)` runs after each assignment. */
 private class Observed<T>(initial: T, private val changed: (T, T) -> Unit) : ReadWriteProperty<Any?, T> {
     val state: MutableState<T> = mutableStateOf(initial)
@@ -961,6 +964,19 @@ class AppModel(demo: DemoService? = null) {
         if (api == null || watchTask != null) return
         watchTask = scope.launch { watch() }
         clockTask = scope.launch { clock() }
+        scope.launch { noticeLostKey() }
+    }
+
+    /** Whether this phone still holds its owner key; without it, says so. Removing the screen lock deletes the key. */
+    suspend fun holdsOwnerKey(): Boolean = api?.live == null || signer.holds(status.deviceKeyId)
+
+    /** Says that the owner key is gone, once by itself; later only where the key is needed. */
+    private suspend fun noticeLostKey() {
+        if (isDemo) return
+        refreshStatus()
+        val key = status.deviceKeyId
+        if (status.removed || AppPrefs.string(KEY_LOST_TOLD) == key || holdsOwnerKey()) return
+        AppPrefs.set(KEY_LOST_TOLD, key)
     }
 
     // Keeping current
@@ -2128,7 +2144,7 @@ class AppModel(demo: DemoService? = null) {
             return
         }
         scope.launch {
-            if (!Authentication.confirm(L("Control %@", m.machineName))) return@launch
+            if (!holdsOwnerKey() || !Authentication.confirm(L("Control %@", m.machineName))) return@launch
             activeScreen = ScreenSession(m.machineId, m.machineName, linux)
         }
     }
@@ -2226,11 +2242,15 @@ class AppModel(demo: DemoService? = null) {
         }
     }
 
-    /** Leaves the owner after this phone was removed: forgets it, and the owner role has the signer delete its key. */
+    /**
+     * Leaves the owner after this phone was removed, or lost its key: forgets it, and the owner role has the signer
+     * delete its key.
+     */
     suspend fun leave() {
         val api = api ?: return
         attempt {
-            api.leave()
+            // Without its key this phone can't wait to be removed first: it joins again with a new one.
+            api.leave(forceLocal = !status.removed)
             ownerGone()
         }
     }

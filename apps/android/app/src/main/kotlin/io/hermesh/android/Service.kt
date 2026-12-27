@@ -452,8 +452,8 @@ suspend fun AppAPI.switchProfile(id: String) {
 
 suspend fun AppAPI.addProfile(): String = call("AddProfile", Local.AddProfileRequest.getDefaultInstance(), Local.AddProfileResponse.parser(), 15).id
 
-suspend fun AppAPI.leave() {
-    call("Leave", Local.LeaveRequest.getDefaultInstance(), Local.LeaveResponse.parser(), 30)
+suspend fun AppAPI.leave(forceLocal: Boolean) {
+    call("Leave", Local.LeaveRequest.newBuilder().setForceLocal(forceLocal).build(), Local.LeaveResponse.parser(), 30)
 }
 
 suspend fun AppAPI.eraseEverything(): String =
