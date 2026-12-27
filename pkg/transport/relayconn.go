@@ -36,7 +36,9 @@ func YamuxConfig() *yamux.Config {
 	c := yamux.DefaultConfig()
 	c.KeepAliveInterval = 15 * time.Second
 	c.ConnectionWriteTimeout = 30 * time.Second
-	c.MaxStreamWindowSize = 1 << 20
+	// All calls to a machine share one stream, and each hop carries at most
+	// a window per round trip: 1 MiB held a relay 100 ms away to 40 Mbps.
+	c.MaxStreamWindowSize = 4 << 20
 	c.LogOutput = io.Discard
 	return c
 }
