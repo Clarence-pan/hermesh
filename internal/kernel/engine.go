@@ -543,11 +543,19 @@ type sessionSub struct {
 	actorID string
 	kind    sessionv1.ActorKind
 	ch      chan *sessionv1.SessionEvent
-	// lag is signalled when a stored event did not fit in ch: the
-	// subscriber then reads what it missed from the store. dropped is the
-	// newest such event's seq (written under Engine.mu).
+	// lag is signalled when a stored event or a text delta did not fit in
+	// ch: the subscriber then reads what it missed from the store, and the
+	// texts being typed out whole. dropped is the newest such stored
+	// event's seq (written under Engine.mu).
 	lag     chan struct{}
 	dropped atomic.Uint64
+}
+
+// liveItem is an item whose text is being typed out. Its deltas are not
+// stored, so who subscribes in the middle is sent the text so far.
+type liveItem struct {
+	item *sessionv1.TurnItem // as last published whole
+	text strings.Builder
 }
 
 type Engine struct {
@@ -588,6 +596,7 @@ type Engine struct {
 	titleDoneChs         map[string]chan struct{}      // session_id -> closed on completion
 	archiveTimers        map[string]*time.Timer        // session_id -> deferred archive cleanup
 	sessionSubs          map[string]map[*sessionSub]struct{}
+	live                 map[string]map[string]*liveItem // session -> item
 	shellSubs            map[*shellSub]struct{}
 	gh                   *vcs.GitHubChecker
 	gitSyncMu            sync.Mutex
@@ -660,6 +669,7 @@ func Open(cfg Config) (*Engine, error) {
 		titleDoneChs:         map[string]chan struct{}{},
 		archiveTimers:        map[string]*time.Timer{},
 		sessionSubs:          map[string]map[*sessionSub]struct{}{},
+		live:                 map[string]map[string]*liveItem{},
 		shellSubs:            map[*shellSub]struct{}{},
 		gh:                   gh,
 		gitSyncLastAt:        map[string]time.Time{},
@@ -3136,6 +3146,46 @@ func (e *Engine) EndPersonWork(ctx context.Context, sessionID, personID string) 
 	}
 }
 
+// noteLiveLocked keeps the texts being typed out, as ev changes them.
+func (e *Engine) noteLiveLocked(ev *sessionv1.SessionEvent) {
+	live := e.live[ev.SessionId]
+	switch it := ev.Item; {
+	case it != nil && it.Streaming:
+		if live == nil {
+			live = map[string]*liveItem{}
+			e.live[ev.SessionId] = live
+		}
+		l := &liveItem{item: it}
+		l.text.WriteString(it.Text)
+		live[it.ItemId] = l
+	case it != nil:
+		delete(live, it.ItemId)
+	case ev.TextDelta != "":
+		if l := live[ev.TargetItemId]; l != nil {
+			l.text.WriteString(ev.TextDelta)
+		}
+	}
+	switch ev.Type {
+	case "run.completed", "run.failed", "run.interrupted":
+		maps.DeleteFunc(live, func(_ string, l *liveItem) bool { return l.item.RunId == ev.Run.GetRunId() })
+	}
+	if len(live) == 0 {
+		delete(e.live, ev.SessionId)
+	}
+}
+
+// liveItemsLocked returns the session's items being typed out, each with
+// its text so far.
+func (e *Engine) liveItemsLocked(sessionID string) map[string]*sessionv1.TurnItem {
+	out := map[string]*sessionv1.TurnItem{}
+	for id, l := range e.live[sessionID] {
+		it := proto.CloneOf(l.item)
+		it.Text = l.text.String()
+		out[id] = it
+	}
+	return out
+}
+
 func (e *Engine) publish(events []*sessionv1.SessionEvent, deletedSessionIDs []string) {
 	if len(events) == 0 && len(deletedSessionIDs) == 0 {
 		return
@@ -3144,12 +3194,13 @@ func (e *Engine) publish(events []*sessionv1.SessionEvent, deletedSessionIDs []s
 	seenSession := map[string]bool{}
 	for _, ev := range events {
 		e.mu.Lock()
+		e.noteLiveLocked(ev)
 		subs := e.sessionSubs[ev.SessionId]
 		for sub := range subs {
 			select {
 			case sub.ch <- ev:
 			default:
-				if ev.Seq != 0 {
+				if ev.Seq != 0 || ev.TextDelta != "" {
 					if ev.Seq > sub.dropped.Load() {
 						sub.dropped.Store(ev.Seq)
 					}
@@ -13368,12 +13419,32 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 		e.sessionSubs[sessionID] = map[*sessionSub]struct{}{}
 	}
 	e.sessionSubs[sessionID][sub] = struct{}{}
+	live := e.liveItemsLocked(sessionID)
 	e.mu.Unlock()
 	defer func() {
 		e.mu.Lock()
 		delete(e.sessionSubs[sessionID], sub)
 		e.mu.Unlock()
 	}()
+
+	// live is what ch's deltas go on from. An item the store has as ended
+	// meanwhile is not sent as still being typed out.
+	sendEvent := send
+	send = func(ev *sessionv1.SessionEvent) error {
+		if ev.Item != nil && !ev.Item.Streaming {
+			delete(live, ev.Item.ItemId)
+		}
+		return sendEvent(ev)
+	}
+	sendLive := func() error {
+		for _, it := range live {
+			if err := send(&sessionv1.SessionEvent{SessionId: sessionID, Type: "item.updated", Item: it}); err != nil {
+				return err
+			}
+		}
+		live = nil
+		return nil
+	}
 
 	history, err := e.st.EventsAfter(sessionID, afterSeq)
 	if err != nil {
@@ -13553,6 +13624,9 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 			}
 		}
 	}
+	if err := sendLive(); err != nil {
+		return err
+	}
 
 	checkStillAllowed := func() error {
 		if p.LiveRoles == nil {
@@ -13572,11 +13646,13 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 	}
 
 	// catchUp sends, in order, the stored events this subscriber missed
-	// while it was behind and its buffer was full.
+	// while it was behind and its buffer was full, then the texts being
+	// typed out.
 	catchUp := func() error {
 		if err := checkStillAllowed(); err != nil {
 			return err
 		}
+		e.mu.Lock() // nothing is published between what is dropped here and live
 		for {
 			drained := true
 			for {
@@ -13597,6 +13673,8 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 				break
 			}
 		}
+		live = e.liveItemsLocked(sessionID)
+		e.mu.Unlock()
 		missed, err := e.st.EventsAfter(sessionID, highWater)
 		if err != nil {
 			return err
@@ -13617,7 +13695,7 @@ func (e *Engine) SubscribeSession(ctx context.Context, p *Principal, sessionID s
 			// highWater replays the session's current state.
 			return connect.NewError(connect.CodeUnavailable, errors.New("subscriber fell behind; subscribe again"))
 		}
-		return nil
+		return sendLive()
 	}
 
 	var authTickC <-chan time.Time
