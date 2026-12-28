@@ -3059,7 +3059,9 @@ type Project struct {
 	// moved, §4.11).
 	Members []*v11.ProjectGroupMember `protobuf:"bytes,11,rep,name=members,proto3" json:"members,omitempty"`
 	// Not for visitors; unset by a machine from before project icons.
-	Icon          *ProjectIcon `protobuf:"bytes,12,opt,name=icon,proto3" json:"icon,omitempty"`
+	Icon *ProjectIcon `protobuf:"bytes,12,opt,name=icon,proto3" json:"icon,omitempty"`
+	// Removed from the project list by its owner and kept only as a member of a project group: apps leave it out of their lists and pickers.
+	Unlisted      bool `protobuf:"varint,13,opt,name=unlisted,proto3" json:"unlisted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3176,6 +3178,13 @@ func (x *Project) GetIcon() *ProjectIcon {
 		return x.Icon
 	}
 	return nil
+}
+
+func (x *Project) GetUnlisted() bool {
+	if x != nil {
+		return x.Unlisted
+	}
+	return false
 }
 
 // What the apps show beside a project's name (docs/project-icons.md).
@@ -5860,7 +5869,7 @@ const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
 	"\fRepoIdentity\x12)\n" +
 	"\x10canonical_remote\x18\x01 \x01(\tR\x0fcanonicalRemote\x12\x1f\n" +
 	"\vroot_commit\x18\x02 \x01(\tR\n" +
-	"rootCommit\"\xee\x03\n" +
+	"rootCommit\"\x8a\x04\n" +
 	"\aProject\x12\x1d\n" +
 	"\n" +
 	"project_id\x18\x01 \x01(\tR\tprojectId\x12(\n" +
@@ -5875,7 +5884,8 @@ const file_hermesh_machine_v1_machine_proto_rawDesc = "" +
 	"\rrepo_identity\x18\n" +
 	" \x01(\v2 .hermesh.machine.v1.RepoIdentityR\frepoIdentity\x12A\n" +
 	"\amembers\x18\v \x03(\v2'.hermesh.identity.v1.ProjectGroupMemberR\amembers\x123\n" +
-	"\x04icon\x18\f \x01(\v2\x1f.hermesh.machine.v1.ProjectIconR\x04icon\"\x93\x01\n" +
+	"\x04icon\x18\f \x01(\v2\x1f.hermesh.machine.v1.ProjectIconR\x04icon\x12\x1a\n" +
+	"\bunlisted\x18\r \x01(\bR\bunlisted\"\x93\x01\n" +
 	"\vProjectIcon\x12\x18\n" +
 	"\apicture\x18\x01 \x01(\tR\apicture\x12\x14\n" +
 	"\x05color\x18\x02 \x01(\rR\x05color\x12\x1b\n" +

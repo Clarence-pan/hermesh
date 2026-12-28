@@ -597,7 +597,7 @@ struct MenuSessions: View {
                         section,
                         machineFilter: machineFilter,
                         projectMachines: SessionChoices.projectMachines,
-                        projects: model.projects + offlineProjects,
+                        projects: listedProjects(model.projects + offlineProjects),
                         machines: model.machines
                     ) ?? target
                     model.open(.newSession(resolved))

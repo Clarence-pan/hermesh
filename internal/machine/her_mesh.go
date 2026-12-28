@@ -468,7 +468,7 @@ func (n *Machine) herLocalTopology() *HerLocalTopology {
 	var projects []HerLocalProject
 	if list, err := n.st.Projects(); err == nil {
 		for _, p := range list {
-			if !identity.Allows(g.ProjectIds, p.ID) {
+			if p.Unlisted || !identity.Allows(g.ProjectIds, p.ID) {
 				continue
 			}
 			ws := "worktree"

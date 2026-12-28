@@ -1555,6 +1555,12 @@ public nonisolated struct Hermesh_Machine_V1_Project: @unchecked Sendable {
   /// Clears the value of `icon`. Subsequent reads from it will return its default value.
   public mutating func clearIcon() {_uniqueStorage()._icon = nil}
 
+  /// Removed from the project list by its owner and kept only as a member of a project group: apps leave it out of their lists and pickers.
+  public var unlisted: Bool {
+    get {_storage._unlisted}
+    set {_uniqueStorage()._unlisted = newValue}
+  }
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
@@ -4329,7 +4335,7 @@ nonisolated extension Hermesh_Machine_V1_RepoIdentity: SwiftProtobuf.Message, Sw
 
 nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".Project"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}default_base_ref\0\u{1}workspace\0\u{1}path\0\u{1}description\0\u{1}base\0\u{3}active_sessions\0\u{1}agents\0\u{1}repo\0\u{3}repo_identity\0\u{1}members\0\u{1}icon\0")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}project_id\0\u{3}default_base_ref\0\u{1}workspace\0\u{1}path\0\u{1}description\0\u{1}base\0\u{3}active_sessions\0\u{1}agents\0\u{1}repo\0\u{3}repo_identity\0\u{1}members\0\u{1}icon\0\u{1}unlisted\0")
 
   fileprivate class _StorageClass {
     var _projectID: String = String()
@@ -4344,6 +4350,7 @@ nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftPr
     var _repoIdentity: Hermesh_Machine_V1_RepoIdentity? = nil
     var _members: [Hermesh_Identity_V1_ProjectGroupMember] = []
     var _icon: Hermesh_Machine_V1_ProjectIcon? = nil
+    var _unlisted: Bool = false
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -4366,6 +4373,7 @@ nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftPr
       _repoIdentity = source._repoIdentity
       _members = source._members
       _icon = source._icon
+      _unlisted = source._unlisted
     }
   }
 
@@ -4396,6 +4404,7 @@ nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftPr
         case 10: try { try decoder.decodeSingularMessageField(value: &_storage._repoIdentity) }()
         case 11: try { try decoder.decodeRepeatedMessageField(value: &_storage._members) }()
         case 12: try { try decoder.decodeSingularMessageField(value: &_storage._icon) }()
+        case 13: try { try decoder.decodeSingularBoolField(value: &_storage._unlisted) }()
         default: break
         }
       }
@@ -4444,6 +4453,9 @@ nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftPr
       try { if let v = _storage._icon {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 12)
       } }()
+      if _storage._unlisted != false {
+        try visitor.visitSingularBoolField(value: _storage._unlisted, fieldNumber: 13)
+      }
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -4465,6 +4477,7 @@ nonisolated extension Hermesh_Machine_V1_Project: SwiftProtobuf.Message, SwiftPr
         if _storage._repoIdentity != rhs_storage._repoIdentity {return false}
         if _storage._members != rhs_storage._members {return false}
         if _storage._icon != rhs_storage._icon {return false}
+        if _storage._unlisted != rhs_storage._unlisted {return false}
         return true
       }
       if !storagesAreEqual {return false}

@@ -54,6 +54,7 @@ import io.hermesh.android.can
 import io.hermesh.android.groupsWith
 import io.hermesh.android.isGroup
 import io.hermesh.android.isNewerVersion
+import io.hermesh.android.listedProjects
 import io.hermesh.android.platformText
 import io.hermesh.android.sheets.HostedSheet
 import io.hermesh.android.sheets.ProjectGroupView
@@ -290,7 +291,7 @@ fun EnvironmentView(id: String) {
     val ready = enabledInstalled.count { it.loggedIn }
     val unsigned = enabledInstalled.size - ready
     val disabledCount = agents.installed.size - enabledInstalled.size
-    val projects = model.projects.count { it.machineId == m.machineId }
+    val projects = listedProjects(model.projects).count { it.machineId == m.machineId }
     val version = m.status.version.ifEmpty { m.version }
     val updPhase = model.machineUpdatePhase(m)
     val supportsUpdateStatus = "machine_update" in m.status.abilitiesList
@@ -612,15 +613,13 @@ fun ProjectsView(id: String) {
     val model = LocalModel.current
     val scope = rememberCoroutineScope()
     val m = model.machines.firstOrNull { it.machineId == id }
-    val projects = model.projects.filter { it.machineId == id }.sortedBy { it.projectId }
+    val projects = listedProjects(model.projects).filter { it.machineId == id }.sortedBy { it.projectId }
     var removing by remember { mutableStateOf<Local.Project?>(null) }
     Page(L("Projects")) {
         section("projects", footer = L("Every signed-in agent provider here can work in these projects; to limit an agent, change its scope in Access.")) {
             for (p in projects) {
                 val remove = SwipeAction(L("Remove"), destructive = true) {
-                    // A project still in a group is taken out of the group first (§3.6).
-                    val g = groupsWith(model.projects, id, p.projectId).firstOrNull()
-                    if (g != null) model.show(L("“%@” is in project group “%@”: take it out of the group first.", p.projectId, g.projectId)) else removing = p
+                    removing = p
                 }
                 SwipeRow(listOf(remove), Modifier.separatorInset(61.dp)) {
                     NavRow(
@@ -653,12 +652,13 @@ fun ProjectsView(id: String) {
         listEnd()
     }
     removing?.let { p ->
+        val gs = groupsWith(model.projects, id, p.projectId)
         Alert(
             if (p.isGroup) L("Remove project group “%@”?", p.projectId) else L("Remove project “%@”?", p.projectId),
-            if (p.isGroup) {
-                L("Its repositories stay projects of this environment, and the sessions it already has are kept.")
-            } else {
-                L("The directory itself isn’t deleted; agents can no longer start sessions there.")
+            when {
+                p.isGroup -> L("Its repositories stay projects of this environment, and the sessions it already has are kept.")
+                gs.isNotEmpty() -> L("The directory itself isn’t deleted.")
+                else -> L("The directory itself isn’t deleted; agents can no longer start sessions there.")
             },
             dismiss = { removing = null },
             buttons = listOf(

@@ -491,7 +491,7 @@
     "editGroup": "Edit project group {{name}}",
     "groupOf_one": "{{count}} repository",
     "groupOf_other": "{{count}} repositories",
-    "inGroup": "“{{name}}” is still in project group {{groups}}; take it out of the group first",
+    "removeMemberMessage": "The folder itself isn’t deleted.",
     "removeGroupTitle": "Remove project group “{{name}}”?",
     "removeGroupMessage": "Its repositories stay projects of this environment, and the sessions it already has are kept."
   },

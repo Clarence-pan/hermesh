@@ -25,6 +25,11 @@ export function isProjectGroup(p: Pick<Project, "members"> | undefined): boolean
   return (p?.members.length ?? 0) > 0;
 }
 
+/** Projects shown in lists and pickers: leaves out unlisted group-only members. */
+export function listedProjects<T extends { unlisted?: boolean }>(ps: readonly T[]): T[] {
+  return ps.filter((p) => !p.unlisted);
+}
+
 /** The members a new session of the group works in unless asked otherwise (§3.3): those not off by default. */
 export function groupDefaultMembers(p: Pick<Project, "members">): string[] {
   return p.members.filter((m) => !m.offByDefault).map((m) => m.projectId);

@@ -118,8 +118,8 @@ export function ProjectGroupSheet({ machineId, projectId }: { machineId: string;
                 <button
                   type="button"
                   className="btn sm"
-                  disabled={!live || act.busy || members.length <= 2 || (!m.offByDefault && on <= 1)}
-                  title={members.length <= 2 ? t("group.atLeastTwo") : undefined}
+                  disabled={!live || act.busy || members.length <= 1 || (!m.offByDefault && on <= 1)}
+                  title={members.length <= 1 ? t("group.atLeastOne") : undefined}
                   onClick={() => void save(members.filter((x) => x.projectId !== m.projectId))}
                 >
                   {t("group.takeOut")}

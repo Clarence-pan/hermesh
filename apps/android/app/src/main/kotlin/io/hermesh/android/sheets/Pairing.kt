@@ -39,6 +39,7 @@ import hermesh.local.v1.Local
 import io.hermesh.android.AppModel
 import io.hermesh.android.LocalModel
 import io.hermesh.android.Route
+import io.hermesh.android.listedProjects
 import io.hermesh.android.ui.AgentLogo
 import io.hermesh.android.ui.BarButton
 import io.hermesh.android.ui.CardButton
@@ -322,7 +323,7 @@ private fun ClientCard(
     } else {
         // Under the picker, the card's ground: the card itself comes back at its own height.
         NavStack(listOf<Any>(Unit) + path, pop = { path = path.dropLast(1) }) { page ->
-            if (page is ScopePage) ScopePageView(page, scope, model.projects) else Box(Modifier.fillMaxSize().background(colors.groupedBackground))
+            if (page is ScopePage) ScopePageView(page, scope, listedProjects(model.projects)) else Box(Modifier.fillMaxSize().background(colors.groupedBackground))
         }
     }
 }

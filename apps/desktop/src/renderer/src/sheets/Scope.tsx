@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Workspace } from "@hermesh/proto/identity";
 import type { Project } from "@hermesh/proto/local";
-import { codingAgentIds, codingAgentTitle, defaultScope, scopeComplete, scopeOfClient, scopeSpec, ttlChoices, type ScopeChoice } from "@hermesh/core";
+import { codingAgentIds, codingAgentTitle, defaultScope, listedProjects, scopeComplete, scopeOfClient, scopeSpec, ttlChoices, type ScopeChoice } from "@hermesh/core";
 import { i18n } from "../../../shared/i18n";
 import { local } from "../api";
 import { Icon } from "../icons";
@@ -20,13 +20,14 @@ function readyAgents(st: Store): string[] {
 
 /** A new agent's scope: every project on this Mac, and every coding agent, including ones installed later. */
 export function newScope(st: Store): ScopeChoice {
-  const here = st.projects.filter((p) => p.machineId === st.status?.localMachineId).map(key);
-  return { ...defaultScope(), allProjects: st.projects.length === 0, projects: new Set(here) };
+  const listed = listedProjects(st.projects);
+  const here = listed.filter((p) => p.machineId === st.status?.localMachineId).map(key);
+  return { ...defaultScope(), allProjects: listed.length === 0, projects: new Set(here) };
 }
 
 function projectsText(st: Store, s: ScopeChoice): string {
   if (s.allProjects) return i18n.t("sheets:scope.allProjects");
-  const picked = st.projects.filter((p) => s.projects.has(key(p)));
+  const picked = listedProjects(st.projects).filter((p) => s.projects.has(key(p)));
   if (!picked.length) return i18n.t("sheets:scope.none");
   const names = picked.length <= 3 ? picked.map((p) => p.projectId).join(i18n.t("sheets:scope.separator")) : i18n.t("sheets:scope.projectCount", { count: picked.length });
   const machines = new Set(picked.map((p) => p.machineId));
@@ -73,7 +74,7 @@ export function ScopeRows({ scope, onChange, open: initialOpen = "" }: { scope: 
           projectsText(st, scope),
           <>
             <Check on={scope.allProjects} onClick={() => onChange({ ...scope, allProjects: !scope.allProjects })}>{t("scope.allProjects")}</Check>
-            {st.projects.map((p) => (
+            {listedProjects(st.projects).map((p) => (
               <Check key={key(p)} on={scope.allProjects || scope.projects.has(key(p))} disabled={scope.allProjects} onClick={() => onChange({ ...scope, projects: toggle(scope.projects, key(p)) })}>
                 {machineName(st, p.machineId)} / {p.projectId} <span className="faint">{p.workspace === Workspace.IN_PLACE ? t("scope.inPlace") : t("scope.worktree")}</span>
               </Check>
@@ -119,7 +120,7 @@ export function ScopeSheet({ clientId, renew }: { clientId: string; renew: boole
   const { t } = useTranslation("sheets");
   const st = useStore();
   const c = st.clients.find((x) => x.clientId === clientId);
-  const [scope, setScope] = useState(() => (c ? scopeOfClient(c, st.projects) : defaultScope()));
+  const [scope, setScope] = useState(() => (c ? scopeOfClient(c, listedProjects(st.projects)) : defaultScope()));
   const act = useAction();
   const close = () => st.set({ sheet: null });
   if (!c) {

@@ -524,7 +524,7 @@
     "takeByDefault": "새 세션에 기본 포함",
     "takeLabel": "새 세션에 {{name}} 기본 포함",
     "takeOut": "빼기",
-    "atLeastTwo": "프로젝트 그룹에는 저장소가 두 개 이상 있어야 합니다",
+    "atLeastOne": "프로젝트 그룹에는 저장소가 하나 이상 있어야 합니다",
     "addRepo": "저장소 추가…",
     "noneLeft": "모든 Git 프로젝트가 들어 있습니다",
     "noneLeftInRoot": "루트 폴더에 다른 Git 프로젝트가 없습니다",

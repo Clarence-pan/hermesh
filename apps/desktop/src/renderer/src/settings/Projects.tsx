@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { Workspace } from "@hermesh/proto/identity";
 import type { Machine, Project } from "@hermesh/proto/local";
 import type { Repo } from "@hermesh/proto/machine";
-import { folderName, grantsReaching, groupsWith, isProjectGroup, machineCan, namesInAnyScript, projectIdFromFolder } from "@hermesh/core";
+import { folderName, grantsReaching, groupsWith, isProjectGroup, listedProjects, machineCan, namesInAnyScript, projectIdFromFolder } from "@hermesh/core";
 import { agentName } from "@hermesh/ui";
 import { local } from "../api";
 import { PopMenu } from "../components";
@@ -74,7 +74,7 @@ export function ProjectsHelp() {
 export function Projects({ m, openGrants }: { m: Machine; openGrants?: () => void }) {
   const { t } = useTranslation("settings");
   const st = useStore();
-  const projects = st.projects.filter((p) => p.machineId === m.machineId).sort((a, b) => a.projectId.localeCompare(b.projectId));
+  const projects = listedProjects(st.projects).filter((p) => p.machineId === m.machineId).sort((a, b) => a.projectId.localeCompare(b.projectId));
   const [selected, setSelected] = useState("");
   const [repos, setRepos] = useState<Repo[]>([]);
   const [drag, setDrag] = useState(false);
@@ -117,6 +117,14 @@ export function Projects({ m, openGrants }: { m: Machine; openGrants?: () => voi
     const path = rawPath.trim();
     if (!path || projects.some((p) => p.path === path)) return;
     const wasEmpty = projects.length === 0;
+    const unlisted = st.projects.find((p) => p.machineId === m.machineId && p.unlisted && p.path === path);
+    if (unlisted) {
+      const ok = await st.run(() => local.addProject({ machineId: m.machineId, projectId: unlisted.projectId, path }));
+      if (!ok) return;
+      setSelected(unlisted.projectId);
+      if (wasEmpty) setNudgeId(unlisted.projectId);
+      return;
+    }
     // A folder that is no repository and has two or more: the form, as a group with it as the root (§3.2).
     if (groups && machineCan(m, "project_group_root")) {
       const several = await local
@@ -154,17 +162,20 @@ export function Projects({ m, openGrants }: { m: Machine; openGrants?: () => voi
 
   const remove = (p: Project) => {
     const inGroups = groupsWith(st.projects, m.machineId, p.projectId);
-    if (inGroups.length) return st.show(t("projects.inGroup", { name: p.projectId, groups: inGroups.map((g) => g.projectId).join(t("listSeparator")) }));
     const group = isProjectGroup(p);
     st.set({
       sheet: {
         kind: "confirm",
         title: t(group ? "projects.removeGroupTitle" : "projects.removeTitle", { name: p.projectId }),
-        message: t(group ? "projects.removeGroupMessage" : "projects.removeMessage"),
+        message: group
+          ? t("projects.removeGroupMessage")
+          : inGroups.length
+            ? t("projects.removeMemberMessage")
+            : t("projects.removeMessage"),
         button: t("projects.removeButton"),
         run: async () => {
           await local.removeProject({ machineId: m.machineId, projectId: p.projectId });
-          forgetProjectChoices(m.machineId, p.projectId);
+          if (!inGroups.length) forgetProjectChoices(m.machineId, p.projectId);
           setSelected("");
           if (nudgeId === p.projectId) setNudgeId("");
         },

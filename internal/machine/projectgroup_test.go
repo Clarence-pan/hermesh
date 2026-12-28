@@ -123,18 +123,89 @@ func TestProjectGroupRules(t *testing.T) {
 		t.Fatalf("the group became %+v", p)
 	}
 
-	// A member stays while it is in a group; the group goes without its members.
-	if err := removeProject(n, "web"); connect.CodeOf(err) != connect.CodeFailedPrecondition || !strings.Contains(err.Error(), `"shop"`) {
+	// Removing a member hides it from the list while its group still uses it; re-adding
+	// relists it under the same name, and deleting the group drops any unlisted members.
+	if err := removeProject(n, "web"); err != nil {
 		t.Fatalf("removing a member: %v", err)
+	}
+	if p, err := n.st.Project("web"); err != nil || p == nil || !p.Unlisted {
+		t.Fatalf("unlisted member after remove: %+v %v", p, err)
+	}
+	res, err = (&machineService{n: n}).projects(context.Background(), &Principal{Kind: PrincipalOwner}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var listedWeb, listedShop *machinev1.Project
+	for _, p := range res.Projects {
+		switch p.ProjectId {
+		case "web":
+			listedWeb = p
+		case "shop":
+			listedShop = p
+		}
+	}
+	if listedWeb == nil || !listedWeb.Unlisted {
+		t.Fatalf("listed web after remove: %v", listedWeb)
+	}
+	if listedShop == nil || len(listedShop.Members) != 2 || listedShop.Members[0].ProjectId != "api" || listedShop.Members[1].ProjectId != "web" {
+		t.Fatalf("group members after member remove: %v", listedShop)
+	}
+	if err := addProject(n, &identityv1.AddProject{ProjectId: "web-other", Path: web}); connect.CodeOf(err) != connect.CodeAlreadyExists || !strings.Contains(err.Error(), `"web"`) || !strings.Contains(err.Error(), `"shop"`) {
+		t.Fatalf("AddProject under another name on unlisted folder: %v", err)
+	}
+	if err := addProject(n, &identityv1.AddProject{ProjectId: "web", Path: web}); err != nil {
+		t.Fatalf("relisting member: %v", err)
+	}
+	if p, err := n.st.Project("web"); err != nil || p == nil || p.Unlisted {
+		t.Fatalf("relisted member: %+v %v", p, err)
+	}
+	if err := removeProject(n, "web"); err != nil {
+		t.Fatalf("unlisting member again: %v", err)
 	}
 	if err := removeProject(n, "shop"); err != nil {
 		t.Fatal(err)
 	}
-	if p, _ := n.st.Project("web"); p == nil {
-		t.Fatal("removing the group removed its member")
+	if p, _ := n.st.Project("web"); p != nil {
+		t.Fatalf("removing the group kept unlisted member: %+v", p)
 	}
+	if p, _ := n.st.Project("api"); p == nil || p.Unlisted {
+		t.Fatalf("removing the group disturbed listed member: %+v", p)
+	}
+
+	// Taking an unlisted member out of a 3-member group deletes it once no group uses it.
+	infra := testRepo(t)
+	if err := addProject(n, &identityv1.AddProject{ProjectId: "web", Path: web}); err != nil {
+		t.Fatal(err)
+	}
+	if err := addProject(n, &identityv1.AddProject{ProjectId: "infra", Path: infra}); err != nil {
+		t.Fatal(err)
+	}
+	if err := setGroup(n, "shop", "api", "web", "infra"); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeProject(n, "infra"); err != nil {
+		t.Fatal(err)
+	}
+	if err := setGroup(n, "shop", "api", "web"); err != nil {
+		t.Fatal(err)
+	}
+	if p, _ := n.st.Project("infra"); p != nil {
+		t.Fatalf("unlisted member taken out of group still exists: %+v", p)
+	}
+
+	// An existing 2-member group can be reduced to 1 member, dropping an unlisted member
+	// that leaves it; removing the last member is still rejected.
 	if err := removeProject(n, "web"); err != nil {
-		t.Fatalf("removing a former member: %v", err)
+		t.Fatal(err)
+	}
+	if err := setGroup(n, "shop", "api"); err != nil {
+		t.Fatalf("reducing existing group to one member: %v", err)
+	}
+	if p, _ := n.st.Project("web"); p != nil {
+		t.Fatalf("unlisted member taken out of 2-member group still exists: %+v", p)
+	}
+	if err := setGroup(n, "shop"); connect.CodeOf(err) != connect.CodeInvalidArgument || !strings.Contains(err.Error(), "at least one") {
+		t.Fatalf("emptying a group: %v", err)
 	}
 }
 

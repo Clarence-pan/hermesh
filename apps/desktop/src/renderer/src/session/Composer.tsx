@@ -10,6 +10,7 @@ import {
   findModels,
   findProviderInstance,
   isRuntimeModeAllowed,
+  listedProjects,
   providerUnusable,
   reasoningOf,
   selectModel,
@@ -521,7 +522,7 @@ export function LaunchAsk({ machines, projects, projectsStale, choice, onMachine
   const { t } = useTranslation("thread");
   const machine = machines.find((m) => m.machineId === choice.machineId);
   const machineName = machine?.machineName ?? choice.machineId;
-  const here = projects.filter((p) => p.machineId === choice.machineId);
+  const here = listedProjects(projects).filter((p) => p.machineId === choice.machineId);
   const projectName = choice.projectId === SCRATCH_PROJECT ? t("launch.scratch") : choice.projectId;
   const canAdd = !!machine && (machine.online || machine.local);
   const project = (

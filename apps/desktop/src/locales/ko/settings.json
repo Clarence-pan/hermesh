@@ -477,7 +477,7 @@
     "editGroup": "프로젝트 그룹 {{name}} 편집",
     "groupOf_one": "저장소 {{count}}개",
     "groupOf_other": "저장소 {{count}}개",
-    "inGroup": "“{{name}}”은(는) 아직 프로젝트 그룹 {{groups}}에 있습니다. 먼저 그룹에서 빼세요",
+    "removeMemberMessage": "폴더 자체는 삭제되지 않습니다.",
     "removeGroupTitle": "프로젝트 그룹 “{{name}}”을(를) 삭제할까요?",
     "removeGroupMessage": "안의 프로젝트와 기존 세션은 모두 그대로 남습니다."
   },

@@ -16,6 +16,7 @@ import {
   isFailed,
   isHerConversation,
   isQueuePaused,
+  listedProjects,
   SCRATCH_PROJECT,
   searchSessions,
   sessionFilter,
@@ -216,7 +217,7 @@ export function SearchPalette({ leaving = false }: { leaving?: boolean }) {
   };
 
   const projects = useMemo(
-    () => [...new Set([...st.projects.map((p) => p.projectId), ...st.sessions.map((s) => s.projectId)].filter(Boolean))].sort(),
+    () => [...new Set([...listedProjects(st.projects).map((p) => p.projectId), ...st.sessions.map((s) => s.projectId)].filter(Boolean))].sort(),
     [st.projects, st.sessions],
   );
   const agents = useMemo(() => [...new Set(st.sessions.map((s) => s.agent).filter(Boolean))].sort(), [st.sessions]);

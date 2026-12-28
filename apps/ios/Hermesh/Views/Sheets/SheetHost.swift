@@ -964,7 +964,7 @@ private struct ClientCard: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: Page.self) { page in
                     switch page {
-                    case .projects: ProjectPicker(scope: $scope, projects: model.projects)
+                    case .projects: ProjectPicker(scope: $scope, projects: listedProjects(model.projects))
                     case .agents: AgentPicker(scope: $scope)
                     }
                 }
@@ -1255,7 +1255,7 @@ struct ScopeSheet: View {
         NavigationStack {
             if let c = model.grant(id: grantID) {
                 List {
-                    ScopeRows(scope: $scope, projects: model.projects, showsTTL: false)
+                    ScopeRows(scope: $scope, projects: listedProjects(model.projects), showsTTL: false)
                     Section {
                     } footer: {
                         Text("Once you confirm with Face ID, “\(c.label)” works with the new settings and the old ones stop working at once.")
@@ -1286,7 +1286,7 @@ struct ScopeSheet: View {
                     // Not on coming back from a picker: it would undo the choice.
                     guard loadedWith != ready, ready || !model.isDemo else { return }
                     loadedWith = ready
-                    scope = ScopeChoice(client: c, projects: model.projects)
+                    scope = ScopeChoice(client: c, projects: listedProjects(model.projects))
                 }
             }
         }

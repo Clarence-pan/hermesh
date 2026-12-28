@@ -165,6 +165,9 @@ func (a *app) listPlaces(ctx context.Context, c *peer.Client, machines []machine
 		}
 		st := status[m.ID]
 		for _, p := range res[m.ID] {
+			if p.Unlisted {
+				continue
+			}
 			agents := a.usableAgents(st, p)
 			pl := place{Project: m.Name + "/" + p.ProjectId, Machine: m.Name, MachineID: m.ID, ProjectID: p.ProjectId,
 				Description: p.Description, Path: p.Path, Workspace: workspaceName(p.Workspace), Repo: p.Repo, Base: p.Base,

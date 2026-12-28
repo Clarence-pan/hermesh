@@ -8518,7 +8518,9 @@ type Project struct {
 	// root folder, if it has one.
 	Members []*v12.ProjectGroupMember `protobuf:"bytes,10,rep,name=members,proto3" json:"members,omitempty"`
 	// As hermesh.machine.v1.Project.icon.
-	Icon          *v13.ProjectIcon `protobuf:"bytes,11,opt,name=icon,proto3" json:"icon,omitempty"`
+	Icon *v13.ProjectIcon `protobuf:"bytes,11,opt,name=icon,proto3" json:"icon,omitempty"`
+	// As hermesh.machine.v1.Project.unlisted.
+	Unlisted      bool `protobuf:"varint,12,opt,name=unlisted,proto3" json:"unlisted,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -8628,6 +8630,13 @@ func (x *Project) GetIcon() *v13.ProjectIcon {
 		return x.Icon
 	}
 	return nil
+}
+
+func (x *Project) GetUnlisted() bool {
+	if x != nil {
+		return x.Unlisted
+	}
+	return false
 }
 
 type ListProjectPicturesRequest struct {
@@ -14582,7 +14591,7 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x1b\n" +
 	"\terase_her\x18\x02 \x01(\bR\beraseHer\"\x17\n" +
-	"\x15RemoveMachineResponse\"\xd0\x03\n" +
+	"\x15RemoveMachineResponse\"\xec\x03\n" +
 	"\aProject\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x1d\n" +
@@ -14597,7 +14606,8 @@ const file_hermesh_local_v1_local_proto_rawDesc = "" +
 	"\rrepo_identity\x18\t \x01(\v2 .hermesh.machine.v1.RepoIdentityR\frepoIdentity\x12A\n" +
 	"\amembers\x18\n" +
 	" \x03(\v2'.hermesh.identity.v1.ProjectGroupMemberR\amembers\x123\n" +
-	"\x04icon\x18\v \x01(\v2\x1f.hermesh.machine.v1.ProjectIconR\x04icon\"p\n" +
+	"\x04icon\x18\v \x01(\v2\x1f.hermesh.machine.v1.ProjectIconR\x04icon\x12\x1a\n" +
+	"\bunlisted\x18\f \x01(\bR\bunlisted\"p\n" +
 	"\x1aListProjectPicturesRequest\x12\x1d\n" +
 	"\n" +
 	"machine_id\x18\x01 \x01(\tR\tmachineId\x12\x1d\n" +
