@@ -53,8 +53,32 @@ type fallbackAgent struct {
 	paths   []string
 }
 
+// App is a desktop app that keeps its agent's CLI: Exec run as Node, with
+// NodeArgs, on Script. The paths are inside the app's folder, Bundle.
 type App struct {
 	Bundle, Exec, Script string
+	NodeArgs             []string
+	// Launcher is the command the app puts on the PATH, when it is a batch
+	// file, which Hermesh does not run: the app is run in its place.
+	Launcher string
+}
+
+// launch is how to run the CLI of the app installed at dir, if it is there.
+func (a App) launch(dir string) (bin string, pre, env []string, ok bool) {
+	exe, script := filepath.Join(dir, a.Exec), filepath.Join(dir, a.Script)
+	if !scriptThere(script) || runtime.LookPath("", "", exe) == "" {
+		return "", nil, nil, false
+	}
+	return exe, append(slices.Clone(a.NodeArgs), script), []string{"ELECTRON_RUN_AS_NODE=1"}, true
+}
+
+// launcherOf is the folder of the app whose Launcher bin is, or "".
+func (a App) launcherOf(bin string) string {
+	tail := string(filepath.Separator) + filepath.FromSlash(a.Launcher)
+	if n := len(bin) - len(tail); a.Launcher != "" && n > 0 && strings.EqualFold(bin[n:], tail) {
+		return bin[:n]
+	}
+	return ""
 }
 
 type Provider struct {
@@ -258,6 +282,13 @@ func (p *Provider) notFoundInfo() runtime.Info {
 
 func (p *Provider) command() (bin string, pre, env []string) {
 	if bin := p.binary(); bin != "" {
+		for _, a := range p.Apps {
+			if dir := a.launcherOf(filepath.Clean(bin)); dir != "" {
+				if exe, pre, env, ok := a.launch(dir); ok {
+					return exe, pre, env
+				}
+			}
+		}
 		return bin, nil, nil
 	}
 	home, _ := os.UserHomeDir()
@@ -270,10 +301,8 @@ func (p *Provider) command() (bin string, pre, env []string) {
 	}
 	for _, a := range p.Apps {
 		for _, dir := range dirs {
-			app := filepath.Join(dir, a.Bundle)
-			exe, script := filepath.Join(app, a.Exec), filepath.Join(app, a.Script)
-			if scriptThere(script) && runtime.LookPath("", "", exe) != "" {
-				return exe, []string{script}, []string{"ELECTRON_RUN_AS_NODE=1"}
+			if exe, pre, env, ok := a.launch(filepath.Join(dir, a.Bundle)); ok {
+				return exe, pre, env
 			}
 		}
 	}
