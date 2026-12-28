@@ -300,7 +300,6 @@ button.th-on:hover,button.th-on[aria-expanded="true"]{background:var(--fill);col
 .bgind.on{background:var(--accent-bg);text-decoration:none}
 .bgc{flex:none;position:relative;display:flex;flex-direction:column;min-height:0;width:252px;background:var(--win);border-left:.5px solid var(--sep)}
 .bgc.sized{width:var(--sfp-w)}
-.bgc.resizing .sfp-grip{background:var(--sel)}
 .bgc *::-webkit-scrollbar{width:7px;height:7px;background:transparent}
 .bgc *::-webkit-scrollbar-track,.bgc *::-webkit-scrollbar-corner{background:transparent}
 .bgc *::-webkit-scrollbar-thumb{background-color:transparent;border-radius:999px;border:2px solid transparent;background-clip:padding-box;min-height:28px}
