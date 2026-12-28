@@ -1,3 +1,4 @@
+import { files } from "./fixtures.mjs";
 import { checkHost } from "./host.mjs";
 // node scripts/office/smoke.mjs /path/to/betteroffice
 import { chromium, expect } from "@playwright/test";
@@ -29,12 +30,6 @@ const config = {
     "Content-Security-Policy": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
   } },
 };
-const files = {
-  "sample.xlsx": "packages/xlsx/test-fixtures/sample.xlsx",
-  "demo.pptx": "apps/demo/public/betteroffice-demo.pptx",
-  "demo.docx": "apps/demo/public/betteroffice-demo.docx",
-};
-
 let server, browser;
 try {
   await build(config);
@@ -46,7 +41,8 @@ try {
     const errors = [];
     page.on("pageerror", error => errors.push(error.message));
     await page.goto(server.resolvedUrls.local[0] + "?" + name);
-    const canvas = page.locator("canvas").first();
+    const canvas = page.locator(name.endsWith("docx") ? 'canvas[data-page-index="0"]' : "canvas").first();
+    const surface = name.endsWith("docx") ? page.locator(".paged-editor__page").first() : canvas;
     await expect(canvas).toBeVisible({ timeout: 20000 });
     await expect(page.getByText("files.officeCopyHint")).toBeVisible();
     const fileMenu = page.getByText("文件", { exact: true }).first();
@@ -66,7 +62,7 @@ try {
         : page.getByTestId("xlsx-zoom");
       const percent = () => zoom.evaluate(el => parseFloat(el.value || el.textContent));
       const initial = await percent();
-      await canvas.hover({ position: { x: 150, y: 130 } });
+      await surface.hover({ position: { x: 150, y: 130 } });
       await page.keyboard.down("Control");
       await page.mouse.wheel(0, -40);
       await expect.poll(percent).toBeGreaterThan(initial);
@@ -124,7 +120,7 @@ try {
         scrim.remove();
         return top === scrim;
       })).toBe(true);
-      await page.locator(".paged-editor__page canvas").first().click({ position: { x: 120, y: 160 }, timeout: 10000 });
+      await surface.click({ position: { x: 120, y: 160 }, timeout: 10000 });
       await page.keyboard.type("HerDraft");
       await expect(page.getByText("files.draftSaved")).toBeVisible();
     }
@@ -143,7 +139,7 @@ try {
     const id = await page.evaluate(() => window.saves[0].id);
     expect(id).toBeTruthy();
     if (name.endsWith("docx")) {
-      await page.locator(".paged-editor__page canvas").first().click({ position: { x: 120, y: 160 } });
+      await surface.click({ position: { x: 120, y: 160 } });
     } else await fileMenu.focus();
     await page.keyboard.press(`${mod}+s`);
     await expect.poll(() => page.evaluate(() => window.saves.length)).toBe(2);
@@ -159,9 +155,9 @@ try {
     expect(await page.evaluate(() => window.saves)).toEqual([false, false, true, true].map(saveAs => ({ id, saveAs })));
     await page.reload();
     await expect(fileMenu).toBeVisible({ timeout: 20000 });
-    await expect(canvas).toBeVisible();
+    await expect(canvas).toBeVisible({ timeout: 20000 });
     if (name.endsWith("docx")) {
-      await expect(page.locator(".paged-editor__page canvas").first()).toBeVisible({ timeout: 20000 });
+      await expect(surface).toBeVisible();
       await fileAction("保存");
       await expect(saved).toBeVisible();
       const restored = await JSZip.loadAsync(Buffer.from(await page.evaluate(() => Array.from(window.saved))));
@@ -172,7 +168,7 @@ try {
       await (await chooser).setFiles(join(outDir, name));
       await expect.poll(() => page.evaluate(() => window.closedCopy)).toBe(original);
       await expect(fileMenu).toBeVisible({ timeout: 20000 });
-      await expect(page.locator(".paged-editor__page canvas").first()).toBeVisible({ timeout: 20000 });
+      await expect(canvas).toBeVisible({ timeout: 20000 });
       await fileAction("保存");
       await expect(saved).toBeVisible();
       expect(await page.evaluate(() => window.saves.at(-1).id)).not.toBe(original);

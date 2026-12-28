@@ -13,7 +13,7 @@ Create `.cargo/config.toml` in the repository root (it is gitignored; do not com
 betteroffice-pptx = { path = "../betteroffice/crates/betteroffice-pptx" }
 ```
 
-After that, `cargo build` uses the local checkout, so you can try changes on the fork without pushing them. While the patch is in place, Cargo removes the git source of these packages from `Cargo.lock`; do not commit such a `Cargo.lock`. Remove the patch and build once more, and the lock file is restored. When the fork has new commits that you want to reference for real, delete this file, set `rev` in the root `Cargo.toml` to the full commit hash from `git -C <fork> rev-parse origin/fork/main`, then run `cargo update -p betteroffice-pptx`.
+After that, `cargo build` uses the local checkout, so you can try changes on the fork without pushing them. While the patch is in place, Cargo removes the git source of these packages from `Cargo.lock`; do not commit such a `Cargo.lock`. Remove the patch and build once more, and the lock file is restored. For a permanent upgrade, remove the patch and run `make update-office` from the Hermesh root. This keeps the SDK and all engines on the same commit from the fork’s `main` branch.
 
 The fork pins `libm` at `=0.2.16`, so this repository's `Cargo.lock` uses 0.2.16 too.
 

@@ -58,7 +58,7 @@
 - `xlsx/watch` 等待指定工作簿的版本或保存状态变化，最多等待 10 秒。桌面重新分块读取当前工作簿，手机重新读取所选区域。分块读取途中版本变化会使本次读取失败。
 - `xlsx/sync` 接受在线单元格操作。`xlsx/merge` 接受以基线、版本和批次 UUID 标识的离线操作。相同批次重试不会再次执行。Host 验证基线指纹，在候选工作簿重放历史后再切换，保留撤销快照。从所有后续批次和本次提交都见过的最近无冲突检查点开始重放，提交前校验内容摘要。较早的离线副本可以回退到更早检查点，完整历史继续用于去重和撤销。单批最多 10,000 条，检查点之后一次重放最多 50,000 条、256 个离线批次。超限或遇到保存警告时保留草稿并拒绝合并。含工作表变动的历史最多包含 256 条改表指令。
 - `office/open`、`office/sync`、`office/save` 只处理会话目录中的 DOCX、PPTX。写入时检查权限和基线，不接受另存路径或强制覆盖。`office/review` 要求提供具体 Word 修订 ID，`office/undo` 只接受当前撤销栈顶的修订号。
-- Host 的 Rust 依赖由 `her/Cargo.lock` 锁定。桌面包由 `third_party/betteroffice/manifest.json` 记录。清单中 `dirty` 为真时，仅靠提交号无法复现该构建，必须保留归档及其校验值。
+- Host 的 Rust 依赖由 `her/Cargo.lock` 锁定。桌面包由 `third_party/betteroffice/manifest.json` 记录。两者使用相同的 BetterOffice 提交。
 
 ## 复现检查
 
@@ -90,9 +90,19 @@ cd apps/android
 
 用 `python3 scripts/check-office-finance.py finance.xlsx excel-resaved.xlsx` 检查 Host 和 Microsoft Excel 分别保存的文件。此命令通过工作簿关系查找工作表和图表，核对单元格内容、公式缓存、命名区域和第一个图表系列。它不能替代 Excel 实机打开和观察修复提示。
 
-`node scripts/check-office.mjs` 可单独校验引擎提交、Rust 源码包和前端归档指纹。冒烟测试在 Chromium 中运行真实 React 编辑器和 Worker，截获下载 IPC 并检查导出的正文、幻灯片数量及重新打开后的表格内容。两个独立页面连接临时目录中的真实 Her 服务，验证 Word 与 PPT 的编辑和明确保存，以及 Excel 的插行、过期输入保护、撤销、重做、离线刷新、并发重连、丢失回执与旧分支导出。用户文件不会参与测试。
+`node scripts/check-office.mjs` 可单独校验引擎提交、Cargo 和 pnpm 锁文件中的版本与完整性摘要。冒烟测试在 Chromium 中运行真实 React 编辑器和 Worker，截获下载 IPC 并检查导出的正文、幻灯片数量及重新打开后的表格内容。两个独立页面连接临时目录中的真实 Her 服务，验证 Word 与 PPT 的编辑和明确保存，以及 Excel 的插行、过期输入保护、撤销、重做、离线刷新、并发重连、丢失回执与旧分支导出。用户文件不会参与测试。
 
-Host 和前端以同一 Git 提交为基准。未发布的 Rust XLSX、DOCX 门面源码随 Hermesh 保存，清单记录内容摘要。仅门面变化时运行 `node scripts/pack-office-native.mjs ../betteroffice`。更新前端引擎包时，先在 BetterOffice 执行 `bun run build:packages`，再在 Hermesh 执行 `node scripts/pack-office.mjs ../betteroffice`，重新运行上述检查。打包脚本会改写归档、构建清单和锁文件中的完整性校验值。
+## 升级与联调
+
+在 Hermesh 根目录运行 `make update-office`。默认使用相邻的 `../betteroffice`，可用 `BETTEROFFICE_DIR=/path/to/betteroffice` 指定其他检出目录。需要 Git、curl、tar、Bun、pnpm、Rust 和 Playwright Chromium。先将编辑器改动推送到 Eliseowzy/betteroffice 的 main 分支。
+
+BetterOffice 的 Hermesh SDK 工作流在 main 更新时自动发布 `hermesh-sdk-<完整 SHA>`。它只构建字体及三个文档格式，按格式复用输入和摘要均匹配的包，共享 Rust 输入变化会触发所有格式重建。若发布失败，可在 BetterOffice 的 Actions 页面重跑该工作流。
+
+升级命令获取远端 main，在临时工作树中检查对应提交。若 SDK 正在构建，命令会等待发布。它会下载并校验 11 个包的名称、版本和 SHA256，pnpm 按发布 URL 和 SHA512 安装。Hermesh 仓库只保留清单、许可证和锁文件。
+
+命令同步 Rust 引擎、协作版本标识、桌面依赖和锁文件，运行 `make test-office`。命令报错时恢复本次修改的依赖文件。成功后检查 Git 差异并将这些文件一起提交。正式升级不会使用本地未提交的源文件。
+
+本地调试时，在 BetterOffice 安装依赖并执行 `bun run build:fonts`，按需要运行 `bun run build:docx`、`bun run build:xlsx` 或 `bun run build:pptx`。在 Hermesh 运行 `make dev-office`，访问终端打印的示例链接。页面直接加载本地构建的 SDK，使用真实 OfficeView 和模拟保存接口。修改后重新构建对应格式并刷新页面。联调不修改依赖和锁文件。
 
 在 BetterOffice 根目录运行下列命令可以单独检查跨引擎交换和离线合并。
 
