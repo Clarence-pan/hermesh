@@ -86,6 +86,7 @@ import io.hermesh.android.SheetKind
 import io.hermesh.android.her.HerAvatar
 import io.hermesh.android.hideKeyboard
 import io.hermesh.android.isGroup
+import io.hermesh.android.listedProjects
 import io.hermesh.android.ui.AgentLogo
 import io.hermesh.android.ui.BadgeSize
 import io.hermesh.android.ui.Capsule
@@ -567,7 +568,8 @@ private fun HerSwitchTipCard(muted: Boolean, onTryHer: () -> Unit, onDismiss: ()
 private fun AgentAsk(st: SessionPageState, mid: String, pid: String, isActive: Boolean) {
     val model = LocalModel.current
     val p = colors
-    val (here, stale) = st.projects(mid)
+    val (allHere, stale) = st.projects(mid)
+    val here = listedProjects(allHere)
     val m = model.machines.firstOrNull { it.machineId == mid }
     val online = m?.let { it.online || it.local } ?: true
     val projectTitle = if (pid == SCRATCH_PROJECT) L("Temporary Workspace") else pid

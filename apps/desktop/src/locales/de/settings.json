@@ -491,7 +491,7 @@
     "editGroup": "Projektgruppe {{name}} bearbeiten",
     "groupOf_one": "{{count}} Repository",
     "groupOf_other": "{{count}} Repositorys",
-    "inGroup": "„{{name}}“ ist noch in der Projektgruppe {{groups}}; nimm es zuerst aus der Gruppe",
+    "removeMemberMessage": "Der Ordner selbst wird nicht gelöscht.",
     "removeGroupTitle": "Projektgruppe „{{name}}“ entfernen?",
     "removeGroupMessage": "Ihre Repositorys bleiben Projekte dieser Umgebung, und bestehende Sitzungen bleiben erhalten."
   },

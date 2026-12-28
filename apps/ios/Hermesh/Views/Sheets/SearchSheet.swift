@@ -104,7 +104,7 @@ struct SearchSheet: View {
             }
         }
         var projSet = Set(projCounts.keys)
-        for p in model.projects where !p.projectID.isEmpty { projSet.insert(p.projectID) }
+        for p in listedProjects(model.projects) where !p.projectID.isEmpty { projSet.insert(p.projectID) }
         if !filter.project.isEmpty { projSet.insert(filter.project) }
         let projChoices = projSet.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
 

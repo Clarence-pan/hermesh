@@ -581,6 +581,8 @@ message Project {
   repeated hermesh.identity.v1.ProjectGroupMember members = 11;
   // Not for visitors; unset by a machine from before project icons.
   ProjectIcon icon = 12;
+  // Removed from the project list by its owner and kept only as a member of a project group: apps leave it out of their lists and pickers.
+  bool unlisted = 13;
 }
 
 // What the apps show beside a project's name (docs/project-icons.md).

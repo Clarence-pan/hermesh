@@ -544,7 +544,7 @@
     "takeByDefault": "In new sessions",
     "takeLabel": "New sessions take {{name}}",
     "takeOut": "Remove",
-    "atLeastTwo": "A project group has at least two repositories",
+    "atLeastOne": "A project group has at least one repository",
     "addRepo": "Add repository…",
     "noneLeft": "Every Git project is in it",
     "noneLeftInRoot": "No other Git projects in its root folder",

@@ -190,6 +190,9 @@ ALTER TABLE projects ADD COLUMN members TEXT NOT NULL DEFAULT '';
 	{Version: 20, Description: "add_project_group_members_off", SQL: `
 ALTER TABLE projects ADD COLUMN members_off TEXT NOT NULL DEFAULT '';
 `},
+	{Version: 21, Description: "add_project_unlisted", SQL: `
+ALTER TABLE projects ADD COLUMN unlisted INTEGER NOT NULL DEFAULT 0;
+`},
 }
 
 // Store manages machine-level KV, projects, grant replay protection, and work
@@ -374,6 +377,8 @@ type Project struct {
 	// A project group's members (docs/project-groups.md); a group's Path is its root folder,
 	// empty without one. Off: those new sessions leave out unless asked for (§3.3).
 	Members, Off []string
+	// Removed from the project list by the owner; kept only as a member of a project group.
+	Unlisted bool
 }
 
 func (p *Project) InPlace() bool { return p.Workspace == identityv1.Workspace_WORKSPACE_IN_PLACE }
@@ -399,7 +404,7 @@ func (s *Store) Projects() ([]Project, error) {
 	}
 	s.projectsMu.Unlock()
 
-	rows, err := s.rdb.Query(`SELECT project_id, path, default_base_ref, workspace, description, members, members_off FROM projects ORDER BY project_id`)
+	rows, err := s.rdb.Query(`SELECT project_id, path, default_base_ref, workspace, description, members, members_off, unlisted FROM projects ORDER BY project_id`)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +413,7 @@ func (s *Store) Projects() ([]Project, error) {
 	for rows.Next() {
 		var p Project
 		var members, off string
-		if err := rows.Scan(&p.ID, &p.Path, &p.DefaultBaseRef, &p.Workspace, &p.Description, &members, &off); err != nil {
+		if err := rows.Scan(&p.ID, &p.Path, &p.DefaultBaseRef, &p.Workspace, &p.Description, &members, &off, &p.Unlisted); err != nil {
 			return nil, err
 		}
 		p.Members, p.Off = splitMembers(members), splitMembers(off)
@@ -433,7 +438,7 @@ func (s *Store) Projects() ([]Project, error) {
 func (s *Store) Project(id string) (*Project, error) {
 	p := &Project{}
 	var members, off string
-	err := s.rdb.QueryRow(`SELECT project_id, path, default_base_ref, workspace, description, members, members_off FROM projects WHERE project_id=?`, id).Scan(&p.ID, &p.Path, &p.DefaultBaseRef, &p.Workspace, &p.Description, &members, &off)
+	err := s.rdb.QueryRow(`SELECT project_id, path, default_base_ref, workspace, description, members, members_off, unlisted FROM projects WHERE project_id=?`, id).Scan(&p.ID, &p.Path, &p.DefaultBaseRef, &p.Workspace, &p.Description, &members, &off, &p.Unlisted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -443,9 +448,9 @@ func (s *Store) Project(id string) (*Project, error) {
 
 func (s *Store) PutProject(p Project) error {
 	s.projectsGen.Add(1)
-	_, err := s.db.Exec(`INSERT INTO projects(project_id,path,default_base_ref,workspace,description,members,members_off,created_at) VALUES(?,?,?,?,?,?,?,?)
-		ON CONFLICT(project_id) DO UPDATE SET path=excluded.path, default_base_ref=excluded.default_base_ref, workspace=excluded.workspace, description=excluded.description, members=excluded.members, members_off=excluded.members_off`,
-		p.ID, p.Path, p.DefaultBaseRef, int(p.Workspace), p.Description, strings.Join(p.Members, ","), strings.Join(p.Off, ","), time.Now().Unix())
+	_, err := s.db.Exec(`INSERT INTO projects(project_id,path,default_base_ref,workspace,description,members,members_off,unlisted,created_at) VALUES(?,?,?,?,?,?,?,?,?)
+		ON CONFLICT(project_id) DO UPDATE SET path=excluded.path, default_base_ref=excluded.default_base_ref, workspace=excluded.workspace, description=excluded.description, members=excluded.members, members_off=excluded.members_off, unlisted=excluded.unlisted`,
+		p.ID, p.Path, p.DefaultBaseRef, int(p.Workspace), p.Description, strings.Join(p.Members, ","), strings.Join(p.Off, ","), p.Unlisted, time.Now().Unix())
 	s.projectsMu.Lock()
 	s.projectsGen.Add(1)
 	s.projectsLoaded = false

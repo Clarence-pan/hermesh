@@ -55,6 +55,7 @@ import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
 import io.hermesh.android.SessionDropHighlight
 import io.hermesh.android.SheetKind
+import io.hermesh.android.listedProjects
 import io.hermesh.android.sharedWithCount
 import io.hermesh.android.ui.AccountPicture
 import io.hermesh.android.ui.Alert
@@ -619,7 +620,7 @@ private fun SectionHeading(section: SessionSection, open: Boolean, collapsedMark
             }
             Box(
                 Modifier.padding(top = (topPad - 4).coerceAtLeast(0).dp, end = 10.dp).size(44.dp, 32.dp).tap(id = "new-in-${section.key}", label = label) {
-                    val resolved = sectionNewTarget(section, machineFilter, projects = model.projects, machines = model.machines) ?: target
+                    val resolved = sectionNewTarget(section, machineFilter, projects = listedProjects(model.projects), machines = model.machines) ?: target
                     model.open(Root.NewSession(resolved))
                 },
                 contentAlignment = Alignment.Center,

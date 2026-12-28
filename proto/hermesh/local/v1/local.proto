@@ -1313,6 +1313,8 @@ message Project {
   repeated hermesh.identity.v1.ProjectGroupMember members = 10;
   // As hermesh.machine.v1.Project.icon.
   hermesh.machine.v1.ProjectIcon icon = 11;
+  // As hermesh.machine.v1.Project.unlisted.
+  bool unlisted = 12;
 }
 
 message ListProjectPicturesRequest {

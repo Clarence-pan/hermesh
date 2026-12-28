@@ -88,6 +88,7 @@ import {
   type TodoStepStatus,
   type TodoSpineWindow,
   canPublish,
+  listedProjects,
   pageOf,
 } from "@hermesh/core";
 import { local, sessions as sessionApi } from "./api";
@@ -536,7 +537,7 @@ export function SessionPage() {
     const validProjectMid =
       projectMid &&
       st.machines.some((m) => m.machineId === projectMid) &&
-      (askedProject === SCRATCH_PROJECT || projectsOn(projectMid).list.some((p) => p.projectId === askedProject))
+      (askedProject === SCRATCH_PROJECT || listedProjects(projectsOn(projectMid).list).some((p) => p.projectId === askedProject))
         ? projectMid
         : undefined;
     const mid =
@@ -549,7 +550,7 @@ export function SessionPage() {
     const pid =
       askedProject && askedProject !== HER_SECTION
         ? askedProject
-        : projectOnMachine(projectsOn(mid).list, mid, "", last.byMachine[mid]?.projectId, {
+        : projectOnMachine(listedProjects(projectsOn(mid).list), mid, "", last.byMachine[mid]?.projectId, {
             fallback: fallbackProject,
             agentId: askedAgent,
           });
@@ -594,7 +595,7 @@ export function SessionPage() {
     pendingAgentRef.current = undefined;
     rememberWho("agent");
     const last = remembered().byMachine[mid]?.projectId;
-    const pid = projectOnMachine(projectsOn(mid).list, mid, projectId, last);
+    const pid = projectOnMachine(listedProjects(projectsOn(mid).list), mid, projectId, last);
     // The machine is what was picked. The project it lands on is remembered when it was carried over or chosen
     // before, not when it is only the temporary workspace it falls back to: that would hide the project its
     // sessions use (sectionNewTarget's fallback) from the next New Session on it.
@@ -655,7 +656,7 @@ export function SessionPage() {
     }
     const last = remembered();
     const mid = pickAgentMachine(st.machines, { lastMachineId: last.machineId })?.machineId ?? st.machines[0]!.machineId;
-    const pid = projectOnMachine(projectsOn(mid).list, mid, "", last.byMachine[mid]?.projectId);
+    const pid = projectOnMachine(listedProjects(projectsOn(mid).list), mid, "", last.byMachine[mid]?.projectId);
     setMachineId(mid);
     const knownProviders = mid === effectiveMachineId && providers.length > 0 ? providers : (lastProviders(mid)?.providers ?? []);
     applyProject(mid, pid, knownProviders);

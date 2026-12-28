@@ -144,7 +144,7 @@ struct EnvironmentView: View {
         let ready = enabledInstalled.filter(\.loggedIn).count
         let unsigned = enabledInstalled.count - ready
         let disabledCount = agents.installed.count - enabledInstalled.count
-        let projects = model.projects.filter { $0.machineID == m.machineID }.count
+        let projects = listedProjects(model.projects).filter { $0.machineID == m.machineID }.count
         let version = m.status.version.isEmpty ? m.version : m.status.version
         let updPhase = model.machineUpdatePhase(m)
         let supportsUpdateStatus = m.status.abilities.contains("machine_update")
@@ -834,7 +834,7 @@ struct ProjectsView: View {
 
     var body: some View {
         let m = model.machines.first { $0.machineID == id }
-        let projects = model.projects.filter { $0.machineID == id }.sorted { $0.projectID < $1.projectID }
+        let projects = listedProjects(model.projects).filter { $0.machineID == id }.sorted { $0.projectID < $1.projectID }
         List {
             Section {
                 ForEach(projects, id: \.projectID) { p in
@@ -855,12 +855,7 @@ struct ProjectsView: View {
                     }
                     .swipeActions {
                         Button("Remove", role: .destructive) {
-                            // A project still in a group is taken out of the group first (§3.6).
-                            if let g = groupsWith(model.projects, machineID: id, projectID: p.projectID).first {
-                                model.show(String(localized: "“\(p.projectID)” is in project group “\(g.projectID)”: take it out of the group first."))
-                            } else {
-                                removing = p
-                            }
+                            removing = p
                         }
                     }
                     .accessibilityIdentifier("project-\(p.projectID)")
@@ -895,7 +890,12 @@ struct ProjectsView: View {
             if p.isGroup {
                 Text("Its repositories stay projects of this environment, and the sessions it already has are kept.")
             } else {
-                Text("The directory itself isn’t deleted; agents can no longer start sessions there.")
+                let gs = groupsWith(model.projects, machineID: id, projectID: p.projectID)
+                if !gs.isEmpty {
+                    Text("The directory itself isn’t deleted.")
+                } else {
+                    Text("The directory itself isn’t deleted; agents can no longer start sessions there.")
+                }
             }
         }
     }

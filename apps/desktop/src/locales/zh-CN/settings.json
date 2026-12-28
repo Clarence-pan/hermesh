@@ -478,7 +478,7 @@
     "editGroup": "编辑项目组 {{name}}",
     "groupOf_one": "{{count}} 个仓库",
     "groupOf_other": "{{count}} 个仓库",
-    "inGroup": "「{{name}}」还在项目组 {{groups}} 里，先把它移出项目组",
+    "removeMemberMessage": "目录本身不会被删除。",
     "removeGroupTitle": "移除项目组「{{name}}」？",
     "removeGroupMessage": "里面的项目和已有会话都会保留。"
   },

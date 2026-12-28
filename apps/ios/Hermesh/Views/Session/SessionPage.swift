@@ -954,7 +954,8 @@ struct SessionPage: View {
     }
 
     private func agentAsk(machineID targetMachineID: String, projectID targetProjectID: String, isActive: Bool) -> some View {
-        let (here, stale) = projects(on: targetMachineID)
+        let (allHere, stale) = projects(on: targetMachineID)
+        let here = listedProjects(allHere)
         let targetMachine = model.machines.first { $0.machineID == targetMachineID }
         let targetOnline = targetMachine.map { $0.online || $0.local } ?? true
         let projectTitle = targetProjectID == scratchProject ? String(localized: "Temporary Workspace") : targetProjectID
@@ -2631,7 +2632,7 @@ struct SessionPage: View {
     private func pick(machine id: String) {
         userPickedWho = true
         pendingAgentID = ""
-        let pid = projectOnMachine(projects(on: id).list, machineID: id, current: projectID, lastUsed: SessionChoices.mine(id)?.projectID)
+        let pid = projectOnMachine(listedProjects(projects(on: id).list), machineID: id, current: projectID, lastUsed: SessionChoices.mine(id)?.projectID)
         if !model.isDemo {
             NewSessionWho.remember(.agent, persistent: true)
             SessionChoices.rememberTarget(machine: id, project: pid)
@@ -2796,7 +2797,7 @@ struct SessionPage: View {
                 : nil
             let validProjectMid: String = if let projectMid,
                 model.machines.contains(where: { $0.machineID == projectMid }),
-                askedTarget.projectID == scratchProject || projects(on: projectMid).list.contains(where: { $0.projectID == askedTarget.projectID }) {
+                askedTarget.projectID == scratchProject || listedProjects(projects(on: projectMid).list).contains(where: { $0.projectID == askedTarget.projectID }) {
                 projectMid
             } else {
                 ""
@@ -2808,7 +2809,7 @@ struct SessionPage: View {
                 askedAgentID: askedTarget.agentID,
                 lastMachineID: SessionChoices.lastMachine
             )?.machineID ?? ""
-            let list = projects(on: mid).list
+            let list = listedProjects(projects(on: mid).list)
             let pid = (!askedTarget.projectID.isEmpty && askedTarget.projectID != herSection)
                 ? askedTarget.projectID
                 : projectOnMachine(

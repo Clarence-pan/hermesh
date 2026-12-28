@@ -38,6 +38,7 @@ import io.hermesh.android.SessionChoices
 import io.hermesh.android.SheetKind
 import io.hermesh.android.can
 import io.hermesh.android.folders
+import io.hermesh.android.listedProjects
 import io.hermesh.android.namesInAnyScript
 import io.hermesh.android.projectIDFromFolder
 import io.hermesh.android.repos
@@ -111,11 +112,16 @@ fun AddProjectSheet(machineID: String, forSession: Boolean) {
     val machine = model.machines.firstOrNull { it.machineId == machineID }
     val online = machine?.online ?: false
     val onMac = machine?.status?.platform?.startsWith("darwin") ?: false
-    val existing = folder?.fullPath?.takeIf { it.isNotEmpty() }?.let { full -> model.projects.firstOrNull { it.machineId == machineID && it.path == full } }
+    val existing = folder?.fullPath?.takeIf { it.isNotEmpty() }?.let { full -> listedProjects(model.projects).firstOrNull { it.machineId == machineID && it.path == full } }
+    val unlistedMatch = model.projects.firstOrNull {
+        val full = folder?.fullPath.orEmpty()
+        it.machineId == machineID && it.unlisted && ((full.isNotEmpty() && it.path == full) || it.path == path)
+    }
     val anyScript = machine?.namesInAnyScript == true
     val base = projectIDFromFolder(folderName(path), emptySet(), anyScript)
     // What agents call the project: the folder's name, made to fit a project's, numbered when another project of this machine has it.
     val name = existing?.projectId
+        ?: unlistedMatch?.projectId
         ?: projectIDFromFolder(folderName(path), model.projects.filter { it.machineId == machineID }.map { it.projectId }.toSet(), anyScript)
     // Whether the folder is a git repository; null when its machine couldn't say.
     val isRepo: Boolean? = folder?.repo ?: if (repos?.any { it.path == path } == true) true else null
@@ -209,7 +215,7 @@ fun AddProjectSheet(machineID: String, forSession: Boolean) {
                 }
                 path.isEmpty() -> {
                     // Before a folder is chosen: the machine's newest repositories, one tap each, and its folders to browse.
-                    val added = model.projects.filter { it.machineId == machineID }.map { it.path }.toSet()
+                    val added = listedProjects(model.projects).filter { it.machineId == machineID }.map { it.path }.toSet()
                     val recent = repos?.filter { it.path !in added }
                     section(
                         "recent",

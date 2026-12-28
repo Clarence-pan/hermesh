@@ -178,7 +178,7 @@ func (s *machineService) projects(ctx context.Context, p *Principal, base bool) 
 		}
 		isRepo := isRepoTop(pr.Path)
 		mp := &machinev1.Project{ProjectId: pr.ID, DefaultBaseRef: pr.DefaultBaseRef, Workspace: pr.Workspace,
-			Path: pr.Path, Description: pr.Description, ActiveSessions: active[pr.ID], Repo: isRepo, Icon: s.n.icons().icon(p, pr.ID)}
+			Path: pr.Path, Description: pr.Description, ActiveSessions: active[pr.ID], Repo: isRepo, Icon: s.n.icons().icon(p, pr.ID), Unlisted: pr.Unlisted}
 		if isRepo {
 			if fp := vcs.ProbeRepoFingerprint(ctx, pr.Path); fp.CanonicalRemote != "" || fp.RootCommit != "" {
 				mp.RepoIdentity = &machinev1.RepoIdentity{
@@ -426,6 +426,11 @@ func (n *Machine) execAdmin(ctx context.Context, cmd *identityv1.AdminCommand) (
 		} else {
 			for _, ex := range all {
 				if !ex.Group() && samePath(ex.Path, path) {
+					if ex.Unlisted {
+						if g, _ := n.groupOf(ex.ID); g != "" {
+							return "", connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("folder %s is the project %q, kept for project group %q; add it again under the name %q", path, ex.ID, g, ex.ID))
+						}
+					}
 					return "", connect.NewError(connect.CodeAlreadyExists, fmt.Errorf("folder %s is already the project %q", path, ex.ID))
 				}
 			}
@@ -448,18 +453,40 @@ func (n *Machine) execAdmin(ctx context.Context, cmd *identityv1.AdminCommand) (
 	case *identityv1.AdminCommand_SetProjectGroup:
 		return n.setProjectGroup(ctx, c.SetProjectGroup)
 	case *identityv1.AdminCommand_RemoveProject:
-		if g, err := n.groupOf(c.RemoveProject.ProjectId); err != nil {
+		id := c.RemoveProject.ProjectId
+		if g, err := n.groupOf(id); err != nil {
 			return "", err
 		} else if g != "" {
-			return "", connect.NewError(connect.CodeFailedPrecondition, fmt.Errorf("project %q is in the project group %q; take it out of the group first", c.RemoveProject.ProjectId, g))
+			p, err := n.st.Project(id)
+			if err != nil {
+				return "", err
+			}
+			if p != nil && !p.Unlisted {
+				p.Unlisted = true
+				defer n.changes().project(id)
+				if err := n.st.PutProject(*p); err != nil {
+					return "", err
+				}
+				if n.her != nil {
+					n.her.MeshChanged()
+				}
+			}
+			return fmt.Sprintf("project %s removed from the list; the project group %s still uses its folder", id, g), nil
 		}
-		defer n.changes().project(c.RemoveProject.ProjectId)
-		if n.sessions != nil && c.RemoveProject.ProjectId != kernel.ScratchProjectID {
-			_ = n.sessions.RemoveWorkspace(c.RemoveProject.ProjectId)
+		var oldMembers []string
+		if old, err := n.st.Project(id); err != nil {
+			return "", err
+		} else if old != nil && old.Group() {
+			oldMembers = old.Members
 		}
-		err := n.st.DeleteProject(c.RemoveProject.ProjectId)
+		defer n.changes().project(id)
+		if n.sessions != nil && id != kernel.ScratchProjectID {
+			_ = n.sessions.RemoveWorkspace(id)
+		}
+		err := n.st.DeleteProject(id)
 		if err == nil {
-			n.icons().forget(c.RemoveProject.ProjectId)
+			n.icons().forget(id)
+			n.dropUnlisted(oldMembers)
 		}
 		if err == nil && n.her != nil {
 			n.her.MeshChanged()
@@ -568,6 +595,31 @@ func (n *Machine) groupOf(projectID string) (string, error) {
 	return "", nil
 }
 
+// dropUnlisted removes unlisted member projects that are no longer in any project group.
+func (n *Machine) dropUnlisted(ids []string) {
+	dropped := false
+	for _, id := range ids {
+		p, err := n.st.Project(id)
+		if err != nil || p == nil || !p.Unlisted {
+			continue
+		}
+		if g, err := n.groupOf(id); err != nil || g != "" {
+			continue
+		}
+		if n.sessions != nil && id != kernel.ScratchProjectID {
+			_ = n.sessions.RemoveWorkspace(id)
+		}
+		if err := n.st.DeleteProject(id); err == nil {
+			n.icons().forget(id)
+			n.changes().project(id)
+			dropped = true
+		}
+	}
+	if dropped && n.her != nil {
+		n.her.MeshChanged()
+	}
+}
+
 // setProjectGroup adds or changes a project group (docs/project-groups.md §4.1.1): at least
 // two of this machine's projects, each a Git repository's top level and none a group, in its
 // root folder when it has one. A session already started keeps the members it has. Given the
@@ -658,7 +710,11 @@ func (n *Machine) setProjectGroup(ctx context.Context, g *identityv1.SetProjectG
 			off = append(off, id)
 		}
 	}
-	if len(members) < 2 {
+	if old != nil && old.Group() {
+		if len(members) < 1 {
+			return invalid("a project group needs at least one project")
+		}
+	} else if len(members) < 2 {
 		return invalid("a project group needs at least two projects")
 	}
 	if len(off) == len(members) {
@@ -667,6 +723,15 @@ func (n *Machine) setProjectGroup(ctx context.Context, g *identityv1.SetProjectG
 	defer n.changes().project(g.ProjectId)
 	if err := n.st.PutProject(Project{ID: g.ProjectId, Path: root, Workspace: identityv1.Workspace_WORKSPACE_WORKTREE, Description: desc, Members: members, Off: off}); err != nil {
 		return "", err
+	}
+	if old != nil && old.Group() {
+		var removed []string
+		for _, id := range old.Members {
+			if !slices.Contains(members, id) {
+				removed = append(removed, id)
+			}
+		}
+		n.dropUnlisted(removed)
 	}
 	if n.sessions != nil {
 		_ = n.sessions.SyncGroup(g.ProjectId, root, desc, members, off)

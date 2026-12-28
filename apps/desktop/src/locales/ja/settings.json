@@ -477,7 +477,7 @@
     "editGroup": "プロジェクトグループ {{name}} を編集",
     "groupOf_one": "{{count}} 個のリポジトリ",
     "groupOf_other": "{{count}} 個のリポジトリ",
-    "inGroup": "「{{name}}」はまだプロジェクトグループ {{groups}} に入っています。先にグループから外してください",
+    "removeMemberMessage": "フォルダ自体は削除されません。",
     "removeGroupTitle": "プロジェクトグループ「{{name}}」を削除しますか？",
     "removeGroupMessage": "中のプロジェクトも既存のセッションもそのまま残ります。"
   },
