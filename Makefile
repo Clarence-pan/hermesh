@@ -1,4 +1,4 @@
-.PHONY: generate lint lint-go lint-js lint-rust lint-swift lint-hygiene lint-eval lint-android eval-prompts test test-android test-app test-app-js test-office e2e e2e-real e2e-chaos build app app-dev app-windows release clean
+.PHONY: generate lint lint-go lint-js lint-rust lint-swift lint-hygiene lint-eval lint-android eval-prompts test test-android test-app test-app-js update-office dev-office test-office e2e e2e-real e2e-chaos build app app-dev app-windows release clean
 
 generate:
 	go tool buf generate
@@ -86,6 +86,12 @@ test-app: test-app-js
 
 # Office fixtures and JSZip come from an installed BetterOffice checkout.
 BETTEROFFICE_DIR ?= ../betteroffice
+update-office:
+	node scripts/update-office.mjs "$(BETTEROFFICE_DIR)"
+
+dev-office:
+	node apps/desktop/scripts/office/dev.mjs "$(BETTEROFFICE_DIR)"
+
 test-office:
 	node scripts/check-office.mjs
 	pnpm install --frozen-lockfile
@@ -94,7 +100,7 @@ test-office:
 	cd her && cargo test --locked -p her-docs --test sheets --test word_store --test deck_store
 	cd her && cargo test --locked -p her-word --test save
 	cd her && cargo test --locked -p her-cli --test e2e_sheets
-	cd apps/desktop && node scripts/office/smoke.mjs "$(abspath $(BETTEROFFICE_DIR))"
+	node apps/desktop/scripts/office/smoke.mjs "$(BETTEROFFICE_DIR)"
 
 # End-to-end with real binaries and scripted agents.
 e2e:
