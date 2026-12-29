@@ -87,6 +87,12 @@ extension EnvironmentValues {
     @ObservationIgnored var itemID: (UInt64) -> String? = { _ in nil }
     @ObservationIgnored var reply: (QuoteDraft) -> Void = { _ in }
     @ObservationIgnored var mark: (QuoteDraft) -> Void = { _ in }
+    /// Words may be asked about in the session's side chat (docs/side-chat.md §10), and what asks.
+    var canAskAside = false
+    @ObservationIgnored var aside: (QuoteDraft) -> Void = { _ in }
+    /// These are a side chat's own messages: an answer, or a question of the owner's, may be taken to the main chat.
+    @ObservationIgnored var sideChat = false
+    @ObservationIgnored var bring: (_ row: UInt64, _ own: Bool, _ text: String) -> Void = { _, _, _ in }
     /// Brings the message a sent quote quotes into view, its words marked a moment.
     @ObservationIgnored var show: (QuoteDraft) -> Void = { _ in }
 }
@@ -103,6 +109,7 @@ struct StepView: View, Equatable {
     @Environment(AppModel.self) private var model
     @Environment(\.openBackgroundTasks) private var openBackgroundTasks
     @Environment(\.promptTurnActions) private var promptTurnActions
+    @Environment(\.sessionQuoting) private var quoting
     let step: Step
     let session: Session
     let previousTurn: Date?
@@ -223,7 +230,18 @@ struct StepView: View, Equatable {
                     )
                 }
                 if let copyText, !copyText.isEmpty, !live {
-                    ReplyCopyButton(text: copyText)
+                    HStack(spacing: 6) {
+                        ReplyCopyButton(text: copyText)
+                        if let quoting, quoting.sideChat {
+                            Button { quoting.bring(seq, false, copyText) } label: {
+                                Label("Take to Main Chat", systemImage: "arrowshape.turn.up.left")
+                                    .font(.footnote).foregroundStyle(.secondary)
+                                    .frame(minHeight: 34).contentShape(.rect)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("side-bring")
+                        }
+                    }
                 }
             }
             .environment(\.filesRun, runID)
@@ -663,7 +681,8 @@ struct PromptBubble<Sender: View>: View {
                     let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
                     VStack(alignment: .leading, spacing: 7) {
                         if !quotes.isEmpty, let quoting {
-                            QuotedInBubble(quotes: quotes.map(QuoteDraft.init), name: quoting.name, wholeAsReply: false, onBlue: !isOther, show: quoting.show)
+                            QuotedInBubble(quotes: quotes.map(QuoteDraft.init), name: quoting.name, wholeAsReply: false,
+                                           head: quoting.sideChat ? String(localized: "From the main chat") : nil, onBlue: !isOther, show: quoting.show)
                         }
                         if !text.isEmpty { words }
                     }
@@ -750,6 +769,7 @@ struct PromptBubble<Sender: View>: View {
     private var words: some View {
         let _ = typeSize
         let can = seq > 0 && quoting?.canQuote == true
+        let canAsk = seq > 0 && quoting?.canAskAside == true
         let flash = quoting?.flash.flatMap { $0.seq == seq ? $0.text : nil }
         let shown = displayProjectMentions(text, projects: citeProjects(model))
         return CollapsibleBubbleText(text: shown, attributed: markedWords(shown, marks: quoting?.marks[seq] ?? [], flash: flash), flash: flash) {
@@ -757,6 +777,7 @@ struct PromptBubble<Sender: View>: View {
                           selecting: MessageSelecting(tint: from == nil ? .white : .tintColor,
                                                       reply: can ? { w, partial in quote(w, partial, mark: false) } : nil,
                                                       mark: can ? { w, partial in quote(w, partial, mark: true) } : nil,
+                                                      aside: canAsk ? { w, partial in quoted(w, partial).map { quoting?.aside($0) } } : nil,
                                                       message: wholeMessage))
         }
     }
@@ -764,6 +785,10 @@ struct PromptBubble<Sender: View>: View {
     /// 整条消息 ›: Copy, and from a turn's own message, Rewind to Here… and Fork from Here.
     private var wholeMessage: [MessageAction] {
         var out = [MessageAction.copy(text)]
+        if let quoting, quoting.sideChat, seq > 0 {
+            let (seq, text) = (seq, text)
+            out.append(MessageAction(title: String(localized: "Take to Main Chat"), image: "arrowshape.turn.up.left") { quoting.bring(seq, true, text) })
+        }
         if let actions = turnActions, turn > 0 {
             let (turn, text, attachments) = (turn, text, attachments)
             out.append(MessageAction(title: String(localized: "Rewind to Here…"), image: "arrow.uturn.backward") { actions.rewind(turn, text, attachments) })
@@ -773,9 +798,12 @@ struct PromptBubble<Sender: View>: View {
     }
 
     private func quote(_ words: String, _ partial: Bool, mark: Bool) {
-        guard let quoting, let id = quoting.itemID(seq) else { return }
-        let q = QuoteDraft(ref: id, own: true, text: words, partial: partial, mark: mark)
+        guard let quoting, let q = quoted(words, partial, mark: mark) else { return }
         if mark { quoting.mark(q) } else { quoting.reply(q) }
+    }
+
+    private func quoted(_ words: String, _ partial: Bool, mark: Bool = false) -> QuoteDraft? {
+        quoting?.itemID(seq).map { QuoteDraft(ref: $0, own: true, text: words, partial: partial, mark: mark) }
     }
 
     /// Unified header above an agent-sent bubble (Scheme A): its grant's avatar (or neutral cpu glyph), name, and Agent tag.
@@ -872,6 +900,8 @@ struct SessionBar: View {
     @Binding var deleting: Bool
     /// A thread's background tasks, when it has any: always an entry in ⋯.
     var backgroundTasks: BackgroundTasks?
+    /// The session's side chat, where it may have one.
+    var sideChat: SideChat?
     /// A session being started, before its machine has answered: its title and where it runs, in the same capsule.
     var starting: Starting?
 
@@ -879,6 +909,12 @@ struct SessionBar: View {
         let runningCount: Int
         let open: () -> Void
         var running: Bool { runningCount > 0 }
+    }
+
+    struct SideChat {
+        let asked: Int
+        let unread: Bool
+        let open: () -> Void
     }
 
     struct Starting {
@@ -932,9 +968,9 @@ struct SessionBar: View {
                 } else if let session, !sideBars {
                     if wide { SidePanelButton(sessionID: session.sessionID) }
                     Menu {
-                        SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks)
+                        SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, sideChat: sideChat)
                     } label: {
-                        BarIcon(systemImage: "ellipsis")
+                        BarIcon(systemImage: "ellipsis").overlay(alignment: .topTrailing) { SideUnreadDot(sideChat: sideChat).padding(9) }
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("More")
@@ -1100,6 +1136,19 @@ private struct ObserverButtons: View {
 }
 
 /// What a session's ⋯ opens.
+/// On the session menu's button: the side chat has an answer that was not seen.
+private struct SideUnreadDot: View {
+    let sideChat: SessionBar.SideChat?
+
+    var body: some View {
+        if sideChat?.unread == true {
+            Circle().fill(Color.accentColor).frame(width: 8, height: 8)
+                .accessibilityLabel(Text("New answer in the side chat"))
+                .accessibilityIdentifier("side-unread")
+        }
+    }
+}
+
 private struct SessionMore: View {
     @Environment(AppModel.self) private var model
     let session: Session
@@ -1107,6 +1156,7 @@ private struct SessionMore: View {
     @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
+    let sideChat: SessionBar.SideChat?
 
     var body: some View {
         let machine = model.machines.first { $0.machineID == session.machineID }
@@ -1121,6 +1171,15 @@ private struct SessionMore: View {
             }
         }
         .accessibilityIdentifier("session-files")
+        if let sideChat {
+            Button(action: sideChat.open) {
+                // Not in a Label, of which a menu shows the first line only.
+                Text("Side Chat")
+                if sideChat.unread { Text("New answer") } else if sideChat.asked > 0 { Text("\(sideChat.asked) questions") }
+                Image(systemName: "bubble.left.and.text.bubble.right")
+            }
+            .accessibilityIdentifier("session-side-chat")
+        }
         if let tasks = backgroundTasks {
             Button(action: tasks.open) {
                 if tasks.running {
@@ -1312,6 +1371,7 @@ private struct SessionSideItems: ToolbarContent {
     @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
+    let sideChat: SessionBar.SideChat?
 
     var body: some ToolbarContent {
         if isRoot { MenuToolbarItem() }
@@ -1346,9 +1406,9 @@ private struct SessionSideItems: ToolbarContent {
 
     private func moreMenu(_ session: Session) -> some View {
         Menu {
-            SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks)
+            SessionMore(session: session, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, sideChat: sideChat)
         } label: {
-            Image(systemName: "ellipsis")
+            Image(systemName: "ellipsis").overlay(alignment: .topTrailing) { SideUnreadDot(sideChat: sideChat) }
         }
         .accessibilityLabel("More")
         .accessibilityIdentifier("session-more")
@@ -1359,8 +1419,8 @@ private struct SessionSideItems: ToolbarContent {
 extension View {
     /// A session page's top: its own bar (SessionBar) over what scrolls in this view, the system's bar hidden.
     func sessionBar(_ session: Session?, isRoot: Bool = true, renaming: Binding<Bool>, archiving: Binding<Bool>, deleting: Binding<Bool>, backgroundTasks: SessionBar.BackgroundTasks? = nil,
-                    starting: SessionBar.Starting? = nil) -> some View {
-        modifier(SessionBarTop(session: session, isRoot: isRoot, renaming: renaming, archiving: archiving, deleting: deleting, backgroundTasks: backgroundTasks, starting: starting))
+                    sideChat: SessionBar.SideChat? = nil, starting: SessionBar.Starting? = nil) -> some View {
+        modifier(SessionBarTop(session: session, isRoot: isRoot, renaming: renaming, archiving: archiving, deleting: deleting, backgroundTasks: backgroundTasks, sideChat: sideChat, starting: starting))
     }
 }
 
@@ -1373,6 +1433,7 @@ private struct SessionBarTop: ViewModifier {
     @Binding var archiving: Bool
     @Binding var deleting: Bool
     let backgroundTasks: SessionBar.BackgroundTasks?
+    let sideChat: SessionBar.SideChat?
     let starting: SessionBar.Starting?
 
     func body(content: Content) -> some View {
@@ -1382,7 +1443,7 @@ private struct SessionBarTop: ViewModifier {
             // choose, iOS 27 draws a bar of its own the hard one (a band with a line under it); iOS 26 the soft.
             .scrollEdgeEffectStyle(.soft, for: .top)
             .safeAreaBar(edge: .top) {
-                SessionBar(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, starting: starting)
+                SessionBar(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, sideChat: sideChat, starting: starting)
             }
             .toolbar(ownsVerticalBar ? .visible : .hidden, for: .navigationBar)
             .background {
@@ -1392,7 +1453,7 @@ private struct SessionBarTop: ViewModifier {
                 }
             }
             .toolbar {
-                if ownsVerticalBar { SessionSideItems(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks) }
+                if ownsVerticalBar { SessionSideItems(session: session, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting, backgroundTasks: backgroundTasks, sideChat: sideChat) }
             }
     }
 }
@@ -1953,13 +2014,17 @@ private struct AgentWords: View {
         let can = quoting?.canQuote == true
         return MessageSelecting(reply: can ? { w, p in quote(w, p, mark: false) } : nil,
                                 mark: can ? { w, p in quote(w, p, mark: true) } : nil,
+                                aside: quoting?.canAskAside == true ? { w, p in quoted(w, p).map { quoting?.aside($0) } } : nil,
                                 message: [.copy(text)])
     }
 
     private func quote(_ words: String, _ partial: Bool, mark: Bool) {
-        guard let quoting, let id = quoting.itemID(seq) else { return }
-        let q = QuoteDraft(ref: id, own: false, text: words, partial: partial, mark: mark)
+        guard let quoting, let q = quoted(words, partial, mark: mark) else { return }
         if mark { quoting.mark(q) } else { quoting.reply(q) }
+    }
+
+    private func quoted(_ words: String, _ partial: Bool, mark: Bool = false) -> QuoteDraft? {
+        quoting?.itemID(seq).map { QuoteDraft(ref: $0, own: false, text: words, partial: partial, mark: mark) }
     }
 }
 

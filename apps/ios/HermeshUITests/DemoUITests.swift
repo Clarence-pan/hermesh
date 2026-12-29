@@ -378,6 +378,25 @@ final class DemoUITests: XCTestCase {
         tap("exit-demo")
     }
 
+    /// The demo's side chats (docs/side-chat.md §10): /btw is answered beside the session, whose menu then says how much
+    /// was asked (a menu tells tests nothing of its second lines: the picture has it).
+    func testSideChat() {
+        enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        composer.tap(); composer.typeText("/btw what is this about?")
+        tap("thread-send")
+        let side = app.descendants(matching: .any)["side-chat"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 10))
+        XCTAssertTrue(contains("Simulated side chat answer").waitForExistence(timeout: 20))
+        checkpoint("side-chat")
+        tap("side-close")
+        XCTAssertTrue(side.waitForNonExistence(timeout: 10))
+        tap("session-more")
+        XCTAssertTrue(app.buttons["session-side-chat"].waitForExistence(timeout: 10))
+        checkpoint("side-chat-menu")
+    }
+
     func testReviewSessionLifecycle() {
         enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
         tap("session-more")

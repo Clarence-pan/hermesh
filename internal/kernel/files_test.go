@@ -62,10 +62,15 @@ func TestSessionFilesByTurnAndNow(t *testing.T) {
 		t.Fatalf("checkpoints: %v", cps)
 	}
 
-	// Which paths are files, as each form a reply writes them in.
+	// Which paths are files, as each form a reply writes them in. Outside the folder, the owner is told
+	// what is not there (a worktree's .git is a file, with nothing in it).
+	there := filepath.Join(t.TempDir(), "there.zip")
+	if err := os.WriteFile(there, []byte("PK"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	res, err := eng.ResolveFiles(ctx, owner, &sessionv1.ResolveFilesRequest{SessionId: sid, RunId: run[1], Paths: []string{
 		"file://" + strings.ReplaceAll(filepath.Join(wt, "docs", "demo.html"), " ", "%20"),
-		"docs/demo.html", "docs", "nope.txt", "/etc/hosts", ".git/config", "main.go",
+		"docs/demo.html", "docs", "nope.txt", there, filepath.Join(filepath.Dir(there), "gone.zip"), ".git", ".git/config", "main.go",
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -77,12 +82,31 @@ func TestSessionFilesByTurnAndNow(t *testing.T) {
 		}
 		return out
 	}
-	want := []string{"FILE:docs/demo.html", "FILE:docs/demo.html", "FOLDER:docs", "MISSING:nope.txt", "OUTSIDE:/etc/hosts", "OUTSIDE:" + filepath.Join(wt, ".git/config"), "FILE:main.go"}
+	want := []string{"FILE:docs/demo.html", "FILE:docs/demo.html", "FOLDER:docs", "MISSING:nope.txt", "OUTSIDE:" + there, "MISSING:" + filepath.Join(filepath.Dir(there), "gone.zip"), "OUTSIDE:" + filepath.Join(wt, ".git"), "MISSING:" + filepath.Join(wt, ".git/config"), "FILE:main.go"}
 	if got := kinds(res.Files); !slices.Equal(got, want) {
 		t.Fatalf("resolve = %v, want %v", got, want)
 	}
 	if res.Files[0].Turn != 1 || res.Files[0].Size != uint64(len("<p>one</p>")) || res.Folder != wt || res.FolderGone {
 		t.Fatalf("resolve detail: %+v folder=%q", res.Files[0], res.Folder)
+	}
+
+	// A name alone is the one file of the turn's that has it, for the owner; written since, for a turn
+	// with no checkpoint, it is looked for in the folder now.
+	short := func(p *Principal, runID string, paths ...string) []string {
+		res, err := eng.ResolveFiles(ctx, p, &sessionv1.ResolveFilesRequest{SessionId: sid, RunId: runID, Paths: paths})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return kinds(res.Files)
+	}
+	if got, want := short(owner, run[1], "demo.html", "main.go", "./demo.html", "gone.html"), []string{"FILE:docs/demo.html", "FILE:main.go", "MISSING:demo.html", "MISSING:gone.html"}; !slices.Equal(got, want) {
+		t.Fatalf("names = %v, want %v", got, want)
+	}
+	if got := short(owner, "run_without_checkpoint", "demo.html"); !slices.Equal(got, []string{"FILE:docs/demo.html"}) {
+		t.Fatalf("name in the folder now = %v", got)
+	}
+	if got := short(owner, "", "demo.html"); !slices.Equal(got, []string{"MISSING:demo.html"}) {
+		t.Fatalf("a path asked for by itself is only what it says: %v", got)
 	}
 
 	read := func(p *Principal, runID, path string) (*sessionv1.ReadFileResponse, error) {
@@ -354,6 +378,11 @@ func TestExternalTurnImagesPinnedAndMagicVerified(t *testing.T) {
 	gRes, err := eng.ResolveFiles(ctx, grant, &sessionv1.ResolveFilesRequest{SessionId: sid, RunId: runs[1], Paths: []string{shotPath}})
 	if err != nil || gRes.Files[0].Kind != sessionv1.FileRefKind_FILE_REF_KIND_OUTSIDE {
 		t.Fatalf("grant resolve = %+v, err=%v", gRes, err)
+	}
+	// Nor learn what is there: one that is and one that is not answer alike.
+	gRes, err = eng.ResolveFiles(ctx, grant, &sessionv1.ResolveFilesRequest{SessionId: sid, RunId: runs[1], Paths: []string{secretTxt, secretTxt + ".gone"}})
+	if err != nil || gRes.Files[0].Kind != sessionv1.FileRefKind_FILE_REF_KIND_OUTSIDE || gRes.Files[1].Kind != sessionv1.FileRefKind_FILE_REF_KIND_OUTSIDE {
+		t.Fatalf("grant resolve outside = %+v, err=%v", gRes, err)
 	}
 	if _, err := eng.ReadFile(ctx, grant, &sessionv1.ReadFileRequest{SessionId: sid, RunId: runs[1], Path: shotPath}); connect.CodeOf(err) != connect.CodePermissionDenied {
 		t.Fatalf("grant read = %v, want PermissionDenied", err)
@@ -747,5 +776,24 @@ func TestGetDiffSinglePathAndRebaseCalibration(t *testing.T) {
 	}
 	if len(d2.Files) != 1 || d2.Files[0].Path != "turn2.txt" {
 		t.Fatalf("turn 2 rebase-isolated files = %v, want [turn2.txt]", d2.Files)
+	}
+}
+
+func TestNamedLikeFile(t *testing.T) {
+	for _, p := range []string{"Cards.kt", "ui/Cards.kt", "app.config.ts", "clip.mp4", "报告.md"} {
+		if !namedLikeFile(p) {
+			t.Errorf("%s is how a reply shortens a path", p)
+		}
+	}
+	for _, p := range []string{"./Cards.kt", "../a.md", "~/a.md", "/a.md", `C:\a.md`, ".env", "docs", "docs/", "a.md/", "1.2.3", "graph.wallTitles", "std::io.rs", "config.toml", "settings.json"} {
+		if namedLikeFile(p) {
+			t.Errorf("%s is not", p)
+		}
+	}
+	// Only for the owner: another's lookup asks nothing (there is no repository here to ask).
+	files := []*sessionv1.ResolvedFile{{Asked: "Cards.kt"}}
+	nameFiles(context.Background(), &filesScope{runID: "r", gitDir: "/nowhere", tree: "x"}, files, []string{"Cards.kt"}, []bool{true}, nil, nil)
+	if files[0].Path != "" {
+		t.Fatalf("named for another: %+v", files[0])
 	}
 }

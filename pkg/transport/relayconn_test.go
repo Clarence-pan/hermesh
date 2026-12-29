@@ -234,16 +234,19 @@ func newQuietLink(t *testing.T, target string) *quietLink {
 
 // A connection whose relay stopped answering closes itself: after a ping
 // went unanswered, or, when the clock shows the process did not run for a
-// while (the computer slept), at once. One whose relay answers stays, and
+// while (the computer slept) or the device's addresses changed, at once. One whose relay answers stays, and
 // so does one whose pings get no answer while the relay is still heard (a
 // busy link).
 func TestWatch(t *testing.T) {
 	saved := []time.Duration{pingEvery, pingWithin, wakeTick, wakeGap, wakeWithin}
-	clock := wallNow
+	clock, addrsOf := wallNow, localAddrs
 	t.Cleanup(func() {
 		pingEvery, pingWithin, wakeTick, wakeGap, wakeWithin = saved[0], saved[1], saved[2], saved[3], saved[4]
-		wallNow = clock
+		wallNow, localAddrs = clock, addrsOf
 	})
+	var addrs atomic.Value // the device's addresses
+	addrs.Store("192.168.1.5/24")
+	localAddrs = func() string { return addrs.Load().(string) }
 	var ahead atomic.Int64 // how far the wall clock jumped
 	wallNow = func() time.Time { return time.Now().Round(0).Add(time.Duration(ahead.Load())) }
 	wakeTick, wakeGap, wakeWithin = 20*time.Millisecond, time.Second, 200*time.Millisecond
@@ -304,6 +307,20 @@ func TestWatch(t *testing.T) {
 		ahead.Add(int64(time.Minute))
 		if !closedWithin(conn, 2*time.Second) {
 			t.Fatal("still open after the sleep: the relay was not asked at once")
+		}
+	})
+	t.Run("another network", func(t *testing.T) {
+		pingEvery, pingWithin = time.Minute, time.Minute // no ping is due
+		conn, link := connect(t, 0)
+		addrs.Store("10.0.0.7/8")
+		if closedWithin(conn, 500*time.Millisecond) {
+			t.Fatal("closed a connection whose relay answers after the addresses changed")
+		}
+		link.toRelay.Store(true)
+		link.fromRelay.Store(true)
+		addrs.Store("172.16.0.9/12")
+		if !closedWithin(conn, 2*time.Second) {
+			t.Fatal("still open on another network: the relay was not asked at once")
 		}
 	})
 	t.Run("a busy link", func(t *testing.T) {

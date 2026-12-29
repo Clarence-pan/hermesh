@@ -3,7 +3,7 @@ import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import type { Machine } from "@hermesh/proto/local";
 import { SessionStatus } from "@hermesh/proto/session";
-import { agoText, codingAgentTitle, dateOf, formatBytes, isActive, newerVersion, platformTitle } from "@hermesh/core";
+import { agoText, codingAgentTitle, dateOf, formatBytes, isActive, listedProjects, newerVersion, platformTitle } from "@hermesh/core";
 import type { DaemonInfo } from "../../../shared/daemon";
 import { sortAgents } from "../AgentList";
 import { useCheckAgents } from "../agents";
@@ -251,7 +251,7 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
   const ready = enabledInstalled.filter((a) => a.loggedIn).length;
   const unsigned = enabledInstalled.length - ready;
   const disabledCount = agents.installed.length - enabledInstalled.length;
-  const projects = st.projects.filter((p) => p.machineId === m.machineId).length;
+  const projects = listedProjects(st.projects).filter((p) => p.machineId === m.machineId).length;
   const device = m.local ? undefined : st.devices.find((d) => d.machineId === m.machineId && !d.thisDevice);
   const storageValue = useStorageValue(m);
   useCheckAgents(m.local);

@@ -51,6 +51,7 @@ import hermesh.session.v1.SessionOuterClass.SessionStatus
 import io.hermesh.android.AppPrefs
 import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
+import io.hermesh.android.listedProjects
 import io.hermesh.android.main.SessionDialogs
 import io.hermesh.android.main.SessionGitPreviewCard
 import io.hermesh.android.main.SessionRowTime
@@ -222,7 +223,7 @@ fun SearchSheet() {
             }
             T(L("Cancel"), Modifier.tap(id = "search-cancel") { model.sheet = null }.padding(horizontal = 10.dp, vertical = 8.dp), style = Type.body, color = p.accent)
         }
-        val f = facets(model.sessions, model.projects.map { it.projectId }, filter, model)
+        val f = facets(model.sessions, listedProjects(model.projects).map { it.projectId }, filter, model)
         FilterBar(f, filter, { filter = it }, selectedState, { selectedState = it }, hasActiveFilter, ::reset)
         Divider()
         LazyColumn(Modifier.fillMaxSize().nestedScroll(dismissKeyboard).testTag("session-search"), contentPadding = PaddingValues(bottom = 24.dp)) {

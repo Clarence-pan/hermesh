@@ -68,6 +68,7 @@ func (d *Driver) Capabilities(_ string) *sessionv1.ProviderCapabilities {
 		SupportsImages:        true,
 		SupportsFiles:         true,
 		ReportsContextWindow:  true,
+		SideChat:              true,
 		SupportedRuntimeModes: []identityv1.RuntimeMode{
 			identityv1.RuntimeMode_RUNTIME_MODE_SUPERVISED,
 			identityv1.RuntimeMode_RUNTIME_MODE_AUTO_EDITS,
@@ -504,6 +505,23 @@ func BuildArgs(spec runtime.StartSpec) []string {
 	if spec.Instance != nil && len(spec.Instance.LaunchArgs) > 0 {
 		args = append(args, spec.Instance.LaunchArgs...)
 	}
+	fast, hasFast := false, false
+	if spec.Selection != nil {
+		fast, hasFast = runtime.SelectionFastMode(spec.Selection)
+	}
+	settings := `{"crossSessionInbound":"refuse"}`
+	if spec.ReadOnly {
+		// Only what reads, and every command asked about: one the owner allowed before would
+		// else run without its gate. One --settings: a second would take the rule away.
+		args = slices.DeleteFunc(args, func(a string) bool { return strings.HasSuffix(a, "dangerously-skip-permissions") })
+		args = append(args, "--tools", "Read,Grep,Glob,Bash", "--strict-mcp-config")
+		m := map[string]any{"crossSessionInbound": "refuse", "permissions": map[string]any{"ask": []string{"Bash"}}}
+		if hasFast && fast {
+			m["fastMode"], hasFast = true, false
+		}
+		b, _ := json.Marshal(m)
+		settings = string(b)
+	}
 	args = append(args,
 		"-p",
 		"--input-format", "stream-json",
@@ -513,7 +531,7 @@ func BuildArgs(spec runtime.StartSpec) []string {
 		"--include-partial-messages",
 		"--permission-prompt-tool", "stdio",
 		"--permission-mode", permMode,
-		"--settings", `{"crossSessionInbound":"refuse"}`,
+		"--settings", settings,
 	)
 	for _, dir := range spec.ReadDirs {
 		if dir != "" {
@@ -536,7 +554,7 @@ func BuildArgs(spec runtime.StartSpec) []string {
 		if sv := runtime.SelectionEffort(spec.Selection); sv != "" {
 			args = append(args, "--effort", sv)
 		}
-		if fast, ok := runtime.SelectionFastMode(spec.Selection); ok && fast {
+		if hasFast && fast {
 			args = append(args, "--settings", `{"fastMode":true}`)
 		}
 	}

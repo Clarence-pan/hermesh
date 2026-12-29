@@ -402,6 +402,100 @@ func TestHeldTunnelOutlivesItsReplacement(t *testing.T) {
 	}
 }
 
+// The second tunnel is one for all who ask at once, and never outlives the
+// first: forgotten (the machine was removed), or replaced and let go of.
+func TestBulkTunnelClosesWithTheFirst(t *testing.T) {
+	fx := setupDirectFixture(t, 50*time.Millisecond, nil)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	c, err := fx.dialer.Connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	ping := func(n *Machine) error {
+		_, err := n.Her.Call(ctx, &herv1.CallRequest{Request: &herv1.Request{Method: "ping"}})
+		return err
+	}
+	open := func() (first, bulk *Machine) {
+		t.Helper()
+		first, err := c.RelayMachine(ctx, fx.machineID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Who gives up waiting does not undo the attempt for the others.
+		short, stop := context.WithTimeout(ctx, time.Millisecond)
+		defer stop()
+		if first.Bulk(short) != nil {
+			t.Fatal("a second tunnel before it can be open")
+		}
+		got := make(chan *Machine, 8)
+		for range cap(got) {
+			go func() { got <- first.Bulk(ctx) }()
+		}
+		bulk = <-got
+		for range cap(got) - 1 {
+			if n := <-got; n != bulk {
+				t.Fatal("asked at once, two second tunnels were opened")
+			}
+		}
+		if bulk == nil || bulk == first || ping(bulk) != nil {
+			t.Fatal("no second tunnel that answers")
+		}
+		return first, bulk
+	}
+	gone := func(n *Machine) {
+		t.Helper()
+		for ping(n) == nil {
+			time.Sleep(heldCheck / 4)
+		}
+		if ctx.Err() != nil {
+			t.Fatal("the second tunnel stays open without the first")
+		}
+	}
+
+	first, bulk := open()
+	c.Forget(fx.machineID)
+	if ping(bulk) == nil {
+		t.Fatal("the second tunnel to a forgotten machine still answers")
+	}
+	if first.Bulk(ctx) != nil {
+		t.Fatal("a closed tunnel opened a second one")
+	}
+
+	// Closed while the second one is being opened.
+	first, err = c.RelayMachine(ctx, fx.machineID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	late := make(chan *Machine)
+	go func() { late <- first.Bulk(ctx) }()
+	time.Sleep(10 * time.Millisecond)
+	c.Forget(fx.machineID)
+	if n := <-late; n != nil {
+		t.Fatal("a second tunnel opened for one closed meanwhile")
+	}
+
+	first, bulk = open()
+	release := first.Hold()
+	direct, err := fx.dialer.DialDirect(ctx, fx.machineID, fx.dialer.Direct(fx.machineID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if direct.HasBulk() || direct.Bulk(ctx) != nil {
+		t.Fatal("a direct tunnel has a second one")
+	}
+	if !c.AdoptDirect(fx.machineID, direct) {
+		t.Fatal("the direct tunnel did not take the relayed one's place")
+	}
+	time.Sleep(RetireGrace + 3*heldCheck)
+	if err := ping(bulk); err != nil {
+		t.Fatalf("the second tunnel was closed in the middle of a read: %v", err)
+	}
+	release()
+	gone(bulk)
+}
+
 func TestFilterLANAddrsIncludesCGNATAndPrivateRanges(t *testing.T) {
 	in := []string{
 		"quic://192.168.1.20:4433",

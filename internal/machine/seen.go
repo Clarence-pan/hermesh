@@ -10,10 +10,10 @@ import (
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 )
 
-// hidden is what some callers are not told: one field each of some
+// hidden is what some callers are not told: some fields of some
 // messages, and how deep in an answer those messages are.
 type hidden struct {
-	fields map[protoreflect.MessageDescriptor]protoreflect.FieldDescriptor
+	fields map[protoreflect.MessageDescriptor][]protoreflect.FieldDescriptor
 	depth  int
 }
 
@@ -23,25 +23,27 @@ var (
 	// not learn when they looked (docs/notifications.md §4.2). An answer
 	// carries a session itself, in its fields, or in theirs (a projection's,
 	// a search hit's).
-	hiddenSeen = hidden{depth: 2, fields: fieldsOf(seenTurns)}
+	hiddenSeen = hidden{depth: 2, fields: fieldsOf(seenTurns, sideChat)}
 	// A person a session is shared with is not told, besides, where on the
 	// owner's machine it works (docs/collaboration.md §4.4.2): the session's
 	// worktree, and the folder in its workspace step. Both are one message
 	// further in.
-	hiddenFromVisitor = hidden{depth: 3, fields: fieldsOf(seenTurns,
+	hiddenFromVisitor = hidden{depth: 3, fields: fieldsOf(seenTurns, sideChat,
 		fieldOf(&sessionv1.WorkspaceStrategy{}, "worktree_path"), fieldOf(&sessionv1.WorkspaceStep{}, "path"))}
 
 	seenTurns = fieldOf(&sessionv1.Session{}, "seen_turns")
+	// Nor do they learn that the owner asks about it on the side (docs/side-chat.md §5).
+	sideChat = fieldOf(&sessionv1.Session{}, "side_chat")
 )
 
 func fieldOf(m proto.Message, name protoreflect.Name) protoreflect.FieldDescriptor {
 	return m.ProtoReflect().Descriptor().Fields().ByName(name)
 }
 
-func fieldsOf(fds ...protoreflect.FieldDescriptor) map[protoreflect.MessageDescriptor]protoreflect.FieldDescriptor {
-	out := map[protoreflect.MessageDescriptor]protoreflect.FieldDescriptor{}
+func fieldsOf(fds ...protoreflect.FieldDescriptor) map[protoreflect.MessageDescriptor][]protoreflect.FieldDescriptor {
+	out := map[protoreflect.MessageDescriptor][]protoreflect.FieldDescriptor{}
 	for _, fd := range fds {
-		out[fd.ContainingMessage()] = fd
+		out[fd.ContainingMessage()] = append(out[fd.ContainingMessage()], fd)
 	}
 	return out
 }
@@ -61,8 +63,10 @@ func (h hidden) hide(m protoreflect.Message, depth int) (protoreflect.Message, b
 		}
 		return out
 	}
-	if fd := h.fields[m.Descriptor()]; fd != nil && m.Has(fd) {
-		edit().Clear(fd)
+	for _, fd := range h.fields[m.Descriptor()] {
+		if m.Has(fd) {
+			edit().Clear(fd)
+		}
 	}
 	if depth == 0 {
 		return out, changed

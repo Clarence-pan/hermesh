@@ -28,7 +28,7 @@ export type MoreKey = "moreGrants" | "moreMachines" | "moreProjects";
 export type MapInput = {
   clients: Client[];
   machines: Machine[];
-  projects: { machineId: string; projectId: string }[];
+  projects: { machineId: string; projectId: string; unlisted?: boolean }[];
   status?: { machineOnly?: boolean } | null;
 };
 
@@ -90,7 +90,7 @@ export function layout(st: MapInput, live: Session[], opts: LayoutOptions = {}) 
   const machines = only ? [] : [...st.machines].sort((a, b) => Number(b.local) - Number(a.local) || Number(b.online) - Number(a.online));
   const projects = new Map<string, { machineId: string; projectId: string }>();
   for (const s of live) projects.set(projectKey(s.machineId, s.projectId), { machineId: s.machineId, projectId: s.projectId });
-  for (const p of st.projects) projects.set(projectKey(p.machineId, p.projectId), { machineId: p.machineId, projectId: p.projectId });
+  for (const p of st.projects) if (!p.unlisted) projects.set(projectKey(p.machineId, p.projectId), { machineId: p.machineId, projectId: p.projectId });
   const machineRank = new Map(machines.map((m, i) => [m.machineId, i]));
   const projectList = [...projects.entries()].sort(
     ([ka, a], [kb, b]) =>

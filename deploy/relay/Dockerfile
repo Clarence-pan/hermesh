@@ -1,7 +1,10 @@
 # hermesh-relay: self-hosted, untrusted coordinator (README: Run your own server).
 #   docker run -d --name hermesh-relay --restart unless-stopped -p 80:80 -p 443:443 \
+#     --sysctl net.ipv4.tcp_slow_start_after_idle=0 \
 #     -v hermesh-relay:/data -e HERMESH_RELAY_DOMAIN=relay.example.com -e HERMESH_RELAY_MCP=1 \
 #     hermeshai/hermesh-relay
+# The sysctl keeps a connection that was quiet for a moment at its speed (behind
+# a proxy it belongs on the proxy, which holds the connections).
 # Without HERMESH_RELAY_DOMAIN it serves plain HTTP on :8080, for a proxy
 # that serves HTTPS (then set HERMESH_RELAY_PUBLIC_URL).
 # For Computer Control where the two ends don't reach each other directly, add

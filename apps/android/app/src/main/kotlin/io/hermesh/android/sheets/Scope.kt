@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import hermesh.local.v1.Local
 import io.hermesh.android.LocalModel
+import io.hermesh.android.listedProjects
 import io.hermesh.android.main.daysLeft
 import io.hermesh.android.ui.AgentLogo
 import io.hermesh.android.ui.BarButton
@@ -252,11 +253,11 @@ fun ScopeSheet(grantID: String) {
     LaunchedEffect(ready) {
         if (loadedWith == ready || (!ready && model.isDemo)) return@LaunchedEffect
         loadedWith = ready
-        choice.value = ScopeChoice.of(c, model.projects)
+        choice.value = ScopeChoice.of(c, listedProjects(model.projects))
     }
     NavStack(listOf<Any>(Unit) + path, pop = { path = path.dropLast(1) }) { page ->
         if (page is ScopePage) {
-            ScopePageView(page, choice, model.projects)
+            ScopePageView(page, choice, listedProjects(model.projects))
             return@NavStack
         }
         Page(

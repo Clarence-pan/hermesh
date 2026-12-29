@@ -53,8 +53,32 @@ type fallbackAgent struct {
 	paths   []string
 }
 
+// App is a desktop app that keeps its agent's CLI: Exec run as Node, with
+// NodeArgs, on Script. The paths are inside the app's folder, Bundle.
 type App struct {
 	Bundle, Exec, Script string
+	NodeArgs             []string
+	// Launcher is the command the app puts on the PATH, when it is a batch
+	// file, which Hermesh does not run: the app is run in its place.
+	Launcher string
+}
+
+// launch is how to run the CLI of the app installed at dir, if it is there.
+func (a App) launch(dir string) (bin string, pre, env []string, ok bool) {
+	exe, script := filepath.Join(dir, a.Exec), filepath.Join(dir, a.Script)
+	if !scriptThere(script) || runtime.LookPath("", "", exe) == "" {
+		return "", nil, nil, false
+	}
+	return exe, append(slices.Clone(a.NodeArgs), script), []string{"ELECTRON_RUN_AS_NODE=1"}, true
+}
+
+// launcherOf is the folder of the app whose Launcher bin is, or "".
+func (a App) launcherOf(bin string) string {
+	tail := string(filepath.Separator) + filepath.FromSlash(a.Launcher)
+	if n := len(bin) - len(tail); a.Launcher != "" && n > 0 && strings.EqualFold(bin[n:], tail) {
+		return bin[:n]
+	}
+	return ""
 }
 
 type Provider struct {
@@ -258,6 +282,13 @@ func (p *Provider) notFoundInfo() runtime.Info {
 
 func (p *Provider) command() (bin string, pre, env []string) {
 	if bin := p.binary(); bin != "" {
+		for _, a := range p.Apps {
+			if dir := a.launcherOf(filepath.Clean(bin)); dir != "" {
+				if exe, pre, env, ok := a.launch(dir); ok {
+					return exe, pre, env
+				}
+			}
+		}
 		return bin, nil, nil
 	}
 	home, _ := os.UserHomeDir()
@@ -270,10 +301,8 @@ func (p *Provider) command() (bin string, pre, env []string) {
 	}
 	for _, a := range p.Apps {
 		for _, dir := range dirs {
-			app := filepath.Join(dir, a.Bundle)
-			exe, script := filepath.Join(app, a.Exec), filepath.Join(app, a.Script)
-			if scriptThere(script) && runtime.LookPath("", "", exe) != "" {
-				return exe, []string{script}, []string{"ELECTRON_RUN_AS_NODE=1"}
+			if exe, pre, env, ok := a.launch(filepath.Join(dir, a.Bundle)); ok {
+				return exe, pre, env
 			}
 		}
 	}
@@ -590,6 +619,7 @@ func (d *Driver) Capabilities(flavor string) *sessionv1.ProviderCapabilities {
 		SupportsImages:        true,
 		SupportsFiles:         true,
 		ReportsContextWindow:  true,
+		SideChat:              readOnlyOf(flavor) != nil,
 		SupportedRuntimeModes: modes,
 	}
 }
@@ -707,6 +737,15 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	env := d.buildEnv(spec.Instance, instEnv, spec.ExtraEnv)
 	prov, cmd := d.resolveLaunch(ctx, spec.Instance, env)
 	spec.Timeline.Mark("resolve")
+	if spec.ReadOnly {
+		ro := readOnlyOf(prov.Name())
+		if ro == nil {
+			return nil, runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_START_FAILED, prov.Name()+" cannot be held to reading only")
+		}
+		if err := ro.launch(prov, &cmd, env); err != nil {
+			return nil, runtime.Fail(sessionv1.FailureKind_FAILURE_KIND_START_FAILED, err.Error())
+		}
+	}
 	return prov.startRuntimeSession(ctx, cmd, env, spec)
 }
 
@@ -839,6 +878,9 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	}
 	spec.Timeline.Mark("initialize")
 	var caps struct {
+		AgentInfo struct {
+			Version string `json:"version"`
+		} `json:"agentInfo"`
 		AuthMethods       []acpAuthMethod `json:"authMethods"`
 		AgentCapabilities struct {
 			LoadSession         bool `json:"loadSession"`
@@ -864,6 +906,12 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	_ = json.Unmarshal(initRes, &caps)
 	s.supportsImages = caps.AgentCapabilities.PromptCapabilities.Image
 	s.supportsSteeringExt = caps.Meta.Steering.Supported
+	ro := readOnlyOf(p.Name())
+	if spec.ReadOnly {
+		if err := runtime.CheckSideChatVersion(p.Name(), ro.minVersion, caps.AgentInfo.Version); err != nil {
+			return abort("initialize", err)
+		}
+	}
 
 	authID := selectAuthMethod(p.Name(), p.Auth, caps.AuthMethods, env)
 	if authID != "" {
@@ -1057,7 +1105,14 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 		} `json:"modes"`
 	}
 	_ = json.Unmarshal(sessRes, &sessModes)
-	if sessModes.Modes.CurrentModeID != wantMode {
+	switch {
+	case spec.ReadOnly:
+		if err := s.setMode(attemptCtx, ro.mode); err != nil {
+			return abort("session/set_mode", err)
+		}
+	case spec.ForkOnResume && ro != nil && ro.ownMode != "":
+		_ = s.setMode(attemptCtx, ro.ownMode)
+	case sessModes.Modes.CurrentModeID != wantMode:
 		_ = s.SetModes(attemptCtx, spec.EffectiveMode, spec.InteractionMode)
 	}
 	spec.Timeline.Mark("set_mode")
@@ -4307,12 +4362,20 @@ func (s *session) SetSelection(ctx context.Context, sel *sessionv1.ModelSelectio
 }
 
 func (s *session) SetModes(ctx context.Context, _ identityv1.RuntimeMode, im sessionv1.InteractionMode) error {
+	if s.spec.ReadOnly {
+		return nil
+	}
 	modeID := "default"
 	if im == sessionv1.InteractionMode_INTERACTION_MODE_PLAN {
 		modeID = "plan"
 	}
-	_, _ = s.call(ctx, "session/set_mode", map[string]any{"sessionId": s.sessionID, "modeId": modeID})
+	_ = s.setMode(ctx, modeID)
 	return nil
+}
+
+func (s *session) setMode(ctx context.Context, modeID string) error {
+	_, err := s.call(ctx, "session/set_mode", map[string]any{"sessionId": s.sessionID, "modeId": modeID})
+	return err
 }
 
 func (s *session) Interrupt(context.Context) error {

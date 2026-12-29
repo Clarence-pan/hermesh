@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -325,7 +326,32 @@ var (
 	// wallNow is the wall clock: the monotonic one stops while the computer
 	// sleeps.
 	wallNow = func() time.Time { return time.Now().Round(0) }
+	// localAddrs is this device's addresses. When they change it is on
+	// another network, and the relay is pinged as after a sleep.
+	localAddrs = interfaceAddrs
 )
+
+func interfaceAddrs() string {
+	ifaces, err := anet.Interfaces()
+	if err != nil {
+		return ""
+	}
+	var out []string
+	for _, iface := range ifaces {
+		if iface.Flags&net.FlagUp == 0 || iface.Flags&net.FlagLoopback != 0 {
+			continue
+		}
+		addrs, _ := anet.InterfaceAddrsByInterface(&iface)
+		for _, a := range addrs {
+			// Containers come and go with link-local addresses of their own.
+			if ip, ok := a.(*net.IPNet); ok && !ip.IP.IsLinkLocalUnicast() {
+				out = append(out, a.String())
+			}
+		}
+	}
+	slices.Sort(out)
+	return strings.Join(out, " ")
+}
 
 // watch closes the connection once the relay stopped answering: a ping
 // went unanswered, and nothing else came from the relay either (a busy
@@ -335,6 +361,7 @@ func (c *RelayConn) watch(every, within, tick, gap, woken time.Duration) {
 	t := time.NewTicker(tick)
 	defer t.Stop()
 	last := now()
+	addrs := localAddrs()
 	for {
 		select {
 		case <-c.sess.CloseChan():
@@ -345,6 +372,9 @@ func (c *RelayConn) watch(every, within, tick, gap, woken time.Duration) {
 		woke := at.Sub(last) > tick+gap
 		last = at
 		wait := within
+		if a := localAddrs(); a != addrs {
+			addrs, woke = a, true
+		}
 		switch {
 		case woke:
 			wait = woken

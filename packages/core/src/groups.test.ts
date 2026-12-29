@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { MachineSchema, ProjectSchema } from "@hermesh/proto/local";
 import { describe, expect, test } from "vitest";
-import { groupBranches, groupDefaultMembers, groupsWith, isProjectGroup, machineCan, memberProjectId, namesInAnyScript } from "./groups";
+import { groupBranches, groupDefaultMembers, groupsWith, isProjectGroup, listedProjects, machineCan, memberProjectId, namesInAnyScript } from "./groups";
 
 describe("project groups", () => {
   const shop = create(ProjectSchema, {
@@ -58,5 +58,10 @@ describe("project groups", () => {
     expect(machineCan(m, "project_groups")).toBe(true);
     expect(machineCan(m, "project_group_subset")).toBe(false);
     expect(machineCan(undefined, "project_groups")).toBe(false);
+  });
+
+  test("listedProjects leaves out unlisted group-only members", () => {
+    const hidden = create(ProjectSchema, { machineId: "m1", projectId: "shop-web", repo: true, unlisted: true });
+    expect(listedProjects([shop, api, hidden]).map((p) => p.projectId)).toEqual(["shop", "shop-api"]);
   });
 });

@@ -33,6 +33,7 @@ import io.hermesh.android.folders
 import io.hermesh.android.groupBranches
 import io.hermesh.android.her.HerAIConsentPrompt
 import io.hermesh.android.isGroup
+import io.hermesh.android.listedProjects
 import io.hermesh.android.startSession
 import io.hermesh.android.updateSession
 import io.hermesh.her.HerMachine
@@ -217,7 +218,7 @@ val SessionPageState.agentPreviewTarget: Pair<String, String>
         if (who == NewSessionWho.Agent) return machineID to projectID
         val preferredMachine = fresh.savedAgentMachineID.ifEmpty { SessionChoices.lastMachine ?: "" }
         val mid = pickAgentMachine(model.machines, lastMachineId = preferredMachine)?.machineId ?: ""
-        val list = projects(mid).first
+        val list = listedProjects(projects(mid).first)
         val saved = fresh.savedAgentProjectID
         val preferred = if (saved.isNotEmpty() && (saved == SCRATCH_PROJECT || list.any { it.projectId == saved })) saved else SessionChoices.mine(mid)?.projectID
         return mid to projectOnMachine(list, mid, "", preferred)
@@ -257,7 +258,7 @@ fun SessionPageState.startNew() {
     f.herTipVisible = false
     val projectMid = if (asked.machineId.isEmpty() && asked.projectId.isNotEmpty() && asked.projectId != HER_SECTION) SessionChoices.projectMachine(asked.projectId) else null
     val validProjectMid = if (projectMid != null && model.machines.any { it.machineId == projectMid } &&
-        (asked.projectId == SCRATCH_PROJECT || projects(projectMid).first.any { it.projectId == asked.projectId })
+        (asked.projectId == SCRATCH_PROJECT || listedProjects(projects(projectMid).first).any { it.projectId == asked.projectId })
     ) projectMid else ""
     val mid = pickAgentMachine(
         model.machines,
@@ -266,7 +267,7 @@ fun SessionPageState.startNew() {
         askedAgentId = asked.agentId,
         lastMachineId = SessionChoices.lastMachine,
     )?.machineId ?: ""
-    val list = projects(mid).first
+    val list = listedProjects(projects(mid).first)
     val pid = if (asked.projectId.isNotEmpty() && asked.projectId != HER_SECTION) asked.projectId
     else projectOnMachine(list, mid, "", SessionChoices.mine(mid)?.projectID, asked.fallbackProjectId, asked.agentId)
     val explicitHer = asked.projectId == HER_SECTION || asked.agentId == HER_AGENT
@@ -331,7 +332,7 @@ fun SessionPageState.applyProject(mid: String, pid: String, knownProviders: List
 fun SessionPageState.pickMachine(id: String) {
     fresh.userPickedWho = true
     fresh.pendingAgentID = ""
-    val pid = projectOnMachine(projects(id).first, id, projectID, SessionChoices.mine(id)?.projectID)
+    val pid = projectOnMachine(listedProjects(projects(id).first), id, projectID, SessionChoices.mine(id)?.projectID)
     if (!model.isDemo) {
         NewSessionWho.remember(NewSessionWho.Agent, true)
         SessionChoices.rememberTarget(id, pid)

@@ -101,6 +101,9 @@ const (
 	// SessionServiceForkSessionProcedure is the fully-qualified name of the SessionService's
 	// ForkSession RPC.
 	SessionServiceForkSessionProcedure = "/hermesh.session.v1.SessionService/ForkSession"
+	// SessionServiceOpenSideChatProcedure is the fully-qualified name of the SessionService's
+	// OpenSideChat RPC.
+	SessionServiceOpenSideChatProcedure = "/hermesh.session.v1.SessionService/OpenSideChat"
 	// SessionServiceDeleteSessionProcedure is the fully-qualified name of the SessionService's
 	// DeleteSession RPC.
 	SessionServiceDeleteSessionProcedure = "/hermesh.session.v1.SessionService/DeleteSession"
@@ -211,6 +214,9 @@ const (
 	// SessionServiceSetScratchWorkspaceProcedure is the fully-qualified name of the SessionService's
 	// SetScratchWorkspace RPC.
 	SessionServiceSetScratchWorkspaceProcedure = "/hermesh.session.v1.SessionService/SetScratchWorkspace"
+	// SessionServiceSyncOfficeFileProcedure is the fully-qualified name of the SessionService's
+	// SyncOfficeFile RPC.
+	SessionServiceSyncOfficeFileProcedure = "/hermesh.session.v1.SessionService/SyncOfficeFile"
 )
 
 // SessionServiceClient is a client for the hermesh.session.v1.SessionService service.
@@ -247,6 +253,8 @@ type SessionServiceClient interface {
 	RollbackCheckpoint(context.Context, *v1.RollbackCheckpointRequest) (*v1.RollbackCheckpointResponse, error)
 	GetDiff(context.Context, *v1.GetDiffRequest) (*v1.GetDiffResponse, error)
 	ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error)
+	// The session's side chat: the one it has, else a new empty one (docs/side-chat.md).
+	OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error)
 	DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error)
 	// Conversations an agent keeps itself, outside Hermesh, in a project's folder, that the
 	// owner can bring in as sessions to go on with (docs/session-import.md).
@@ -309,6 +317,8 @@ type SessionServiceClient interface {
 	// Temporary workspace prefix and unique-directory switch. Default on.
 	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	// Owner-only. Exchange the live Office file, never a checkpoint or blob.
+	SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error)
 }
 
 // NewSessionServiceClient constructs a client for the hermesh.session.v1.SessionService service. By
@@ -458,6 +468,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			httpClient,
 			baseURL+SessionServiceForkSessionProcedure,
 			connect.WithSchema(sessionServiceMethods.ByName("ForkSession")),
+			connect.WithClientOptions(opts...),
+		),
+		openSideChat: connect.NewClient[v1.OpenSideChatRequest, v1.OpenSideChatResponse](
+			httpClient,
+			baseURL+SessionServiceOpenSideChatProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("OpenSideChat")),
 			connect.WithClientOptions(opts...),
 		),
 		deleteSession: connect.NewClient[v1.DeleteSessionRequest, v1.DeleteSessionResponse](
@@ -682,6 +698,12 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
+		syncOfficeFile: connect.NewClient[v1.SyncOfficeFileRequest, v1.SyncOfficeFileResponse](
+			httpClient,
+			baseURL+SessionServiceSyncOfficeFileProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("SyncOfficeFile")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -710,6 +732,7 @@ type sessionServiceClient struct {
 	rollbackCheckpoint        *connect.Client[v1.RollbackCheckpointRequest, v1.RollbackCheckpointResponse]
 	getDiff                   *connect.Client[v1.GetDiffRequest, v1.GetDiffResponse]
 	forkSession               *connect.Client[v1.ForkSessionRequest, v1.ForkSessionResponse]
+	openSideChat              *connect.Client[v1.OpenSideChatRequest, v1.OpenSideChatResponse]
 	deleteSession             *connect.Client[v1.DeleteSessionRequest, v1.DeleteSessionResponse]
 	listImportableSessions    *connect.Client[v1.ListImportableSessionsRequest, v1.ListImportableSessionsResponse]
 	importSession             *connect.Client[v1.ImportSessionRequest, v1.ImportSessionResponse]
@@ -747,6 +770,7 @@ type sessionServiceClient struct {
 	testSandboxPath           *connect.Client[v1.TestSandboxPathRequest, v1.TestSandboxPathResponse]
 	getScratchWorkspace       *connect.Client[v1.GetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
 	setScratchWorkspace       *connect.Client[v1.SetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
+	syncOfficeFile            *connect.Client[v1.SyncOfficeFileRequest, v1.SyncOfficeFileResponse]
 }
 
 // ListProviders calls hermesh.session.v1.SessionService.ListProviders.
@@ -942,6 +966,15 @@ func (c *sessionServiceClient) GetDiff(ctx context.Context, req *v1.GetDiffReque
 // ForkSession calls hermesh.session.v1.SessionService.ForkSession.
 func (c *sessionServiceClient) ForkSession(ctx context.Context, req *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error) {
 	response, err := c.forkSession.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// OpenSideChat calls hermesh.session.v1.SessionService.OpenSideChat.
+func (c *sessionServiceClient) OpenSideChat(ctx context.Context, req *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error) {
+	response, err := c.openSideChat.CallUnary(ctx, connect.NewRequest(req))
 	if response != nil {
 		return response.Msg, err
 	}
@@ -1257,6 +1290,15 @@ func (c *sessionServiceClient) SetScratchWorkspace(ctx context.Context, req *v1.
 	return nil, err
 }
 
+// SyncOfficeFile calls hermesh.session.v1.SessionService.SyncOfficeFile.
+func (c *sessionServiceClient) SyncOfficeFile(ctx context.Context, req *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error) {
+	response, err := c.syncOfficeFile.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SessionServiceHandler is an implementation of the hermesh.session.v1.SessionService service.
 type SessionServiceHandler interface {
 	ListProviders(context.Context, *v1.ListProvidersRequest) (*v1.ListProvidersResponse, error)
@@ -1291,6 +1333,8 @@ type SessionServiceHandler interface {
 	RollbackCheckpoint(context.Context, *v1.RollbackCheckpointRequest) (*v1.RollbackCheckpointResponse, error)
 	GetDiff(context.Context, *v1.GetDiffRequest) (*v1.GetDiffResponse, error)
 	ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error)
+	// The session's side chat: the one it has, else a new empty one (docs/side-chat.md).
+	OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error)
 	DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error)
 	// Conversations an agent keeps itself, outside Hermesh, in a project's folder, that the
 	// owner can bring in as sessions to go on with (docs/session-import.md).
@@ -1353,6 +1397,8 @@ type SessionServiceHandler interface {
 	// Temporary workspace prefix and unique-directory switch. Default on.
 	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	// Owner-only. Exchange the live Office file, never a checkpoint or blob.
+	SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error)
 }
 
 // NewSessionServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -1498,6 +1544,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		SessionServiceForkSessionProcedure,
 		svc.ForkSession,
 		connect.WithSchema(sessionServiceMethods.ByName("ForkSession")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceOpenSideChatHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceOpenSideChatProcedure,
+		svc.OpenSideChat,
+		connect.WithSchema(sessionServiceMethods.ByName("OpenSideChat")),
 		connect.WithHandlerOptions(opts...),
 	)
 	sessionServiceDeleteSessionHandler := connect.NewUnaryHandlerSimple(
@@ -1722,6 +1774,12 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceSyncOfficeFileHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceSyncOfficeFileProcedure,
+		svc.SyncOfficeFile,
+		connect.WithSchema(sessionServiceMethods.ByName("SyncOfficeFile")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/hermesh.session.v1.SessionService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case SessionServiceListProvidersProcedure:
@@ -1770,6 +1828,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceGetDiffHandler.ServeHTTP(w, r)
 		case SessionServiceForkSessionProcedure:
 			sessionServiceForkSessionHandler.ServeHTTP(w, r)
+		case SessionServiceOpenSideChatProcedure:
+			sessionServiceOpenSideChatHandler.ServeHTTP(w, r)
 		case SessionServiceDeleteSessionProcedure:
 			sessionServiceDeleteSessionHandler.ServeHTTP(w, r)
 		case SessionServiceListImportableSessionsProcedure:
@@ -1844,6 +1904,8 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceGetScratchWorkspaceHandler.ServeHTTP(w, r)
 		case SessionServiceSetScratchWorkspaceProcedure:
 			sessionServiceSetScratchWorkspaceHandler.ServeHTTP(w, r)
+		case SessionServiceSyncOfficeFileProcedure:
+			sessionServiceSyncOfficeFileHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -1943,6 +2005,10 @@ func (UnimplementedSessionServiceHandler) GetDiff(context.Context, *v1.GetDiffRe
 
 func (UnimplementedSessionServiceHandler) ForkSession(context.Context, *v1.ForkSessionRequest) (*v1.ForkSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.ForkSession is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) OpenSideChat(context.Context, *v1.OpenSideChatRequest) (*v1.OpenSideChatResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.OpenSideChat is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) DeleteSession(context.Context, *v1.DeleteSessionRequest) (*v1.DeleteSessionResponse, error) {
@@ -2091,4 +2157,8 @@ func (UnimplementedSessionServiceHandler) GetScratchWorkspace(context.Context, *
 
 func (UnimplementedSessionServiceHandler) SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetScratchWorkspace is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SyncOfficeFile is not implemented"))
 }

@@ -28,6 +28,10 @@ val Local.Project.isGroup: Boolean get() = membersCount > 0
 /** The members a new session works in unless asked otherwise (§3.3): those not off by default. */
 val Local.Project.defaultMembers: List<String> get() = membersList.filter { !it.offByDefault }.map { it.projectId }
 
+/** Projects shown in lists and pickers: leaves out unlisted group-only members. */
+fun listedProjects(projects: List<Local.Project>): List<Local.Project> =
+    projects.filter { !it.unlisted }
+
 /** The groups of these projects that have this one as a member. */
 fun groupsWith(projects: List<Local.Project>, machineID: String, projectID: String): List<Local.Project> =
     projects.filter { p -> p.machineId == machineID && p.membersList.any { it.projectId == projectID } }
