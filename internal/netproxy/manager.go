@@ -259,14 +259,14 @@ func (m *Manager) TerminalDelta(baseEnv []string, agent string) (setEnv map[stri
 
 	if eff.Mode == identityv1.ProxyMode_PROXY_MODE_DIRECT {
 		return map[string]string{
-				"NO_PROXY": "*",
-				"no_proxy": "*",
-			}, []string{
-				"HTTP_PROXY", "http_proxy",
-				"HTTPS_PROXY", "https_proxy",
-				"ALL_PROXY", "all_proxy",
-				"NODE_USE_ENV_PROXY",
-			}
+			"NO_PROXY": "*",
+			"no_proxy": "*",
+		}, []string{
+			"HTTP_PROXY", "http_proxy",
+			"HTTPS_PROXY", "https_proxy",
+			"ALL_PROXY", "all_proxy",
+			"NODE_USE_ENV_PROXY",
+		}
 	}
 
 	applied := m.ApplyEnv(baseEnv, agent)
