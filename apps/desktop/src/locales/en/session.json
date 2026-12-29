@@ -51,7 +51,7 @@
     "importedFrom": "Imported from {{agent}}",
     "earlierOmitted": "Earlier turns are still in {{agent}}; the latest 100 are shown here",
     "forkedCopy": "Another program has this session open, so this message went on in a copy of it. From here on this is the copy; the original won't get these messages.",
-    "contextCompacted": "Context compacted: the agent has summarized the conversation so far.",
+    "contextCompacted": "Context compacted",
     "interruptedBy": "{{name}} interrupted this turn",
     "quoteOwn": "Your words",
     "quoteAgent": "From the reply",

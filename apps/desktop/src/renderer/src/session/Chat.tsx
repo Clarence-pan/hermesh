@@ -646,7 +646,14 @@ function RowView({ it, rowKey, end, copyText, live, sessionId, machineId, provid
     case "workspace":
       return <WorkspaceLine id={rowKey} row={it} />;
     case "notice":
-      return <div className="tnote">{t(it.code === "context_compacted" ? "chat.contextCompacted" : "chat.forkedCopy")}</div>;
+      if (it.code === "context_compacted") {
+        return (
+          <div className="msw" role="separator" aria-label={t("chat.contextCompacted")}>
+            <div className="msw-core">{t("chat.contextCompacted")}</div>
+          </div>
+        );
+      }
+      return <div className="tnote">{t("chat.forkedCopy")}</div>;
     case "modelSwitch":
       return <ModelSwitchLine row={it} machineId={machineId} providers={providers} />;
     case "migration":

@@ -841,7 +841,7 @@ html.blurred .ctitle-logo{opacity:.65}
 /* A time line before a turn, only after a pause: centred, no rule. */
 .tdiv{align-self:center;font-size:11.5px;color:var(--l3);margin:10px 0 2px}
 .tdiv.earlier{display:flex;align-items:center;justify-content:center;height:16px}
-/* A model switch between turns: two hairlines and the models on either side. */
+/* A model switch (the models on either side) or a compacted context: two hairlines and the words between. */
 .msw{display:flex;align-items:center;gap:12px;width:100%;margin:8px 0 4px;user-select:none;min-width:0}
 .msw::before,.msw::after{content:"";flex:1 1 20px;min-width:16px;height:1px;background:var(--sep)}
 .msw-core{display:inline-flex;align-items:center;gap:6px;font-size:12px;line-height:18px;color:var(--l2);white-space:nowrap;max-width:calc(100% - 56px);min-width:0}
