@@ -264,6 +264,18 @@ func (a *app) connectRelay(ctx context.Context, warm func([]machineRef) []machin
 		return nil, nil, err
 	}
 	machines, warnings, err := a.settle(ctx, c, warm)
+	if p := a.kept(); p != nil && err != nil && ctx.Err() == nil && !errors.As(err, new(*exitError)) {
+		// The kept connection may have been lost with nobody aware of it yet. These calls can be
+		// made twice: they are, on a new one.
+		select {
+		case <-c.Done():
+			if c, err = p.open(ctx, a); err != nil {
+				return nil, nil, err
+			}
+			machines, warnings, err = a.settle(ctx, c, warm)
+		case <-time.After(time.Second):
+		}
+	}
 	warn(warnings)
 	return orNil(c, err), machines, err
 }
