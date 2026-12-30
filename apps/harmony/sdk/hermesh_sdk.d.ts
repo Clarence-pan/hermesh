@@ -77,6 +77,11 @@ export interface MachineDto {
   paused: boolean;
   version: string;
   diskFreeGb: string;
+  diskSeverity: string;
+  diskFreeBytes: number;
+  diskFreePercent: number;
+  diskMount: string;
+  diskWorktreeBlocked: boolean;
   herEnabled: boolean;
   herRunning: boolean;
   screenAvailable: boolean;

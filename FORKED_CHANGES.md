@@ -46,6 +46,7 @@
 - **macOS sandbox-exec**（#28、#44）：默认关闭的黑名单隔离；profile 写入串行化，ENOENT 不再误判为缺运行时。`internal/sandbox/`。iOS 无沙箱设置页。
 - **沙箱外 bash**（#33）：可选 `allow_unsandboxed_exec`；每次仍须人工 Allow Once / Deny。`internal/unsandboxed/`，`her/crates/her-tools/src/builtin/unsandboxed.rs`。
 - **独立临时工作区**（#34、#46）：`[workspace] unique_dirs` 默认开；目录名 `tmp-` + 8 位十六进制（共 12 字符）。`internal/workspace/config.go`。
+- **磁盘剩余空间监视**：Linux / macOS / Windows 按 `[disk]` 间隔检查；警告与临界两级横幅；临界时拒绝新建工作树。`internal/diskmon/`，`MachineStatus.disk_space`。
 
 ## 工程、脚本与配置
 

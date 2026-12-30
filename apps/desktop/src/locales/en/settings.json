@@ -836,5 +836,18 @@
     "badSlug": "Use letters, numbers, hyphens or underscores, and keep the slug unique.",
     "needContent": "Enter the snippet text.",
     "dupSlug": "That slug is already used."
+  },
+  "diskMonitor": {
+    "title": "Disk space monitor",
+    "desc": "Hermesh checks remaining disk space on this environment and warns before worktrees fill the disk. A threshold of 0 turns that check off.",
+    "interval": "Check interval (seconds)",
+    "intervalDesc": "Default 30. Minimum 5.",
+    "warningGb": "Warning below (GB)",
+    "warningPct": "Warning below (%)",
+    "criticalGb": "Critical below (GB)",
+    "criticalPct": "Critical below (%)",
+    "save": "Save",
+    "saved": "Disk monitor settings saved.",
+    "configPath": "Saved in {{path}}"
   }
 }

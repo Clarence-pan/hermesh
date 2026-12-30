@@ -3,6 +3,7 @@ import { Trans, useTranslation } from "react-i18next";
 import { agoText, dateOf } from "@hermesh/core";
 import { Icon } from "./icons";
 import { Attention } from "./overview/Attention";
+import { DiskAlerts } from "./overview/DiskAlert";
 import { LinkMap } from "./overview/Map";
 import { dayText } from "./overview/Usage";
 import { Through, Working } from "./overview/Working";
@@ -49,6 +50,7 @@ export function Overview() {
           </div>
           <HerNotOn />
           {st.sessionsUnreachable.length > 0 && <Unreachable now={now} />}
+          <DiskAlerts />
           <Attention now={now} />
           <Working />
           <section aria-label={t("map.title")}>

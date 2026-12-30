@@ -1537,6 +1537,36 @@ func (s *ownerSessionService) SetScratchWorkspace(ctx context.Context, req *sess
 	return pm.Session.SetScratchWorkspace(ctx, req)
 }
 
+func (s *ownerSessionService) GetDiskMonitor(ctx context.Context, req *sessionv1.GetDiskMonitorRequest) (*sessionv1.DiskMonitorSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.GetDiskMonitorSettings()
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.GetDiskMonitor(ctx, req)
+}
+
+func (s *ownerSessionService) SetDiskMonitor(ctx context.Context, req *sessionv1.SetDiskMonitorRequest) (*sessionv1.DiskMonitorSettings, error) {
+	o := s.o()
+	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {
+		return eng.SetDiskMonitorSettings(req.GetSettings())
+	}
+	if req.GetMachineId() == "" {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("machine is offline"))
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, req.MachineId)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SetDiskMonitor(ctx, req)
+}
+
 func (s *ownerSessionService) RememberAskRule(ctx context.Context, req *sessionv1.RememberAskRuleRequest) (*sessionv1.RememberAskRuleResponse, error) {
 	o := s.o()
 	if eng, _ := o.localEngineFor(req.GetMachineId()); eng != nil {

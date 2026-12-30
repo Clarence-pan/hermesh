@@ -263,6 +263,40 @@ message MachineStatus {
   // Active or most recently finished background storage cleanup on this machine.
   // The owner's only.
   StorageCleanupStatus storage_cleanup = 29;
+  // Remaining disk space on the filesystems that hold worktrees and data.
+  // The owner's only. Unset on a hermeshd from before disk monitoring.
+  DiskSpaceStatus disk_space = 30;
+}
+
+enum DiskSpaceSeverity {
+  DISK_SPACE_SEVERITY_UNSPECIFIED = 0;
+  DISK_SPACE_SEVERITY_OK = 1;
+  DISK_SPACE_SEVERITY_WARNING = 2;
+  DISK_SPACE_SEVERITY_CRITICAL = 3;
+}
+
+// DiskSpaceThresholds are the monitor's interval and two-tier limits.
+// A bytes or percent value of 0 disables that sub-check.
+message DiskSpaceThresholds {
+  uint32 interval_seconds = 1;
+  uint64 warning_bytes = 2;
+  double warning_percent = 3;
+  uint64 critical_bytes = 4;
+  double critical_percent = 5;
+}
+
+// DiskSpaceStatus is the latest reading of the machine's worktree/data disks.
+message DiskSpaceStatus {
+  DiskSpaceSeverity severity = 1;
+  uint64 free_bytes = 2;
+  uint64 total_bytes = 3;
+  double free_percent = 4;
+  // Path that was checked, and the mount or volume it belongs to.
+  string path = 5;
+  string mount = 6;
+  // True when severity is critical: new worktrees are refused.
+  bool worktree_blocked = 7;
+  DiskSpaceThresholds thresholds = 8;
 }
 
 // MachineUpdateStatus reports whether this machine can update Hermesh itself,

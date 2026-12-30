@@ -836,5 +836,18 @@
     "badSlug": "Nur Buchstaben, Zahlen, Bindestriche oder Unterstriche, und das Kürzel muss eindeutig sein.",
     "needContent": "Geben Sie den Text des Bausteins ein.",
     "dupSlug": "Dieses Kürzel wird schon verwendet."
+  },
+  "diskMonitor": {
+    "title": "Speicherplatzüberwachung",
+    "desc": "Hermesh prüft den freien Speicher dieser Umgebung und warnt, bevor Worktrees die Platte füllen. Ein Schwellenwert von 0 schaltet diese Prüfung aus.",
+    "interval": "Prüfintervall (Sekunden)",
+    "intervalDesc": "Standard 30, Minimum 5.",
+    "warningGb": "Warnung unter (GB)",
+    "warningPct": "Warnung unter (%)",
+    "criticalGb": "Kritisch unter (GB)",
+    "criticalPct": "Kritisch unter (%)",
+    "save": "Speichern",
+    "saved": "Einstellungen der Speicherüberwachung gespeichert.",
+    "configPath": "Gespeichert in {{path}}"
   }
 }

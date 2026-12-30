@@ -105,6 +105,42 @@ fun NewMenu() {
  * by itself. The details are on the machine's page.
  */
 @Composable
+fun DiskSpaceNotice() {
+    val model = LocalModel.current
+    val alerts = model.machines.mapNotNull { m ->
+        if (!m.hasStatus() || !m.status.hasDiskSpace()) return@mapNotNull null
+        val d = m.status.diskSpace
+        if (d.severity != hermesh.machine.v1.Machine.DiskSpaceSeverity.DISK_SPACE_SEVERITY_WARNING &&
+            d.severity != hermesh.machine.v1.Machine.DiskSpaceSeverity.DISK_SPACE_SEVERITY_CRITICAL
+        ) return@mapNotNull null
+        m to d
+    }
+    if (alerts.isEmpty()) return
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((m, d) in alerts) {
+            val critical = d.severity == hermesh.machine.v1.Machine.DiskSpaceSeverity.DISK_SPACE_SEVERITY_CRITICAL
+            val name = if (m.local) L("This computer") else m.machineName
+            val free = "%.1f GB".format(d.freeBytes / 1_073_741_824.0)
+            val pct = "%.1f%%".format(d.freePercent)
+            Column(Modifier.testTag(if (critical) "disk-alert-critical" else "disk-alert-warning")) {
+                T(
+                    if (critical) L("%@ is critically low on disk space: %@ (%@) left", name, free, pct)
+                    else L("%@ is low on disk space: %@ (%@) left", name, free, pct),
+                    style = Type.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                    color = if (critical) colors.red else colors.orange,
+                )
+                T(
+                    if (critical) L("New worktree creation is blocked until disk space is freed.")
+                    else L("Clean up old worktrees or free disk space."),
+                    style = Type.footnote,
+                    color = if (critical) colors.red else colors.orange,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun UnreachableNotice() {
     val model = LocalModel.current
     val gone = model.unreachableMachines

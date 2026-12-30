@@ -38,6 +38,7 @@ import {
 } from "@hermesh/proto/local";
 import {
   AgentProblem,
+  DiskSpaceSeverity,
   MachineProblemKind,
   StorageCleanupPhase,
   WorkspaceBlock,
@@ -589,6 +590,11 @@ export interface MachineDto {
   paused: boolean;
   version: string;
   diskFreeGb: string;
+  diskSeverity: string;
+  diskFreeBytes: number;
+  diskFreePercent: number;
+  diskMount: string;
+  diskWorktreeBlocked: boolean;
   herEnabled: boolean;
   herRunning: boolean;
   screenAvailable: boolean;
@@ -1518,6 +1524,15 @@ function mapMachine(m: Machine): MachineDto {
     paused: m.status?.paused === true,
     version: m.version || m.status?.version || "",
     diskFreeGb,
+    diskSeverity: m.status?.diskSpace?.severity === DiskSpaceSeverity.CRITICAL
+      ? "critical"
+      : m.status?.diskSpace?.severity === DiskSpaceSeverity.WARNING
+        ? "warning"
+        : "",
+    diskFreeBytes: Number(m.status?.diskSpace?.freeBytes ?? 0n),
+    diskFreePercent: m.status?.diskSpace?.freePercent ?? 0,
+    diskMount: m.status?.diskSpace?.mount || m.status?.diskSpace?.path || "",
+    diskWorktreeBlocked: m.status?.diskSpace?.worktreeBlocked === true,
     herEnabled: m.her?.enabled === true || m.status?.her?.enabled === true,
     herRunning: m.her?.running === true || m.status?.her?.running === true,
     screenAvailable: m.status?.screen?.available === true,

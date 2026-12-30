@@ -9,6 +9,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
+	"github.com/hermeshai/hermesh/internal/diskmon"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 )
@@ -49,7 +50,9 @@ func (n *Machine) checkHealth() []*machinev1.MachineProblem {
 		}
 		out = append(out, p)
 	}
-	if free, size, ok := diskSpace(n.cfg.DataDir); ok && free < diskLow {
+	if snap, ok := n.diskSnapshot(); ok && snap.Severity != diskmon.SeverityOK {
+		out = append(out, &machinev1.MachineProblem{Kind: machinev1.MachineProblemKind_MACHINE_PROBLEM_KIND_DISK, Used: snap.FreeBytes, Limit: snap.TotalBytes})
+	} else if free, size, ok := diskSpace(n.cfg.DataDir); ok && free < diskLow {
 		out = append(out, &machinev1.MachineProblem{Kind: machinev1.MachineProblemKind_MACHINE_PROBLEM_KIND_DISK, Used: free, Limit: size})
 	}
 	if open, limit, ok := openFiles(); ok && nearLimit(open, limit) {
