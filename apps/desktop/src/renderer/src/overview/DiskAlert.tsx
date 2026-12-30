@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Icon } from "../icons";
 import { useStore } from "../store";
-import { diskAlertsOf, formatDiskGb, formatDiskPct, type DiskAlert as Alert } from "./diskAlert";
+import { diskAlertsOf, formatDiskGb, formatDiskPct, type DiskAlert as Alert } from "./diskAlertModel";
 
 /** 概览顶部的磁盘告警：警告为琥珀色，临界为红色并说明已阻止新建工作树。 */
 export function DiskAlerts() {

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Machine } from "@hermesh/proto/local";
-import { diskAlertMarkup, diskAlertsOf, formatDiskGb } from "./overview/diskAlert.ts";
+import { diskAlertMarkup, diskAlertsOf, formatDiskGb } from "./overview/diskAlertModel.ts";
 
 const SEVERITY_OK = 1;
 const SEVERITY_WARNING = 2;
