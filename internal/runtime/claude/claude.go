@@ -2005,7 +2005,7 @@ func (s *session) readLoop() {
 }
 
 func (s *session) emitResultLine(l wireLine) {
-	if l.Subtype == "interrupted" || l.TerminalReason == "interrupted" {
+	if l.Subtype == "interrupted" || l.TerminalReason == "interrupted" || l.TerminalReason == "aborted_tools" || l.TerminalReason == "aborted_streaming" {
 		s.emit(runtime.Event{Kind: runtime.EventTurnInterrupted})
 		return
 	}
