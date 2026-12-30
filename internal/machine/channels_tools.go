@@ -51,6 +51,7 @@ func (m *hostToolsMux) Group() *herhost.MeshGroup {
 			}
 		}
 	}
+	out.ConversationSessionIDs = m.n.herConversationSessionIDs()
 	if ch := m.n.channelRuntimeNow(); ch != nil && ch.hub != nil {
 		out.ExtraGroups = buildChannelToolGroups(ch.hub.ToolCapabilities())
 		out.ConversationScopes = ch.hub.ConversationScopes()

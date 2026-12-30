@@ -83,6 +83,7 @@ impl TypedTool for ReadTool {
     async fn run(&self, args: ReadArgs, ctx: ToolCtx) -> Result<ToolOutput, ToolError> {
         let env = ctx.env.as_ref();
         let mut path = env.resolve(&args.path);
+        reject_outside_corpus(env, &path)?;
         let mut head = env.read_file(&path, HEAD_BYTES).await;
         let mut corrected = false;
         if let Err(err) = &head
@@ -92,6 +93,7 @@ impl TypedTool for ReadTool {
                 return Err(ToolError::Failed(format!("File not found: {}", path.display())));
             };
             path = found;
+            reject_outside_corpus(env, &path)?;
             corrected = true;
             head = env.read_file(&path, HEAD_BYTES).await;
         }
@@ -223,6 +225,56 @@ fn narrow_space_before_meridiem(raw: &str) -> String {
 
 fn curly_apostrophes(raw: &str) -> String {
     raw.replace('\'', "\u{2019}")
+}
+
+/// 反思进程把 read 锁在语料目录：HER_READ_ROOT，或 cwd 里的 `.her-read-root` 标记。
+fn corpus_root(env: &dyn Environment) -> Option<PathBuf> {
+    if let Ok(root) = std::env::var("HER_READ_ROOT") {
+        let root = root.trim();
+        if !root.is_empty() {
+            return Some(PathBuf::from(root));
+        }
+    }
+    let marker = env.cwd().join(".her-read-root");
+    marker.is_file().then(|| env.cwd().to_path_buf())
+}
+
+/// 解析符号链接后必须仍在语料根目录内，避免读到真实会话 JSONL。
+fn reject_outside_corpus(env: &dyn Environment, path: &Path) -> Result<(), ToolError> {
+    let Some(root) = corpus_root(env) else {
+        return Ok(());
+    };
+    let root_real = real_path(&root);
+    let candidate = real_path(path);
+    if is_within(&root_real, &candidate) {
+        return Ok(());
+    }
+    Err(ToolError::Failed(format!("Path {} is outside the reflection corpus.", path.display())))
+}
+
+fn real_path(path: &Path) -> PathBuf {
+    if let Ok(real) = dunce::canonicalize(path) {
+        return real;
+    }
+    let mut current = path.to_path_buf();
+    let mut rest = Vec::new();
+    while !current.exists() {
+        if let Some(name) = current.file_name() {
+            rest.push(name.to_os_string());
+        }
+        if !current.pop() {
+            break;
+        }
+    }
+    let mut base = dunce::canonicalize(&current).unwrap_or(current);
+    for name in rest.into_iter().rev() {
+        base.push(name);
+    }
+    crate::env::normalize_lexically(&base)
+}
+
+fn is_within(root: &Path, path: &Path) -> bool {
+    path == root || path.starts_with(root)
 }
 
 /// The error for a file that cannot be read.
@@ -572,5 +624,37 @@ mod tests {
         // With both, path wins and nothing else changes.
         let both = json!({"path": "a", "file_path": "b"});
         assert_eq!(crate::tool::Tool::prepare_arguments(&tool, both.clone()), both);
+    }
+
+    #[tokio::test]
+    async fn reflection_jail_rejects_paths_outside_the_corpus() {
+        let corpus = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join(".her-read-root"), "reflection corpus\n").unwrap();
+        std::fs::write(corpus.path().join("CORPUS.md"), "safe\n").unwrap();
+        std::fs::write(outside.path().join("secret.jsonl"), "raw session\n").unwrap();
+
+        let out = read(corpus.path(), json!({"path": "CORPUS.md"})).await.unwrap();
+        assert_eq!(out.content_text(), "safe\n");
+
+        let escaped = outside.path().join("secret.jsonl");
+        let err = read(corpus.path(), json!({"path": escaped.to_string_lossy()})).await.unwrap_err();
+        assert!(err.to_string().contains("outside the reflection corpus"), "{err}");
+
+        let parent = corpus.path().join("..").join(outside.path().file_name().unwrap()).join("secret.jsonl");
+        let err = read(corpus.path(), json!({"path": parent.to_string_lossy()})).await.unwrap_err();
+        assert!(err.to_string().contains("outside the reflection corpus"), "{err}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn reflection_jail_rejects_symlink_escape() {
+        let corpus = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(corpus.path().join(".her-read-root"), "reflection corpus\n").unwrap();
+        std::fs::write(outside.path().join("secret.jsonl"), "raw session\n").unwrap();
+        std::os::unix::fs::symlink(outside.path().join("secret.jsonl"), corpus.path().join("link.jsonl")).unwrap();
+        let err = read(corpus.path(), json!({"path": "link.jsonl"})).await.unwrap_err();
+        assert!(err.to_string().contains("outside the reflection corpus"), "{err}");
     }
 }

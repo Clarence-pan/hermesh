@@ -7,6 +7,7 @@ import {
   SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
   SCRATCH_PROJECT,
   canPublish,
+  listedProjects,
   pageOf,
 } from "@hermesh/core";
 import { i18n } from "../../shared/i18n";
@@ -435,7 +436,7 @@ function NewInSection({ sec }: { sec: SessionSection }) {
         const resolved =
           sectionNewTarget(sec, {
             projectMachines: remembered().byProject,
-            projects: [...st.projects, ...offlineProjects],
+            projects: listedProjects([...st.projects, ...offlineProjects]),
             machines: st.machines,
           }) ?? target;
         st.set({ selection: { kind: "newSession", ...resolved } });

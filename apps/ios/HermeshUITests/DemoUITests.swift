@@ -378,6 +378,25 @@ final class DemoUITests: XCTestCase {
         tap("exit-demo")
     }
 
+    /// The demo's side chats (docs/side-chat.md §10): /btw is answered beside the session, whose menu then says how much
+    /// was asked (a menu tells tests nothing of its second lines: the picture has it).
+    func testSideChat() {
+        enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
+        XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        composer.tap(); composer.typeText("/btw what is this about?")
+        tap("thread-send")
+        let side = app.descendants(matching: .any)["side-chat"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 10))
+        XCTAssertTrue(contains("Simulated side chat answer").waitForExistence(timeout: 20))
+        checkpoint("side-chat")
+        tap("side-close")
+        XCTAssertTrue(side.waitForNonExistence(timeout: 10))
+        tap("session-more")
+        XCTAssertTrue(app.buttons["session-side-chat"].waitForExistence(timeout: 10))
+        checkpoint("side-chat-menu")
+    }
+
     func testReviewSessionLifecycle() {
         enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
         tap("session-more")
@@ -1248,6 +1267,41 @@ final class DemoUITests: XCTestCase {
         tap("exit-demo")
         XCTAssertTrue(app.buttons["try-demo"].waitForExistence(timeout: 10))
         app.terminate()
+    }
+
+    func testLongProjectListKeepsScrollPosition() {
+        app.terminate()
+        app.launchArguments.append("-DemoLongProjectList")
+        app.launch()
+        enterWorkDemo()
+        tap("menu")
+        tap("new-session-place")
+
+        func scrollToEnd() {
+            tap("thread-project")
+            let row = app.buttons["project-sample-10"]
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            let top = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: row.frame.midX, dy: row.frame.midY))
+            let start = top.withOffset(CGVector(dx: 0, dy: 120))
+            let add = app.buttons["thread-add-project"]
+            XCTAssertFalse(add.isHittable)
+            for _ in 0 ..< 8 where !add.isHittable {
+                start.press(forDuration: 0.02, thenDragTo: top, withVelocity: .fast, thenHoldForDuration: 0)
+            }
+            // A transient glimpse during deceleration isn't enough to tap a row.
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            XCTAssertTrue(add.isHittable)
+        }
+
+        scrollToEnd()
+        let last = app.buttons["project-sample-33"]
+        XCTAssertTrue(last.isHittable)
+        last.tap()
+        XCTAssertTrue(app.buttons["thread-project"].label.contains("sample-33"))
+        scrollToEnd()
+        tap("thread-add-project")
+        XCTAssertTrue(app.buttons["browse-folders"].waitForExistence(timeout: 10))
     }
 
     func testNewSessionAskFadesWhenCrowded() {

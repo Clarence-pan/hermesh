@@ -524,7 +524,7 @@
     "takeByDefault": "新会话默认带上",
     "takeLabel": "新会话默认带上 {{name}}",
     "takeOut": "移出",
-    "atLeastTwo": "项目组至少要有两个仓库",
+    "atLeastOne": "项目组至少要有一个仓库",
     "addRepo": "添加仓库…",
     "noneLeft": "所有 Git 项目都已在组里",
     "noneLeftInRoot": "根目录里没有其他 Git 项目",

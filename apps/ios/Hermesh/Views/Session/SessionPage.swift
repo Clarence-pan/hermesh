@@ -200,6 +200,7 @@ struct SessionPage: View {
     @State private var sharerGone: String?
     @State private var deleting = false
     @State private var showingBackgroundTasks = false
+    @State private var showingSide = false
     @State private var bgPanelState = BackgroundTasksPanelState()
     @State private var rewindTarget: RewindSheetTarget?
     @State private var askHeight: CGFloat = 0
@@ -671,6 +672,16 @@ struct SessionPage: View {
                 .presentationDetents([.medium, .large])
                 .presentationDragIndicator(.visible)
         }
+        .sheet(isPresented: Binding(
+            get: { showingSide && model.wide == nil },
+            set: { if !$0 && model.wide == nil { showingSide = false } }
+        )) {
+            SideChatPanel(side: side, sheet: true)
+                .presentationDetents([.fraction(0.82), .large])
+                .presentationDragIndicator(.visible)
+        }
+        .onChange(of: sessionID) { showingSide = false }
+        .onChange(of: sideShows, initial: true) { syncSide() }
         .sheet(item: $marking) { q in
             MarkSheet(quote: q, name: agentLabel) { note in keepMark(q, note: note) }
         }
@@ -970,32 +981,19 @@ struct SessionPage: View {
     }
 
     private func agentAsk(machineID targetMachineID: String, projectID targetProjectID: String, isActive: Bool) -> some View {
-        let (here, stale) = projects(on: targetMachineID)
+        let (allHere, stale) = projects(on: targetMachineID)
+        let here = listedProjects(allHere)
         let targetMachine = model.machines.first { $0.machineID == targetMachineID }
         let targetOnline = targetMachine.map { $0.online || $0.local } ?? true
         let projectTitle = targetProjectID == scratchProject ? String(localized: "Temporary Workspace") : targetProjectID
         let projectFirst = ["ja", "ko"].contains(locale.language.languageCode?.identifier ?? AppLocale.current)
         let projectRow = HStack(spacing: 0) {
-            Menu {
-                Section(stale ? String(localized: "Projects on \(targetMachine?.machineName ?? "") · last known") : String(localized: "Projects on \(targetMachine?.machineName ?? "")")) {
-                    ForEach(here, id: \.projectID) { p in
-                        Button { selectProject(p.projectID) } label: {
-                            Label { Text(p.projectID); Text(p.isGroup ? String(localized: "Project group of \(p.members.count) repositories") : p.path) } icon: { if p.projectID == targetProjectID { Image(systemName: "checkmark") } }
-                        }
-                        .accessibilityIdentifier("project-\(p.projectID)")
-                    }
-                    Button { selectProject(scratchProject) } label: {
-                        Label { Text("Temporary Workspace") } icon: { if targetProjectID == scratchProject { Image(systemName: "checkmark") } }
-                    }
-                    .accessibilityIdentifier(isActive ? "project-scratch" : "")
-                }
-                Button("Add Project…", systemImage: "plus") { model.sheet = .addProject(targetMachineID, forSession: true) }
-                    .disabled(!targetOnline)
-                    .accessibilityIdentifier("thread-add-project")
-            } label: {
-                Text(verbatim: projectTitle).lineLimit(1).underline(color: .secondary)
-            }
-            .tint(.primary)
+            SessionProjectPicker(
+                title: projectTitle, selected: targetProjectID, projects: here,
+                heading: stale ? String(localized: "Projects on \(targetMachine?.machineName ?? "") · last known") : String(localized: "Projects on \(targetMachine?.machineName ?? "")"),
+                online: targetOnline, onPick: selectProject,
+                onAdd: { model.sheet = .addProject(targetMachineID, forSession: true) }
+            )
             .accessibilityIdentifier(isActive ? "thread-project" : "")
             Text("What should we build in · end")
         }
@@ -1256,7 +1254,8 @@ struct SessionPage: View {
         // A wide screen: the side panel or background tasks beside the conversation (docs/session-files.md §15).
         let panel = model.wide != nil && files.panelOpen
         let wideBg = model.wide != nil && !panel && showingBackgroundTasks && !allBgTasks.isEmpty
-        let trailingKind: WideTrailingPanelKind = panel ? .files : wideBg ? .background : .none
+        let wideSide = model.wide != nil && !panel && showingSide
+        let trailingKind: WideTrailingPanelKind = panel ? .files : wideSide ? .side : wideBg ? .background : .none
         let ready = historyReady(s)
         let visibleStart: Int = if let locked = windowStart {
             min(max(0, locked), steps.count)
@@ -1424,6 +1423,10 @@ struct SessionPage: View {
                         onResume: { resumeHeldQueue() },
                         collaborator: collab ? me : nil
                     )
+                    .task(id: online && !model.isBackgroundPaused ? queued.map(\.runID) : []) {
+                        guard online, !model.isBackgroundPaused else { return }
+                        await reconcileOfflineQueue(queued, machineID: s.machineID)
+                    }
                     .disabled(observing && !collab)
                 }
             }
@@ -1595,12 +1598,14 @@ struct SessionPage: View {
         .sessionBar(s, isRoot: isRoot, renaming: $renaming, archiving: $archiving, deleting: $deleting,
                     backgroundTasks: allBgTasks.isEmpty ? nil : .init(runningCount: activeBgTasks.count) {
                         presentBackgroundTasks()
-                    })
-        .padding(.trailing, (panel || wideBg) && trailingSettled ? panelWidth : 0)
+                    },
+                    sideChat: hasSide(s) ? .init(asked: Int(s.sideChat.turnCount), unread: sideChatUnread(s.sideChat) && !showingSide) { openSide() } : nil)
+        .padding(.trailing, trailingKind != .none && trailingSettled ? panelWidth : 0)
         .animation(nil, value: trailingSettled)
         .accessibilityHidden(panel && files.panelMax)
         .onChange(of: files.panelOpen) { _, on in
             if on && showingBackgroundTasks { closeBackgroundTasks() }
+            if on { showingSide = false }
         }
         .onChange(of: trailingKind) { _, next in
             if next == .none, trailingSettled {
@@ -1734,9 +1739,9 @@ struct SessionPage: View {
             isMax: files.panelMax,
             reduceMotion: still,
             filesKey: ObjectIdentifier(files),
-            bgKey: ObjectIdentifier(bgPanelState),
+            bgKey: kind == .side ? ObjectIdentifier(side) : ObjectIdentifier(bgPanelState),
             makeFiles: { wideFilesRoot(for: s, files: files) },
-            makeBackground: { wideBackgroundRoot() },
+            makeBackground: { wideBackgroundRoot(kind) },
             onSettled: { settled in
                 guard trailingSettled != settled else { return }
                 var tx = Transaction()
@@ -1749,6 +1754,7 @@ struct SessionPage: View {
                 files.panelDrawer = false
             },
             onCloseBackground: {
+                showingSide = false
                 closeBackgroundTasks()
             }
         )
@@ -1777,9 +1783,12 @@ struct SessionPage: View {
             })
     }
 
-    private func wideBackgroundRoot() -> some View {
-        BackgroundTasksPanel(state: bgPanelState)
-            .environment(model)
+    @ViewBuilder private func wideBackgroundRoot(_ kind: WideTrailingPanelKind) -> some View {
+        if kind == .side {
+            SideChatPanel(side: side, sheet: false).environment(model)
+        } else {
+            BackgroundTasksPanel(state: bgPanelState).environment(model)
+        }
     }
 
     private func presentBackgroundTasks(focus reason: String = "") {
@@ -1801,6 +1810,7 @@ struct SessionPage: View {
             files.panelOpen = false
             files.panelMax = false
             files.panelDrawer = false
+            showingSide = false
             showingBackgroundTasks = true
         } else {
             withAnimation(.snappy(duration: 0.26)) { showingBackgroundTasks = true }
@@ -2176,8 +2186,15 @@ struct SessionPage: View {
                         HStack(spacing: 6) {
                             plusButton
                             if open {
-                                modelButton
-                                    .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .leading)))
+                                // In the model's place, which has no part in it.
+                                if sideCommand(draft) != nil, let s = currentSession, hasSide(s) {
+                                    Text("Goes to the side chat").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                        .padding(.leading, 4)
+                                        .accessibilityIdentifier("thread-to-side")
+                                } else {
+                                    modelButton
+                                        .transition(.opacity.combined(with: .scale(scale: 0.94, anchor: .leading)))
+                                }
                                 if shellDraft {
                                     Label("Direct shell", systemImage: "terminal")
                                         .font(.caption.weight(.medium))
@@ -2353,17 +2370,7 @@ struct SessionPage: View {
         return m.shortName.isEmpty ? m.name : m.shortName
     }
 
-    private func levelTitle(_ id: String, _ label: String = "") -> String {
-        switch id {
-        case "minimal": String(localized: "Minimal")
-        case "low": String(localized: "Low")
-        case "medium": String(localized: "Medium")
-        case "high": String(localized: "High")
-        case "xhigh": String(localized: "Extra High")
-        case "max": String(localized: "Max")
-        default: label.isEmpty ? id : label
-        }
-    }
+    private func levelTitle(_ id: String, _ label: String = "") -> String { effortTitle(id, label) }
 
     private func modeTitle(_ m: Hermesh_Identity_V1_RuntimeMode) -> String { runtimeModeName(m) }
 
@@ -2738,7 +2745,7 @@ struct SessionPage: View {
     private func pick(machine id: String) {
         userPickedWho = true
         pendingAgentID = ""
-        let pid = projectOnMachine(projects(on: id).list, machineID: id, current: projectID, lastUsed: SessionChoices.mine(id)?.projectID)
+        let pid = projectOnMachine(listedProjects(projects(on: id).list), machineID: id, current: projectID, lastUsed: SessionChoices.mine(id)?.projectID)
         if !model.isDemo {
             NewSessionWho.remember(.agent, persistent: true)
             SessionChoices.rememberTarget(machine: id, project: pid)
@@ -2903,7 +2910,7 @@ struct SessionPage: View {
                 : nil
             let validProjectMid: String = if let projectMid,
                 model.machines.contains(where: { $0.machineID == projectMid }),
-                askedTarget.projectID == scratchProject || projects(on: projectMid).list.contains(where: { $0.projectID == askedTarget.projectID }) {
+                askedTarget.projectID == scratchProject || listedProjects(projects(on: projectMid).list).contains(where: { $0.projectID == askedTarget.projectID }) {
                 projectMid
             } else {
                 ""
@@ -2915,7 +2922,7 @@ struct SessionPage: View {
                 askedAgentID: askedTarget.agentID,
                 lastMachineID: SessionChoices.lastMachine
             )?.machineID ?? ""
-            let list = projects(on: mid).list
+            let list = listedProjects(projects(on: mid).list)
             let pid = (!askedTarget.projectID.isEmpty && askedTarget.projectID != herSection)
                 ? askedTarget.projectID
                 : projectOnMachine(
@@ -3351,6 +3358,17 @@ struct SessionPage: View {
                 return
             }
         }
+        if let q = sideCommand(text), let s = currentSession, hasSide(s) {
+            guard openSide() else { return }
+            model.drafts.clear(draftKey)
+            draft = ""
+            attached = []
+            if !q.isEmpty || !files.isEmpty {
+                side.keyboard = false
+                askSide(q, files.map(\.ref), api)
+            }
+            return
+        }
         if let p = editingProposal {
             saveProposal(p, text: text, files: files)
             return
@@ -3715,7 +3733,7 @@ struct SessionPage: View {
     private var quotingState: [String] {
         let s = currentSession
         let can = !isNew && s?.status != .archived && (machine?.status.abilities.contains("session_quotes") ?? false)
-        return [agentLabel, "\(can)", "\(activeProjection?.items.count ?? 0)"] + quotes.map { "\($0.ref)\u{0}\($0.mark)\u{0}\($0.text)" }
+        return [agentLabel, "\(can)", "\(s.map(hasSide) ?? false)", "\(activeProjection?.items.count ?? 0)"] + quotes.map { "\($0.ref)\u{0}\($0.mark)\u{0}\($0.text)" }
     }
 
     /// The rows' quoting, from the page's state: Reply and 标记 where the machine takes quotes and the session can be
@@ -3729,6 +3747,13 @@ struct SessionPage: View {
         }
         if quoting.name != agentLabel { quoting.name = agentLabel }
         if quoting.canQuote != can { quoting.canQuote = can }
+        let canAsk = can && currentSession.map(hasSide) ?? false
+        if quoting.canAskAside != canAsk { quoting.canAskAside = canAsk }
+        quoting.aside = { q in
+            guard openSide() else { return }
+            side.quotes = [q]
+            side.keyboard = true
+        }
         if quoting.marks != marks { quoting.marks = marks }
         quoting.itemID = { row in transcriptItemSeq(row).flatMap { seq in items.first { $0.seq == seq }?.itemID } }
         quoting.reply = { q in
@@ -3754,6 +3779,7 @@ struct SessionPage: View {
 
     /// The message a sent quote quotes, brought into view, its words washed a moment; one no longer read here says so.
     private func showQuoted(_ q: QuoteDraft) {
+        if q.side { return _ = openSide() }
         let steps = renderCache.resolve(activeProjection, sessionID: sessionID).steps
         guard let item = activeProjection?.items.first(where: { $0.itemID == q.ref }).map({ transcriptRowSeq($0.seq) }),
               let i = steps.firstIndex(where: { $0.id == item }) else {
@@ -3768,6 +3794,90 @@ struct SessionPage: View {
             quoting.flash = SessionQuoteFlash(seq: item, text: q.text)
             try? await Task.sleep(for: .milliseconds(1600))
             if quoting.flash?.seq == item { withAnimation(.easeOut(duration: 0.5)) { quoting.flash = nil } }
+        }
+    }
+
+    // MARK: The side chat (docs/side-chat.md)
+
+    private var side: SideChatState { SideChatState.of(sessionID) }
+
+    /// The owner's only, beside an agent that can answer in one: until the machine's agents are read, it is taken to be
+    /// one that can. A machine from before side chats says it needs an update.
+    private func hasSide(_ s: Session) -> Bool {
+        guard !isNew, sharer == nil, model.sharedSession(sessionID) == nil, !s.isHerConversation, !s.offlineQueued else { return false }
+        if s.status == .archived { return s.sideChat.turnCount > 0 }
+        let agent = providerInstance(providers, s.modelSelection.instanceID.isEmpty ? s.agent : s.modelSelection.instanceID)
+        return !sideReady || agent == nil || agent?.capabilities.sideChat == true
+    }
+
+    private var sideReady: Bool { machine?.status.abilities.contains("side_chat") == true }
+
+    @discardableResult private func openSide() -> Bool {
+        guard sideReady else {
+            model.show(String(localized: "Hermesh on \(model.machineName(effectiveMachineID)) needs an update before it can have side chats"))
+            return false
+        }
+        focused = false
+        hideKeyboard()
+        syncSide()
+        side.keyboard = currentSession?.sideChat.turnCount == 0
+        if model.wide != nil {
+            let files = model.sessionFiles.model(sessionID, api: model.api)
+            files.panelOpen = false
+            files.panelMax = false
+            files.panelDrawer = false
+            if showingBackgroundTasks { closeBackgroundTasks() }
+        }
+        side.covering = model.wide == nil
+        showingSide = true
+        return true
+    }
+
+    private func askSide(_ text: String, _ files: [Hermesh_Session_V1_AttachmentRef], _ api: AppAPI) {
+        Task {
+            do {
+                try await side.ask(text, attachments: files, api: api)
+            } catch {
+                side.unsent = text
+                side.report(error, model)
+            }
+        }
+    }
+
+    /// What the side chat shows of this session: kept in step when it changes, not at each layout.
+    private var sideShows: [String] {
+        guard let s = currentSession else { return [] }
+        let c = s.sideChat
+        return ["\(s.status)", s.pendingRequestID, s.modelSelection.instanceID, s.modelSelection.model, c.sessionID, "\(c.status)", "\(c.turnCount)", "\(c.seenTurns)",
+                "\(providers.count)", providersMachineID, "\(hasSide(s))"]
+    }
+
+    private func syncSide() {
+        guard !isNew, let s = currentSession else { return }
+        if !hasSide(s) { showingSide = false }
+        let side = side
+        side.main = s
+        side.providers = providers
+        side.projectAgents = projects(on: effectiveMachineID).list.first { $0.projectID == effectiveProjectID }?.agents ?? []
+        side.close = { showingSide = false }
+        // Its files are the session's: opened over the session, where the sheet would hide them.
+        side.openURL = { url in
+            if model.wide == nil { showingSide = false }
+            return rowActions.openURL(url)
+        }
+        side.quoting.show = { q in
+            if model.wide == nil { showingSide = false }
+            showQuoted(q)
+        }
+        // An answer goes back as a quote the owner adds to; a question of their own, as words to send.
+        side.quoting.bring = { row, own, text in
+            if model.wide == nil { showingSide = false }
+            if own {
+                draft = draft.isEmpty ? text : draft + "\n" + text
+            } else {
+                quotes = adding(QuoteDraft(ref: side.quoting.itemID(row) ?? "", own: false, text: text, partial: false, side: true), to: quotes)
+            }
+            focused = true
         }
     }
 
@@ -4093,6 +4203,26 @@ struct SessionPage: View {
         }
     }
 
+    private func reconcileOfflineQueue(_ queued: [Hermesh_Session_V1_Run], machineID: String) async {
+        guard queued.contains(where: { $0.runID.hasPrefix("offline_") }), let api = model.api else { return }
+        let sid = sessionID
+        var delay = 1
+        while !Task.isCancelled {
+            if let outbox = try? await api.listOutbox(machineID: machineID) {
+                guard !Task.isCancelled, sid == sessionID else { return }
+                // Only remove IDs present before the lookup. A new send may have arrived meanwhile.
+                let expired = expiredOfflineRunIDs(queued: queued, outbox: outbox)
+                if !expired.isEmpty {
+                    projection?.runs.removeAll { expired.contains($0.runID) }
+                    deferredTailProjection?.runs.removeAll { expired.contains($0.runID) }
+                    return
+                }
+            }
+            try? await Task.sleep(for: .seconds(delay))
+            delay = min(delay * 2, 15)
+        }
+    }
+
     private func steerAllQueuedRuns(_ runs: [Hermesh_Session_V1_Run]) {
         guard !runs.isEmpty, !batchManagingQueue, managingRuns.isEmpty, let api = model.api else { return }
         let allOwner = runs.allSatisfy { queuedRunSender(of: projection, run: $0) == nil }
@@ -4295,6 +4425,81 @@ private struct SessionCiteSheets: ViewModifier {
     }
 }
 
+private struct SessionProjectPicker: View {
+    let title: String
+    let selected: String
+    let projects: [Project]
+    let heading: String
+    let online: Bool
+    let onPick: (String) -> Void
+    let onAdd: () -> Void
+    @State private var open = false
+
+    var body: some View {
+        Button { open = true } label: {
+            Text(verbatim: title).lineLimit(1).underline(color: .secondary)
+        }
+        .tint(.primary)
+        .popover(isPresented: $open) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(verbatim: heading)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 8)
+                    ForEach(projects, id: \.projectID) { p in
+                        row(p.projectID, title: p.projectID, detail: p.isGroup ? String(localized: "Project group of \(p.members.count) repositories") : p.path)
+                            .accessibilityIdentifier("project-\(p.projectID)")
+                    }
+                    row(scratchProject, title: String(localized: "Temporary Workspace"))
+                        .accessibilityIdentifier("project-scratch")
+                    Divider()
+                    Button {
+                        open = false
+                        onAdd()
+                    } label: {
+                        Label("Add Project…", systemImage: "plus")
+                            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
+                    .disabled(!online)
+                    .accessibilityIdentifier("thread-add-project")
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(width: 288)
+            .font(.body)
+            .buttonStyle(.plain)
+            .multilineTextAlignment(.leading)
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func row(_ id: String, title: String, detail: String = "") -> some View {
+        Button {
+            open = false
+            onPick(id)
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title)
+                    if !detail.isEmpty {
+                        Text(verbatim: detail).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Spacer()
+                if selected == id { Image(systemName: "checkmark") }
+            }
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .accessibilityAddTraits(selected == id ? .isSelected : [])
+    }
+}
+
 private struct AttachSheet: View {
     @Environment(\.dismiss) private var dismiss
     let mode: Hermesh_Identity_V1_RuntimeMode
@@ -4486,7 +4691,20 @@ private struct PinnedModelHit: Identifiable {
     var id: String { provider.instanceID + "\u{0}" + model.slug }
 }
 
-private struct ModelSheet: View {
+/// A thinking level, as it is said.
+func effortTitle(_ id: String, _ label: String) -> String {
+    switch id {
+    case "minimal": String(localized: "Minimal")
+    case "low": String(localized: "Low")
+    case "medium": String(localized: "Medium")
+    case "high": String(localized: "High")
+    case "xhigh": String(localized: "Extra High")
+    case "max": String(localized: "Max")
+    default: label.isEmpty ? id : label
+    }
+}
+
+struct ModelSheet: View {
     @Environment(\.dismiss) private var dismiss
     let providers: [Hermesh_Session_V1_ProviderInstance]
     @Binding var selection: Hermesh_Session_V1_ModelSelection
@@ -5715,7 +5933,7 @@ private struct SessionNearTop: Equatable {
 }
 
 /// Memoizes reduced transcript steps, O(N) `previousTurns` dates, live reply IDs, and todo steps across non-transcript UI updates.
-@MainActor private final class SessionRenderCache {
+@MainActor final class SessionRenderCache {
     struct Key: Equatable {
         let sessionID: String
         let lastEventSeq: UInt64

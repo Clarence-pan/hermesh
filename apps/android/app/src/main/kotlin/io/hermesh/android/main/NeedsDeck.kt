@@ -25,8 +25,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,10 +90,12 @@ fun NeedsDeck(needs: List<Need>, team: TeamState, step: GuideStep?, front: Strin
     val pager = rememberPagerState(index) { needs.size }
     val scope = rememberCoroutineScope()
     // The deck follows front; a swipe moves front.
-    LaunchedEffect(index, needs.size) { if (pager.currentPage != index && index < needs.size) pager.animateScrollToPage(index) }
-    LaunchedEffect(pager) {
-        snapshotFlow { pager.settledPage }.collect { p -> needs.getOrNull(p)?.let { if (it.id != front) setFront(it.id) } }
+    LaunchedEffect(index, needs.size) {
+        withFrameNanos {} // the pager stays on its card as others come before it: its page moves first
+        if (pager.currentPage != index && index < needs.size) pager.animateScrollToPage(index)
     }
+    val settled by rememberUpdatedState { needs.getOrNull(pager.settledPage)?.let { if (it.id != front) setFront(it.id) } }
+    LaunchedEffect(pager) { snapshotFlow { pager.isScrollInProgress }.collect { if (!it) settled() } }
     Column(Modifier.testTag("needs"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OverviewHeading(L("Needs You"), Modifier.padding(horizontal = 16.dp)) {
             if (needs.size > 1) T("${index + 1} / ${needs.size}", Modifier.testTag("needs-place"), style = Type.footnote.copy(fontFeatureSettings = "tnum"))

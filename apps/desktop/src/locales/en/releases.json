@@ -3,6 +3,25 @@
     "improvements": [],
     "fixes": []
   },
+  "0.9.0": {
+    "improvements": [
+      "Side chats let you ask questions alongside a running coding session without interrupting it (supported for Claude Code, Codex, OpenCode and Antigravity across Desktop, iPhone, iPad and Android): strictly read-only, up to date with the main session's latest progress and files, with options to bring an answer back to the main chat or turn the side chat into its own session.",
+      "Share sessions as web pages (hermesh.io/share/<id>) for invited viewers or anyone with the link, refresh the published snapshot whenever new progress lands, and manage access requests from the share panel and Overview across Desktop, iPhone and Android; self-hosted servers now also show Share and Collaborate entries with clear guidance.",
+      "Desktop multi-window, split view and workspace upgrades: drag sessions out into new windows or split the session area side by side, drag the window by the session title, resize Her's side reading panel, switch agents inline in the model picker, and right-click files, folders, images and attachments in conversations to open in the side panel, reveal in Finder/Explorer, open in Terminal or copy paths.",
+      "Native HarmonyOS NEXT client joins Hermesh with feature and visual parity with iOS, built and published with every GitHub Release.",
+      "Context compaction and provider updates: Codex and Claude Code sessions now show when context is compacted and let you compact on demand when idle; providers track official latest releases for update prompts, reload models right after updating, and support on-demand model list refresh; Her also adds TrustedRouter as a built-in provider.",
+      "Remote desktop upgrades: connect directly to a machine from anywhere it is shown, and enable the opt-in \"Optimize for Slow Networks\" mode on iPhone and iPad when connecting to a Mac for clearer, more responsive control over slow or transoceanic connections.",
+      "Office and project group enhancements: upgraded BetterOffice to 0.8.0 with synced SDK and native engines, added pinch-to-zoom in Word and Excel on Desktop, and allowed unlisting member repositories from project groups as well as editing existing groups down to a single repo.",
+      "Cleaner lists, safer archiving and faster relayed transfers: project-grouped session lists sort by recent activity with the current machine labeled locally, Overview moves Usage & Quotas into the avatar menu, archiving prompts before discarding uncommitted or useful files, and large relayed file reads use a dedicated second tunnel so taps and streaming replies stay responsive."
+    ],
+    "fixes": [
+      "Transport, streaming and agent runtime reliability: keep direct tunnels alive if the relay disconnects, notify the relay immediately when device addresses change, replay in-progress reply text to resuming or lagging clients, preserve live follow-ups while a provider starts with visible pending steering requests, settle Codex background subagents cleanly (including v2 subagent final replies), and avoid starting an extra turn when a background task finishes right as an ACP agent stops speaking.",
+      "Desktop and Her fixes: fixed multiline \\[ … \\] math crashing or freezing the Desktop window, let Her switch away from an offline environment with automatic fallback to reachable machines, kept Her's default display name synced when a machine is renamed, excluded Her's built-in Linux Chromium from system browser detection, validated browser uploads before approval, unified sidebar scrollbars and panel resize handles, and launched DeepSeek Harness via its app when dsh is on PATH.",
+      "iOS and Android fixes: restored the Remote Desktop entry on iPhone Overview, preserved New Session project picker scroll position, cleared stale queued bubbles after offline delivery, auto-collapsed the iOS share invite sheet after confirmation, and fixed menus in root-page sheets; on Android, guided users without a lock screen to Settings with recovery after key loss and stopped new Overview pending cards from snapping back.",
+      "Sharing, worktrees and migration fixes: stopped sending the owner's local session folder path to shared-session visitors, stopped re-creating released worktrees when inspecting changes, and kept in-flight migration bundles whose transfer finishes during cleanup.",
+      "Windows: wait for an exiting signer during updates and revive a stopped signer task automatically."
+    ]
+  },
   "0.8.3": {
     "improvements": [
       "Read files sent by Her right beside the conversation and pick up where you left off on any device: on Desktop, Markdown and plain-text files now open as tabs alongside PDFs with Hide/Show Side Panel, Enlarge view and macOS Share; on iPhone, the header steps aside as you read and pulling a file down leaves a quick-resume bar above Her's composer, while file cards show reading progress across devices.",

@@ -1,8 +1,8 @@
 import type {
   ActiveTask, AgentStatus, Avatar, AvatarInput, BotSummary, RoutineOutcome, RoutineRunInfo, RoutineSummary, ContextReport, Event, Methods, ApprovalDecision, MailInfo, PermissionMode, AssistantContent, ErrorInfo, EventMsg, Op, PromptMode, RpcErrorObject,
-  SessionInfo, SessionSnapshot, SessionState, SessionSummary, ThinkingLevel, TranscriptItem, Usage, UserContent, UserMessage, ModelsListResult,
+  SessionInfo, SessionSnapshot, SessionState, SessionSummary, ThinkingLevel, TranscriptItem, TriggerDetail, TriggerMode, TriggerSummary, Usage, UserContent, UserMessage, ModelsListResult,
 } from "@hermesh/her-protocol";
-import { botScript, demoBots, demoImage, relayScript, type DemoBot, type DemoRoutine } from "./bots.ts";
+import { botScript, demoBots, demoImage, relayScript, type DemoBot, type DemoRoutine, type DemoTrigger } from "./bots.ts";
 import { applyEvent, fromSnapshot, pendingApproval, runningAgents, statusOf, type SessionView } from "../session.ts";
 import { describe, userText } from "../steps.ts";
 import { agentTask, agentsScenario, wantsAgents, type AgentsScenario } from "./agents.ts";
@@ -51,9 +51,16 @@ interface MockBot {
   summary: BotSummary;
   png?: string;
   routines: MockRoutine[];
+  triggers: MockTrigger[];
   /** What `bots/create` was told its conversation starts with. */
   model?: string;
   thinking?: ThinkingLevel;
+}
+
+/** 触发任务在 mock 里的完整记录。 */
+interface MockTrigger {
+  detail: TriggerDetail;
+  runs: RoutineRunInfo[];
 }
 
 /** A routine in the mock: what the row shows, and what only its detail does. */
@@ -202,7 +209,7 @@ export class MockServer {
       s.summary = summary;
       s.fill = () => stressTranscript(i + 1, turns, Date.parse(summary.created_at), o.messages);
     }
-    for (const summary of stressBots(o, now)) this.bots.set(summary.id, { summary, routines: [] });
+    for (const summary of stressBots(o, now)) this.bots.set(summary.id, { summary, routines: [], triggers: [] });
     if (!o.churn || this.still) return;
     const r = rng((o.seed ?? 7) + 99);
     const bots = [...this.bots.values()].filter((b) => b.summary.id.startsWith("stress-bot-"));
@@ -313,7 +320,7 @@ export class MockServer {
     const id = crypto.randomUUID();
     const start = Date.now() - d.ago;
     const avatar: Avatar = d.avatar;
-    this.bots.set(id, { routines: (d.routines ?? []).map((r) => this.demoRoutine(r, start)), summary: { id, name: d.name, avatar, default: d.default, pinned: d.pinned, created_at: iso(start - 3 * 86_400_000) } });
+    this.bots.set(id, { routines: (d.routines ?? []).map((r) => this.demoRoutine(r, start)), triggers: (d.triggers ?? []).map((t) => this.demoTrigger(t)), summary: { id, name: d.name, avatar, default: d.default, pinned: d.pinned, created_at: iso(start - 3 * 86_400_000) } });
     const made = this.bots.get(id)!;
     if (made.routines.length) made.summary = { ...made.summary, routines: made.routines.map((r) => r.summary) };
     if (d.history.length === 0 && !d.live) return;
@@ -374,6 +381,23 @@ export class MockServer {
     };
   }
 
+  /** 演示触发任务：间隔和模式写进 when，和 her 的 when_text 同一套。 */
+  private demoTrigger(d: DemoTrigger): MockTrigger {
+    const id = `t_${crypto.randomUUID().slice(0, 6)}`;
+    const when = `every ${d.interval_secs % 3600 === 0 ? `${d.interval_secs / 3600}h` : d.interval_secs % 60 === 0 ? `${d.interval_secs / 60}m` : `${d.interval_secs}s`} · ${d.mode}`;
+    const summary: TriggerSummary = {
+      id,
+      name: d.name,
+      when,
+      state: d.paused ? "paused" : "active",
+      next_check: d.paused ? undefined : iso(Date.now() + d.interval_secs * 1000),
+    };
+    return {
+      detail: { summary, prompt: d.prompt, script: d.script, interval_secs: d.interval_secs, mode: d.mode, retries: d.retries, created_at: iso(Date.now()) },
+      runs: [],
+    };
+  }
+
   /** The bot's manage_routine create: its row shows the routine, and the chat a line for it. */
   private makeRoutine(s: Session, r: NonNullable<ToolScript["routine"]>): Record<string, unknown> {
     const bot = this.bots.get(s.bot ?? "");
@@ -402,6 +426,23 @@ export class MockServer {
     const routine = bot.routines.find((r) => r.summary.id === id);
     if (!routine) throw new Failure(-32043, "routine_not_found", `routine ${String(id)} not found`);
     return { bot, routine };
+  }
+
+  private trigger(botId: unknown, id: unknown): { bot: MockBot; trigger: MockTrigger } {
+    const bot = this.bot(botId);
+    const trigger = bot.triggers.find((t) => t.detail.summary.id === id);
+    if (!trigger) throw new Failure(-32049, "trigger_not_found", `trigger ${String(id)} not found`);
+    return { bot, trigger };
+  }
+
+  private refreshTrigger(trigger: MockTrigger) {
+    const secs = trigger.detail.interval_secs;
+    const mode = trigger.detail.mode;
+    trigger.detail.summary = {
+      ...trigger.detail.summary,
+      when: `every ${secs % 3600 === 0 ? `${secs / 3600}h` : secs % 60 === 0 ? `${secs / 60}m` : `${secs}s`} · ${mode}`,
+      next_check: trigger.detail.summary.state === "paused" ? undefined : iso(Date.now() + secs * 1000),
+    };
   }
 
   /** A run from the panel: under way for a moment, then nothing to report. */
@@ -1060,7 +1101,7 @@ export class MockServer {
     type R<K extends keyof Methods> = Methods[K][1];
     switch (method) {
       case "initialize": {
-        const capabilities = { max_frame_bytes: 134_217_728, session_delete: true, resource_read: false, event_filter: false, sessions_subscribe: true, session_metadata: true, transcript_task_end: true, auth: true, agents: true, model_connections: false, model_discovery: true, custom_endpoints: true, customize: true, embedded_browser: false, input_queue: true, message_resend: true, workbooks: true, bots: true, routines: true };
+        const capabilities = { max_frame_bytes: 134_217_728, session_delete: true, resource_read: false, event_filter: false, sessions_subscribe: true, session_metadata: true, transcript_task_end: true, auth: true, agents: true, model_connections: false, model_discovery: true, custom_endpoints: true, customize: true, embedded_browser: false, input_queue: true, message_resend: true, workbooks: true, bots: true, routines: true, triggers: true };
         return { protocol_version: 2, server_info: { name: "her", version: "0.1.0-mock" }, capabilities } satisfies R<"initialize">;
       }
       case "sessions/subscribe":
@@ -1081,7 +1122,7 @@ export class MockServer {
         const q = p as P<"bots/create">;
         const id = crypto.randomUUID();
         const name = this.botName(q.name);
-        const bot: MockBot = { routines: [], model: q.model ?? undefined, thinking: q.thinking ?? undefined, summary: { id, name, avatar: { kind: "mono", hue: "slate" }, created_at: iso(Date.now()) } };
+        const bot: MockBot = { routines: [], triggers: [], model: q.model ?? undefined, thinking: q.thinking ?? undefined, summary: { id, name, avatar: { kind: "mono", hue: "slate" }, created_at: iso(Date.now()) } };
         bot.summary = { ...bot.summary, avatar: this.avatarOf(bot, q.avatar, false) };
         this.bots.set(id, bot);
         this.botsChanged([bot.summary]);
@@ -1168,6 +1209,87 @@ export class MockServer {
         const { bot } = this.routine(q.bot_id, q.routine_id);
         bot.routines = bot.routines.filter((r) => r.summary.id !== q.routine_id);
         this.routinesChanged(bot);
+        return {};
+      }
+      case "bots/triggers": {
+        const q = p as P<"bots/triggers">;
+        const bot = this.bot(q.bot_id);
+        return { triggers: bot.triggers.map((t) => t.detail.summary) } satisfies R<"bots/triggers">;
+      }
+      case "bots/trigger": {
+        const q = p as P<"bots/trigger">;
+        return { trigger: this.trigger(q.bot_id, q.trigger_id).trigger.detail } satisfies R<"bots/trigger">;
+      }
+      case "bots/trigger_create": {
+        const q = p as P<"bots/trigger_create">;
+        const bot = this.bot(q.bot_id);
+        const made = this.demoTrigger({ name: q.name, prompt: q.prompt, script: q.script, interval_secs: q.interval_secs, mode: q.mode, retries: q.retries });
+        bot.triggers.push(made);
+        return { trigger: made.detail } satisfies R<"bots/trigger_create">;
+      }
+      case "bots/trigger_update": {
+        const q = p as P<"bots/trigger_update">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        if (q.name != null) trigger.detail.summary = { ...trigger.detail.summary, name: q.name };
+        if (q.prompt != null) trigger.detail.prompt = q.prompt;
+        if (q.script != null) trigger.detail.script = q.script;
+        if (q.interval_secs != null) trigger.detail.interval_secs = q.interval_secs;
+        if (q.mode != null) trigger.detail.mode = q.mode as TriggerMode;
+        if (q.retries != null) trigger.detail.retries = q.retries;
+        this.refreshTrigger(trigger);
+        return { trigger: trigger.detail } satisfies R<"bots/trigger_update">;
+      }
+      case "bots/trigger_runs": {
+        const q = p as P<"bots/trigger_runs">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        const from = q.before ? trigger.runs.findIndex((r) => r.id === q.before) + 1 : 0;
+        return { runs: trigger.runs.slice(from, from + (q.limit ?? 20)) } satisfies R<"bots/trigger_runs">;
+      }
+      case "bots/trigger_run": {
+        const q = p as P<"bots/trigger_run">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        const run = trigger.runs.find((r) => r.id === q.run_id);
+        if (!run) throw new Failure(-32049, "trigger_not_found", `run ${q.run_id} not found`);
+        return { run, trigger_name: trigger.detail.summary.name, transcript: [] } satisfies R<"bots/trigger_run">;
+      }
+      case "bots/trigger_set_enabled": {
+        const q = p as P<"bots/trigger_set_enabled">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        trigger.detail.summary = { ...trigger.detail.summary, state: q.enabled ? "active" : "paused" };
+        this.refreshTrigger(trigger);
+        return {};
+      }
+      case "bots/trigger_run_now": {
+        const q = p as P<"bots/trigger_run_now">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        if (trigger.detail.summary.running) throw new Failure(-32050, "trigger_busy", "the trigger is checking now");
+        const started = iso(Date.now());
+        const info: RoutineRunInfo = { id: `run_demo_${crypto.randomUUID()}`, scheduled: started, started };
+        trigger.runs.unshift(info);
+        trigger.detail.summary = { ...trigger.detail.summary, running: true, last_run: { started } };
+        setTimeout(() => {
+          if (!trigger.detail.summary.running) return;
+          info.ended = iso(Date.now());
+          info.outcome = "quiet";
+          info.note = "unmatched";
+          trigger.detail.summary = { ...trigger.detail.summary, running: undefined, last_run: { started, outcome: "quiet" } };
+        }, 800 / this.speed);
+        return {};
+      }
+      case "bots/trigger_stop": {
+        const q = p as P<"bots/trigger_stop">;
+        const { trigger } = this.trigger(q.bot_id, q.trigger_id);
+        if (trigger.detail.summary.running && trigger.runs[0]) {
+          trigger.runs[0].ended = iso(Date.now());
+          trigger.runs[0].outcome = "interrupted";
+          trigger.detail.summary = { ...trigger.detail.summary, running: undefined, last_run: { started: trigger.runs[0].started!, outcome: "interrupted" } };
+        }
+        return {};
+      }
+      case "bots/trigger_delete": {
+        const q = p as P<"bots/trigger_delete">;
+        const { bot } = this.trigger(q.bot_id, q.trigger_id);
+        bot.triggers = bot.triggers.filter((t) => t.detail.summary.id !== q.trigger_id);
         return {};
       }
       case "files/read": {

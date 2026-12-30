@@ -45,6 +45,7 @@
     <ID>TooGenericExceptionCaught:SessionRewind.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:SessionRows.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:Signer.kt:Signer$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:TriggersPage.kt:e: Exception</ID>
     <ID>TooGenericExceptionCaught:WakeSheet.kt:e: Throwable</ID>
   </CurrentIssues>
 </SmellBaseline>

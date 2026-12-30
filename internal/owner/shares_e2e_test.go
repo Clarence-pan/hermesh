@@ -671,6 +671,52 @@ func TestSharedMachineReachedDirectly(t *testing.T) {
 	}
 }
 
+// A direct tunnel outlives the relay connection: with the center gone (the
+// internet is down, the local network is not) and dialed again in vain, the
+// device's calls to its machine keep using the same one.
+func TestDirectTunnelOutlivesTheRelay(t *testing.T) {
+	l := newShareLab(t)
+	an := l.newOwner("An")
+	m, _, _ := an.newMachine()
+	if st := m.Status(); len(st.DirectAddrs)+len(st.DirectQuicAddrs) == 0 {
+		t.Skip("this computer has no address for a direct door")
+	}
+	link := newTCPRelayProxy(t, l.url)
+	l.url = link.url
+	o := an.newDevice().d.owner()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	l.eventually("where the machine is known", func() bool { return len(o.directAddrs(m.MachineID())) > 0 })
+	o.reconnect(false) // a tunnel made before that is moved to a direct one
+	var direct *peer.Machine
+	l.eventually("the machine reached directly", func() bool {
+		n, err := o.machineClient(ctx, m.MachineID())
+		if err != nil || n.Path() == "relay" {
+			return false
+		}
+		direct = n
+		return true
+	})
+
+	link.disconnect()
+	l.eventually("the center gone", func() bool { return o.liveClient() == nil })
+	for range 3 {
+		if _, err := o.relay(ctx); err == nil {
+			t.Fatal("reached the center over a cut link")
+		}
+		n, err := o.machineClient(ctx, m.MachineID())
+		if err != nil {
+			t.Fatalf("the machine without the center: %v", err)
+		}
+		if n != direct {
+			t.Fatalf("the direct tunnel was replaced by another (%s)", n.Path())
+		}
+		if _, err := n.Info.GetInfo(ctx, &machinev1.GetInfoRequest{}); err != nil {
+			t.Fatalf("a call without the center: %v", err)
+		}
+	}
+}
+
 // ready waits until the devices know their center lets them share: a
 // link opened before is refused as another server's.
 func (l *shareLab) ready(ds ...*labDevice) {

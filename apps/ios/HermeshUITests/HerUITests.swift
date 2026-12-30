@@ -693,7 +693,7 @@ extension HermeshUITests {
         name.tap()
         // Her page: three tabs, Work first, each card a way in.
         XCTAssertTrue(app.buttons["her-tab-work"].waitForExistence(timeout: 10), "her page")
-        for id in ["her-files", "her-routines"] { XCTAssertTrue(app.buttons[id].exists, "\(id) under Work") }
+        for id in ["her-files", "her-routines", "her-triggers"] { XCTAssertTrue(app.buttons[id].exists, "\(id) under Work") }
         XCTAssertFalse(app.buttons["her-progress"].exists, "no Progress card: it is over the conversation")
         herShot("Her: her page, Work")
         tap("her-tab-abilities")

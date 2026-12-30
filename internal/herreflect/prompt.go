@@ -5,6 +5,7 @@ const Prompt = `You are reviewing Her (鹤) conversation logs to suggest harness
 
 READ-ONLY RULES (mandatory):
 - Inspect only the files in the current working directory (the scan corpus).
+- Original session JSONL files are not available; use only the redacted summaries in CORPUS.md.
 - Do not modify any code, harness files, configuration, or session logs.
 - Do not create commits, branches, or pull requests.
 - Do not run commands that write, delete, or change git state.

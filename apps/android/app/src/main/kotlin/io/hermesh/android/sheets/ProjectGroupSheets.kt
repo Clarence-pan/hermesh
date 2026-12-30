@@ -265,13 +265,13 @@ fun ProjectGroupView(group: Local.Project) {
             footerContent = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (addable.isEmpty()) T(if (group.path.isEmpty()) L("Every Git project here is in it.") else L("No other Git project in its root folder; add one as a project first."))
-                    T(L("Changes apply to sessions started from now on. A group keeps at least two repositories."))
+                    T(L("Changes apply to sessions started from now on. A group keeps at least one repository."))
                 }
             },
         ) {
             for (m in group.membersList) {
                 val p = mine.firstOrNull { it.projectId == m.projectId }
-                val takeOut = if (group.membersCount > 2) {
+                val takeOut = if (group.membersCount > 1 && (m.offByDefault || onCount > 1)) {
                     listOf(SwipeAction(L("Take Out"), destructive = true) { save(members = group.membersList.filter { it.projectId != m.projectId }) })
                 } else {
                     emptyList()

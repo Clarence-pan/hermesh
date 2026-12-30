@@ -468,7 +468,7 @@ func (n *Machine) herLocalTopology() *HerLocalTopology {
 	var projects []HerLocalProject
 	if list, err := n.st.Projects(); err == nil {
 		for _, p := range list {
-			if !identity.Allows(g.ProjectIds, p.ID) {
+			if p.Unlisted || !identity.Allows(g.ProjectIds, p.ID) {
 				continue
 			}
 			ws := "worktree"
@@ -600,6 +600,14 @@ func (n *Machine) herTask(conversation string) string {
 		return ""
 	}
 	return n.sessions.SessionOfNative("her", conversation)
+}
+
+// herConversationSessionIDs 列出 Her 内核会话 id → Hermesh 会话 id，供 mesh 提示词注入。
+func (n *Machine) herConversationSessionIDs() map[string]string {
+	if n.sessions == nil {
+		return nil
+	}
+	return n.sessions.HerNativeToSession()
 }
 
 func (n *Machine) herNewsLocked() []herNews {

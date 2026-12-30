@@ -83,6 +83,8 @@ struct Current {
     extra_groups: Vec<Arc<MeshHostGroup>>,
     /// Additional scopes by conversation session id (for legacy sessions and runtime updates).
     conversation_scopes: BTreeMap<String, Vec<String>>,
+    /// Her 内核会话 id → Hermesh 会话 id，写入该对话的 mesh 提示词。
+    conversation_session_ids: BTreeMap<String, String>,
     /// Goes up whenever the offered groups or conversation scopes change.
     number: u64,
 }
@@ -121,6 +123,7 @@ impl MeshHosts {
             .map(Arc::new)
             .collect();
         current.conversation_scopes = group.conversation_scopes;
+        current.conversation_session_ids = group.conversation_session_ids;
         current.number += 1;
     }
 
@@ -132,6 +135,7 @@ impl MeshHosts {
             current.default_group = None;
             current.extra_groups.clear();
             current.conversation_scopes.clear();
+            current.conversation_session_ids.clear();
             current.number += 1;
         }
     }
@@ -140,7 +144,7 @@ impl MeshHosts {
         let current = self.current.lock();
         let mut out = Vec::new();
         if let Some(g) = &current.default_group {
-            out.push(g.clone());
+            out.push(Arc::new(mesh_group_with_session_id(g, conversation, &current.conversation_session_ids)));
         }
         let conv_scopes = conversation.and_then(|id| current.conversation_scopes.get(id));
         for g in &current.extra_groups {
@@ -177,6 +181,27 @@ impl MeshHosts {
             }
         }
     }
+}
+
+/// 把当前对话的 session_id 写进 mesh 环境，作为 session_list.parent_session_id 的对照基线。
+fn mesh_group_with_session_id(
+    group: &MeshHostGroup,
+    conversation: Option<&str>,
+    ids: &BTreeMap<String, String>,
+) -> MeshHostGroup {
+    let mut group = group.clone();
+    let Some(conversation) = conversation.filter(|id| !id.is_empty()) else {
+        return group;
+    };
+    let session_id = ids.get(conversation).map(String::as_str).unwrap_or(conversation);
+    let note = format!(
+        "session_id: {session_id}\nThis session_id is the comparison baseline for parent_session_id returned by session_list. Reuse a coding session with session_send only when parent_session_id equals this session_id (is_own: true). If parent_session_id is null or is another Her session's id, do not reuse it; start a new session with session_start."
+    );
+    group.environment = Some(match group.environment.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(env) => format!("{env}\n{note}"),
+        None => note,
+    });
+    group
 }
 
 /// The mesh host as one bot's conversation reaches it.
@@ -463,5 +488,30 @@ mod tests {
         assert_eq!(next(&mut lines).await, json!({"jsonrpc": "2.0", "id": 11, "result": {}}));
         assert!(names(server.bot_mesh("b1", Arc::new(OnceLock::from("main-conv".to_string())), vec![])).is_empty());
         assert_eq!(names(server.bot_mesh("b1", Arc::default(), vec!["channel:feishu:group".into()])), vec!["feishu"]);
+    }
+
+    #[test]
+    fn mesh_environment_injects_session_id_baseline() {
+        let group = MeshHostGroup {
+            name: "mesh".into(),
+            summary: "s".into(),
+            environment: Some("mesh env".into()),
+            ..Default::default()
+        };
+        let mut ids = BTreeMap::new();
+        ids.insert("conv-1".into(), "s_her_a".into());
+
+        let mapped = mesh_group_with_session_id(&group, Some("conv-1"), &ids);
+        let env = mapped.environment.expect("environment");
+        assert!(env.contains("session_id: s_her_a"), "{env}");
+        assert!(env.contains("parent_session_id"), "{env}");
+        assert!(env.contains("is_own"), "{env}");
+        assert!(env.contains("session_start"), "{env}");
+
+        let fallback = mesh_group_with_session_id(&group, Some("conv-unknown"), &ids);
+        assert!(fallback.environment.unwrap().contains("session_id: conv-unknown"));
+
+        let none = mesh_group_with_session_id(&group, None, &ids);
+        assert_eq!(none.environment.as_deref(), Some("mesh env"));
     }
 }

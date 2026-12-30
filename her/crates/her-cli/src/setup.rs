@@ -258,11 +258,15 @@ impl Runtime {
         };
         let mut deps = runtime::kernel_deps(&self.config, &self.cwd, self.project_root.as_deref(), self.llm.clone(), store, extra_roots)?;
         deps.mcp_servers = self.mcp_servers.clone();
+        // 反思进程只读语料：不挂浏览器和文档工具，避免绕过 CORPUS 脱敏。
+        let reflection = std::env::var_os("HER_READ_ROOT").is_some();
         // `her exec` runs one session: its own pool, without a window unless configured.
-        if self.config.browser.configured_on() {
+        if !reflection && self.config.browser.configured_on() {
             deps.browser_pool = Some(Arc::new(her_core::BrowserPool::new(self.home.browser_dir(), false)));
         }
-        deps.docs = Some(Arc::new(her_docs::DocStore::new(self.home.root().join("docs"), her_docs::Launcher::this_program())));
+        if !reflection {
+            deps.docs = Some(Arc::new(her_docs::DocStore::new(self.home.root().join("docs"), her_docs::Launcher::this_program())));
+        }
         Ok(deps)
     }
 }

@@ -33,7 +33,7 @@ func (e *Engine) ensureScratchWorkdir(sess *sessionv1.Session) (string, error) {
 
 // allocScratchWorkdir 在开关打开时给新会话分配独立目录。
 // 开关关闭时返回空字符串，调用方继续用共享 scratch 目录。
-func (e *Engine) allocScratchWorkdir(sessionID string) (string, error) {
+func (e *Engine) allocScratchWorkdir() (string, error) {
 	workspace.EnsureIsolatedForTest()
 	if !workspace.Current().UniqueDirs {
 		return "", nil
@@ -42,7 +42,7 @@ func (e *Engine) allocScratchWorkdir(sessionID string) (string, error) {
 	if err != nil {
 		return "", connect.NewError(connect.CodeFailedPrecondition, err)
 	}
-	dir, err := workspace.AllocDir(prefix, sessionID)
+	dir, err := workspace.AllocDir(prefix)
 	if err != nil {
 		return "", connect.NewError(connect.CodeFailedPrecondition, err)
 	}

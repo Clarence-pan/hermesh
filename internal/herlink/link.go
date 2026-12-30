@@ -470,6 +470,38 @@ func (l *Link) resolveFiles(bot string, rawFiles any) ([]string, error) {
 	return out, nil
 }
 
+// callerSessionID 是对照 parent_session_id 的基线：会话对话用 Hermesh session_id，主对话退回内核会话 id。
+func (l *Link) callerSessionID(conversation string) string {
+	if l.cfg.HerTask != nil {
+		if id := l.cfg.HerTask(conversation); id != "" {
+			return id
+		}
+	}
+	return conversation
+}
+
+// annotateSessionList 给 session_list 每条记录加上 is_own。parent 为空或不等于 caller 时为 false。
+func annotateSessionList(doc []byte, caller string) []byte {
+	var raw map[string]any
+	if json.Unmarshal(doc, &raw) != nil {
+		return doc
+	}
+	sessions, _ := raw["sessions"].([]any)
+	for _, item := range sessions {
+		m, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		parent, _ := m["parent_session_id"].(string)
+		m["is_own"] = caller != "" && parent != "" && parent == caller
+	}
+	out, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return doc
+	}
+	return append(out, '\n')
+}
+
 // isSession reports whether to names a session: s_… or m_…/s_….
 func isSession(to string) bool {
 	_, s, ok := strings.Cut(to, "/")
@@ -512,6 +544,9 @@ func (l *Link) Call(ctx context.Context, bot, conversation, callID, name string,
 			l.remember(raw, doc, conversation)
 		case "session_send", "session_answer":
 			l.gaveWork(raw, conversation)
+		case "session_list":
+			// 调用方会话已知时补上 is_own，方便对照 parent_session_id。
+			doc = annotateSessionList(doc, l.callerSessionID(conversation))
 		}
 	}
 	if code != 0 && errorKind(doc) == "revoked" {

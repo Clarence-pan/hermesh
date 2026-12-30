@@ -97,9 +97,23 @@ test("Her: the first run, a chat, a secure card, the console, a second environme
   await avatar.click();
   const settings = page.getByRole("complementary", { name: "助手设置" });
   await expect(settings.getByRole("tab", { name: "工作" })).toHaveAttribute("aria-selected", "true");
-  for (const id of ["her-files", "her-routines"]) await expect(settings.getByTestId(id)).toBeVisible();
+  for (const id of ["her-files", "her-routines", "her-triggers"]) await expect(settings.getByTestId(id)).toBeVisible();
   await expect(settings.getByTestId("her-progress")).toHaveCount(0);
   await snap(page, "her-page-work");
+  // 触发任务与定时任务并列：打开列表和新建表单，确认间隔、跳变/直接、异常重试都在。
+  await settings.getByTestId("her-triggers").click();
+  const triggers = page.getByRole("complementary", { name: "触发任务" });
+  await expect(triggers).toBeVisible();
+  await snap(page, "her-triggers");
+  await triggers.getByTestId("trigger-new").click();
+  await expect(page.getByTestId("trigger-form")).toBeVisible();
+  await expect(page.getByTestId("trigger-mode-edge")).toBeVisible();
+  await expect(page.getByTestId("trigger-mode-direct")).toBeVisible();
+  await expect(page.getByTestId("trigger-retries")).toBeVisible();
+  await snap(page, "her-triggers-new");
+  await triggers.getByRole("button", { name: "返回" }).click();
+  await triggers.getByRole("button", { name: "返回" }).click();
+  await expect(settings.getByTestId("her-triggers")).toBeVisible();
   await settings.getByRole("tab", { name: "能力" }).click();
   await expect(settings.getByTestId("her-memory")).toHaveAttribute("aria-label", "记忆，还没有", { timeout: 30_000 });
   // Her's connectors (docs/her-connectors-demo.html): the environment's, as themselves, with none yet.

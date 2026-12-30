@@ -16,6 +16,7 @@ export * from "./progress.ts";
 export * from "./refs.ts";
 export * from "./fileView.ts";
 export * from "./routines.ts";
+export * from "./triggers.ts";
 export * from "./rpc.ts";
 export * from "./session.ts";
 export * from "./sessions.ts";

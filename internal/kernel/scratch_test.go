@@ -39,6 +39,12 @@ func TestScratchSessionsGetUniqueDirs(t *testing.T) {
 	if filepath.Dir(pathA) != prefix || filepath.Dir(pathB) != prefix {
 		t.Fatalf("dirs not under prefix %s: %s %s", prefix, pathA, pathB)
 	}
+	for _, p := range []string{pathA, pathB} {
+		name := filepath.Base(p)
+		if len(name) > 12 {
+			t.Fatalf("scratch dir name %q length %d > 12", name, len(name))
+		}
+	}
 	if _, err := os.Stat(pathA); err != nil {
 		t.Fatal(err)
 	}

@@ -275,7 +275,7 @@ Ein Mac oder Windows-PC kann gleichzeitig als vertrauenswürdiges Gerät und als
 
 ## Unterstützte Agenten
 
-**Modelle für Her:** DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, Qwen, Kimi, Zhipu GLM, die Token Plans der Anbieter, ein ChatGPT-Abonnement, ein lokales Ollama oder jeder kompatible Dienst. Siehe [Models](her/docs/cli/models.md).
+**Modelle für Her:** DeepSeek, OpenAI, Anthropic, Google Gemini, OpenRouter, TrustedRouter, Qwen, Kimi, Zhipu GLM, die Token Plans der Anbieter, ein ChatGPT-Abonnement, ein lokales Ollama oder jeder kompatible Dienst. Siehe [Models](her/docs/cli/models.md).
 
 **Orchestrierende Agenten (Auftraggeber):** Her sowie jeder MCP-kompatible Assistent (ChatGPT, Claude.ai, Grok Bot, Muse, Cursor) und jeder Agent, der die `hermesh`-CLI aufrufen kann.
 
@@ -350,6 +350,7 @@ Jede Komponente von Hermesh – einschließlich des Relay-Servers (`hermesh-rela
 
 ```bash
 docker run -d --name hermesh-relay --restart unless-stopped \
+  --sysctl net.ipv4.tcp_slow_start_after_idle=0 \
   -p 80:80 -p 443:443 -v hermesh-relay:/data \
   -e HERMESH_RELAY_DOMAIN=relay.example.com -e HERMESH_RELAY_MCP=1 \
   hermeshai/hermesh-relay

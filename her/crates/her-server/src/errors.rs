@@ -36,6 +36,18 @@ pub fn routines_unavailable(why: impl Into<String>) -> RpcError {
     RpcError::with_kind(error_code::ROUTINES_UNAVAILABLE, "routines_unavailable", why)
 }
 
+pub fn trigger_not_found(id: &str) -> RpcError {
+    RpcError::with_kind(error_code::TRIGGER_NOT_FOUND, "trigger_not_found", format!("trigger or run {id} not found"))
+}
+
+pub fn trigger_busy() -> RpcError {
+    RpcError::with_kind(error_code::TRIGGER_BUSY, "trigger_busy", "the trigger is running now")
+}
+
+pub fn triggers_unavailable(why: impl Into<String>) -> RpcError {
+    RpcError::with_kind(error_code::TRIGGERS_UNAVAILABLE, "triggers_unavailable", why)
+}
+
 pub fn not_initialized() -> RpcError {
     RpcError::with_kind(error_code::NOT_INITIALIZED, "not_initialized", "send initialize first")
 }

@@ -54,7 +54,9 @@ private struct PageView: View {
         @Bindable var model = model
         let menuCoversPage = sideBars && !model.menuBeside && model.drawerOpen
         NavigationStack(path: $model.path) {
-            rootPage.navigationDestination(for: Route.self) { routePage($0) }
+            // Beside the page, not around it: a menu opened in a sheet of the page would have the sheet made anew, and
+            // never show (iOS 26.5).
+            rootPage.background { Color.clear.navigationDestination(for: Route.self) { routePage($0) } }
         }
         .environment(\.menuCoversPage, menuCoversPage)
         .overlay(alignment: .top) { // in the middle of a root page's bar while its title is large
@@ -132,12 +134,17 @@ struct SessionOrHerPage: View {
     case .progress: ProgressPage()
     case .progressAgent(let id): ProgressAgentPage(agentID: id).id(id)
     case .routines: RoutinesPage()
+    case .triggers: TriggersPage()
     case .herFiles: HerFilesPage()
     case .sessionFile(let session, let run, let path, let line, let end): SessionFilePage(sessionID: session, run: run, path: path, line: line, endLine: end)
     case .sessionFolder(let session, let dir): SessionFolderPage(sessionID: session, dir: dir).id("\(session)/\(dir)")
     case .sessionAttachment(let session, let machine, let ref): SessionAttachmentPage(sessionID: session, machineID: machine, ref: ref)
     case .routine(let id): RoutinePage(routineID: id)
     case .routineRun(let routine, let run): RoutineRunPage(routineID: routine, runID: run)
+    case .trigger(let id): TriggerPage(triggerID: id)
+    case .triggerNew: TriggerFormPage()
+    case .triggerEdit(let id): TriggerFormPage(triggerID: id)
+    case .triggerRun(let trigger, let run): TriggerRunPage(triggerID: trigger, runID: run)
     case .herMemory: HerEnvironmentPage { chat, machine in HerMemoryRoute(chat: chat, machine: machine) }
     case .herModel: HerModelPage()
     case .herModelChoice: HerModelChoicePage()

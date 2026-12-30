@@ -1391,5 +1391,65 @@
       "html": "HTML",
       "structured": "提案"
     }
+  },
+  "triggers": {
+    "title": "トリガー",
+    "back": "戻る",
+    "new": "新規",
+    "edit": "編集",
+    "save": "保存",
+    "paused": "一時停止",
+    "enabled": "有効",
+    "loading": "読み込み中…",
+    "name": "名前",
+    "interval": "間隔",
+    "intervalCustom": "カスタム（例: 45s / 2m）",
+    "mode": "トリガー方式",
+    "edge": "エッジ",
+    "direct": "レベル",
+    "edgeHint": "未成立から成立に変わったときだけ Her を起こします。",
+    "directHint": "チェックが成立するたびに Her を起こします。",
+    "retries": "エラー再試行回数",
+    "retriesHint": "スクリプト失敗後の追加試行。0 は再試行なし。",
+    "script": "チェックスクリプト",
+    "scriptHint": "終了コード 0 が成立、1 が不成立、それ以外はエラー。{\"triggered\": true} も使えます。",
+    "prompt": "成立時に Her へ伝えること",
+    "runs": "最近のチェック",
+    "noRuns": "まだ実行されていません。",
+    "earlier": "以前の実行",
+    "running": "実行中…",
+    "lastFailed": "前回失敗 · {{time}}",
+    "whenNext": "次回 {{time}} · {{when}}",
+    "note": "トリガーは {{name}} 上でこの間隔でチェックスクリプトを実行します。電源オフやスリープ中は動きません。",
+    "unavailable": "トリガーは利用できません",
+    "needsUpdate": "この環境の Her はまだトリガーに対応していません。更新してください。",
+    "invalid": "名前、スクリプト、指示を入力してください。間隔は 5 秒以上です。",
+    "empty": {
+      "title": "まだトリガーがありません",
+      "body": "チェックスクリプトを置くと、条件が成立したときに Her が起きます。"
+    },
+    "runNow": "今すぐチェック",
+    "runNowNote": "今すぐチェックは実際にスクリプトを実行し、成立したときだけ Her を起こします。",
+    "stop": "停止",
+    "delete": {
+      "title": "トリガー「{{name}}」を削除しますか？",
+      "message": "削除するとチェックを止めます。",
+      "button": "削除",
+      "done": "トリガー「{{name}}」を削除しました"
+    },
+    "result": {
+      "delivered": "届けました",
+      "quiet": "処理済み",
+      "failed": "失敗",
+      "interrupted": "中断",
+      "skipped": "スキップ",
+      "reported": "報告済み"
+    },
+    "run": {
+      "title": "チェックの詳細",
+      "result": "結果",
+      "note": "メモ",
+      "report": "報告"
+    }
   }
 }

@@ -436,6 +436,68 @@ func TestWriteProfileConcurrent(t *testing.T) {
 	}
 }
 
+func TestWriteCurrentProfileStaleConfigCannotOverwrite(t *testing.T) {
+	data := t.TempDir()
+	t.Setenv("HERMESH_DATA_DIR", data)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	cfgPath := filepath.Join(t.TempDir(), "hermeshd.toml")
+	t.Setenv("HERMESH_CONFIG", cfgPath)
+
+	loose := Config{Enabled: true, Rules: []Rule{{Path: "~/.ssh", Match: MatchTree, Deny: DenyWrite}}}
+	if err := Save(cfgPath, loose); err != nil {
+		t.Fatal(err)
+	}
+	Invalidate()
+
+	started := make(chan struct{})
+	release := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		_ = Current() // 锁外拿到较松的旧快照
+		close(started)
+		<-release
+		_, err := writeCurrentProfile()
+		done <- err
+	}()
+	<-started
+
+	strict := Config{Enabled: true, Rules: []Rule{
+		{Path: "~/.ssh", Match: MatchTree, Deny: DenyRW},
+		{Path: "~/notes.txt", Match: MatchFile, Deny: DenyWrite},
+	}}
+	if err := Save(cfgPath, strict); err != nil {
+		t.Fatal(err)
+	}
+	Invalidate()
+	if _, err := writeCurrentProfile(); err != nil {
+		t.Fatal(err)
+	}
+	close(release)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := os.ReadFile(ProfilePath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := GenerateProfile(strict, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("stale profile overwrote newer rules:\n%s", got)
+	}
+	stale, err := GenerateProfile(loose, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) == stale {
+		t.Fatal("profile still matches the older looser config")
+	}
+}
+
 func TestWrapConcurrentWhenSupported(t *testing.T) {
 	if !Supported() {
 		t.Skip("sandbox-exec is macOS only")

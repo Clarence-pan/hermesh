@@ -1427,5 +1427,65 @@
       "html": "HTML",
       "structured": "Vorschläge"
     }
+  },
+  "triggers": {
+    "title": "Trigger",
+    "back": "Zurück",
+    "new": "Neu",
+    "edit": "Bearbeiten",
+    "save": "Speichern",
+    "paused": "Pausiert",
+    "enabled": "Aktiv",
+    "loading": "Laden…",
+    "name": "Name",
+    "interval": "Intervall",
+    "intervalCustom": "Eigene Angabe, z. B. 45s / 2m",
+    "mode": "Auslöser",
+    "edge": "Flanke",
+    "direct": "Pegel",
+    "edgeHint": "Weckt Her nur, wenn die Prüfung von nicht erfüllt auf erfüllt wechselt.",
+    "directHint": "Weckt Her jedes Mal, wenn die Prüfung erfüllt ist.",
+    "retries": "Wiederholungen bei Fehlern",
+    "retriesHint": "Zusätzliche Versuche nach einem Skriptfehler. 0 heißt keine.",
+    "script": "Prüfskript",
+    "scriptHint": "Exit 0 trifft zu, 1 nicht, alles andere ist ein Fehler. Oder {\"triggered\": true} ausgeben.",
+    "prompt": "Her sagen, wenn es auslöst",
+    "runs": "Letzte Prüfungen",
+    "noRuns": "Noch keine Läufe.",
+    "earlier": "Frühere Läufe",
+    "running": "Läuft…",
+    "lastFailed": "Letzte Prüfung fehlgeschlagen · {{time}}",
+    "whenNext": "Nächste {{time}} · {{when}}",
+    "note": "Trigger führen ihr Prüfskript auf {{name}} in diesem Intervall aus. Im ausgeschalteten Zustand oder Ruhezustand laufen sie nicht.",
+    "unavailable": "Trigger sind nicht verfügbar",
+    "needsUpdate": "Her in dieser Umgebung unterstützt noch keine Trigger. Bitte aktualisieren.",
+    "invalid": "Name, Skript und Auftrag ausfüllen. Das Intervall muss mindestens 5 Sekunden sein.",
+    "empty": {
+      "title": "Noch keine Trigger",
+      "body": "Lege ein Prüfskript an, dann wacht Her auf, wenn die Bedingung zutrifft."
+    },
+    "runNow": "Jetzt prüfen",
+    "runNowNote": "Jetzt prüfen führt das Skript wirklich aus und weckt Her nur bei einem Treffer.",
+    "stop": "Stoppen",
+    "delete": {
+      "title": "Trigger „{{name}}“ löschen?",
+      "message": "Danach wird nicht mehr geprüft.",
+      "button": "Löschen",
+      "done": "Trigger „{{name}}“ gelöscht"
+    },
+    "result": {
+      "delivered": "Zugestellt",
+      "quiet": "Erledigt",
+      "failed": "Fehlgeschlagen",
+      "interrupted": "Unterbrochen",
+      "skipped": "Übersprungen",
+      "reported": "Berichtet"
+    },
+    "run": {
+      "title": "Prüfungsdetails",
+      "result": "Ergebnis",
+      "note": "Notiz",
+      "report": "Bericht"
+    }
   }
 }

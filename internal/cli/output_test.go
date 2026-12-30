@@ -96,3 +96,33 @@ func TestExitCodeAndErrorKindContract(t *testing.T) {
 		t.Fatalf("enumName = %q, want idle", got)
 	}
 }
+
+func TestSessionViewParentSessionIDJSON(t *testing.T) {
+	child := sessionView(&sessionv1.Session{
+		SessionId: "s_child",
+		Lineage:   &sessionv1.SessionLineage{ParentSessionId: "s_her_a", Relationship: "her"},
+	}, "mac")
+	root := sessionView(&sessionv1.Session{SessionId: "s_root"}, "mac")
+	empty := sessionView(&sessionv1.Session{
+		SessionId: "s_empty",
+		Lineage:   &sessionv1.SessionLineage{ParentSessionId: "  "},
+	}, "mac")
+
+	encodeView := func(v *sessionJSON) string {
+		t.Helper()
+		b, err := encode(v)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	childJSON := encodeView(child)
+	if !strings.Contains(childJSON, `"parent_session_id":"s_her_a"`) {
+		t.Fatalf("child session_list JSON missing parent: %s", childJSON)
+	}
+	for _, raw := range []string{encodeView(root), encodeView(empty)} {
+		if !strings.Contains(raw, `"parent_session_id":null`) {
+			t.Fatalf("root/empty lineage must keep parent_session_id null: %s", raw)
+		}
+	}
+}

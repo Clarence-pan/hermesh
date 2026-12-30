@@ -10,6 +10,7 @@ import {
   findModels,
   findProviderInstance,
   isRuntimeModeAllowed,
+  listedProjects,
   providerUnusable,
   reasoningOf,
   selectModel,
@@ -55,6 +56,7 @@ import { ProjectSuggest } from "./ProjectSuggest";
 import { useProjectRefs } from "./useProjectRefs";
 import { useSnippets } from "./useSnippets";
 import { usePane, usePaneActive } from "../split/pane";
+import { otherProvidersPreview, resolveActiveProvider, showAgentSwitcher, stepAgentOptionIndex } from "./modelPicker";
 import "../her/her.css";
 
 // The composer (docs/thread-composer.md §16, §17), a new session's and a
@@ -88,7 +90,7 @@ const HiddenFileInput = memo(function HiddenFileInput({
  * The box (docs/thread-composer.md §17): the text, growing with what is written, over a row that holds ＋, the model
  * and how hard it thinks, Stop and Send. It is always both: it does not fold to one line while empty.
  */
-export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick, voiceContext }: {
+export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onStop, running, liveSteer = false, waitingInput = false, sending, placeholder, attachments, onAttach, onRemove, offline, blocked = false, mode, maxCeiling, onMode, model, quoted, sendsAlone = false, modeNote, submitText, note, skills = [], skillAgent = "", slashHints = [], slashOpen = false, slashIndex = 0, onSlashIndex, onSlashClose, onSlashPick, voiceContext, side = false }: {
   value: string;
   onChange: (v: string) => void;
   onSend: () => void;
@@ -111,9 +113,9 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   /** Nothing can be sent there (its Hermesh needs an update). */
   blocked?: boolean;
   /** The permission mode, chosen from ＋. */
-  mode: RuntimeMode;
-  maxCeiling: RuntimeMode;
-  onMode: (m: RuntimeMode) => void;
+  mode?: RuntimeMode;
+  maxCeiling?: RuntimeMode;
+  onMode?: (m: RuntimeMode) => void;
   /** The model and how hard it thinks (ModelButtons). */
   model: ReactNode;
   /** What the message replies to or marks (docs/message-select-reply.md §4), above the text: QuotesTray. */
@@ -137,6 +139,8 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   onSlashPick?: (item: SlashHint) => void;
   /** 当前会话的项目、分支和最近几轮，供语音识别带上下文。 */
   voiceContext?: () => VoiceContextInput;
+  /** A side chat's (docs/side-chat.md): it has no permission mode to choose, and what is typed or dropped elsewhere in the window goes to the conversation's box. */
+  side?: boolean;
 }) {
   const { t } = useTranslation("thread");
   const area = useRef<HTMLDivElement>(null);
@@ -153,18 +157,18 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     }
   }, [attachments.map((a) => a.blobSha256).join("\0")]);
   const ready = !sending && !blocked && (value.trim() !== "" || attachments.length > 0 || sendsAlone);
-  const shellShortcut = /^[\t ]*!(?!\[)/.test(value);
+  const shellShortcut = !side && /^[\t ]*!(?!\[)/.test(value);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
   const steerKeys = isMac ? "⌘↩" : "Ctrl+Enter";
   const queueKeys = isMac ? "⌥↩" : "Alt+Enter";
   // Files dragged anywhere over the window come here, as to Her's box.
-  const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()));
+  const dropping = useFileDrop((files) => (onAttach(files), area.current?.focus()), side ? ".side-chat" : undefined);
   // Typing anywhere on the page (not in another field, no shortcut) goes into the box, of the current pane while split.
   const { root } = usePane();
   const active = usePaneActive();
   useEffect(() => {
     const type = (e: globalThis.KeyboardEvent) => {
-      if (!active.current) return;
+      if (!active.current || side) return;
       const el = document.activeElement;
       if (e.metaKey || e.ctrlKey || e.altKey || e.key.length !== 1 || e.isComposing) return;
       if (/^[1-9]$/.test(e.key) && (root.current ?? document).querySelector('[data-testid="pending-question-banner"]')) return;
@@ -173,7 +177,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     };
     window.addEventListener("keydown", type, true);
     return () => window.removeEventListener("keydown", type, true);
-  }, [active, root]);
+  }, [active, root, side]);
   const sendLabel = offline
     ? t("composer.queueOffline")
     : running && !waitingInput && !shellShortcut
@@ -283,7 +287,11 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
     setSnippetClosed(true);
     area.current?.focus();
   };
-  const plus = (
+  const plus = side ? (
+    <button type="button" className="cmp-plus" title={t("composer.attach")} aria-label={t("composer.attach")} onClick={() => file.current?.click()}>
+      <Icon name="plus" />
+    </button>
+  ) : (
     <MenuButton
       className="cmp-plus"
       title={t("composer.attach")}
@@ -298,7 +306,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           <div className="msep" role="separator" />
           <div className="mgh">{t("mode.title")}</div>
           {ORDERED_RUNTIME_MODES.map((m) => {
-            const allowed = isRuntimeModeAllowed(m, maxCeiling);
+            const allowed = isRuntimeModeAllowed(m, maxCeiling ?? RuntimeMode.UNSPECIFIED);
             return (
               <Item
                 key={m}
@@ -307,7 +315,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
                 desc={allowed ? t(`mode.${modeKey(m)}Hint`) : t("mode.ceilingMachine")}
                 disabled={!allowed || modeNote !== undefined}
                 testId={`runtime-mode-${m}`}
-                onClick={() => (close(), onMode(m))}
+                onClick={() => (close(), onMode?.(m))}
               />
             );
           })}
@@ -319,7 +327,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
   return (
     <div
       className={`cmp th-cmp ${dropping ? "dropping" : ""} ${shellShortcut ? "shell-mode" : ""} ${blocked ? "locked" : ""}`}
-      data-testid="thread-composer"
+      data-testid={side ? "side-composer" : "thread-composer"}
       onMouseDown={(e) => e.target instanceof HTMLElement && e.target.matches(".cmp,.cmp-row,.cmp-att,.th-bar") && (e.preventDefault(), area.current?.focus())}
       // A screenshot, a picture or files copied in Finder are attached, as from ＋; words paste as words, and words
       // too long for the box as a file of them (as Her's).
@@ -389,7 +397,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           value={value}
           placeholder={placeholder}
           label={placeholder}
-          testId="thread-composer-input"
+          testId={side ? "side-composer-input" : "thread-composer-input"}
           caret={restoreCaret}
           onCaret={setCaret}
           onChange={onChange}
@@ -446,7 +454,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
         />
         {note && <span className="cmp-note" data-testid="composer-note">{note}</span>}
         {running && onStop && (
-          <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid="composer-stop-btn" onClick={onStop}>
+          <button className="th-stop" title={t("composer.stop")} aria-label={t("composer.stop")} data-testid={side ? "side-stop" : "composer-stop-btn"} onClick={onStop}>
             <Icon name="stop" />
           </button>
         )}
@@ -459,7 +467,7 @@ export function ThreadComposer({ value, onChange, onSend, onSteer, onQueue, onSt
           aria-label={sendLabel}
           aria-haspopup={canAltSend ? "menu" : undefined}
           aria-expanded={canAltSend ? !!sendMenuAt : undefined}
-          data-testid="composer-submit-btn"
+          data-testid={side ? "side-submit" : "composer-submit-btn"}
           onPointerDown={(e) => {
             if (e.button !== 0) return;
             heldOpen.current = false;
@@ -659,7 +667,7 @@ export function LaunchAsk({ machines, projects, projectsStale, choice, onMachine
   const { t } = useTranslation("thread");
   const machine = machines.find((m) => m.machineId === choice.machineId);
   const machineName = machine?.machineName ?? choice.machineId;
-  const here = projects.filter((p) => p.machineId === choice.machineId);
+  const here = listedProjects(projects).filter((p) => p.machineId === choice.machineId);
   const projectName = choice.projectId === SCRATCH_PROJECT ? t("launch.scratch") : choice.projectId;
   const canAdd = !!machine && (machine.online || machine.local);
   const project = (
@@ -1105,7 +1113,7 @@ export function ModelButtons({ providers, sel, stale, preferredEffort, machineNa
             close();
             onModel(
               next,
-              changed
+              changed && next.instanceId === sel.instanceId
                 ? () => onNotice(t("picker.thinkingChanged", { model: selectionTitle(providers, next), from: levelTitle(changed.from, changed.from), to: levelTitle(changed.to, changed.to) }))
                 : undefined,
             );
@@ -1217,8 +1225,9 @@ function Effort({ reasoning, onLevel }: { reasoning: Reasoning; onLevel: (id: st
 }
 
 /**
- * The model: one column (§16). A search over every provider; the providers that can be used one under another, a
- * model a row; those not installed, turned off or not for this project left out. Choosing closes it.
+ * The model (§16): a search over every provider, a quiet single-row agent switcher when multiple providers are usable
+ * (expanding inline to list every provider with its model count or sign-in state), and the chosen provider's models
+ * under it. Choosing a model closes the panel.
  */
 function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false, machineName, projectAgents, onSel, onLevel }: {
   providers: ProviderInstance[];
@@ -1234,10 +1243,16 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   const { t } = useTranslation("thread");
   const [query, setQuery] = useState("");
   const [pinRev, setPinRev] = useState(0);
+  const [agentListOpen, setAgentListOpen] = useState(false);
   const find = useRef<HTMLInputElement>(null);
-  useEffect(() => find.current?.focus(), []);
+  const switcherBtn = useRef<HTMLButtonElement>(null);
+  const agentList = useRef<HTMLDivElement>(null);
   const usable = providers.filter((p) => ["", "signedOut"].includes(providerUnusable(p, projectAgents)));
-  const groups = query.trim() ? findModels(usable, query).map((g) => ({ inst: g.inst, models: g.models })) : usable.map((inst) => ({ inst, models: inst.models }));
+  const [tab, setTab] = useState(() => (usable.some((p) => p.instanceId === sel.instanceId) ? sel.instanceId : usable[0]?.instanceId ?? ""));
+  const activeTab = resolveActiveProvider(usable, tab, sel.instanceId);
+  const searching = query.trim() !== "";
+  const multi = showAgentSwitcher(usable.length, query);
+  const groups = searching ? findModels(usable, query) : activeTab ? [{ inst: activeTab, models: activeTab.models }] : [];
   const q = query.trim().toLowerCase();
   const pinKey = (instanceId: string, slug: string) => `${instanceId}\0${slug}`;
   const pinRows = pinnedCombos().flatMap((pin) => {
@@ -1249,9 +1264,10 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
   });
   void pinRev;
   const pinnedKeys = new Set(pinRows.map((r) => pinKey(r.inst.instanceId, r.model.slug)));
+  // 已固定的模型提到顶部，当前分组里不再重复列出。
   const rest = groups
     .map((g) => ({ ...g, models: g.models.filter((m) => !pinnedKeys.has(pinKey(g.inst.instanceId, m.slug))) }))
-    .filter((g) => g.models.length > 0);
+    .filter((g) => g.models.length > 0 || (!searching && g.inst.models.length === 0));
   const modelRow = (inst: ProviderInstance, m: ProviderInstance["models"][number], pinnedSection = false) => {
     const pinned = pinnedKeys.has(pinKey(inst.instanceId, m.slug));
     const selected = sel.instanceId === inst.instanceId && sel.model === m.slug;
@@ -1303,11 +1319,42 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
       />
     );
   };
+  useEffect(() => find.current?.focus(), []);
+  useEffect(() => {
+    if (!multi || !agentListOpen) return;
+    const list = agentList.current;
+    const selected = list?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]') ?? list?.querySelector<HTMLElement>('[role="option"]');
+    selected?.focus();
+  }, [multi, agentListOpen]);
   const reasoning = providers.some((p) => p.instanceId === sel.instanceId) ? reasoningOf(providers, sel) : undefined;
+  const onAgentListKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      e.stopPropagation();
+      setAgentListOpen(false);
+      switcherBtn.current?.focus();
+      return;
+    }
+    const opts = [...(agentList.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+    if (opts.length === 0) return;
+    const focused = opts.indexOf(document.activeElement as HTMLElement);
+    const activeIdx = Math.max(0, usable.findIndex((p) => p.instanceId === activeTab?.instanceId));
+    const next = stepAgentOptionIndex(focused >= 0 ? focused : activeIdx, opts.length, e.key);
+    if (next < 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    opts[next]?.focus();
+  };
   const keys = (e: KeyboardEvent) => {
     if (e.key === "Escape" && query) {
       e.stopPropagation();
       setQuery("");
+      return;
+    }
+    if (e.key === "Escape" && agentListOpen) {
+      e.stopPropagation();
+      setAgentListOpen(false);
+      return;
     }
     // With nothing searched, ← and → set how hard it thinks.
     if (!hideEffort && !query && reasoning && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
@@ -1316,39 +1363,142 @@ function ModelPanel({ providers, sel, stale, preferredEffort, hideEffort = false
       if (i >= 0 && i < reasoning.choices.length) onLevel(reasoning.choices[i].id);
     }
   };
+  const others = otherProvidersPreview(usable, activeTab?.instanceId, 3);
   return (
     <div className="th-mpanel" data-testid="model-traits-popover">
       {!hideEffort && reasoning && reasoning.choices.length > 1 && <Effort reasoning={reasoning} onLevel={onLevel} />}
       <label className="th-mfind">
         <Icon name="search" className="sm" />
-        <input ref={find} value={query} placeholder={t("picker.find")} spellCheck={false} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} />
+        <input
+          ref={find}
+          value={query}
+          placeholder={t("picker.find")}
+          spellCheck={false}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (e.target.value.trim()) setAgentListOpen(false);
+          }}
+          onKeyDown={keys}
+        />
       </label>
       {stale && <div className="th-mstale">{t("picker.lastKnown", { machine: machineName })}</div>}
-      <div className="th-mlist">
-        {usable.length === 0 ? (
-          <div className="mempty">{t("picker.none", { machine: machineName })}</div>
-        ) : (
-          <>
-            {pinRows.length > 0 && (
-              <div role="group" aria-label={t("picker.pinned")} data-testid="picker-pinned">
-                <div className="mgh th-mgh">{t("picker.pinned")}</div>
-                {pinRows.map(({ inst, model }) => modelRow(inst, model, true))}
-              </div>
-            )}
-            {rest.map((g) => (
-            <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
-              <div className="mgh th-mgh">
-                <AgentLogo agent={g.inst.instanceId} size={14} />
-                {g.inst.displayName}
-                {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
-              </div>
-              {g.models.map((m) => modelRow(g.inst, m))}
-            </div>
-            ))}
-          </>
-        )}
-        {usable.length > 0 && rest.length === 0 && pinRows.length === 0 && <div className="mempty">{t("picker.noMatch")}</div>}
-      </div>
+      {multi && activeTab && (
+        <div className="th-magents">
+          <button
+            ref={switcherBtn}
+            type="button"
+            className={`th-magent-btn ${agentListOpen ? "open" : ""}`}
+            aria-expanded={agentListOpen}
+            aria-haspopup="listbox"
+            data-testid="model-agent-switcher"
+            onClick={() => setAgentListOpen((open) => !open)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                e.preventDefault();
+                e.stopPropagation();
+                setAgentListOpen(true);
+              } else if (e.key === "Escape" && agentListOpen) {
+                e.preventDefault();
+                e.stopPropagation();
+                setAgentListOpen(false);
+              }
+            }}
+          >
+            <AgentLogo agent={activeTab.instanceId} size={15} />
+            <span className="th-magent-cur">{activeTab.displayName}</span>
+            {providerUnusable(activeTab, projectAgents) === "signedOut" && <span className="th-why">{t("picker.signedOut")}</span>}
+            <span className="th-magent-trail">
+              {!agentListOpen && (
+                <span className="th-magent-stack" aria-hidden="true">
+                  {others.map((p) => (
+                    <span key={p.instanceId} className="th-magent-mini">
+                      <AgentLogo agent={p.instanceId} size={12} />
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span className="th-magent-chev">
+                <Icon name="chevUD" className="sm" />
+              </span>
+            </span>
+          </button>
+        </div>
+      )}
+      {multi && agentListOpen ? (
+        <div
+          className="th-magent-list"
+          role="listbox"
+          aria-label={t("picker.providers")}
+          ref={agentList}
+          onKeyDown={onAgentListKey}
+          data-testid="model-tabs"
+        >
+          <div className="mgh">{t("picker.switchAgent", { n: usable.length })}</div>
+          {usable.map((p) => {
+            const active = p.instanceId === activeTab?.instanceId;
+            const isCurrent = p.instanceId === sel.instanceId;
+            const signedOut = providerUnusable(p, projectAgents) === "signedOut";
+            return (
+              <button
+                key={p.instanceId}
+                type="button"
+                role="option"
+                aria-selected={active}
+                tabIndex={active ? 0 : -1}
+                className={`mi th-magent-opt ${active ? "on" : ""} ${signedOut ? "dim" : ""}`}
+                data-testid={`model-tab-${p.instanceId}`}
+                onMouseMove={(e) => e.currentTarget.focus()}
+                onClick={() => {
+                  setTab(p.instanceId);
+                  setAgentListOpen(false);
+                  find.current?.focus();
+                }}
+              >
+                <span className="ck">{active && <Icon name="check" className="sm" />}</span>
+                <AgentLogo agent={p.instanceId} size={15} />
+                <span className="th-magent-name">{p.displayName}</span>
+                {isCurrent && !signedOut && <span className="th-magent-cur-tag">{t("picker.currentAgent")}</span>}
+                <span className="val">{signedOut ? t("picker.signedOut") : t("picker.modelCount", { count: p.models.length })}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="th-mlist">
+          {usable.length === 0 ? (
+            <div className="mempty">{t("picker.none", { machine: machineName })}</div>
+          ) : (
+            <>
+              {pinRows.length > 0 && (
+                <div role="group" aria-label={t("picker.pinned")} data-testid="picker-pinned">
+                  <div className="mgh th-mgh">{t("picker.pinned")}</div>
+                  {pinRows.map(({ inst, model }) => modelRow(inst, model, true))}
+                </div>
+              )}
+              {groups.length === 0 && pinRows.length === 0 ? (
+                <div className="mempty">{t("picker.noMatch")}</div>
+              ) : (
+                rest.map((g) => (
+                  <div key={g.inst.instanceId} role="group" aria-label={g.inst.displayName} data-testid={`picker-provider-${g.inst.instanceId}`}>
+                    {(searching || usable.length === 1) && (
+                      <div className="mgh th-mgh">
+                        <AgentLogo agent={g.inst.instanceId} size={14} />
+                        {g.inst.displayName}
+                        {providerUnusable(g.inst, projectAgents) === "signedOut" && <span className="th-why">· {t("picker.signedOut")}</span>}
+                      </div>
+                    )}
+                    {g.models.length === 0 ? (
+                      <div className="mempty">{t("picker.noneForAgent", { agent: g.inst.displayName })}</div>
+                    ) : (
+                      g.models.map((m) => modelRow(g.inst, m))
+                    )}
+                  </div>
+                ))
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

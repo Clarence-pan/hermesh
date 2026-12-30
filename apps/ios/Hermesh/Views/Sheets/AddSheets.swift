@@ -760,15 +760,21 @@ struct AddProjectSheet: View {
 
     private var machine: Machine? { model.machines.first { $0.machineID == machineID } }
     private var onMac: Bool { machine?.status.platform.hasPrefix("darwin") ?? false }
-    /// The project the chosen folder already is.
+    /// The listed project the chosen folder already is.
     private var existing: Project? {
         guard let full = folder?.fullPath, !full.isEmpty else { return nil }
-        return model.projects.first { $0.machineID == machineID && $0.path == full }
+        return listedProjects(model.projects).first { $0.machineID == machineID && $0.path == full }
+    }
+    /// An unlisted member project for the chosen folder, reused under its existing name when re-added.
+    private var unlistedMatch: Project? {
+        let full = folder?.fullPath ?? ""
+        return model.projects.first { $0.machineID == machineID && $0.unlisted && ((!full.isEmpty && $0.path == full) || $0.path == path) }
     }
     /// What agents call the project: the folder's name, made to fit a
     /// project's, numbered when another project of this machine has it.
     private var name: String {
         if let existing { return existing.projectID }
+        if let unlistedMatch { return unlistedMatch.projectID }
         let names = Set(model.projects.filter { $0.machineID == machineID }.map(\.projectID))
         return projectIDFromFolder(folderName(path), taken: names, anyScript: machine?.namesInAnyScript == true)
     }
@@ -825,7 +831,7 @@ struct AddProjectSheet: View {
     /// Before a folder is chosen: the machine's newest repositories, one tap
     /// each, and its folders to browse.
     private var recentRepos: [Hermesh_Machine_V1_Repo]? {
-        let added = Set(model.projects.filter { $0.machineID == machineID }.map(\.path))
+        let added = Set(listedProjects(model.projects).filter { $0.machineID == machineID }.map(\.path))
         return repos?.filter { !added.contains($0.path) }
     }
 

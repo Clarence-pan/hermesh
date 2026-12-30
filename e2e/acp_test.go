@@ -452,7 +452,7 @@ func TestAntigravityCapabilityProbeTimeout(t *testing.T) {
 	}
 }
 
-// TestDeepSeekFromDesktopApp: someone with only the DSH Desktop app (no
+// TestDeepSeekFromDesktopApp: someone with only a DeepSeek Harness app (no
 // `dsh` on PATH) can use DeepSeek Harness: hermeshd runs the dsh the app
 // keeps, as the app does (its executable as Node on its CLI script).
 func TestDeepSeekFromDesktopApp(t *testing.T) {
@@ -465,25 +465,34 @@ func TestDeepSeekFromDesktopApp(t *testing.T) {
 			t.Skipf("%s is installed, and is found first", p)
 		}
 	}
-	fake := filepath.Join(binaries(t), "fakeacp")
-	home := t.TempDir()
-	app := filepath.Join(home, "Applications/DSH Desktop.app/Contents")
-	script := filepath.Join(app, "Resources/app.asar.unpacked/lib/desktop-cli.js")
-	os.MkdirAll(filepath.Dir(script), 0o755)
-	os.WriteFile(script, nil, 0o644)
-	os.MkdirAll(filepath.Join(app, "MacOS"), 0o755)
-	os.WriteFile(filepath.Join(app, "MacOS/DSH Desktop"), []byte(fmt.Sprintf("#!/bin/sh\n"+
-		"[ \"$ELECTRON_RUN_AS_NODE\" = 1 ] && [ \"$1\" = %q ] || { echo 'not run as Node on its CLI' >&2; exit 3; }\n"+
-		"shift\n[ \"$1 $2\" = '--profile acp' ] && shift 2\nexec %q \"$@\"\n", script, fake)), 0o755)
+	for _, app := range []struct{ name, file, script, args string }{
+		{"DSH Desktop", "app.asar.unpacked/lib/desktop-cli.js", "app.asar.unpacked/lib/desktop-cli.js", ""},
+		{"DeepSeek Harness", "app.asar", "app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js", "--expose-internals "},
+	} {
+		t.Run(app.name, func(t *testing.T) {
+			fake := filepath.Join(binaries(t), "fakeacp")
+			home := t.TempDir()
+			contents := filepath.Join(home, "Applications", app.name+".app", "Contents")
+			file := filepath.Join(contents, "Resources", app.file)
+			os.MkdirAll(filepath.Dir(file), 0o755)
+			os.WriteFile(file, nil, 0o644)
+			os.MkdirAll(filepath.Join(contents, "MacOS"), 0o755)
+			want := app.args + filepath.Join(contents, "Resources", app.script) + " "
+			os.WriteFile(filepath.Join(contents, "MacOS", app.name), []byte(fmt.Sprintf("#!/bin/sh\n"+
+				"case \"$ELECTRON_RUN_AS_NODE $* \" in \"1 \"%q*) ;; *) echo 'not run as Node on its CLI' >&2; exit 3;; esac\n"+
+				"[ \"$1\" = --expose-internals ] && shift\n"+
+				"shift\n[ \"$1 $2\" = '--profile acp' ] && shift 2\nexec %q \"$@\"\n", want, fake)), 0o755)
 
-	w := newOwnerMac(t, []string{"HOME=" + home, "PATH=/usr/bin:/bin", "SHELL=/bin/sh", "FAKE_ACP_STATE=" + t.TempDir()},
-		&localv1.GrantSpec{Agents: []string{"deepseek"}})
-	if r := w.cli(30*time.Second, "project", "list"); !strings.Contains(r.stdout, "deepseek") {
-		t.Fatalf("projects: %+v", r)
-	}
-	s, r := w.startSession(time.Minute, "--agent", "deepseek", "--wait", "--prompt", "say hello from deepseek")
-	if r.code != 0 || s.Status != "idle" || !strings.Contains(r.stdout, "hello from deepseek") {
-		t.Fatalf("deepseek session: %+v", r)
+			w := newOwnerMac(t, []string{"HOME=" + home, "PATH=/usr/bin:/bin", "SHELL=/bin/sh", "FAKE_ACP_STATE=" + t.TempDir()},
+				&localv1.GrantSpec{Agents: []string{"deepseek"}})
+			if r := w.cli(30*time.Second, "project", "list"); !strings.Contains(r.stdout, "deepseek") {
+				t.Fatalf("projects: %+v", r)
+			}
+			s, r := w.startSession(time.Minute, "--agent", "deepseek", "--wait", "--prompt", "say hello from deepseek")
+			if r.code != 0 || s.Status != "idle" || !strings.Contains(r.stdout, "hello from deepseek") {
+				t.Fatalf("deepseek session: %+v", r)
+			}
+		})
 	}
 }
 

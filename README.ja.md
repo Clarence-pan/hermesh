@@ -275,7 +275,7 @@ hermesh message hook claude --install                      # または codex：�
 
 ## 対応エージェント
 
-**Her で使えるモデル：** DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、Qwen、Kimi、Zhipu GLM、各社の Token Plan、ChatGPT サブスクリプション、ローカル Ollama、その他任意の互換サービス。詳細は [Models](her/docs/cli/models.md) を参照してください。
+**Her で使えるモデル：** DeepSeek、OpenAI、Anthropic、Google Gemini、OpenRouter、TrustedRouter、Qwen、Kimi、Zhipu GLM、各社の Token Plan、ChatGPT サブスクリプション、ローカル Ollama、その他任意の互換サービス。詳細は [Models](her/docs/cli/models.md) を参照してください。
 
 **オーケストレーション側エージェント（タスク依頼元）：** Her、MCP 対応のすべてのアシスタント（ChatGPT、Claude.ai、Grok Bot、Muse、Cursor）、および `hermesh` CLI を呼び出せるあらゆるエージェント。
 
@@ -350,6 +350,7 @@ Antigravity については、別配布の公式 ACP サーバーをインスト
 
 ```bash
 docker run -d --name hermesh-relay --restart unless-stopped \
+  --sysctl net.ipv4.tcp_slow_start_after_idle=0 \
   -p 80:80 -p 443:443 -v hermesh-relay:/data \
   -e HERMESH_RELAY_DOMAIN=relay.example.com -e HERMESH_RELAY_MCP=1 \
   hermeshai/hermesh-relay

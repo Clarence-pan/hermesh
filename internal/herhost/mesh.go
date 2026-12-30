@@ -47,6 +47,8 @@ type MeshGroup struct {
 	Tools              []MeshTool          `json:"tools"`
 	ExtraGroups        []MeshHostGroup     `json:"extra_groups,omitempty"`
 	ConversationScopes map[string][]string `json:"conversation_scopes,omitempty"`
+	// ConversationSessionIDs 把 Her 内核会话 id 映射到 Hermesh 会话 id，供提示词对照 parent_session_id。
+	ConversationSessionIDs map[string]string `json:"conversation_session_ids,omitempty"`
 }
 
 type MeshTool struct {

@@ -249,6 +249,10 @@ func (s *Service) ResolvePullRequests(ctx context.Context, req *sessionv1.Resolv
 	return s.engine.ResolvePullRequests(ctx, s.principal(ctx), req)
 }
 
+func (s *Service) OpenSideChat(ctx context.Context, req *sessionv1.OpenSideChatRequest) (*sessionv1.OpenSideChatResponse, error) {
+	return s.engine.OpenSideChat(ctx, s.principal(ctx), req)
+}
+
 func (s *Service) ForkSession(ctx context.Context, req *sessionv1.ForkSessionRequest) (*sessionv1.ForkSessionResponse, error) {
 	return s.engine.ForkSession(ctx, s.principal(ctx), req)
 }
@@ -396,4 +400,8 @@ func (s *Service) AbortSessionMigration(ctx context.Context, req *sessionv1.Abor
 
 func (s *Service) SyncMigrationIgnoredFiles(ctx context.Context, req *sessionv1.SyncMigrationIgnoredFilesRequest) (*sessionv1.SyncMigrationIgnoredFilesResponse, error) {
 	return s.engine.SyncMigrationIgnoredFiles(ctx, s.principal(ctx), req)
+}
+
+func (s *Service) SyncOfficeFile(ctx context.Context, req *sessionv1.SyncOfficeFileRequest) (*sessionv1.SyncOfficeFileResponse, error) {
+	return s.engine.SyncOfficeFile(ctx, s.principal(ctx), req)
 }

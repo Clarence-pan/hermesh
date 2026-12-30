@@ -127,6 +127,7 @@
   "env": {
     "_about": "Every HER_* name in crates/. job: setting-override (same name and values as the setting; only when CI or a wrapper needs it for a whole process tree), location, environment, diagnostics, tool-child (set for the commands a tool runs), test, build. stability: stable (documented for users), deprecated (needs remove_in), internal. A test variable starts with HER_TEST_, unless it is marked legacy.",
     "HER_HOME": { "job": "location", "stability": "stable" },
+    "HER_READ_ROOT": { "job": "environment", "stability": "internal" },
     "HER_PDFIUM": { "job": "location", "stability": "stable" },
     "HER_INSTALL_DIR": { "job": "location", "stability": "stable" },
     "HER_RELEASES_URL": { "job": "environment", "stability": "stable" },

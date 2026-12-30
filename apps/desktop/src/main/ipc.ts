@@ -10,7 +10,7 @@ import { cancelHerChatGpt, cancelHerConnector, herConsoleURL, herFilesKept, reop
 import { preferences, resolveTerminalProxyEnv, setPreferences, world } from "./notify";
 import { sendScreenMessage, startScreenStream, stopScreenStream } from "./screen";
 import { captureAnnotations, clearAnnotations, setAnnotateMode, syncAnnotations } from "./htmlAnnotate";
-import { closeSessionPage, openCheckedFolder, openSessionFolder, openSessionPage, openSessionPageInBrowser, placeSessionPage, quickLookSessionFile, refOf, revealSessionFile, saveSessionFile } from "./sessionFiles";
+import { closeSessionPage, openCheckedFolder, openSessionFileInTerminal, openSessionFolder, openSessionPage, openSessionPageInBrowser, placeSessionPage, quickLookSessionFile, refOf, revealSessionFile, saveSessionFile } from "./sessionFiles";
 import { saveOfficeCopy } from "./officeSave";
 import { officeFonts } from "./officeFonts";
 import { moveWindow } from "./moveWindow";
@@ -347,6 +347,7 @@ export function registerIPC() {
   })(e));
   ipcMain.handle("session-file-save", answer((file: unknown, name: unknown) => saveSessionFile(fileRef(file), typeof name === "string" ? name : "file")));
   ipcMain.handle("session-file-reveal", answer((file: unknown) => revealSessionFile(fileRef(file))));
+  ipcMain.handle("session-file-terminal", answer((file: unknown) => openSessionFileInTerminal(fileRef(file))));
   ipcMain.handle("session-file-quicklook", (e, file: unknown, name: unknown) => {
     const ref = refOf(file);
     if (!trusted(e) || !ref) return { error: "no file" };

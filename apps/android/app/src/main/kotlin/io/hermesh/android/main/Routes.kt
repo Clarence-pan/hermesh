@@ -48,6 +48,11 @@ fun RoutePage(route: Route) {
         is Route.SessionAttachment -> io.hermesh.android.session.SessionAttachmentPage(route.session, route.machine, route.ref)
         Route.Progress -> io.hermesh.android.her.ProgressPage()
         Route.Routines -> io.hermesh.android.her.RoutinesPage()
+        Route.Triggers -> io.hermesh.android.her.TriggersPage()
+        Route.TriggerNew -> io.hermesh.android.her.TriggerFormPage(null)
+        is Route.Trigger -> androidx.compose.runtime.key(route.id) { io.hermesh.android.her.TriggerPage(route.id) }
+        is Route.TriggerEdit -> androidx.compose.runtime.key(route.id) { io.hermesh.android.her.TriggerFormPage(route.id) }
+        is Route.TriggerRun -> androidx.compose.runtime.key(route.trigger, route.run) { io.hermesh.android.her.TriggerRunPage(route.trigger, route.run) }
         Route.HerConnectors -> io.hermesh.android.her.HerConnectorsPage()
         Route.HerChannels -> io.hermesh.android.her.HerChannelsPage()
         is Route.HerChannelAdd -> androidx.compose.runtime.key(route.channel) { io.hermesh.android.her.HerChannelAddPage(route.channel) }

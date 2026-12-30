@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import type { BotSummary, Methods } from "@hermesh/her-protocol";
+import type { BotSummary, DeliveredFile, Methods } from "@hermesh/her-protocol";
 import type { Machine } from "@hermesh/proto/local";
 import type { HerSource } from "@hermesh/proto/session";
 import type { ProgressTaskRef } from "../store";
@@ -11,6 +11,9 @@ import type { Environment } from "./connection";
 /** Which of Her's routines is open, in the panel beside the conversation. */
 export type RoutinesRoute = { routine?: string; run?: string };
 
+/** 打开的触发任务：列表、一条、一次运行，或新建/编辑。 */
+export type TriggersRoute = { trigger?: string; run?: string; edit?: string };
+
 /**
  * The one place beside the conversation: Her's page (docs/her-panel-demo.html; "settings", for what it was), and the
  * pages her cards and rows open there, each with a way back: her memory, her routines, the files she sent, her
@@ -21,7 +24,8 @@ export type Panel =
   | null
   | { kind: "settings"; page?: "memory" }
   | { kind: "routines"; route: RoutinesRoute }
-  | { kind: "files" }
+  | { kind: "triggers"; route: TriggersRoute }
+  | { kind: "files"; preview?: { file: DeliveredFile; version: number } }
   | { kind: "reading" }
   | { kind: "skills" }
   | { kind: "skill"; dir: string }

@@ -301,8 +301,21 @@ var (
 	cacheMtime time.Time
 )
 
-// AllocDir 在 prefix 下新建一个唯一子目录。id 优先用会话 id；冲突时再加短随机后缀。
-func AllocDir(prefix, id string) (string, error) {
+// scratchNameMax 是默认临时工作区目录名的最大长度。
+const scratchNameMax = 12
+
+// scratchNamePrefix 是默认可读前缀，后面接 8 位十六进制，总长正好 12。
+const scratchNamePrefix = "tmp-"
+
+// scratchNameAttempts 是撞名后重新抽名字的次数。
+const scratchNameAttempts = 16
+
+// newScratchName 生成候选目录名。测试可替换，用来模拟撞名。
+var newScratchName = scratchDirName
+
+// AllocDir 在 prefix 下新建一个唯一子目录。默认名不超过 12 个字符。
+// 用 Mkdir 原子创建：目标已存在（目录、文件或其他条目）就换一个新名字重试。
+func AllocDir(prefix string) (string, error) {
 	prefix = filepath.Clean(prefix)
 	if prefix == "" || prefix == "." {
 		return "", fmt.Errorf("scratch prefix is empty")
@@ -315,29 +328,17 @@ func AllocDir(prefix, id string) (string, error) {
 	} else if !st.IsDir() {
 		return "", fmt.Errorf("scratch prefix is not a directory: %s", prefix)
 	}
-	name := sanitizeID(id)
-	if name == "" {
-		var err error
-		name, err = shortID()
+	for i := 0; i < scratchNameAttempts; i++ {
+		name, err := newScratchName()
 		if err != nil {
 			return "", err
 		}
-	}
-	dir := filepath.Join(prefix, name)
-	if err := os.Mkdir(dir, 0o755); err == nil {
-		return dir, nil
-	} else if !os.IsExist(err) {
-		return "", err
-	}
-	// 同名目录已在：换短随机后缀，避免并发或残留目录撞车。
-	for i := 0; i < 8; i++ {
-		suf, err := shortID()
-		if err != nil {
-			return "", err
+		if !validScratchDirName(name) {
+			return "", fmt.Errorf("invalid scratch directory name %q", name)
 		}
-		alt := filepath.Join(prefix, name+"-"+suf)
-		if err := os.Mkdir(alt, 0o755); err == nil {
-			return alt, nil
+		dir := filepath.Join(prefix, name)
+		if err := os.Mkdir(dir, 0o755); err == nil {
+			return dir, nil
 		} else if !os.IsExist(err) {
 			return "", err
 		}
@@ -345,21 +346,29 @@ func AllocDir(prefix, id string) (string, error) {
 	return "", fmt.Errorf("could not allocate a unique scratch directory under %s", prefix)
 }
 
-func sanitizeID(id string) string {
-	id = strings.TrimSpace(id)
-	if id == "" {
-		return ""
+// scratchDirName 生成 tmp-xxxxxxxx，长度固定 12，只含小写字母、数字和连字符。
+func scratchDirName() (string, error) {
+	suf, err := shortID()
+	if err != nil {
+		return "", err
 	}
-	var b strings.Builder
-	for _, r := range id {
+	return scratchNamePrefix + suf, nil
+}
+
+// validScratchDirName 限制默认目录名：非空、不超过 12、可作为单层目录名。
+func validScratchDirName(name string) bool {
+	if name == "" || len(name) > scratchNameMax {
+		return false
+	}
+	for i := 0; i < len(name); i++ {
+		c := name[i]
 		switch {
-		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
-			b.WriteRune(r)
+		case c >= 'a' && c <= 'z', c >= '0' && c <= '9', c == '-':
 		default:
-			b.WriteByte('_')
+			return false
 		}
 	}
-	return b.String()
+	return true
 }
 
 func shortID() (string, error) {

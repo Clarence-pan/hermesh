@@ -141,6 +141,16 @@ Protocol version 2. Generated from `her protocol schema` by `tools/gen-protocol-
 | `bots/routine_set_enabled` | `BotRoutineSetEnabledParams` | `Empty` |  |
 | `bots/routine_stop` | `BotRoutineParams` | `Empty` | Parameters of `bots/routine`, `bots/routine_run_now`, `bots/routine_stop` and `bots/routine_delete`. |
 | `bots/subscribe` | — | `BotsResult` | Result of `bots/subscribe`. |
+| `bots/trigger` | `BotTriggerParams` | `BotTriggerResult` | Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. |
+| `bots/trigger_create` | `BotTriggerCreateParams` | `BotTriggerResult` | Parameters of `bots/trigger_create`. |
+| `bots/trigger_delete` | `BotTriggerParams` | `Empty` | Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. |
+| `bots/trigger_run` | `BotTriggerRunParams` | `BotTriggerRunResult` |  |
+| `bots/trigger_run_now` | `BotTriggerParams` | `Empty` | Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. |
+| `bots/trigger_runs` | `BotTriggerRunsParams` | `BotTriggerRunsResult` |  |
+| `bots/trigger_set_enabled` | `BotTriggerSetEnabledParams` | `Empty` |  |
+| `bots/trigger_stop` | `BotTriggerParams` | `Empty` | Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. |
+| `bots/trigger_update` | `BotTriggerUpdateParams` | `BotTriggerResult` | Parameters of `bots/trigger_update`. Fields left out stay as they are. |
+| `bots/triggers` | `BotTriggersParams` | `BotTriggersResult` | Parameters of `bots/triggers`. |
 | `bots/unread` | `BotIdParams` | `Empty` | Parameters of `bots/avatar`, `bots/read`, `bots/unread`, `bots/clear`, `bots/delete`, `bots/memory` and `bots/memory_clear`. |
 | `bots/unsubscribe` | — | `Empty` | The result of methods that return nothing: `{}`. |
 | `bots/update` | `BotUpdateParams` | `BotResult` |  |
@@ -275,6 +285,9 @@ Protocol version 2. Generated from `her protocol schema` by `tools/gen-protocol-
 | -32046 | `no_model` |
 | -32047 | `card_ended` |
 | -32048 | `endpoint_unusable` |
+| -32049 | `trigger_not_found` |
+| -32050 | `trigger_busy` |
+| -32051 | `triggers_unavailable` |
 | -32600 | `invalid_request` |
 | -32601 | `method_not_found` |
 | -32602 | `invalid_params` |

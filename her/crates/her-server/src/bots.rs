@@ -948,6 +948,7 @@ impl Server {
         }
         let (session, others) = registry.with_bot(id, |bot| (bot.file.session_id.take(), std::mem::take(&mut bot.file.conversations)))?;
         self.0.routines.bot_deleted(id).await;
+        self.0.triggers.bot_deleted(id).await;
         self.0.deliveries.bot_deleted(id).await;
         self.drop_conversation(session).await?;
         for other in others {

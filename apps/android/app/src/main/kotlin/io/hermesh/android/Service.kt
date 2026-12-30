@@ -220,6 +220,10 @@ suspend fun AppAPI.forkSession(r: ForkSessionRequest): ForkSessionResponse {
     return call("$sessionSvc/ForkSession", req.build(), ForkSessionResponse.parser(), 30)
 }
 
+/** The session's side chat (docs/side-chat.md): the one it has, or a new empty one. */
+suspend fun AppAPI.openSideChat(sessionID: String): Session =
+    call("$sessionSvc/OpenSideChat", OpenSideChatRequest.newBuilder().setParentSessionId(sessionID).build(), OpenSideChatResponse.parser(), 20).session
+
 suspend fun AppAPI.getSessionDiff(sessionID: String, checkpointID: String = "", machineID: String = "", statOnly: Boolean = false): GetDiffResponse =
     call(
         "$sessionSvc/GetDiff", GetDiffRequest.newBuilder().setMachineId(machineID).setSessionId(sessionID).setCheckpointId(checkpointID).setStatOnly(statOnly).build(),
@@ -481,8 +485,8 @@ suspend fun AppAPI.switchProfile(id: String) {
 
 suspend fun AppAPI.addProfile(): String = call("AddProfile", Local.AddProfileRequest.getDefaultInstance(), Local.AddProfileResponse.parser(), 15).id
 
-suspend fun AppAPI.leave() {
-    call("Leave", Local.LeaveRequest.getDefaultInstance(), Local.LeaveResponse.parser(), 30)
+suspend fun AppAPI.leave(forceLocal: Boolean) {
+    call("Leave", Local.LeaveRequest.newBuilder().setForceLocal(forceLocal).build(), Local.LeaveResponse.parser(), 30)
 }
 
 suspend fun AppAPI.eraseEverything(): String =

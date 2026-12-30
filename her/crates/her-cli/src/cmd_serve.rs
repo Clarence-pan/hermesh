@@ -78,6 +78,7 @@ pub async fn serve(overrides: &[String], listen: Option<String>, idle_exit: Opti
     // The resident service keeps model lists and the public catalog fresh in the background.
     server.start_model_upkeep();
     server.start_routines();
+    server.start_triggers();
     match listen {
         None => her_server::serve_stdio(server.clone(), NativeProtocol::new(server)).await,
         Some(url) => {

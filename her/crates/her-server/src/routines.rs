@@ -698,6 +698,21 @@ impl Routines {
         self.db_for_new().await.ok()
     }
 
+    /// 库已经打开、确认没有、或确认用不了。触发任务等这一步，避免把 Off 当成还没有库。
+    pub(crate) fn records_ready(&self) -> bool {
+        !matches!(self.state.lock().store, Store::Off)
+    }
+
+    /// 测试里把共用库准备好，和生产启动同一套。
+    #[cfg(test)]
+    pub(crate) async fn ready_for_test(&self) {
+        if self.db_path().exists() {
+            self.load().await;
+        } else {
+            self.state.lock().store = Store::Empty;
+        }
+    }
+
     /// The database, made now if this is the first routine.
     async fn db_for_new(&self) -> Result<Db, RoutineError> {
         if !matches!(self.state.lock().store, Store::Empty) {
@@ -1320,7 +1335,7 @@ impl Server {
 
     /// Starts a run in the bot's conversation, loaded for it if need be. A conversation unloading
     /// just now cannot take it, and the next attempt loads it again.
-    async fn start_routine_run(&self, bot: &str, run: RoutineRun) -> Result<(HubHandle, her_core::routine::RunWatch), String> {
+    pub(crate) async fn start_routine_run(&self, bot: &str, run: RoutineRun) -> Result<(HubHandle, her_core::routine::RunWatch), String> {
         for _ in 0..2 {
             let hub = self.load_bot_session(bot).await.map_err(|err| err.message)?;
             let (reply, answer) = oneshot::channel();

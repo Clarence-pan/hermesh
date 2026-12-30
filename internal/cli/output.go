@@ -279,29 +279,31 @@ func questionView(q *sessionv1.Question) *questionJSON {
 
 // sessionJSON is a session as the contract shows it.
 type sessionJSON struct {
-	SessionID    string        `json:"session_id"`
-	Title        string        `json:"title"`
-	Project      string        `json:"project"`
-	Machine      string        `json:"machine"`
-	MachineID    string        `json:"machine_id"`
-	ProjectID    string        `json:"project_id"`
-	Agent        string        `json:"agent"`
-	AgentSession string        `json:"agent_session_id"`
-	Workspace    string        `json:"workspace"`
-	Branch       string        `json:"branch"`
-	Status       string        `json:"status"`
-	Turns        uint32        `json:"turns"`
-	CurrentTool  string        `json:"current_tool"`
-	LastMessage  string        `json:"last_message"`
-	Result       string        `json:"result"`
-	Question     *questionJSON `json:"question"`
-	LastFailure  *failureJSON  `json:"last_failure"`
-	DiffStat     diffStatJSON  `json:"diff_stat"`
-	Usage        usageJSON     `json:"usage"`
-	LastEventSeq uint64        `json:"last_event_seq"`
-	CreatedBy    string        `json:"created_by"`
-	CreatedAt    *string       `json:"created_at"`
-	UpdatedAt    *string       `json:"updated_at"`
+	SessionID string `json:"session_id"`
+	Title     string `json:"title"`
+	// ParentSessionID 是 lineage.parent_session_id；根会话或空谱系必须输出 null，不能省略。
+	ParentSessionID *string       `json:"parent_session_id"`
+	Project         string        `json:"project"`
+	Machine         string        `json:"machine"`
+	MachineID       string        `json:"machine_id"`
+	ProjectID       string        `json:"project_id"`
+	Agent           string        `json:"agent"`
+	AgentSession    string        `json:"agent_session_id"`
+	Workspace       string        `json:"workspace"`
+	Branch          string        `json:"branch"`
+	Status          string        `json:"status"`
+	Turns           uint32        `json:"turns"`
+	CurrentTool     string        `json:"current_tool"`
+	LastMessage     string        `json:"last_message"`
+	Result          string        `json:"result"`
+	Question        *questionJSON `json:"question"`
+	LastFailure     *failureJSON  `json:"last_failure"`
+	DiffStat        diffStatJSON  `json:"diff_stat"`
+	Usage           usageJSON     `json:"usage"`
+	LastEventSeq    uint64        `json:"last_event_seq"`
+	CreatedBy       string        `json:"created_by"`
+	CreatedAt       *string       `json:"created_at"`
+	UpdatedAt       *string       `json:"updated_at"`
 }
 
 // sessionView is s, on the machine named machine.
@@ -318,9 +320,18 @@ func sessionView(s *sessionv1.Session, machine string) *sessionJSON {
 	wsMode := cmp.Or(s.Workspace, s.GetWorkspaceStrategy().GetMode())
 	branch := cmp.Or(s.Branch, s.GetWorkspaceStrategy().GetBranch())
 	createdBy := cmp.Or(s.CreatedBy, s.GetActor().GetId())
-	return &sessionJSON{SessionID: s.SessionId, Title: s.Title, Project: machine + "/" + s.ProjectId, Machine: machine, MachineID: s.MachineId, ProjectID: s.ProjectId,
+	return &sessionJSON{SessionID: s.SessionId, Title: s.Title, ParentSessionID: parentSessionID(s), Project: machine + "/" + s.ProjectId, Machine: machine, MachineID: s.MachineId, ProjectID: s.ProjectId,
 		Agent: agent, AgentSession: s.ProviderSessionRef, Workspace: workspaceName(wsMode), Branch: branch, Status: statusName(s.Status),
 		Turns: p.GetTurnCount(), CurrentTool: p.GetCurrentTool(), LastMessage: last, Result: s.Result,
 		Question: questionView(p.GetPendingQuestion()), LastFailure: failureView(p.GetLastFailure()), DiffStat: diffStatView(p.GetDiffStat()),
 		Usage: usageView(p.GetUsage()), LastEventSeq: p.GetLastEventSeq(), CreatedBy: createdBy, CreatedAt: tsJSON(s.CreatedAt), UpdatedAt: tsJSON(s.UpdatedAt)}
+}
+
+// parentSessionID 取出谱系里的父会话；空值返回 nil，JSON 里就是 null。
+func parentSessionID(s *sessionv1.Session) *string {
+	id := strings.TrimSpace(s.GetLineage().GetParentSessionId())
+	if id == "" {
+		return nil
+	}
+	return &id
 }

@@ -163,6 +163,10 @@ private struct HerPageBody: View {
                         status: older ? .attention(String(localized: "Needs Update")) : (bot?.newDeliveries ?? 0) > 0 ? .plain(String(localized: "\(bot?.newDeliveries ?? 0) new")) : nil) { go(.herFiles) }
                 HerEntryCard(title: "Scheduled Tasks", symbol: "clock", id: "her-routines", status: routines) { go(.routines) }
             }
+            HStack(spacing: 10) {
+                HerEntryCard(title: "Triggers", symbol: "bolt", id: "her-triggers",
+                             status: herAnswers(machine.her, "bots/triggers") == false ? .attention(String(localized: "Needs Update")) : nil) { go(.triggers) }
+            }
         }
     }
 

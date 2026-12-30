@@ -376,6 +376,7 @@ impl NativeProtocol {
                             workbooks: true,
                             bots: true,
                             routines: true,
+                            triggers: true,
                         },
                         methods: served_methods().to_vec(),
                     })
@@ -1116,6 +1117,79 @@ impl NativeProtocol {
                     let (conn, id) = (conn.clone(), id.clone());
                     tokio::spawn(async move {
                         let result = server.bots_routine_set_enabled(&p.bot_id, &p.routine_id, p.enabled).await;
+                        conn.send(reply(&id, result.map(|()| json!({}))));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGERS => match her_rpc::params::<her_protocol::bot::BotTriggersParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        conn.send(reply(&id, server.bots_triggers(&p.bot_id).await.map(|r| json!(r))));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGER | method::BOTS_TRIGGER_RUN_NOW | method::BOTS_TRIGGER_STOP | method::BOTS_TRIGGER_DELETE => {
+                match her_rpc::params::<her_protocol::bot::BotTriggerParams>(params) {
+                    Ok(p) => {
+                        let (conn, id, name) = (conn.clone(), id.clone(), method_name.to_string());
+                        tokio::spawn(async move {
+                            let (bot, trigger) = (p.bot_id.as_str(), p.trigger_id.as_str());
+                            let result = match name.as_str() {
+                                method::BOTS_TRIGGER => server.bots_trigger(bot, trigger).await.map(|r| json!(r)),
+                                method::BOTS_TRIGGER_RUN_NOW => server.bots_trigger_run_now(bot, trigger).await.map(|()| json!({})),
+                                method::BOTS_TRIGGER_STOP => server.bots_trigger_stop(bot, trigger).await.map(|()| json!({})),
+                                _ => server.bots_trigger_delete(bot, trigger).await.map(|()| json!({})),
+                            };
+                            conn.send(reply(&id, result));
+                        });
+                    }
+                    Err(err) => conn.send_error(Some(id), &err),
+                }
+            }
+            method::BOTS_TRIGGER_CREATE => match her_rpc::params::<her_protocol::bot::BotTriggerCreateParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        conn.send(reply(&id, server.bots_trigger_create(p).await.map(|r| json!(r))));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGER_UPDATE => match her_rpc::params::<her_protocol::bot::BotTriggerUpdateParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        conn.send(reply(&id, server.bots_trigger_update(p).await.map(|r| json!(r))));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGER_RUNS => match her_rpc::params::<her_protocol::bot::BotTriggerRunsParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        conn.send(reply(&id, server.bots_trigger_runs(&p.bot_id, &p.trigger_id, p.limit, p.before).await));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGER_RUN => match her_rpc::params::<her_protocol::bot::BotTriggerRunParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        conn.send(reply(&id, server.bots_trigger_run(&p.bot_id, &p.trigger_id, p.run_id).await));
+                    });
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_TRIGGER_SET_ENABLED => match her_rpc::params::<her_protocol::bot::BotTriggerSetEnabledParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::spawn(async move {
+                        let result = server.bots_trigger_set_enabled(&p.bot_id, &p.trigger_id, p.enabled).await;
                         conn.send(reply(&id, result.map(|()| json!({}))));
                     });
                 }
