@@ -228,6 +228,19 @@ async fn a_run_sees_no_chat_and_cannot_message_or_change_routines() {
     assert!(names.iter().any(|n| n == "manage_routine") && names.iter().any(|n| n == "send_to_user"), "{names:?}");
 }
 
+/// A model chosen for the bot's sub-agents is not a routine's: a run stays on the conversation's.
+#[tokio::test]
+async fn a_run_stays_on_the_bots_model() {
+    let h = bot(vec![Script::text("NOTHING_TO_REPORT")]).await;
+    h.kernel.set_sub_agent_choice(her_core::SubAgentChoice::new(Some(her_protocol::bot::SubAgentModel {
+        model: "test/other".into(),
+        thinking: ThinkingLevel::Default,
+    })));
+    outcome(h.kernel.start_run(a_run()).unwrap()).await;
+    let models: Vec<String> = h.api.calls().into_iter().map(|c| c.model).collect();
+    assert_eq!(models, ["test/scripted"]);
+}
+
 /// Nothing to tell: the bot's conversation does not move, no event shows it, and nothing is paid
 /// for reading the conversation (routine-design RG3).
 #[tokio::test]

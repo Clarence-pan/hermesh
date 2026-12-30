@@ -138,7 +138,7 @@ struct SessionOrHerPage: View {
     case .routineRun(let routine, let run): RoutineRunPage(routineID: routine, runID: run)
     case .herMemory: HerEnvironmentPage { chat, machine in HerMemoryRoute(chat: chat, machine: machine) }
     case .herModel: HerModelPage()
-    case .herModelChoice: HerModelChoicePage()
+    case .herModelChoice(let target): HerModelChoicePage(target: target)
     case .herProvider(let id): HerProviderPage(id: id)
     case .herEnvironment: HerEnvironmentSettings()
     case .herStorage: HerStoragePage()

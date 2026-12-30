@@ -400,6 +400,12 @@
     "enableThinkingTitle": "Denken aktivieren?",
     "enableThinkingMessage": "Für dieses Modell wird Denken nicht empfohlen — deaktiviert liefert es schnellere und zuverlässigere Antworten.",
     "enableThinkingButton": "Trotzdem aktivieren",
+    "main": "Hauptgespräch",
+    "subAgent": "Sub-Agenten",
+    "follow": "Wie im Hauptgespräch",
+    "subAgentNote": "Gilt für ab jetzt gestartete Sub-Agenten. Coding-Agenten und geplante Aufgaben sind nicht betroffen.",
+    "subAgentNoImages": "Dieses Modell unterstützt keine Bilder. Sub-Agenten können daher keine Screenshots oder Dokumentseiten ansehen.",
+    "subAgentNoKey": "Dieses Modell ist derzeit nicht verfügbar. Sub-Agenten verwenden vorerst das Modell des Hauptgesprächs.",
     "openConsole": "Konsole öffnen"
   },
   "sheet": {

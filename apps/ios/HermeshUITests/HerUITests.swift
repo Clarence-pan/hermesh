@@ -766,6 +766,34 @@ extension HermeshUITests {
         XCTAssertTrue(shown(modelRow).contains("Auto"), shown(modelRow))
     }
 
+    /// The model her sub-agents run on, on the Model page: the main conversation's until one is chosen, then its own
+    /// with its own thinking level, set with no question asked; her own model stays.
+    func herSubAgentModel() throws {
+        let shown = { (e: XCUIElement) in "\(e.label) | \(e.value as? String ?? "")" }
+        let main = app.buttons["her-model"], row = app.buttons["her-sub-agent-model"], thinking = app.buttons["her-sub-agent-thinking"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10) && shown(row).contains("跟随主对话"), shown(row))
+        XCTAssertFalse(thinking.exists, "no thinking of their own while they follow")
+        let before = shown(main)
+        row.tap()
+        XCTAssertTrue(app.navigationBars["子智能体模型"].waitForExistence(timeout: 10), "whose model it is")
+        XCTAssertTrue(app.buttons["her-sub-agent-follow"].isSelected, "following is the choice made")
+        herShot("Her: sub-agent models")
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Hy3")).firstMatch.tap()
+        XCTAssertTrue(thinking.waitForExistence(timeout: 30), "the thinking row, Hy3 offering levels")
+        try waitFor("the row says Hy3 (\(shown(row)))") { shown(row).contains("Hy3") ? true : nil }
+        thinking.tap()
+        XCTAssertTrue(app.buttons["高"].waitForExistence(timeout: 10), "Hy3's levels")
+        app.buttons["高"].tap()
+        try waitFor("her says the level back (\(shown(thinking)))") { shown(thinking).contains("高") ? true : nil }
+        XCTAssertFalse(app.buttons["仍然开启"].exists, "no question for sub-agents")
+        XCTAssertEqual(shown(main), before, "her own model stays")
+        herShot("Her: sub-agent model set")
+        row.tap()
+        tap("her-sub-agent-follow")
+        try waitFor("they follow again (\(shown(row)))") { shown(row).contains("跟随主对话") ? true : nil }
+        XCTAssertFalse(thinking.exists)
+    }
+
     func herMemory() throws {
         // Her notes a rule (her-mock's remember) with no approval asked, and says so.
         herSend("[[mock:remember:- 回复一律用中文。(2026-11-11)]] 以后都用中文")
@@ -1549,6 +1577,7 @@ extension HermeshUITests {
         XCTAssertTrue(plan.waitForExistence(timeout: 30) && plan.label.contains("腾讯云 Token Plan"), "the plan connected")
         XCTAssertTrue(text("使用订阅").exists && app.buttons["her-chatgpt-sign-in"].exists && text("API 与自定义服务").exists)
         herShot("Her: model")
+        try herSubAgentModel()
         plan.tap()
         XCTAssertTrue(app.switches.matching(NSPredicate(format: "identifier BEGINSWITH %@", "her-model-shown-")).firstMatch.waitForExistence(timeout: 30), "its models, each in the menu or not")
         herShot("Her: a provider's models")

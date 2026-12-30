@@ -1117,6 +1117,13 @@ impl Kernel {
         }
     }
 
+    /// What a bot's sub-agents run on, as the owner chose; a later change reaches it by itself.
+    pub fn set_sub_agent_choice(&self, choice: Arc<agents::SubAgentChoice>) {
+        if let Some(session) = self.session.upgrade() {
+            session.state.lock().sub_agent_choice = Some(choice);
+        }
+    }
+
     /// News for this conversation from the mesh host (`mesh/news`): mail that wakes it as a
     /// sub-agent's report does. The receiver hears once the news is in the history, and closes
     /// when the session ends first. News whose id already waits is not added again.

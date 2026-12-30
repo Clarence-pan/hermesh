@@ -148,6 +148,8 @@ pub(crate) struct SessionState {
     /// A bot's session: what its sub-agents' prompts start from instead of `base_prompt`,
     /// built like a session's (bot-design §2.3).
     pub(crate) sub_agent_prompt: Option<Arc<str>>,
+    /// A bot's session: what its sub-agents run on, as the owner chose for the bot.
+    pub(crate) sub_agent_choice: Option<Arc<crate::agents::SubAgentChoice>>,
     /// A bot's session: which `bot.md` its prompt comes from (bot-turn-design §8).
     pub(crate) prompt_template: Option<String>,
 }
@@ -211,6 +213,7 @@ impl SessionState {
             bot: None,
             routines: None,
             sub_agent_prompt: None,
+            sub_agent_choice: None,
             prompt_template: None,
         }
     }

@@ -17,7 +17,7 @@ var allowed = map[string]bool{}
 func init() {
 	for _, m := range []string{
 		// The Her entry: assistants, their conversations, memory, routines and files.
-		"bots/subscribe", "bots/unsubscribe", "bots/open", "bots/read", "bots/unread", "bots/create", "bots/update",
+		"bots/subscribe", "bots/unsubscribe", "bots/open", "bots/read", "bots/unread", "bots/create", "bots/update", "bots/set_sub_agent",
 		"bots/avatar", "bots/clear", "bots/delete", "bots/memory", "bots/memory_clear", "bots/routine", "bots/routine_delete", "bots/routine_run",
 		"bots/routine_run_now", "bots/routine_runs", "bots/routine_set_enabled", "bots/routine_stop",
 		// An assistant's other conversations, beside her main one.

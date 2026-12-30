@@ -263,6 +263,8 @@ pub mod method {
     pub const BOTS_UNSUBSCRIBE: &str = "bots/unsubscribe";
     pub const BOTS_CREATE: &str = "bots/create";
     pub const BOTS_UPDATE: &str = "bots/update";
+    /// Which model the bot's sub-agents run on, in all of its conversations.
+    pub const BOTS_SET_SUB_AGENT: &str = "bots/set_sub_agent";
     /// A bot's uploaded avatar.
     pub const BOTS_AVATAR: &str = "bots/avatar";
     /// Loads or attaches a bot's conversation, making it when there is none yet.

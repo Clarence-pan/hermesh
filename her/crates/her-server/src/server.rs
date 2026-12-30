@@ -664,6 +664,9 @@ impl Server {
         if let Some(text) = header.bot.as_ref().and_then(|bot| self.0.routines.listing_of(&bot.id)) {
             kernel.set_routines(text);
         }
+        if let Some(choice) = header.bot.as_ref().and_then(|bot| self.0.bots.sub_agent_choice(&bot.id)) {
+            kernel.set_sub_agent_choice(choice);
+        }
         let bot = header.bot.map(|bot| {
             let main = self.0.bots.is_main(&bot.id, id);
             (bot.id, main)

@@ -395,6 +395,12 @@
     "enableThinkingTitle": "开启思维链？",
     "enableThinkingMessage": "为了获得更好的效果和更快的响应，不建议开启思维链。",
     "enableThinkingButton": "仍然开启",
+    "main": "主对话",
+    "subAgent": "子智能体",
+    "follow": "跟随主对话",
+    "subAgentNote": "更改对之后启动的子智能体生效，不影响编程智能体和定时任务。",
+    "subAgentNoImages": "这个模型不支持图片，子智能体将无法查看截图和文档页面。",
+    "subAgentNoKey": "这个模型当前不可用，子智能体暂时使用主对话的模型。",
     "openConsole": "打开控制台"
   },
   "sheet": {

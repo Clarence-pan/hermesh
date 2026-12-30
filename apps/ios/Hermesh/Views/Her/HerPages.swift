@@ -101,13 +101,18 @@ struct HerModelPage: View {
     }
 }
 
+/// Whose model a choice is: the main conversation's, or that of the sub-agents the assistant starts.
+enum HerModelTarget: Hashable { case main, subAgents }
+
 /// The model menu as a page of its own, wrapped in `HerEnvironmentPage` so Her's connections stay open while the
 /// owner browses models (a `.pickerStyle(.navigationLink)` destination lets `HerModelPage` disappear and tears down
 /// `HerChat` after its 1 s `letGo` grace period).
 struct HerModelChoicePage: View {
+    let target: HerModelTarget
+
     var body: some View {
-        HerEnvironmentPage { chat, _ in HerModelChoiceList(chat: chat) }
-            .navigationTitle("Model")
+        HerEnvironmentPage { chat, _ in HerModelChoiceList(chat: chat, target: target) }
+            .navigationTitle(target == .main ? "Model" : "Sub-agent Model")
             .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -120,31 +125,55 @@ private struct HerModelChoiceList: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let chat: HerChat
+    let target: HerModelTarget
 
     var body: some View {
         List {
-            if let s = chat.live {
-                ForEach(chat.models.menu(current: s.model), id: \.id) { m in
-                    Button {
-                        choose(m.id, from: s)
-                    } label: {
-                        HStack(spacing: 12) {
-                            Text(herModelMenuTitle(m, models: chat.models))
-                            Spacer()
-                            if m.id == s.model {
-                                Image(systemName: "checkmark")
-                                    .foregroundStyle(Color.accentColor)
-                                    .fontWeight(.semibold)
-                                    .accessibilityHidden(true)
-                            }
-                        }
-                        .contentShape(Rectangle())
+            switch target {
+            case .main:
+                if let s = chat.live {
+                    menu(current: s.model) { choose($0, from: s) }
+                }
+            case .subAgents:
+                if let bot = chat.bot {
+                    Section {
+                        row(String(localized: "Same as Main Conversation"), chosen: bot.subAgent == nil) { chooseForSubAgents(nil, of: bot) }
+                            .accessibilityIdentifier("her-sub-agent-follow")
                     }
-                    .tint(.primary)
-                    .accessibilityAddTraits(m.id == s.model ? .isSelected : [])
+                    Section { menu(current: bot.subAgent?.model) { chooseForSubAgents($0, of: bot) } }
                 }
             }
         }
+    }
+
+    private func menu(current: String?, choose: @escaping (String) -> Void) -> some View {
+        ForEach(chat.models.menu(current: current), id: \.id) { m in
+            row(herModelMenuTitle(m, models: chat.models), chosen: m.id == current) { choose(m.id) }
+        }
+    }
+
+    private func row(_ title: String, chosen: Bool, choose: @escaping () -> Void) -> some View {
+        Button(action: choose) {
+            HStack(spacing: 12) {
+                Text(title)
+                Spacer()
+                if chosen {
+                    Image(systemName: "checkmark")
+                        .foregroundStyle(Color.accentColor)
+                        .fontWeight(.semibold)
+                        .accessibilityHidden(true)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .tint(.primary)
+        .accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+
+    /// `m` nil: what the conversation that starts them runs on.
+    private func chooseForSubAgents(_ m: String?, of bot: HerBot) {
+        if m != bot.subAgent?.model { herSetSubAgents(chat, model, bot, m) }
+        dismiss()
     }
 
     private func choose(_ m: String, from s: HerSession) {
@@ -157,6 +186,64 @@ private struct HerModelChoiceList: View {
             Task { await chat.op(["type": "set_model", "model": .string(m)]) }
         }
         dismiss()
+    }
+}
+
+/// Sets the model the assistant's sub-agents run on, and how hard they think; without a level her keeps the one they
+/// have when the model offers it.
+@MainActor private func herSetSubAgents(_ chat: HerChat, _ model: AppModel, _ bot: HerBot, _ m: String?, thinking: String? = nil) {
+    var params: [String: JSON] = ["bot_id": .string(bot.id)]
+    if let m { params["model"] = .string(m) }
+    if let thinking { params["thinking"] = .string(thinking) }
+    Task {
+        do { _ = try await chat.callAlone("bots/set_sub_agent", .object(params)) } catch { model.show(error.localizedDescription) }
+    }
+}
+
+/// The model the assistant's sub-agents run on, in all of its conversations.
+private struct HerSubAgentSection: View {
+    @Environment(AppModel.self) private var model
+    let chat: HerChat
+    let machine: HerMachine
+    let bot: HerBot
+
+    var body: some View {
+        Section {
+            if herAnswers(machine.her, "bots/set_sub_agent") == false {
+                LabeledContent("Model") { Text("Needs Update") }
+                    .accessibilityIdentifier("her-sub-agent-model")
+            } else {
+                let chosen = bot.subAgent
+                NavigationLink(value: Route.herModelChoice(.subAgents)) {
+                    LabeledContent("Model", value: chosen.map { c in
+                        chat.models.menu(current: c.model).first { $0.id == c.model }.map { herModelMenuTitle($0, models: chat.models) } ?? chat.models.title(c.model)
+                    } ?? String(localized: "Same as Main Conversation"))
+                }
+                .accessibilityIdentifier("her-sub-agent-model")
+                if let chosen {
+                    let levels = chat.models.thinkingLevels(chosen.model)
+                    if !levels.isEmpty {
+                        Picker("Thinking", selection: Binding(get: { chosen.thinking }, set: { l in
+                            if l != chosen.thinking { herSetSubAgents(chat, model, bot, chosen.model, thinking: l) }
+                        })) {
+                            ForEach(["default"] + levels, id: \.self) { l in Text(herThinkingName(l)) }
+                        }
+                        .accessibilityIdentifier("her-sub-agent-thinking")
+                    }
+                }
+            }
+        } header: {
+            Text("Sub-agents")
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                switch bot.subAgent.flatMap({ chat.models.trouble($0.model) }) {
+                case .unavailable: Text("This model isn’t available right now. Sub-agents use the main conversation’s model for the time being.").foregroundStyle(.orange)
+                case .noImages: Text("This model doesn’t support images, so sub-agents can’t view screenshots or document pages.")
+                case nil: EmptyView()
+                }
+                Text("Applies to sub-agents started from now on. Coding agents and scheduled tasks are not affected.")
+            }
+        }
     }
 }
 
@@ -183,7 +270,7 @@ private struct HerModelList: View {
                 Section {
                     let chosen = chat.models.menu(current: s.model).first { $0.id == s.model }
                         .map { herModelMenuTitle($0, models: chat.models) } ?? chat.models.title(s.model)
-                    NavigationLink(value: Route.herModelChoice) {
+                    NavigationLink(value: Route.herModelChoice(.main)) {
                         LabeledContent("Model", value: chosen)
                     }
                     .accessibilityIdentifier("her-model")
@@ -201,7 +288,12 @@ private struct HerModelList: View {
                         }
                         .accessibilityIdentifier("her-thinking")
                     }
+                } header: {
+                    Text("Main Conversation")
                 }
+            }
+            if let bot = chat.bot {
+                HerSubAgentSection(chat: chat, machine: machine, bot: bot)
             }
             if herAnswers(machine.her, "chatgpt/status") == false {
                 Section { Text(APIError.needsUpdateText).foregroundStyle(.secondary) }

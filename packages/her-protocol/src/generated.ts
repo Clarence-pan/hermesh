@@ -316,7 +316,7 @@ export type BotPlaceParams = {
   scopes?: string[];
 };
 
-/** Result of `bots/create` and `bots/update`. */
+/** Result of `bots/create`, `bots/update` and `bots/set_sub_agent`. */
 export type BotResult = {
   bot: BotSummary;
 };
@@ -366,6 +366,15 @@ export type BotRoutineSetEnabledParams = {
   routine_id: string;
 };
 
+/** Parameters of `bots/set_sub_agent`. It holds for the sub-agents started from then on; those there already keep what they started with, and routines run on their conversation's model. */
+export type BotSetSubAgentParams = {
+  bot_id: string;
+  /** `provider/model-id`; without it they run on what the conversation that starts them does. */
+  model?: string | null;
+  /** Only with `model`. Without it: the level chosen before when the model offers it, else the one the model starts with. */
+  thinking?: ThinkingLevel | null;
+};
+
 export type BotSummary = {
   /** Sub-agents at work. */
   agents_working?: number;
@@ -394,6 +403,8 @@ export type BotSummary = {
   routines_error?: string | null;
   /** Its conversation, once there is one. */
   session_id?: string | null;
+  /** What its sub-agents run on; without it, what the conversation that starts them does. */
+  sub_agent?: SubAgentModel | null;
   /** It is answering: its conversation runs a task. */
   typing?: boolean;
   /** Messages and approval requests since the user last looked (`bots/read`). */
@@ -5130,6 +5141,13 @@ export type StrikeStyle = "none" | "single" | "double";
 /** What `doc/structure` does: Excel's 插入 / 删除 of whole rows or columns. */
 export type StructureKind = "insert_rows" | "delete_rows" | "insert_columns" | "delete_columns";
 
+/** The model a bot's sub-agents run on and how hard they think. */
+export type SubAgentModel = {
+  /** `provider/model-id` */
+  model: string;
+  thinking: ThinkingLevel;
+};
+
 /** One change to a table's structure or look. Cell text is edited as text: every cell is a story (`deck/read` lists their `story_id`s), or `set_cells`. */
 export type TableEdit = {
   at: number;
@@ -5663,6 +5681,7 @@ export interface Methods {
   "bots/routine_runs": [BotRoutineRunsParams, BotRoutineRunsResult];
   "bots/routine_set_enabled": [BotRoutineSetEnabledParams, Empty];
   "bots/routine_stop": [BotRoutineParams, Empty];
+  "bots/set_sub_agent": [BotSetSubAgentParams, BotResult];
   "bots/subscribe": [Record<string, never>, BotsResult];
   "bots/unread": [BotIdParams, Empty];
   "bots/unsubscribe": [Record<string, never>, Empty];

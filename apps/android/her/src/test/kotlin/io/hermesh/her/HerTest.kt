@@ -471,6 +471,28 @@ class EnvironmentTest {
         assertTrue(models.thinkingLevels("a/one").isEmpty(), "no control")
     }
 
+    @Test fun aBotsSubAgentModelAndWhatIsWrongWithIt() {
+        assertNull(HerBot.of(j("id" to "b1"))!!.subAgent, "it follows the conversation")
+        assertEquals(HerSubAgentModel("a/one", "high"), HerBot.of(j("id" to "b1", "sub_agent" to j("model" to "a/one", "thinking" to "high")))!!.subAgent)
+        val models = HerModels.of(
+            j(
+                "models" to a(
+                    j("id" to "a/one", "name" to "One", "provider" to "a", "available" to true, "shown" to true, "images" to true),
+                    j("id" to "a/text", "name" to "Text", "provider" to "a", "available" to true, "shown" to false),
+                    j("id" to "b/two", "name" to "Two", "provider" to "b", "available" to false, "shown" to true, "images" to true),
+                ),
+                "providers" to a(j("id" to "a", "name" to "A", "credential" to "stored"), j("id" to "b", "name" to "B", "credential" to "missing")),
+            ),
+        )
+        assertNull(models.trouble("a/one"))
+        assertEquals(HerModelTrouble.NO_IMAGES, models.trouble("a/text"))
+        assertEquals(HerModelTrouble.UNAVAILABLE, models.trouble("b/two"))
+        assertNull(models.trouble("a/gone"), "her can still ask its provider for it")
+        assertEquals(HerModelTrouble.UNAVAILABLE, models.trouble("b/gone"))
+        assertEquals(HerModelTrouble.UNAVAILABLE, models.trouble("c/removed"))
+        assertNull(HerModels.none.trouble("a/one"), "not loaded yet")
+    }
+
     @Test fun aModelsThinkingLevelsAndTheLevelThatGoesWithIt() {
         val models = HerModels.of(
             j(

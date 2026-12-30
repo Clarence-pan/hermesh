@@ -400,6 +400,12 @@
     "enableThinkingTitle": "Turn on thinking?",
     "enableThinkingMessage": "Turning on thinking isn’t recommended for this model — keeping it off gives faster, more reliable responses.",
     "enableThinkingButton": "Turn On Anyway",
+    "main": "Main Conversation",
+    "subAgent": "Sub-agents",
+    "follow": "Same as Main Conversation",
+    "subAgentNote": "Applies to sub-agents started from now on. Coding agents and scheduled tasks are not affected.",
+    "subAgentNoImages": "This model doesn’t support images, so sub-agents can’t view screenshots or document pages.",
+    "subAgentNoKey": "This model isn’t available right now. Sub-agents use the main conversation’s model for the time being.",
     "openConsole": "Open Console"
   },
   "sheet": {

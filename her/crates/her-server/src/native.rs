@@ -34,6 +34,7 @@ use her_protocol::api::method;
 use her_protocol::bot::BotCreateParams;
 use her_protocol::bot::BotIdParams;
 use her_protocol::bot::BotOpenParams;
+use her_protocol::bot::BotSetSubAgentParams;
 use her_protocol::bot::BotUpdateParams;
 use her_rpc::Id;
 use her_rpc::Kind;
@@ -935,6 +936,13 @@ impl NativeProtocol {
                 Ok(p) => {
                     let (conn, id) = (conn.clone(), id.clone());
                     tokio::task::spawn_blocking(move || conn.send(reply(&id, server.bots_update(p))));
+                }
+                Err(err) => conn.send_error(Some(id), &err),
+            },
+            method::BOTS_SET_SUB_AGENT => match her_rpc::params::<BotSetSubAgentParams>(params) {
+                Ok(p) => {
+                    let (conn, id) = (conn.clone(), id.clone());
+                    tokio::task::spawn_blocking(move || conn.send(reply(&id, server.bots_set_sub_agent(p))));
                 }
                 Err(err) => conn.send_error(Some(id), &err),
             },

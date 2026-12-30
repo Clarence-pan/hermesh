@@ -53,7 +53,7 @@ fun RoutePage(route: Route) {
         Route.HerMemory -> io.hermesh.android.her.HerMemoryRoute()
         Route.HerSettings -> io.hermesh.android.her.HerSettings()
         Route.HerModel -> io.hermesh.android.her.HerModelPage()
-        Route.HerModelChoice -> io.hermesh.android.her.HerModelChoicePage()
+        is Route.HerModelChoice -> io.hermesh.android.her.HerModelChoicePage(route.target)
         is Route.HerProvider -> androidx.compose.runtime.key(route.id) { io.hermesh.android.her.HerProviderPage(route.id) }
         Route.HerEnvironment -> io.hermesh.android.her.HerEnvironmentSettings()
         Route.HerStorage -> io.hermesh.android.her.HerStoragePage()

@@ -1236,6 +1236,21 @@ describe("DemoService & HermeshEngine Full P2-P8 Facade Coverage", () => {
       const modelsSettings = await engine.her.loadModelsAndProviders();
       assert.ok(Array.isArray(modelsSettings.menuGroups));
 
+      // Her sub-agents follow the main conversation until they get a model of their own; hers stays
+      assert.equal(modelsSettings.subAgentModel, "");
+      assert.equal(modelsSettings.subAgentNeedsUpdate, false);
+      await engine.her.setSubAgentModel("anthropic/claude-opus-4-5", "max");
+      const ownModel = await engine.her.loadModelsAndProviders();
+      assert.equal(ownModel.subAgentModel, "anthropic/claude-opus-4-5");
+      assert.equal(ownModel.subAgentThinking, "max");
+      assert.ok(ownModel.subAgentThinkingLevels.includes("max"));
+      assert.equal(ownModel.subAgentTrouble, "");
+      assert.equal(ownModel.currentModel, modelsSettings.currentModel);
+      await engine.her.setSubAgentModel("deepseek/deepseek-chat");
+      assert.equal((await engine.her.loadModelsAndProviders()).subAgentTrouble, "noImages");
+      await engine.her.setSubAgentModel("");
+      assert.equal((await engine.her.loadModelsAndProviders()).subAgentModel, "");
+
       const connectors = await engine.her.loadConnectors();
       assert.equal(connectors.catalog.length, 25);
 

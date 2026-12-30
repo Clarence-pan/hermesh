@@ -60,6 +60,7 @@ pub mod tool_list;
 mod tool_exec;
 
 pub use agents::RestoredAgent;
+pub use agents::SubAgentChoice;
 pub use bot::BotIdentity;
 pub use bot::Place as BotPlace;
 pub use config::Config;

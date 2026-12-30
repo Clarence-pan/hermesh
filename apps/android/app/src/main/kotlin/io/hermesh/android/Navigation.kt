@@ -2,6 +2,7 @@ package io.hermesh.android
 
 import hermesh.local.v1.Local
 import hermesh.session.v1.SessionOuterClass.AttachmentRef
+import io.hermesh.android.her.HerModelTarget
 import io.hermesh.kit.L
 import io.hermesh.sessions.SectionNewTarget
 import java.util.UUID
@@ -89,8 +90,8 @@ sealed class Route {
     data object HerMemory : Route()
     /** Her model and thinking, and the model sign-ins of her environment. */
     data object HerModel : Route()
-    /** The model menu, as a page of its own (iOS's navigationLink picker). */
-    data object HerModelChoice : Route()
+    /** The model menu, as a page of its own (iOS's navigationLink picker), for Her or her sub-agents. */
+    data class HerModelChoice(val target: HerModelTarget) : Route()
     data class HerProvider(val id: String) : Route()
     /** Where Her runs: the environments, storage, the console, turning her off. */
     data object HerEnvironment : Route()

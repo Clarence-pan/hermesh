@@ -71,6 +71,9 @@
       "$ref": "#/definitions/BotRoutineSetEnabledParams"
     },
     {
+      "$ref": "#/definitions/BotSetSubAgentParams"
+    },
+    {
       "$ref": "#/definitions/BotUpdateParams"
     },
     {
@@ -2110,7 +2113,7 @@
       "type": "object"
     },
     "BotResult": {
-      "description": "Result of `bots/create` and `bots/update`.",
+      "description": "Result of `bots/create`, `bots/update` and `bots/set_sub_agent`.",
       "properties": {
         "bot": {
           "$ref": "#/definitions/BotSummary"
@@ -2259,6 +2262,36 @@
       ],
       "type": "object"
     },
+    "BotSetSubAgentParams": {
+      "description": "Parameters of `bots/set_sub_agent`. It holds for the sub-agents started from then on; those there already keep what they started with, and routines run on their conversation's model.",
+      "properties": {
+        "bot_id": {
+          "type": "string"
+        },
+        "model": {
+          "description": "`provider/model-id`; without it they run on what the conversation that starts them does.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "thinking": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ThinkingLevel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only with `model`. Without it: the level chosen before when the model offers it, else the one the model starts with."
+        }
+      },
+      "required": [
+        "bot_id"
+      ],
+      "type": "object"
+    },
     "BotSummary": {
       "properties": {
         "agents_working": {
@@ -2343,6 +2376,17 @@
             "string",
             "null"
           ]
+        },
+        "sub_agent": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/SubAgentModel"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What its sub-agents run on; without it, what the conversation that starts them does."
         },
         "typing": {
           "description": "It is answering: its conversation runs a task.",
@@ -21874,6 +21918,23 @@
       ],
       "type": "string"
     },
+    "SubAgentModel": {
+      "description": "The model a bot's sub-agents run on and how hard they think.",
+      "properties": {
+        "model": {
+          "description": "`provider/model-id`",
+          "type": "string"
+        },
+        "thinking": {
+          "$ref": "#/definitions/ThinkingLevel"
+        }
+      },
+      "required": [
+        "model",
+        "thinking"
+      ],
+      "type": "object"
+    },
     "TableEdit": {
       "description": "One change to a table's structure or look. Cell text is edited as text: every cell is a story (`deck/read` lists their `story_id`s), or `set_cells`.",
       "oneOf": [
@@ -24214,6 +24275,10 @@
       "params": "BotRoutineParams",
       "result": "Empty"
     },
+    "bots/set_sub_agent": {
+      "params": "BotSetSubAgentParams",
+      "result": "BotResult"
+    },
     "bots/subscribe": {
       "result": "BotsResult"
     },
@@ -24936,6 +25001,7 @@
       "bots/routine_runs": "experimental",
       "bots/routine_set_enabled": "experimental",
       "bots/routine_stop": "experimental",
+      "bots/set_sub_agent": "experimental",
       "bots/subscribe": "experimental",
       "bots/unread": "experimental",
       "bots/unsubscribe": "experimental",

@@ -1095,6 +1095,14 @@ export class MockServer {
         this.botsChanged([bot.summary]);
         return { bot: bot.summary } satisfies R<"bots/update">;
       }
+      case "bots/set_sub_agent": {
+        const q = p as P<"bots/set_sub_agent">;
+        const bot = this.bot(q.bot_id);
+        const sub_agent = q.model ? { model: q.model, thinking: q.thinking ?? bot.summary.sub_agent?.thinking ?? "default" } : undefined;
+        bot.summary = { ...bot.summary, sub_agent };
+        this.botsChanged([bot.summary]);
+        return { bot: bot.summary } satisfies R<"bots/set_sub_agent">;
+      }
       case "bots/avatar": {
         const bot = this.bot((p as P<"bots/avatar">).bot_id);
         if (!bot.png) throw new Failure(-32042, "bot_invalid", "the bot has no uploaded avatar");

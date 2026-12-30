@@ -274,6 +274,25 @@ import Testing
     #expect(models.thinkingLevels("a/one").isEmpty, "no control")
 }
 
+@Test func aBotsSubAgentModelAndWhatIsWrongWithIt() {
+    #expect(HerBot(["id": "b1"])!.subAgent == nil, "it follows the conversation")
+    #expect(HerBot(["id": "b1", "sub_agent": ["model": "a/one", "thinking": "high"]])!.subAgent == HerSubAgentModel(model: "a/one", thinking: "high"))
+    let models = HerModels([
+        "models": [
+            ["id": "a/one", "name": "One", "provider": "a", "available": true, "shown": true, "images": true],
+            ["id": "a/text", "name": "Text", "provider": "a", "available": true, "shown": false],
+            ["id": "b/two", "name": "Two", "provider": "b", "available": false, "shown": true, "images": true],
+        ],
+        "providers": [["id": "a", "name": "A", "credential": "stored"], ["id": "b", "name": "B", "credential": "missing"]],
+    ])
+    #expect(models.trouble("a/one") == nil)
+    #expect(models.trouble("a/text") == .noImages)
+    #expect(models.trouble("b/two") == .unavailable)
+    #expect(models.trouble("a/gone") == nil, "her can still ask its provider for it")
+    #expect(models.trouble("b/gone") == .unavailable && models.trouble("c/removed") == .unavailable)
+    #expect(HerModels.none.trouble("a/one") == nil, "not loaded yet")
+}
+
 @Test func aModelsThinkingLevelsAndTheLevelThatGoesWithIt() {
     let models = HerModels(["models": [
         ["id": "q/flash", "name": "Flash", "provider": "q", "available": true, "shown": true, "thinking_levels": ["off", "low", "medium", "xhigh"], "default_thinking": "default"],

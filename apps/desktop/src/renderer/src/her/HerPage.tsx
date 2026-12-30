@@ -254,7 +254,7 @@ function Environment({ machine, envs, choose: go, task }: { machine: Machine; en
         {bot && shown?.kind === "search" && <SearchPage onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "browser" && <BrowserPage onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "computer" && <ComputerUsePage onBack={home} onClose={() => setPanel(null)} />}
-        {bot && shown?.kind === "model" && <ModelPage view={conv.view} op={op} onBack={home} onClose={() => setPanel(null)} />}
+        {bot && shown?.kind === "model" && <ModelPage bot={bot} view={conv.view} op={op} onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "provider" && <ProviderPage key={shown.id} id={shown.id} onBack={() => setPanel({ kind: "model" })} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "environment" && <EnvironmentPage onBack={home} onClose={() => setPanel(null)} />}
         {bot && shown?.kind === "storage" && <StoragePage onBack={() => setPanel({ kind: "environment" })} onClose={() => setPanel(null)} />}

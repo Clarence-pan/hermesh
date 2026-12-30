@@ -97,9 +97,11 @@ import io.hermesh.android.ui.monospaced
 import io.hermesh.android.ui.section
 import io.hermesh.android.ui.semibold
 import io.hermesh.android.ui.size
+import io.hermesh.her.HerBot
 import io.hermesh.her.HerChatGPT
 import io.hermesh.her.HerMachine
 import io.hermesh.her.HerModel
+import io.hermesh.her.HerModelTrouble
 import io.hermesh.her.HerModels
 import io.hermesh.her.HerOpenCode
 import io.hermesh.her.HerProviderRow
@@ -204,7 +206,31 @@ private fun herChooseModel(chat: HerChat, model: io.hermesh.android.AppModel, m:
     model.scope.launch { chat.op(JSON.obj("type" to JSON.Str("set_model"), "model" to JSON.Str(m))) }
 }
 
+/**
+ * Sets the model the assistant's sub-agents run on (`m` null: what the conversation that starts them does), and how
+ * hard they think; without a level her keeps the one they have when the model offers it.
+ */
+private fun herSetSubAgents(chat: HerChat, model: io.hermesh.android.AppModel, bot: HerBot, m: String?, thinking: String? = null) {
+    val params = buildMap {
+        put("bot_id", JSON.Str(bot.id))
+        if (m != null) put("model", JSON.Str(m))
+        if (thinking != null) put("thinking", JSON.Str(thinking))
+    }
+    model.scope.launch {
+        try {
+            chat.callAlone("bots/set_sub_agent", JSON.Obj(params))
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            model.show(e.message ?: "")
+        }
+    }
+}
+
 // Model
+
+/** Whose model a choice is: the main conversation's, or that of the sub-agents the assistant starts. */
+enum class HerModelTarget { MAIN, SUB_AGENTS }
 
 /**
  * Her's model and how hard she thinks, then where the environment's models come from: a ChatGPT subscription, Token
@@ -217,23 +243,50 @@ fun HerModelPage() {
 
 /** The model menu, as a page of its own (a Picker with the navigationLink style). */
 @Composable
-fun HerModelChoicePage() {
+fun HerModelChoicePage(target: HerModelTarget) {
     HerEnvironmentPage { chat, _ ->
         val model = LocalModel.current
         val s = chat.live
-        Page(L("Model"), Modifier.testTag("her-model-choices")) {
-            if (s != null) {
-                section("models") {
-                    for (m in chat.models.menu(s.model)) {
-                        CheckRow(chat.models.provider(m.provider)?.let { "${m.name} · ${it.name}" } ?: m.name, m.id == s.model, id = "her-model-${m.id}") {
-                            herChooseModel(chat, model, m.id)
+        val bot = chat.bot
+
+        @Composable
+        fun Menu(current: String?, choose: (String) -> Unit) {
+            for (m in chat.models.menu(current)) {
+                CheckRow(chat.models.provider(m.provider)?.let { "${m.name} · ${it.name}" } ?: m.name, m.id == current, id = "her-model-${m.id}") {
+                    choose(m.id)
+                    model.pop()
+                }
+            }
+        }
+        Page(if (target == HerModelTarget.MAIN) L("Model") else L("Sub-agent Model"), Modifier.testTag("her-model-choices")) {
+            when (target) {
+                HerModelTarget.MAIN -> if (s != null) section("models") { Menu(s.model) { herChooseModel(chat, model, it) } }
+                HerModelTarget.SUB_AGENTS -> if (bot != null) {
+                    val current = bot.subAgent?.model
+                    section("follow") {
+                        CheckRow(L("Same as Main Conversation"), current == null, id = "her-sub-agent-follow") {
+                            if (current != null) herSetSubAgents(chat, model, bot, null)
                             model.pop()
                         }
                     }
+                    section("models") { Menu(current) { if (it != current) herSetSubAgents(chat, model, bot, it) } }
                 }
             }
             listEnd()
         }
+    }
+}
+
+/** What to know about the sub-agents' model: what is wrong with the one chosen, and what the choice covers. */
+@Composable
+private fun HerSubAgentNotes(trouble: HerModelTrouble?) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        when (trouble) {
+            HerModelTrouble.UNAVAILABLE -> T(L("This model isn’t available right now. Sub-agents use the main conversation’s model for the time being."), color = colors.orange)
+            HerModelTrouble.NO_IMAGES -> T(L("This model doesn’t support images, so sub-agents can’t view screenshots or document pages."))
+            null -> Unit
+        }
+        T(L("Applies to sub-agents started from now on. Coding agents and scheduled tasks are not affected."))
     }
 }
 
@@ -337,8 +390,8 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
     Page(L("Model"), Modifier.testTag("her-model-page")) {
         val s = chat.live
         if (s != null) {
-            section("model") {
-                NavRow(L("Model"), value = chat.models.title(s.model), id = "her-model") { model.push(Route.HerModelChoice) }
+            section("model", L("Main Conversation")) {
+                NavRow(L("Model"), value = chat.models.title(s.model), id = "her-model") { model.push(Route.HerModelChoice(HerModelTarget.MAIN)) }
                 val levels = chat.models.thinkingLevels(s.model)
                 if (levels.isNotEmpty()) {
                     PickerRow(L("Thinking"), (listOf("default") + levels).map { it to herThinkingName(it) }, s.thinking, id = "her-thinking") { l ->
@@ -347,6 +400,28 @@ private fun HerModelList(chat: HerChat, machine: HerMachine) {
                             enablingThinking = l
                         } else {
                             scope.launch { chat.op(JSON.obj("type" to JSON.Str("set_model"), "model" to JSON.Str(s.model), "thinking" to JSON.Str(l))) }
+                        }
+                    }
+                }
+            }
+        }
+        val bot = chat.bot
+        if (bot != null) {
+            val chosen = bot.subAgent
+            section("sub-agents", L("Sub-agents"), footerContent = { HerSubAgentNotes(chosen?.let { chat.models.trouble(it.model) }) }) {
+                if (herAnswers(machine.her, "bots/set_sub_agent") == false) {
+                    ListRow(id = "her-sub-agent-model") {
+                        T(L("Model"), Modifier.weight(1f), style = Type.body)
+                        T(L("Needs Update"), style = Type.body, color = p.secondaryLabel)
+                    }
+                } else {
+                    NavRow(L("Model"), value = chosen?.let { chat.models.title(it.model) } ?: L("Same as Main Conversation"), id = "her-sub-agent-model") {
+                        model.push(Route.HerModelChoice(HerModelTarget.SUB_AGENTS))
+                    }
+                    val levels = chosen?.let { chat.models.thinkingLevels(it.model) }.orEmpty()
+                    if (chosen != null && levels.isNotEmpty()) {
+                        PickerRow(L("Thinking"), (listOf("default") + levels).map { it to herThinkingName(it) }, chosen.thinking, id = "her-sub-agent-thinking") { l ->
+                            if (l != chosen.thinking) herSetSubAgents(chat, model, bot, chosen.model, l)
                         }
                     }
                 }

@@ -108,7 +108,8 @@ impl AgentTree {
     }
 
     /// Starts the run's session. It starts from what the main session has now, as a sub-agent
-    /// does, and nobody answers its questions: they are refused, and it says so in its report.
+    /// does, but always on the main session's model. Nobody answers its questions: they are
+    /// refused, and it says so in its report.
     fn start_run_session(&self, root: &Arc<Session>, run: &RoutineRun) -> Result<(Kernel, String), String> {
         let id = uuid::Uuid::now_v7().to_string();
         let mut header = SessionHeader::new(id, root.env.cwd().to_path_buf());
@@ -121,7 +122,7 @@ impl AgentTree {
             parent_task: String::new(),
             routine: Some(run.routine_id.clone()),
         });
-        let kernel = kernel::start_child(self.child_launch(root, header, false)).map_err(|err| format!("cannot start the run: {err}"))?;
+        let kernel = kernel::start_child(self.child_launch(root, header, false, None)).map_err(|err| format!("cannot start the run: {err}"))?;
         let bot = root.state.lock().bot.as_ref().map_or_else(|| "the bot".to_string(), |bot| bot.current.clone());
         Ok((kernel, brief(&bot, run)))
     }

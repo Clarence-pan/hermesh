@@ -9,6 +9,7 @@ use her_core::HerHome;
 use her_core::SessionRef;
 use her_core::SessionStore;
 use her_core::StartOptions;
+use her_core::SubAgentChoice;
 use her_core::Workspace;
 use her_llm::ThinkingLevel;
 use her_protocol::Event;
@@ -27,12 +28,14 @@ use her_protocol::bot::BotMemoryPage;
 use her_protocol::bot::BotMemoryResult;
 use her_protocol::bot::BotResult;
 use her_protocol::bot::BotSummary;
+use her_protocol::bot::BotSetSubAgentParams;
 use her_protocol::bot::BotUpdateParams;
 use her_protocol::bot::BotsChangedParams;
 use her_protocol::bot::BotsResult;
 use her_protocol::bot::LastMessage;
 use her_protocol::bot::RoutineSummary;
 use her_protocol::bot::Speaker;
+use her_protocol::bot::SubAgentModel;
 use her_rpc::RpcError;
 use parking_lot::Mutex;
 use serde::Deserialize;
@@ -90,6 +93,9 @@ struct BotFile {
     thinking: Option<ThinkingLevel>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     permission_mode: Option<PermissionMode>,
+    /// What its sub-agents run on (`bots/set_sub_agent`); without it, what the conversation does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    sub_agent: Option<SubAgentModel>,
     /// The list's row, kept for when the conversation is not loaded.
     #[serde(default)]
     summary: Kept,
@@ -105,6 +111,8 @@ struct Kept {
 
 struct Bot {
     file: BotFile,
+    /// `file.sub_agent` as its loaded conversations read it.
+    sub_agent: Arc<SubAgentChoice>,
     // From its conversation's events while it is loaded.
     typing: bool,
     agents_working: u32,
@@ -122,6 +130,7 @@ struct Bot {
 impl Bot {
     fn new(file: BotFile) -> Self {
         Self {
+            sub_agent: SubAgentChoice::new(file.sub_agent.clone()),
             file,
             typing: false,
             agents_working: 0,
@@ -150,6 +159,7 @@ impl Bot {
             waiting: self.waiting.clone(),
             failed: self.failed,
             muted: f.muted,
+            sub_agent: f.sub_agent.clone(),
             created_at: f.created_at.clone(),
             routines: self.routines.clone(),
             routines_error: routines_error.map(str::to_string),
@@ -242,6 +252,11 @@ impl Registry {
     /// The bot's name now, for a conversation being loaded.
     pub(crate) fn name(&self, id: &str) -> Option<String> {
         self.with(|bots| bots.get(id).map(|b| b.file.name.clone()))
+    }
+
+    /// What the bot's sub-agents run on, for a conversation being loaded.
+    pub(crate) fn sub_agent_choice(&self, id: &str) -> Option<Arc<SubAgentChoice>> {
+        self.with(|bots| bots.get(id).map(|b| b.sub_agent.clone()))
     }
 
     /// The bot's permission mode when explicitly set, for a conversation being loaded.
@@ -649,6 +664,31 @@ impl Server {
         Ok(BotResult { bot: registry.row(&params.bot_id)? })
     }
 
+    /// `bots/set_sub_agent`: its loaded conversations have it at once. Blocking I/O.
+    pub fn bots_set_sub_agent(&self, params: BotSetSubAgentParams) -> Result<BotResult, RpcError> {
+        let registry = self.bots();
+        let before = registry.with_bot(&params.bot_id, |bot| bot.file.sub_agent.clone())?;
+        let chosen = match (params.model, params.thinking) {
+            (None, None) => None,
+            (None, Some(_)) => return Err(RpcError::invalid_params("a thinking level needs a model")),
+            (Some(reference), thinking) => {
+                let model = self.0.llm.resolve(&reference).map_err(|e| errors::from_kernel(e.into(), &params.bot_id))?.model;
+                let thinking = match thinking {
+                    Some(level) => model.resolve_thinking(level),
+                    None => her_core::models::thinking_for(&self.0.llm, &model, before.map(|b| b.thinking).unwrap_or_default()),
+                };
+                Some(SubAgentModel { model: reference, thinking })
+            }
+        };
+        registry.with_bot(&params.bot_id, |bot| {
+            bot.file.sub_agent = chosen.clone();
+            bot.sub_agent.set(chosen);
+        })?;
+        registry.save(&params.bot_id)?;
+        registry.announce(&[&params.bot_id], Vec::new());
+        Ok(BotResult { bot: registry.row(&params.bot_id)? })
+    }
+
     /// `bots/avatar`. Blocking I/O.
     pub fn bots_avatar(&self, id: &str) -> Result<BotAvatarResult, RpcError> {
         self.bots().with_bot(id, |_| ())?;
@@ -846,6 +886,9 @@ impl Server {
         if let Some(text) = self.0.routines.listing_of(id) {
             kernel.set_routines(text);
         }
+        if let Some(choice) = self.bots().sub_agent_choice(id) {
+            kernel.set_sub_agent_choice(choice);
+        }
         let now = list::now();
         let base = SummaryBase {
             created_at: now.clone(),
@@ -994,6 +1037,7 @@ fn new_file(name: String, avatar: Avatar, default: bool) -> BotFile {
         model: None,
         thinking: None,
         permission_mode: None,
+        sub_agent: None,
         summary: Kept::default(),
     }
 }
