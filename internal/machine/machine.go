@@ -27,6 +27,7 @@ import (
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/diskmon"
 	"github.com/hermeshai/hermesh/internal/flock"
 	"github.com/hermeshai/hermesh/internal/herhost"
 	"github.com/hermeshai/hermesh/internal/kernel"
@@ -135,6 +136,7 @@ type Machine struct {
 	validShareIDs     map[string]bool                    // last seen valid share IDs across held + tunnel shares
 	health            []*machinev1.MachineProblem        // what keeps it from working (health.go)
 	healthAt          time.Time                          // when it was read
+	diskMon           *diskmon.Monitor                   // 工作树/数据盘剩余空间
 	paused            bool
 	infos             map[string]rt.Info       // what the last check of each coding agent found
 	checked           time.Time                // when the last check of all of them ended
@@ -984,7 +986,10 @@ func (n *Machine) Status() *machinev1.MachineStatus {
 			st.Update = n.cfg.Updater.Status()
 		}
 	}
-	if free, _, ok := diskSpaceNearest(n.worktreeRoot()); ok {
+	if snap, ok := n.diskSnapshot(); ok {
+		st.DiskFreeBytes = snap.FreeBytes
+		st.DiskSpace = diskStatusProto(snap)
+	} else if free, _, ok := diskSpaceNearest(n.worktreeRoot()); ok {
 		st.DiskFreeBytes = free
 	} else if free, _, ok := diskSpaceNearest(n.cfg.DataDir); ok {
 		st.DiskFreeBytes = free
@@ -1003,6 +1008,7 @@ func (n *Machine) Run(ctx context.Context) error {
 	}
 	go n.Janitor(ctx)
 	go n.CountWork(ctx)
+	n.startDiskMonitor(ctx)
 	go n.icons().checkAll(true)
 	n.prepareUnsandboxed()
 	go n.serveSessionTools(ctx)

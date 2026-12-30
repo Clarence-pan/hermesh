@@ -8046,6 +8046,63 @@ public nonisolated struct Hermesh_Session_V1_SetScratchWorkspaceRequest: Sendabl
   fileprivate var _settings: Hermesh_Session_V1_ScratchWorkspaceSettings? = nil
 }
 
+public nonisolated struct Hermesh_Session_V1_DiskMonitorSettings: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var intervalSeconds: UInt32 = 0
+
+  public var warningBytes: UInt64 = 0
+
+  public var warningPercent: Double = 0
+
+  public var criticalBytes: UInt64 = 0
+
+  public var criticalPercent: Double = 0
+
+  public var configPath: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Session_V1_GetDiskMonitorRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var machineID: String = String()
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+public nonisolated struct Hermesh_Session_V1_SetDiskMonitorRequest: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var machineID: String = String()
+
+  public var settings: Hermesh_Session_V1_DiskMonitorSettings {
+    get {_settings ?? Hermesh_Session_V1_DiskMonitorSettings()}
+    set {_settings = newValue}
+  }
+  /// Returns true if `settings` has been explicitly set.
+  public var hasSettings: Bool {self._settings != nil}
+  /// Clears the value of `settings`. Subsequent reads from it will return its default value.
+  public mutating func clearSettings() {self._settings = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _settings: Hermesh_Session_V1_DiskMonitorSettings? = nil
+}
+
 /// With no data, return the file only if its revision differs. With data,
 /// replace only the expected revision. Attachment identity is session-scoped.
 public nonisolated struct Hermesh_Session_V1_SyncOfficeFileRequest: Sendable {
@@ -20254,6 +20311,130 @@ nonisolated extension Hermesh_Session_V1_SetScratchWorkspaceRequest: SwiftProtob
   }
 
   public static func ==(lhs: Hermesh_Session_V1_SetScratchWorkspaceRequest, rhs: Hermesh_Session_V1_SetScratchWorkspaceRequest) -> Bool {
+    if lhs.machineID != rhs.machineID {return false}
+    if lhs._settings != rhs._settings {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_DiskMonitorSettings: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DiskMonitorSettings"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}interval_seconds\0\u{3}warning_bytes\0\u{3}warning_percent\0\u{3}critical_bytes\0\u{3}critical_percent\0\u{3}config_path\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.intervalSeconds) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.warningBytes) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.warningPercent) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.criticalBytes) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.criticalPercent) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.configPath) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.intervalSeconds != 0 {
+      try visitor.visitSingularUInt32Field(value: self.intervalSeconds, fieldNumber: 1)
+    }
+    if self.warningBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.warningBytes, fieldNumber: 2)
+    }
+    if self.warningPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.warningPercent, fieldNumber: 3)
+    }
+    if self.criticalBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.criticalBytes, fieldNumber: 4)
+    }
+    if self.criticalPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.criticalPercent, fieldNumber: 5)
+    }
+    if !self.configPath.isEmpty {
+      try visitor.visitSingularStringField(value: self.configPath, fieldNumber: 6)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_DiskMonitorSettings, rhs: Hermesh_Session_V1_DiskMonitorSettings) -> Bool {
+    if lhs.intervalSeconds != rhs.intervalSeconds {return false}
+    if lhs.warningBytes != rhs.warningBytes {return false}
+    if lhs.warningPercent != rhs.warningPercent {return false}
+    if lhs.criticalBytes != rhs.criticalBytes {return false}
+    if lhs.criticalPercent != rhs.criticalPercent {return false}
+    if lhs.configPath != rhs.configPath {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_GetDiskMonitorRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".GetDiskMonitorRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}machine_id\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.machineID) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if !self.machineID.isEmpty {
+      try visitor.visitSingularStringField(value: self.machineID, fieldNumber: 1)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_GetDiskMonitorRequest, rhs: Hermesh_Session_V1_GetDiskMonitorRequest) -> Bool {
+    if lhs.machineID != rhs.machineID {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Session_V1_SetDiskMonitorRequest: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".SetDiskMonitorRequest"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}machine_id\0\u{1}settings\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularStringField(value: &self.machineID) }()
+      case 2: try { try decoder.decodeSingularMessageField(value: &self._settings) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if !self.machineID.isEmpty {
+      try visitor.visitSingularStringField(value: self.machineID, fieldNumber: 1)
+    }
+    try { if let v = self._settings {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 2)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Session_V1_SetDiskMonitorRequest, rhs: Hermesh_Session_V1_SetDiskMonitorRequest) -> Bool {
     if lhs.machineID != rhs.machineID {return false}
     if lhs._settings != rhs._settings {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}

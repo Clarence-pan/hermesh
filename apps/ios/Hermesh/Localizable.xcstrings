@@ -88896,6 +88896,146 @@
           }
         }
       }
+    },
+    "This computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台电脑"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このコンピュータ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 컴퓨터"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Computer"
+          }
+        }
+      }
+    },
+    "%@ is low on disk space: %@ (%@) left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 磁盘空间不足：剩余 %@（%@）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のディスク空き容量が少なくなっています: 残り %@（%@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 디스크 공간이 부족합니다: %@(%@) 남음"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat wenig Speicherplatz: %@ (%@) übrig"
+          }
+        }
+      }
+    },
+    "%@ is critically low on disk space: %@ (%@) left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 磁盘空间严重不足：剩余 %@（%@）"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のディスク空き容量が危険な水準です: 残り %@（%@）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 디스크 공간이 매우 부족합니다: %@(%@) 남음"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat kritisch wenig Speicherplatz: %@ (%@) übrig"
+          }
+        }
+      }
+    },
+    "New worktree creation is blocked until disk space is freed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "释放磁盘空间之前，无法新建工作树。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量が戻るまで、新しい worktree は作成できません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스크 공간을 확보하기 전에는 새 작업 트리를 만들 수 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Worktrees können erst erstellt werden, wenn Speicherplatz frei ist."
+          }
+        }
+      }
+    },
+    "Clean up old worktrees or free disk space.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请清理旧工作树或释放磁盘空间。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "古い worktree を整理するか、ディスクの空き容量を確保してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오래된 작업 트리를 정리하거나 디스크 공간을 확보하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alte Worktrees aufräumen oder Speicherplatz freigeben."
+          }
+        }
+      }
     }
   },
   "version": "1.0"

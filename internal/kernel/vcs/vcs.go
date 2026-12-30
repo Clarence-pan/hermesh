@@ -21,6 +21,7 @@ import (
 	"time"
 
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/diskmon"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/shellenv"
 )
@@ -651,6 +652,10 @@ func (m *Manager) PrepareWorktreeAt(ctx context.Context, repoPath, wtPath, sessi
 
 	if st, statErr := os.Stat(wtPath); statErr == nil && st.IsDir() && hasDotGitEntry(wtPath) && IsGitRepo(ctx, wtPath) {
 		return wtPath, branch, false, nil
+	}
+	// 新建工作树前即时检查目标盘，避免只靠轮询留下空窗。
+	if err := diskmon.GuardNewWorktree(wtPath); err != nil {
+		return "", "", false, err
 	}
 	if !emptyDir(wtPath) {
 		_ = removeAllForce(wtPath)

@@ -16,6 +16,7 @@ import { Icon } from "../icons";
 import { machineAnswers, needsUpdate } from "../skew";
 import { errorText, useNow, useStore, type Store } from "../store";
 import { SRow, Switch } from "./common";
+import { DiskMonitorSection } from "./DiskMonitor";
 import { envTitle, formatSize } from "./Environment";
 import { releaseWorkspacesWithProgress, type ReleaseProgress } from "./storageRelease";
 
@@ -468,6 +469,7 @@ export function Storage({ m }: { m: Machine }) {
 
   return (
     <div className="form st-pane">
+      <DiskMonitorSection machineId={m.machineId} />
       <div className="fgroup" aria-label={t("storage.title")}>
         <div className="st-sum">
           <div>

@@ -255,6 +255,15 @@ service SessionService {
   rpc SetScratchWorkspace(SetScratchWorkspaceRequest) returns (ScratchWorkspaceSettings) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
   }
+
+  // Disk-space monitor interval and Warning/Critical thresholds. Defaults
+  // apply when hermeshd.toml has no [disk] section.
+  rpc GetDiskMonitor(GetDiskMonitorRequest) returns (DiskMonitorSettings) {
+    option (hermesh.options.v1.access) = ACCESS_READ;
+  }
+  rpc SetDiskMonitor(SetDiskMonitorRequest) returns (DiskMonitorSettings) {
+    option (hermesh.options.v1.access) = ACCESS_WRITE;
+  }
   // Owner-only. Exchange the live Office file, never a checkpoint or blob.
   rpc SyncOfficeFile(SyncOfficeFileRequest) returns (SyncOfficeFileResponse) {
     option (hermesh.options.v1.access) = ACCESS_WRITE;
@@ -2517,6 +2526,24 @@ message GetScratchWorkspaceRequest {
 message SetScratchWorkspaceRequest {
   string machine_id = 1;
   ScratchWorkspaceSettings settings = 2;
+}
+
+message DiskMonitorSettings {
+  uint32 interval_seconds = 1;
+  uint64 warning_bytes = 2;
+  double warning_percent = 3;
+  uint64 critical_bytes = 4;
+  double critical_percent = 5;
+  string config_path = 6;
+}
+
+message GetDiskMonitorRequest {
+  string machine_id = 1;
+}
+
+message SetDiskMonitorRequest {
+  string machine_id = 1;
+  DiskMonitorSettings settings = 2;
 }
 
 // With no data, return the file only if its revision differs. With data,

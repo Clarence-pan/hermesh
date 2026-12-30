@@ -108,6 +108,49 @@ struct UnreachableNotice: View {
     }
 }
 
+/// 概览上的一条磁盘告警，按机器 id 稳定标识。
+private struct DiskAlertRow: Identifiable {
+    let machine: Machine
+    let status: Hermesh_Machine_V1_DiskSpaceStatus
+    var id: String { machine.machineID }
+}
+
+/// 概览上的磁盘告警：警告与临界两级，临界时说明已阻止新建工作树。
+struct DiskSpaceNotice: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let alerts = model.machines.compactMap { m -> DiskAlertRow? in
+            guard m.hasStatus, m.status.hasDiskSpace else { return nil }
+            let d = m.status.diskSpace
+            guard d.severity == .warning || d.severity == .critical else { return nil }
+            return DiskAlertRow(machine: m, status: d)
+        }
+        if !alerts.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(alerts) { item in
+                    let name = item.machine.local ? String(localized: "This computer") : item.machine.machineName
+                    let free = String(format: "%.1f GB", Double(item.status.freeBytes) / 1_073_741_824)
+                    let pct = String(format: "%.1f%%", item.status.freePercent)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.status.severity == .critical
+                             ? String(localized: "\(name) is critically low on disk space: \(free) (\(pct)) left")
+                             : String(localized: "\(name) is low on disk space: \(free) (\(pct)) left"))
+                            .font(.subheadline.weight(.semibold))
+                        Text(item.status.severity == .critical
+                             ? String(localized: "New worktree creation is blocked until disk space is freed.")
+                             : String(localized: "Clean up old worktrees or free disk space."))
+                            .font(.footnote)
+                    }
+                    .foregroundStyle(item.status.severity == .critical ? Color.red : Color.orange)
+                    .padding(.horizontal, 20)
+                    .accessibilityIdentifier(item.status.severity == .critical ? "disk-alert-critical" : "disk-alert-warning")
+                }
+            }
+        }
+    }
+}
+
 /// A session in a list, as the Mac's sidebar and the menu show it: its title
 /// (shimmering while it runs), and at its end a dot and a word for a state
 /// that is not plain (waiting, failed, preparing…); under it who sent the
