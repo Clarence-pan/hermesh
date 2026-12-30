@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/runtime/her"
@@ -32,6 +33,25 @@ func (c conversations) Available() bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.stop != nil && h.snap != nil && len(h.snap.bots) > 0
+}
+
+// WaitStarted waits until Her answers, when she is on and still starting (her.Starter).
+func (c conversations) WaitStarted(ctx context.Context) {
+	ctx, cancel := context.WithTimeout(ctx, readyWait)
+	defer cancel()
+	for {
+		c.h.mu.Lock()
+		starting := c.h.stop != nil && c.h.snap == nil && c.h.err == ""
+		c.h.mu.Unlock()
+		if !starting {
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
 }
 
 // bot is the assistant the conversations are Her's: the default one.

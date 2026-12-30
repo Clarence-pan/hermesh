@@ -424,9 +424,11 @@ func TestSideChatQuotes(t *testing.T) {
 		Quotes: []*sessionv1.MessageQuote{{ItemId: answer(sideProj), Text: "side words"}}}), "an answer I got in a side chat", "> side words")
 }
 
-// A machine that stops while a side chat answers ends that turn, and the side chat goes on.
+// A machine that stops while a side chat answers goes on with the answer, and the side chat after it.
 func TestSideChatAfterARestart(t *testing.T) {
 	ctx := context.Background()
+	scripts := agentScripts(t)
+	scripts(map[string]string{"what is it": "say thinking\nhang"})
 	dir, repo := t.TempDir(), initGitProject(t)
 	eng, _, _ := openTestEngine(t, dir, time.Minute)
 	if err := eng.SyncWorkspace("demo", repo, "main", identityv1.Workspace_WORKSPACE_IN_PLACE, "", nil); err != nil {
@@ -439,7 +441,7 @@ func TestSideChatAfterARestart(t *testing.T) {
 	id := res.Session.SessionId
 	waitForSessionStatus(t, eng, sideOwner, id, sideIdle)
 	side := openSide(t, eng, id)
-	if _, err := eng.DispatchMessage(ctx, sideOwner, &sessionv1.DispatchMessageRequest{SessionId: side, Text: "say thinking\nhang"}); err != nil {
+	if _, err := eng.DispatchMessage(ctx, sideOwner, &sessionv1.DispatchMessageRequest{SessionId: side, Text: "what is it"}); err != nil {
 		t.Fatal(err)
 	}
 	waitForSessionStatus(t, eng, sideOwner, side, sideRunning)
@@ -450,11 +452,16 @@ func TestSideChatAfterARestart(t *testing.T) {
 	}
 	eng.Close()
 
+	scripts(map[string]string{"what is it": "echo-prompt"})
 	eng, _, _ = openTestEngine(t, dir, time.Minute)
 	defer eng.Close()
-	if s, err := eng.st.Session(side); err != nil || s.Status == sideRunning || s.ActiveRunId != "" {
-		t.Fatalf("after the restart: %v %v", s, err)
+	eng.ResumeInterrupted()
+	p := waitForSessionStatus(t, eng, sideOwner, side, sideIdle)
+	said := replies(p, p.Runs[0].RunId)
+	if len(p.Runs) != 1 || len(said) != 2 || said[0] != "thinking" {
+		t.Fatalf("after the restart: %d turns, %q", len(p.Runs), said)
 	}
+	mustHave(t, "going on after the restart", said[1], "You are now in a side chat", "[Hermesh] Hermesh restarted", "what is it")
 	if s, _ := eng.st.Session(id); s.SideChat.GetStatus() == sideRunning {
 		t.Errorf("the session still says its side chat answers: %v", s.SideChat)
 	}

@@ -26,6 +26,7 @@ import (
 )
 
 type Manager struct {
+	ProcDir       string // where a git making a worktree is noted (runtime.WithProcDir)
 	worktreesRoot string
 	explicitRoot  bool
 	remoteEnvFn   func() []string
@@ -649,13 +650,16 @@ func (m *Manager) PrepareWorktreeAt(ctx context.Context, repoPath, wtPath, sessi
 		baseRef = "HEAD"
 	}
 
-	if st, statErr := os.Stat(wtPath); statErr == nil && st.IsDir() && hasDotGitEntry(wtPath) && IsGitRepo(ctx, wtPath) {
+	if st, statErr := os.Stat(wtPath); statErr == nil && st.IsDir() && hasDotGitEntry(wtPath) && IsGitRepo(ctx, wtPath) && !halfMade(ctx, wtPath) {
 		return wtPath, branch, false, nil
 	}
 	if !emptyDir(wtPath) {
 		_ = removeAllForce(wtPath)
 	}
 
+	// A git that outlives this hermeshd is ended by the next (runtime.KillRecorded). It would
+	// delete the worktree that one makes here, once it failed at its own.
+	ctx = rt.WithProcDir(ctx, m.ProcDir)
 	if HasLocalBranch(ctx, repoPath, branch) {
 		if err := addWorktree(ctx, repoPath, wtPath, branch, ""); err != nil {
 			return "", "", false, fmt.Errorf("restore worktree on branch %s: %w", branch, err)
@@ -677,6 +681,19 @@ func (m *Manager) PrepareWorktreeAt(ctx context.Context, repoPath, wtPath, sessi
 	return wtPath, branch, true, nil
 }
 
+// halfMade: git was killed as it made the worktree at dir. It keeps one locked until it is made,
+// and writes the index last.
+func halfMade(ctx context.Context, dir string) bool {
+	out, err := runGit(ctx, dir, nil, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return false
+	}
+	gitDir := strings.TrimSpace(out)
+	_, locked := os.Stat(filepath.Join(gitDir, "locked"))
+	_, index := os.Stat(filepath.Join(gitDir, "index"))
+	return locked == nil && os.IsNotExist(index)
+}
+
 func emptyDir(path string) bool {
 	entries, err := os.ReadDir(path)
 	return err == nil && len(entries) == 0
@@ -685,8 +702,8 @@ func emptyDir(path string) bool {
 // addWorktree runs git worktree add at wtPath: of a new branch off baseRef, or of the branch
 // there is when baseRef is "". Sessions that start together add worktrees to one repository
 // with no lock of ours, so a try that lost the race for one of git's lock files is made
-// again; and what a worktree deleted behind git's back left registered is pruned, once, when
-// a try fails otherwise.
+// again; and what a worktree deleted behind git's back, or half made, left registered is
+// cleared, once, when a try fails otherwise.
 func addWorktree(ctx context.Context, repoPath, wtPath, branch, baseRef string) error {
 	newBranch, pruned := baseRef != "", false
 	for attempt := 0; ; attempt++ {
@@ -717,6 +734,7 @@ func addWorktree(ctx context.Context, repoPath, wtPath, branch, baseRef string) 
 			return &BaseRefError{Ref: baseRef}
 		case !pruned:
 			pruned = true
+			_, _ = runGit(ctx, repoPath, nil, "worktree", "remove", "--force", "--force", wtPath) // locked: not pruned
 			_, _ = runGit(ctx, repoPath, nil, "worktree", "prune")
 		default:
 			return err

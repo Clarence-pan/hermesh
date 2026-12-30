@@ -268,6 +268,9 @@ const (
 	// LocalServiceWatchSessionsProcedure is the fully-qualified name of the LocalService's
 	// WatchSessions RPC.
 	LocalServiceWatchSessionsProcedure = "/hermesh.local.v1.LocalService/WatchSessions"
+	// LocalServiceStopSessionsProcedure is the fully-qualified name of the LocalService's StopSessions
+	// RPC.
+	LocalServiceStopSessionsProcedure = "/hermesh.local.v1.LocalService/StopSessions"
 	// LocalServiceQueryWorkProcedure is the fully-qualified name of the LocalService's QueryWork RPC.
 	LocalServiceQueryWorkProcedure = "/hermesh.local.v1.LocalService/QueryWork"
 	// LocalServiceRegisterPushProcedure is the fully-qualified name of the LocalService's RegisterPush
@@ -534,6 +537,10 @@ type LocalServiceClient interface {
 	// hermesh.session.v1.SessionService on the same local endpoint).
 	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 	WatchSessions(context.Context, *v1.WatchSessionsRequest) (*connect.ServerStreamForClient[v1.WatchSessionsResponse], error)
+	// Stops what this computer's own sessions are doing, before the app stops
+	// hermeshd for its owner: none of it goes on by itself once hermeshd is
+	// back. A question can still be answered then, and queued messages wait.
+	StopSessions(context.Context, *v1.StopSessionsRequest) (*v1.StopSessionsResponse, error)
 	// QueryWork counts the work done over a range, by hour or day, from what
 	// this device holds of every machine's counts: no machine is asked
 	// (docs/work-stats.md §7).
@@ -1107,6 +1114,12 @@ func NewLocalServiceClient(httpClient connect.HTTPClient, baseURL string, opts .
 			connect.WithSchema(localServiceMethods.ByName("WatchSessions")),
 			connect.WithClientOptions(opts...),
 		),
+		stopSessions: connect.NewClient[v1.StopSessionsRequest, v1.StopSessionsResponse](
+			httpClient,
+			baseURL+LocalServiceStopSessionsProcedure,
+			connect.WithSchema(localServiceMethods.ByName("StopSessions")),
+			connect.WithClientOptions(opts...),
+		),
 		queryWork: connect.NewClient[v1.QueryWorkRequest, v1.QueryWorkResponse](
 			httpClient,
 			baseURL+LocalServiceQueryWorkProcedure,
@@ -1328,6 +1341,7 @@ type localServiceClient struct {
 	openWakeLink                  *connect.Client[v1.OpenWakeLinkRequest, v1.OpenWakeLinkResponse]
 	listSessions                  *connect.Client[v1.ListSessionsRequest, v1.ListSessionsResponse]
 	watchSessions                 *connect.Client[v1.WatchSessionsRequest, v1.WatchSessionsResponse]
+	stopSessions                  *connect.Client[v1.StopSessionsRequest, v1.StopSessionsResponse]
 	queryWork                     *connect.Client[v1.QueryWorkRequest, v1.QueryWorkResponse]
 	registerPush                  *connect.Client[v1.RegisterPushRequest, v1.RegisterPushResponse]
 	reportActivity                *connect.Client[v1.ReportActivityRequest, v1.ReportActivityResponse]
@@ -2092,6 +2106,15 @@ func (c *localServiceClient) WatchSessions(ctx context.Context, req *v1.WatchSes
 	return c.watchSessions.CallServerStream(ctx, connect.NewRequest(req))
 }
 
+// StopSessions calls hermesh.local.v1.LocalService.StopSessions.
+func (c *localServiceClient) StopSessions(ctx context.Context, req *v1.StopSessionsRequest) (*v1.StopSessionsResponse, error) {
+	response, err := c.stopSessions.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // QueryWork calls hermesh.local.v1.LocalService.QueryWork.
 func (c *localServiceClient) QueryWork(ctx context.Context, req *v1.QueryWorkRequest) (*v1.QueryWorkResponse, error) {
 	response, err := c.queryWork.CallUnary(ctx, connect.NewRequest(req))
@@ -2486,6 +2509,10 @@ type LocalServiceHandler interface {
 	// hermesh.session.v1.SessionService on the same local endpoint).
 	ListSessions(context.Context, *v1.ListSessionsRequest) (*v1.ListSessionsResponse, error)
 	WatchSessions(context.Context, *v1.WatchSessionsRequest, *connect.ServerStream[v1.WatchSessionsResponse]) error
+	// Stops what this computer's own sessions are doing, before the app stops
+	// hermeshd for its owner: none of it goes on by itself once hermeshd is
+	// back. A question can still be answered then, and queued messages wait.
+	StopSessions(context.Context, *v1.StopSessionsRequest) (*v1.StopSessionsResponse, error)
 	// QueryWork counts the work done over a range, by hour or day, from what
 	// this device holds of every machine's counts: no machine is asked
 	// (docs/work-stats.md §7).
@@ -3055,6 +3082,12 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 		connect.WithSchema(localServiceMethods.ByName("WatchSessions")),
 		connect.WithHandlerOptions(opts...),
 	)
+	localServiceStopSessionsHandler := connect.NewUnaryHandlerSimple(
+		LocalServiceStopSessionsProcedure,
+		svc.StopSessions,
+		connect.WithSchema(localServiceMethods.ByName("StopSessions")),
+		connect.WithHandlerOptions(opts...),
+	)
 	localServiceQueryWorkHandler := connect.NewUnaryHandlerSimple(
 		LocalServiceQueryWorkProcedure,
 		svc.QueryWork,
@@ -3357,6 +3390,8 @@ func NewLocalServiceHandler(svc LocalServiceHandler, opts ...connect.HandlerOpti
 			localServiceListSessionsHandler.ServeHTTP(w, r)
 		case LocalServiceWatchSessionsProcedure:
 			localServiceWatchSessionsHandler.ServeHTTP(w, r)
+		case LocalServiceStopSessionsProcedure:
+			localServiceStopSessionsHandler.ServeHTTP(w, r)
 		case LocalServiceQueryWorkProcedure:
 			localServiceQueryWorkHandler.ServeHTTP(w, r)
 		case LocalServiceRegisterPushProcedure:
@@ -3744,6 +3779,10 @@ func (UnimplementedLocalServiceHandler) ListSessions(context.Context, *v1.ListSe
 
 func (UnimplementedLocalServiceHandler) WatchSessions(context.Context, *v1.WatchSessionsRequest, *connect.ServerStream[v1.WatchSessionsResponse]) error {
 	return connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.WatchSessions is not implemented"))
+}
+
+func (UnimplementedLocalServiceHandler) StopSessions(context.Context, *v1.StopSessionsRequest) (*v1.StopSessionsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.local.v1.LocalService.StopSessions is not implemented"))
 }
 
 func (UnimplementedLocalServiceHandler) QueryWork(context.Context, *v1.QueryWorkRequest) (*v1.QueryWorkResponse, error) {

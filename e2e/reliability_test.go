@@ -76,20 +76,16 @@ func TestReliability(t *testing.T) {
 		t.Fatalf("turns started: %v", turns)
 	}
 
-	// kill -9 the daemon while a CLI waits for a turn: the waiting CLI ends
-	// with exit 7 once the machine is back, the session is crashed with
-	// a reason, and the next message resumes it.
-	waiter := start2(t, w, "session", "send", id, "--wait", "--message", "chatter 120s")
+	// kill -9 the daemon while a CLI waits for a turn: the turn goes on once
+	// the machine is back, and the CLI gets its result.
+	waiter := start2(t, w, "session", "send", id, "--wait", "--message", "chatter 6s\nsay across the daemon restart")
 	eventually(t, 30*time.Second, "turn running", func() bool { return w.get(id).Status == "running" })
 	w.restartOwner(true)
-	if c := waiter.wait(t, 2*time.Minute); c != 7 {
-		t.Fatalf("waiting CLI exited %d:\n%s", c, waiter.output())
+	if c := waiter.wait(t, 2*time.Minute); c != 0 || !strings.Contains(waiter.output(), "across the daemon restart") {
+		t.Fatalf("waiting CLI after the daemon restart exited %d:\n%s", c, waiter.output())
 	}
-	if g := w.get(id); g.Status != "crashed" || g.LastFailure == nil || !strings.Contains(g.LastFailure.Message, "hermeshd restarted") {
+	if g := w.get(id); g.Status != "idle" || g.Ref != ref {
 		t.Fatalf("after the restart: %+v", g)
-	}
-	if r := w.cli(time.Minute, "session", "send", id, "--wait", "--message", "say back again"); r.code != 0 || !strings.Contains(r.stdout, "back again") {
-		t.Fatalf("resume after the restart: %+v", r)
 	}
 }
 

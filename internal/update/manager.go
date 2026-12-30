@@ -58,10 +58,9 @@ type Manager struct {
 	lastCheck time.Time
 	appTimer  *time.Timer
 
-	busy      func() int
-	interrupt func(context.Context)
-	onChange  func()
-	onFailed  func(string)
+	busy     func() int
+	onChange func()
+	onFailed func(string)
 }
 
 func NewManager(opts ManagerOptions) *Manager {
@@ -210,25 +209,12 @@ func (m *Manager) CheckNow(ctx context.Context) {
 	m.refreshLatest(checkCtx)
 }
 
-func (m *Manager) Bind(busy func() int, interrupt func(context.Context), onChange func(), onFailed func(errMsg string)) {
+func (m *Manager) Bind(busy func() int, onChange func(), onFailed func(errMsg string)) {
 	m.mu.Lock()
 	m.busy = busy
-	m.interrupt = interrupt
 	m.onChange = onChange
 	m.onFailed = onFailed
 	m.mu.Unlock()
-}
-
-func (m *Manager) interruptIfImmediate(ctx context.Context) {
-	m.mu.Lock()
-	immediate := m.immediate
-	fn := m.interrupt
-	m.mu.Unlock()
-	if immediate && fn != nil {
-		intCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		fn(intCtx)
-		cancel()
-	}
 }
 
 func (m *Manager) Status() *machinev1.MachineUpdateStatus {
@@ -412,7 +398,6 @@ func (m *Manager) runSelfUpdate(ctx context.Context, reqID string) {
 	if !m.waitUntilIdleOrImmediate(ctx) {
 		return
 	}
-	m.interruptIfImmediate(ctx)
 	now := time.Now()
 	_ = Edit(m.opts.DataDir, func(s *State) {
 		if !repair {
@@ -457,7 +442,6 @@ func (m *Manager) runAppUpdate(ctx context.Context, reqID string) {
 	if !m.waitUntilIdleOrImmediate(ctx) {
 		return
 	}
-	m.interruptIfImmediate(ctx)
 
 	now := time.Now()
 	_ = Edit(m.opts.DataDir, func(s *State) {

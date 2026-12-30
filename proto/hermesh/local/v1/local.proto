@@ -224,6 +224,10 @@ service LocalService {
   // hermesh.session.v1.SessionService on the same local endpoint).
   rpc ListSessions(ListSessionsRequest) returns (ListSessionsResponse);
   rpc WatchSessions(WatchSessionsRequest) returns (stream WatchSessionsResponse);
+  // Stops what this computer's own sessions are doing, before the app stops
+  // hermeshd for its owner: none of it goes on by itself once hermeshd is
+  // back. A question can still be answered then, and queued messages wait.
+  rpc StopSessions(StopSessionsRequest) returns (StopSessionsResponse);
   // QueryWork counts the work done over a range, by hour or day, from what
   // this device holds of every machine's counts: no machine is asked
   // (docs/work-stats.md §7).
@@ -1577,6 +1581,10 @@ message WatchSessionsResponse {
   // Sessions deleted since the last message.
   repeated string deleted_session_ids = 4;
 }
+
+message StopSessionsRequest {}
+
+message StopSessionsResponse {}
 
 message QueryWorkRequest {
   // An IANA time zone name: the days and hours counted are its.

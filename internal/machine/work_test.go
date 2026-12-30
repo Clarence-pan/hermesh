@@ -65,6 +65,29 @@ func openTestStore(t *testing.T) *Store {
 	return st
 }
 
+// A turn that goes on after hermeshd was down is at work from then on: the time it was down is none.
+func TestWorkOfAResumedTurn(t *testing.T) {
+	st := openTestStore(t)
+	at := func(hour, min int) *timestamppb.Timestamp {
+		return timestamppb.New(time.Date(2026, 3, 4, hour, min, 0, 0, time.UTC))
+	}
+	sess := &sessionv1.Session{
+		SessionId: "s_a", ProjectId: "demo", Agent: "fake", CreatedBy: "c_creator",
+		Status: sessionv1.SessionStatus_SESSION_STATUS_RUNNING, Progress: &sessionv1.SessionProgress{TurnCount: 1},
+	}
+	run := &sessionv1.Run{
+		RunId: "run_a1", SessionId: "s_a", Ordinal: 1, Status: sessionv1.RunStatus_RUN_STATUS_RUNNING,
+		Author: &sessionv1.Actor{Id: "c_asker"}, StartedAt: at(1, 0),
+	}
+	st.recordKernelWork(sess, run, &sessionv1.SessionEvent{SessionId: "s_a", Type: "run.started", OccurredAt: at(1, 0)})
+	st.recordKernelWork(sess, run, &sessionv1.SessionEvent{SessionId: "s_a", Type: "session.recovered", OccurredAt: at(9, 0)})
+	sess.Status, run.Status, run.CompletedAt = sessionv1.SessionStatus_SESSION_STATUS_IDLE, sessionv1.RunStatus_RUN_STATUS_COMPLETED, at(9, 10)
+	st.recordKernelWork(sess, run, &sessionv1.SessionEvent{SessionId: "s_a", Type: "run.completed", OccurredAt: at(9, 10)})
+	if day := countWork(t, st, "UTC", "2026-03-04", 1, false); day.turns != 1 || day.busy != 600 || day.byClient["c_asker"] != 1 {
+		t.Fatalf("the turn, at work for ten minutes since the restart: %+v", day)
+	}
+}
+
 // Counted from unified kernel events as they are stored: a turn over midnight
 // in Shanghai is at work in each quarter it touched and counts its busy
 // seconds there, its turn and tokens where it ended, under the agent that

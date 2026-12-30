@@ -34,7 +34,7 @@ func TestManagerSelfUpdateWhenIdleAndPromoteImmediate(t *testing.T) {
 		ForceSupervised: true,
 		Restart:         func() { restarted.Add(1) },
 	})
-	mgr.Bind(func() int { return int(busy.Load()) }, nil, func() {}, nil)
+	mgr.Bind(func() int { return int(busy.Load()) }, func() {}, nil)
 
 	if !mgr.Status().Supported {
 		t.Fatal("expected modeSelf manager to report Supported=true")
@@ -118,7 +118,7 @@ func TestManagerAppModeAndReportLocal(t *testing.T) {
 			return nil
 		},
 	})
-	mgr.Bind(func() int { return 0 }, nil, func() {}, func(msg string) { failedMsg.Store(msg) })
+	mgr.Bind(func() int { return 0 }, func() {}, func(msg string) { failedMsg.Store(msg) })
 
 	if !mgr.Status().Supported {
 		t.Fatal("expected macOS Hermesh.app in writable folder to report Supported=true")

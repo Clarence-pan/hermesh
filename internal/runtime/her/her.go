@@ -50,6 +50,12 @@ type ModeProber interface {
 	ProbeState(ctx context.Context) (models []*sessionv1.ModelCatalogEntry, permissionMode string, err error)
 }
 
+// Starter optionally waits while Her is starting, as she does along with hermeshd, whose turns with
+// her go on at once.
+type Starter interface {
+	WaitStarted(ctx context.Context)
+}
+
 type Driver struct {
 	Bridge Bridge
 }
@@ -124,6 +130,9 @@ func (d *Driver) Archive(ctx context.Context, ref string, archived bool) error {
 }
 
 func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runtime.Session, error) {
+	if s, ok := d.Bridge.(Starter); ok {
+		s.WaitStarted(cmp.Or(spec.StartCtx, ctx))
+	}
 	if d.Bridge == nil || !d.Bridge.Available() {
 		return nil, errors.New("Her is not running on this machine")
 	}
@@ -250,11 +259,15 @@ func (s *session) StartTurn(ctx context.Context, in runtime.TurnInput) error {
 		return runtime.ErrSessionClosed
 	}
 	input := buildHerInput(asOwner(in.HandoffPrefix+in.Prompt), in.Attachments)
+	op := map[string]any{"type": "prompt", "input": input}
 	// The run's id names the message, so that sending it again never doubles it.
+	if !in.Resumed {
+		op["id"] = "hm_" + idChars(in.RunID)
+	}
 	s.mu.Lock()
 	s.turnPending = true
 	s.mu.Unlock()
-	if err := s.conv.Op(ctx, map[string]any{"type": "prompt", "input": input, "id": "hm_" + idChars(in.RunID)}); err != nil {
+	if err := s.conv.Op(ctx, op); err != nil {
 		s.mu.Lock()
 		s.turnPending = false
 		s.mu.Unlock()

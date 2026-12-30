@@ -800,6 +800,7 @@ func (p *Provider) startRuntimeSessionAttempt(leaseCtx, attemptCtx context.Conte
 	if err != nil {
 		return nil, "start", "", err
 	}
+	proc.Record(spec.ProcDir)
 	spec.Timeline.Mark("spawn")
 	sessCtx, sessCancel := context.WithCancel(leaseCtx)
 	s := &session{

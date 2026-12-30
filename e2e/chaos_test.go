@@ -302,16 +302,12 @@ func TestChaosDaemonKilledMidEdit(t *testing.T) {
 	before := procsIn(wt)
 	t.Logf("kill -9 the daemon; agent processes: %+v", before)
 	w.restartOwner(true)
-	eventually(t, 20*time.Second, "the old daemon's agent processes are gone", func() bool { return len(procsIn(wt)) == 0 })
-	if c := waiter.wait(t, 3*time.Minute); c != 7 {
+	eventually(t, 20*time.Second, "the old daemon's agent processes are gone", func() bool {
+		return !slices.ContainsFunc(procsIn(wt), func(p osProc) bool { return slices.Contains(before, p) })
+	})
+	// The turn goes on by itself, and the CLI waits on for its end.
+	if c := waiter.wait(t, 10*time.Minute); c != 0 {
 		t.Fatalf("waiting CLI exit %d:\n%s", c, waiter.output())
-	}
-	if s := w.get(id); s.Status != "crashed" {
-		t.Fatalf("status %s", s.Status)
-	}
-	_, r := w.send(10*time.Minute, id, "Your previous turn was cut off. Finish it: make sure f1.txt to f5.txt all exist and each contains its number, then reply with: all done")
-	if r.code != 0 {
-		t.Fatalf("resume: %+v", r)
 	}
 	for i := 1; i <= 5; i++ {
 		b, err := os.ReadFile(filepath.Join(wt, fmt.Sprintf("f%d.txt", i)))

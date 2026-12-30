@@ -13,8 +13,8 @@ import (
 
 // Wake follows a session's provider again when it is about to work on its own: Her, woken in a
 // conversation of hers by news of the work she sent (docs/her-conversations.md §5.3). A session
-// whose provider session is live, or that has none to resume, is left as it is; what the provider
-// then does becomes the session's continuation run, as out-of-turn work does.
+// that has a turn, whose provider session is live, or that has none to resume, is left as it is; what
+// the provider then does becomes the session's continuation run, as out-of-turn work does.
 func (e *Engine) Wake(ctx context.Context, sessionID string) error {
 	unlock := e.lockSession(sessionID)
 	defer unlock()
@@ -25,7 +25,7 @@ func (e *Engine) Wake(ctx context.Context, sessionID string) error {
 	if sess.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED || sess.ActiveProviderSessionId == "" {
 		return nil
 	}
-	if e.sup.Get(sess.ActiveProviderSessionId) != nil {
+	if sess.ActiveRunId != "" || e.sup.Get(sess.ActiveProviderSessionId) != nil {
 		return nil
 	}
 	var ps *sessionv1.ProviderSession
@@ -82,7 +82,7 @@ func (e *Engine) Wake(ctx context.Context, sessionID string) error {
 		Session:           drvSess,
 	}
 	e.sup.Register(lease)
-	e.startLeasePump(lease, workdir)
+	e.startLeasePump(lease, workdir, "")
 	return nil
 }
 

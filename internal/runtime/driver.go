@@ -224,6 +224,8 @@ type StartSpec struct {
 	// (e.g. to an active run's cancellation context) without shortening the
 	// long-lived warm lease context passed to Driver.StartSession.
 	StartCtx context.Context
+	// ProcDir is where the agent's process is noted while it runs (Proc.Record).
+	ProcDir string
 	// Limits is told what the agent says of its account's rate limits, when
 	// it does (limits.go).
 	Limits func(Limits)
@@ -259,7 +261,9 @@ func IsOfficeFile(name string) bool {
 }
 
 type TurnInput struct {
-	RunID           string
+	RunID string
+	// Resumed: the agent was at this turn when hermeshd ended, and Prompt has it go on.
+	Resumed         bool
 	Prompt          string
 	HandoffPrefix   string
 	Attachments     []TurnAttachment

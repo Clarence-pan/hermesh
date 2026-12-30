@@ -855,6 +855,15 @@ func (l *localService) WatchSessions(ctx context.Context, _ *localv1.WatchSessio
 	return l.o().WatchSessions(ctx, stream.Send)
 }
 
+func (l *localService) StopSessions(ctx context.Context, _ *localv1.StopSessionsRequest) (*localv1.StopSessionsResponse, error) {
+	if eng, _ := l.o().localEngineFor(""); eng != nil {
+		if err := eng.StopAll(ctx, l.o().ownerPrincipal()); err != nil {
+			return nil, err
+		}
+	}
+	return &localv1.StopSessionsResponse{}, nil
+}
+
 func (l *localService) MigrateSession(ctx context.Context, req *localv1.MigrateSessionRequest, stream *connect.ServerStream[localv1.MigrateSessionProgress]) error {
 	return l.o().MigrateSession(ctx, req, stream.Send)
 }

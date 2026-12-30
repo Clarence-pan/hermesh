@@ -583,8 +583,8 @@ type Engine struct {
 	runDoneChs           map[string]<-chan struct{}                                     // run_id -> runCtx.Done()
 	runTimelines         sync.Map                                                       // run_id -> *runtime.Timeline, from StartSession to the run
 	runInterruptedBy     map[string]string                                              // run_id -> "interrupted by <actor>"
-	runInterrupter       map[string]*sessionv1.Actor                                    // run_id -> who asked, when someone did
 	runOrigins           map[string]string                                              // continuation run_id -> origin run_id
+	cutOff               []*sessionv1.Run                                               // by hermeshd's last end, until ResumeInterrupted
 	uploadsMu            sync.Mutex
 	nextUploadID         uint64
 	personUploads        map[string][]personUploadRec // person id -> their recent uploads
@@ -618,6 +618,10 @@ type gitRefreshCall struct {
 	done chan struct{}
 	err  error
 }
+
+// agentProcDir, in the data folder, is where the agents running are noted (runtime.StartSpec.ProcDir),
+// and a git that makes them a worktree (vcs.Manager.ProcDir).
+const agentProcDir = "agents"
 
 func Open(cfg Config) (*Engine, error) {
 	if cfg.Logger == nil {
@@ -661,7 +665,6 @@ func Open(cfg Config) (*Engine, error) {
 		runCancels:           map[string]context.CancelFunc{},
 		runDoneChs:           map[string]<-chan struct{}{},
 		runInterruptedBy:     map[string]string{},
-		runInterrupter:       map[string]*sessionv1.Actor{},
 		runOrigins:           map[string]string{},
 		retryWakes:           map[string]chan struct{}{},
 		pumps:                map[string]*leasePump{},
@@ -695,6 +698,8 @@ func Open(cfg Config) (*Engine, error) {
 	if cfg.MachineID != "" {
 		_ = e.rebindSessionsMachineID(cfg.MachineID)
 	}
+	e.vcs.ProcDir = filepath.Join(cfg.DataDir, agentProcDir)
+	runtime.KillRecorded(e.vcs.ProcDir)
 	if err := e.recoverOrphans(); err != nil {
 		e.log.Warn("orphan recovery warning", "err", err)
 	}
@@ -1204,9 +1209,10 @@ func putSessionSyncedIfChanged(tx *store.Tx, s *sessionv1.Session) (bool, error)
 	return true, tx.PutSession(s)
 }
 
-// recoverOrphans reconciles sessions interrupted by a daemon crash or power loss:
-// in-flight runs become INTERRUPTED, LIVE_RPC requests downgrade to RESUME_TURN
-// so they remain answerable, and QUEUED runs stay intact in queue order.
+// recoverOrphans reconciles sessions interrupted by a daemon restart, crash or power loss:
+// in-flight runs stay as they are for ResumeInterrupted to go on with (or fail, when goesOn
+// says not to), pending questions downgrade to RESUME_TURN so they remain answerable, and
+// QUEUED runs stay intact in queue order.
 func (e *Engine) recoverOrphans() error {
 	sessions, err := e.st.QuerySessions(store.SessionFilter{IncludeArchived: true, IncludeSide: true})
 	if err != nil {
@@ -1224,6 +1230,7 @@ func (e *Engine) recoverOrphans() error {
 		runs, _ := e.st.Runs(s.SessionId)
 		reqs, _ := e.st.RuntimeRequests(s.SessionId)
 		pss, _ := e.st.ProviderSessions(s.SessionId)
+		var cutOff *sessionv1.Run
 		events, err := e.st.Mutate(func(tx *store.Tx) error {
 			sess, err := tx.GetSession(s.SessionId)
 			if err != nil {
@@ -1254,11 +1261,15 @@ func (e *Engine) recoverOrphans() error {
 				})
 			}
 			_, _, _ = tx.RefreshSessionBackgroundCounts(sess)
+			sess.TitleGenerating = false
+			if i := slices.IndexFunc(runs, func(r *sessionv1.Run) bool { return r.RunId == sess.ActiveRunId && r.InterruptedBy != nil }); i >= 0 {
+				cutOff = runs[i] // someone stopped it: left as it is, for ResumeInterrupted to finish that
+				return putSessionSynced(tx, sess)
+			}
 			hasPendingResumeReq := false
 			for _, rq := range reqs {
 				if rq.Status == sessionv1.RuntimeRequestStatus_RUNTIME_REQUEST_STATUS_PENDING {
-					if rq.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_USER_INPUT ||
-						rq.Kind == sessionv1.RuntimeRequestKind_RUNTIME_REQUEST_KIND_PLAN_REVIEW {
+					if staysOpen(rq) {
 						rq.ResponseMode = sessionv1.ResponseMode_RESPONSE_MODE_RESUME_TURN
 						_ = tx.PutRuntimeRequest(rq)
 						hasPendingResumeReq = true
@@ -1274,10 +1285,16 @@ func (e *Engine) recoverOrphans() error {
 				if r.Status == sessionv1.RunStatus_RUN_STATUS_RUNNING ||
 					r.Status == sessionv1.RunStatus_RUN_STATUS_PREPARING ||
 					r.Status == sessionv1.RunStatus_RUN_STATUS_WAITING_REQUEST {
-					if hasPendingResumeReq && r.Status == sessionv1.RunStatus_RUN_STATUS_WAITING_REQUEST {
-						r.Status = sessionv1.RunStatus_RUN_STATUS_INTERRUPTED
-						r.ErrorMessage = "hermeshd restarted while turn was active"
-						r.CompletedAt = timestamppb.Now()
+					resumes := !hasPendingResumeReq && goesOn(tx, sess, r)
+					if resumes || (hasPendingResumeReq && r.Status == sessionv1.RunStatus_RUN_STATUS_WAITING_REQUEST) {
+						if resumes {
+							cutOff = r
+							r.Status = sessionv1.RunStatus_RUN_STATUS_RUNNING
+						} else {
+							r.Status = sessionv1.RunStatus_RUN_STATUS_INTERRUPTED
+							r.ErrorMessage = "hermeshd restarted while turn was active"
+							r.CompletedAt = timestamppb.Now()
+						}
 						_ = tx.PutRun(r)
 						settled, _ := tx.SettleRunItems(sess.SessionId, r.RunId, "interrupted")
 						for _, sit := range settled {
@@ -1330,8 +1347,13 @@ func (e *Engine) recoverOrphans() error {
 			queued, _ := tx.QueuedRuns(sess.SessionId)
 			sess.QueuedRunCount = uint32(len(queued))
 			sess.ActiveRunId = ""
-			sess.TitleGenerating = false
-			if sess.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED {
+			if cutOff != nil {
+				sess.ActiveRunId = cutOff.RunId
+				sess.Status = sessionv1.SessionStatus_SESSION_STATUS_RUNNING
+				sess.PendingRequestId = ""
+				sess.Progress.PendingQuestion = nil
+				sess.Progress.Phase, sess.Progress.CurrentTool, sess.Progress.QuietSince = "running", "", nil
+			} else if sess.Status == sessionv1.SessionStatus_SESSION_STATUS_ARCHIVED {
 				sess.PendingRequestId = ""
 				sess.Progress.PendingQuestion = nil
 			} else if hasPendingResumeReq {
@@ -1363,11 +1385,14 @@ func (e *Engine) recoverOrphans() error {
 				SessionId: sess.SessionId,
 				Type:      "session.recovered",
 				Session:   sess,
-				Run:       crashedRun,
+				Run:       cmp.Or(cutOff, crashedRun),
 			})
 		})
 		if err == nil {
 			e.publish(events, nil)
+			if cutOff != nil {
+				e.cutOff = append(e.cutOff, cutOff)
+			}
 		}
 	}
 	for _, s := range sessions {
@@ -4265,6 +4290,9 @@ func (e *Engine) DispatchMessage(ctx context.Context, p *Principal, req *session
 			interruptRunID = sNow.ActiveRunId
 			interruptPSID = sNow.ActiveProviderSessionId
 			interruptPendingReqID = sNow.PendingRequestId
+			if err := noteStopTx(tx, interruptRunID, p.Actor); err != nil {
+				return err
+			}
 		}
 		shouldQueue := sNow.ActiveRunId != "" ||
 			ownerGatePending ||
@@ -4998,6 +5026,10 @@ func (e *Engine) workdirForRun(ctx context.Context, sess *sessionv1.Session, run
 		workdir, err = e.sideWorkdir(ctx, sess)
 		return workdir, false, err
 	}
+	if run.ProviderSessionId != "" { // it goes on where it was, on the branch it may have changed to
+		workdir, err = e.resolveWorkdirCtx(ctx, sess)
+		return workdir, false, err
+	}
 	first := run.Ordinal == 1
 	var prev *sessionv1.Run
 	for _, r := range runs {
@@ -5270,6 +5302,7 @@ func (e *Engine) buildStartSpec(runCtx context.Context, sess *sessionv1.Session,
 		spec.ExtraEnv["HERMESH_SESSION"] = sess.SessionId
 	}
 	if e.cfg.DataDir != "" {
+		spec.ProcDir = filepath.Join(e.cfg.DataDir, agentProcDir)
 		tmp := filepath.Join(e.cfg.DataDir, "sessions", sess.SessionId, "tmp")
 		_ = os.MkdirAll(tmp, 0o700)
 		if spec.ExtraEnv == nil {
@@ -5293,7 +5326,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 	startKind := "warm"
 	defer func() { e.logStartTimeline(tl, sessionID, runID, agent, startKind, false) }()
 	if runCtx.Err() != nil {
-		e.finishRunInterrupted(sessionID, runID, "interrupted", nil, nil)
+		if e.bgCtx.Err() == nil {
+			e.finishRunInterrupted(sessionID, runID, "interrupted", nil, nil)
+		}
 		return
 	}
 
@@ -5312,6 +5347,8 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 	if curRun == nil || curRun.Status != sessionv1.RunStatus_RUN_STATUS_RUNNING {
 		return
 	}
+	// An agent was at it already, when hermeshd ended (ResumeInterrupted).
+	resumed := curRun.ProviderSessionId != ""
 
 	tl.Mark("dispatch")
 	// The folder is set up before the agent is started. Or beside it: a new session's worktree,
@@ -5400,7 +5437,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 	}
 
 	runPrompt := agentPrompt(curRun.Prompt, curRun.Quotes)
-	if shellCmd, isShell := shellShortcut(sess, curRun.GetAuthor(), curRun.Prompt); isShell {
+	if shellCmd, isShell := shellShortcut(sess, curRun.GetAuthor(), curRun.Prompt); isShell && resumed {
+		runPrompt = "" // the command has run, and the agent been given what it showed
+	} else if isShell {
 		<-baseline
 		var interrupted bool
 		runPrompt, interrupted = e.execOwnerShellCommand(runCtx, sess, curRun, workdir, prevTreeOID, shellCmd)
@@ -5466,7 +5505,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			NextSelection:       curRun.ModelSelection,
 			NextEffectiveMode:   curRun.RuntimeMode,
 			NextInteractionMode: curRun.InteractionMode,
-			FreshContext:        freshContext,
+			FreshContext:        freshContext && !resumed, // it has got it
 			Capabilities:        caps,
 		})
 
@@ -5525,7 +5564,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			}
 			e.settleSessionBackgroundTasks(sessionID, "", "provider session replaced")
 			buildHandoff := func() string {
-				if freshContext {
+				if freshContext && !resumed {
 					return ""
 				}
 				if side != nil {
@@ -5534,7 +5573,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 				priorItems, _ := e.st.TurnItems(sessionID)
 				var historyItems []*sessionv1.TurnItem
 				for _, it := range priorItems {
-					if it.RunId != runID {
+					if (it.RunId != runID && !freshContext) || (it.RunId == runID && resumed) {
 						historyItems = append(historyItems, it)
 					}
 				}
@@ -5647,7 +5686,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 				}
 			}
 			if startErr != nil {
-				if runCtx.Err() != nil {
+				if runCtx.Err() != nil || e.bgCtx.Err() != nil {
 					if e.bgCtx.Err() == nil {
 						e.finishRunInterrupted(sessionID, runID, "interrupted", nil, nil)
 					}
@@ -5721,7 +5760,11 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 			}
 			<-baseline // registered, an idle lease may be reaped: only once the turn can attach
 			e.sup.Register(activeLease)
-			e.startLeasePump(activeLease, workdir)
+			itemPrefix := ""
+			if resumed || retryCount > 0 { // a second agent in the turn numbers its items from one again
+				itemPrefix = newID("ag") + ":"
+			}
+			e.startLeasePump(activeLease, workdir, itemPrefix)
 		}
 
 		<-baseline
@@ -5801,6 +5844,9 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 					}
 				}
 			}
+			if resumed {
+				promptToSend, turnAttachments = e.restartPrompt(curRun, promptToSend, turnAttachments)
+			}
 			if postRewindNotice != "" {
 				promptToSend = postRewindNotice + "\n\n" + promptToSend
 			}
@@ -5824,6 +5870,7 @@ func (e *Engine) driveRun(runCtx context.Context, sessionID, runID string, fresh
 		}
 		if err := activeLease.Session.StartTurn(runCtx, runtime.TurnInput{
 			RunID:           runID,
+			Resumed:         resumed,
 			Prompt:          promptToSend,
 			HandoffPrefix:   handoffPrefix,
 			Attachments:     e.loadTurnAttachments(sessionID, turnAttachments),
@@ -6331,6 +6378,7 @@ type leasePump struct {
 	stopOnce         sync.Once
 	mu               sync.Mutex
 	workdir          string
+	itemPrefix       string // set before the agent's own item ids
 	active           *activeTurnHandle
 	itemScopes       map[string]string
 	lastWake         string
@@ -6519,7 +6567,7 @@ func (p *leasePump) lookupScopedItem(nativeID string) string {
 	return p.itemScopes[nativeID]
 }
 
-func (e *Engine) startLeasePump(lease *runtime.LeaseEntry, workdir string) *leasePump {
+func (e *Engine) startLeasePump(lease *runtime.LeaseEntry, workdir, itemPrefix string) *leasePump {
 	e.mu.Lock()
 	if existing := e.pumps[lease.ProviderSessionID]; existing != nil && existing.lease == lease {
 		e.mu.Unlock()
@@ -6530,6 +6578,7 @@ func (e *Engine) startLeasePump(lease *runtime.LeaseEntry, workdir string) *leas
 		stopCh:     make(chan struct{}),
 		wakeCh:     make(chan struct{}, 1),
 		workdir:    workdir,
+		itemPrefix: itemPrefix,
 		itemScopes: map[string]string{},
 	}
 	e.pumps[lease.ProviderSessionID] = pump
@@ -6561,7 +6610,7 @@ func (e *Engine) stopLeasePump(psID string, lease *runtime.LeaseEntry) {
 }
 
 func (e *Engine) ensureLeasePump(lease *runtime.LeaseEntry, workdir string) *leasePump {
-	return e.startLeasePump(lease, workdir)
+	return e.startLeasePump(lease, workdir, "")
 }
 
 func (e *Engine) getLeasePump(psID string) *leasePump {
@@ -7328,6 +7377,9 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 		case ev, ok = <-eventsCh:
 		}
 		if !ok {
+			if pump.getActive() != nil {
+				e.stoppingToo()
+			}
 			settleReasoning("")
 			settleAssistant("")
 			e.mu.Lock()
@@ -7373,6 +7425,9 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 			return
 		}
 
+		if ev.ItemID != "" && ev.ItemID != "todo" { // a turn has one to-do list
+			ev.ItemID = pump.itemPrefix + ev.ItemID
+		}
 		evNow := time.Now()
 		switch ev.Kind {
 		case runtime.EventNativeSession, runtime.EventUsage, runtime.EventNotice:
@@ -8409,6 +8464,9 @@ func (e *Engine) runLeasePump(pump *leasePump) {
 			cur.closeDone()
 
 		case runtime.EventTurnFailed:
+			if ev.Failure.GetKind() == sessionv1.FailureKind_FAILURE_KIND_AGENT_CRASHED && e.stoppingToo() {
+				return
+			}
 			cur := pump.takeActive()
 			resetTurnBuffers()
 			if od, ok := pumpSess.(runtime.OOMDetector); ok && od.OOMKilled() {
@@ -9033,8 +9091,6 @@ func (e *Engine) finishRunInterrupted(sessionID, runID, reason string, cp *sessi
 			reason = recorded
 			delete(e.runInterruptedBy, runID)
 		}
-		r.InterruptedBy = e.runInterrupter[runID]
-		delete(e.runInterrupter, runID)
 		e.mu.Unlock()
 		if strings.TrimSpace(reason) == "" {
 			reason = "interrupted"
@@ -10157,6 +10213,10 @@ func (e *Engine) InterruptSession(ctx context.Context, p *Principal, req *sessio
 	holdQueue := req.HoldQueue && !isPerson
 	force := req.Force && !isPerson
 	var dismissEvents []*sessionv1.SessionEvent
+	if activeRunID != "" {
+		_, _ = e.st.Mutate(func(tx *store.Tx) error { return noteStopTx(tx, activeRunID, p.Actor) })
+		defer e.st.Sync()
+	}
 
 	if req.RunId == "" && activeRunID == "" && sess.PendingRequestId == "" && !holdQueue && (sess.ActiveBackgroundCount > 0 || sess.ActiveDaemonCount > 0) {
 		unlock()
@@ -10234,7 +10294,6 @@ func (e *Engine) InterruptSession(ctx context.Context, p *Principal, req *sessio
 	if activeRunID != "" {
 		e.mu.Lock()
 		e.runInterruptedBy[activeRunID] = intReason
-		e.runInterrupter[activeRunID] = proto.Clone(p.Actor).(*sessionv1.Actor)
 		var waitCh chan runtime.ToolGateResult
 		if pendingReqID != "" {
 			waitCh = e.waiters[pendingReqID]
@@ -10726,6 +10785,9 @@ func (e *Engine) ManageQueue(ctx context.Context, p *Principal, req *sessionv1.M
 						interruptRunID = sNow.ActiveRunId
 						interruptPSID = sNow.ActiveProviderSessionId
 						interruptPendingReqID = sNow.PendingRequestId
+						if err := noteStopTx(tx, interruptRunID, p.Actor); err != nil {
+							return err
+						}
 					}
 				}
 				break
@@ -10865,6 +10927,7 @@ func (e *Engine) ManageQueue(ctx context.Context, p *Principal, req *sessionv1.M
 }
 
 func (e *Engine) interruptActiveRunForSteer(ctx context.Context, sessionID, activeRunID, psID, pendingReqID, reason string) {
+	defer e.st.Sync()
 	if cur, err := e.st.Session(sessionID); err != nil || cur.ActiveRunId != activeRunID {
 		return
 	}

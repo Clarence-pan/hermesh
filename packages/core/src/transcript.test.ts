@@ -365,6 +365,20 @@ test("a forked copy's notice is a row", () => {
   expect(sessionTranscript(proj).map((s) => s.kind)).toEqual(["turn", "user", "notice"]);
 });
 
+test("a turn that went on after a restart says where", () => {
+  const proj = create(SessionProjectionSchema, {
+    session: { sessionId: "s" },
+    runs: [{ runId: "r1", ordinal: 1 }],
+    items: [
+      { itemId: "u", runId: "r1", seq: 1n, kind: TurnItemKind.USER_MESSAGE, text: "hi" },
+      { itemId: "a", runId: "r1", seq: 2n, kind: TurnItemKind.ASSISTANT_MESSAGE, text: "half" },
+      { itemId: "n", runId: "r1", seq: 3n, kind: TurnItemKind.SYSTEM_NOTICE, code: "hermesh_restarted", text: "Continued after Hermesh restarted." },
+      { itemId: "b", runId: "r1", seq: 4n, kind: TurnItemKind.ASSISTANT_MESSAGE, text: "the rest" },
+    ],
+  });
+  expect(sessionTranscript(proj).map((s) => s.kind)).toEqual(["turn", "user", "agent", "notice", "agent"]);
+});
+
 test("a context compaction's notice is a row of its own, with its code", () => {
   const proj = create(SessionProjectionSchema, {
     session: { sessionId: "s" },

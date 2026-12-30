@@ -161,6 +161,7 @@ func RunCommandInput(ctx context.Context, bin string, args []string, dir string,
 		cmd.Wait()
 		return nil, nil, err
 	}
+	defer os.Remove(recordCommand(ctx, cmd.Process.Pid))
 	err = cmd.Wait()
 	releaseGroup(cmd.Process.Pid)
 	return out.Bytes(), errb.Bytes(), err
