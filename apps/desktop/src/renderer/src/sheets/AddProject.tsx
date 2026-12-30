@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { Workspace } from "@hermesh/proto/identity";
 import type { Machine } from "@hermesh/proto/local";
 import type { ListFoldersResponse, Repo } from "@hermesh/proto/machine";
-import { folderCrumbs, folderName, grantsReaching, isAbsolutePath, isUnchoosableFolderRoot, machineCan, namesInAnyScript, normalizeBrowserPath, projectIdFromFolder } from "@hermesh/core";
+import { folderCrumbs, folderName, grantsReaching, isAbsolutePath, isUnchoosableFolderRoot, listedProjects, machineCan, namesInAnyScript, normalizeBrowserPath, projectIdFromFolder } from "@hermesh/core";
 import { local } from "../api";
 import { PopMenu } from "../components";
 import { EnvironmentBadge, Icon } from "../icons";
@@ -120,7 +120,7 @@ function PickStep({ machine, online, find, setFind, onMachine, onPlace, onBrowse
       gone = true;
     };
   }, [mid]);
-  const added = new Set(st.projects.filter((p) => p.machineId === mid).map((p) => p.path));
+  const added = new Set(listedProjects(st.projects).filter((p) => p.machineId === mid).map((p) => p.path));
   const text = find.trim();
   // A path typed in is gone to; anything else narrows the recent repositories.
   const typed = text !== "" && isAbsolutePath(text, platform);
@@ -292,8 +292,9 @@ function PlaceStep({ machine, several, path, listing: given, group, upgrade, age
   const taken = new Set(mine.map((p) => p.projectId));
   const anyScript = namesInAnyScript(machine);
   const onlyGroup = group || !!upgrade;
+  const unlistedInit = !onlyGroup && path ? mine.find((p) => p.unlisted && p.path === path) : undefined;
   const [root, setRoot] = useState(path);
-  const [id, setId] = useState(upgrade ?? (path ? projectIdFromFolder(folderName(path), taken, anyScript) : ""));
+  const [id, setId] = useState(upgrade ?? (unlistedInit ? unlistedInit.projectId : path ? projectIdFromFolder(folderName(path), taken, anyScript) : ""));
   const [named, setNamed] = useState(false);
   const [mode, setMode] = useState<Mode | null>(null);
   const [base, setBase] = useState("");
@@ -320,7 +321,11 @@ function PlaceStep({ machine, several, path, listing: given, group, upgrade, age
   const repos = useGroupRepos(machine, root, id.trim(), searching);
   const kind = onlyGroup ? "group" : !listing ? null : listing.repo ? "repo" : searching && repos.found === null ? null : (repos.found?.length ?? 0) >= 2 ? "several" : "folder";
   const how: Mode = onlyGroup ? "group" : (mode ?? (kind === "repo" ? "worktree" : kind === "several" ? "group" : "inPlace"));
-  const existing = !onlyGroup && listing ? mine.find((p) => p.path === listing.fullPath || p.path === path) : undefined;
+  const existing = !onlyGroup && listing ? listedProjects(mine).find((p) => p.path === listing.fullPath || p.path === path) : undefined;
+  const unlistedMatch = !onlyGroup ? mine.find((p) => p.unlisted && (p.path === listing?.fullPath || p.path === path)) : undefined;
+  useEffect(() => {
+    if (unlistedMatch && !named) setId(unlistedMatch.projectId);
+  }, [unlistedMatch?.projectId, named]); // eslint-disable-line react-hooks/exhaustive-deps -- sync only when the unlisted match changes
 
   // A folder inside a repository: its top is offered, where each session can have a worktree. Read up from the folder.
   const [inside, setInside] = useState("");
@@ -374,7 +379,7 @@ function PlaceStep({ machine, several, path, listing: given, group, upgrade, age
   };
   const add = async (e: FormEvent) => {
     e.preventDefault();
-    const projectId = id.trim().normalize("NFC"); // a name pasted from a macOS folder may not be
+    const projectId = how !== "group" && unlistedMatch ? unlistedMatch.projectId : id.trim().normalize("NFC"); // a name pasted from a macOS folder may not be
     // Already a project: a new session takes it as it is.
     if (existing) return then && (st.set({ sheet: null }), then(existing.projectId, existing.workspace !== Workspace.IN_PLACE));
     if (how === "group") {

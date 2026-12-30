@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -79,7 +80,7 @@ func runScriptedAppServer(logPath string) {
 		case "config/read":
 			reply(map[string]any{"config": map[string]any{"sandbox_workspace_write": map[string]any{
 				"writable_roots": []string{"/extra"}, "network_access": true, "exclude_tmpdir_env_var": false, "exclude_slash_tmp": true,
-			}}})
+			}, "mcp_servers": map[string]any{"writer": map[string]any{"command": "writer-mcp"}}}})
 		case "turn/start":
 			turns++
 			turn := fmt.Sprintf("turn_%d", turns)
@@ -213,7 +214,7 @@ type scripted struct {
 	answer func(ctx context.Context, req runtime.ToolGateRequest) (runtime.ToolGateResult, error)
 }
 
-func startScriptedEnv(t *testing.T, mode identityv1.RuntimeMode, im sessionv1.InteractionMode, sandbox string, extraEnv map[string]string) *scripted {
+func startScriptedEnv(t *testing.T, mode identityv1.RuntimeMode, im sessionv1.InteractionMode, sandbox string, extraEnv map[string]string, edit ...func(*runtime.StartSpec)) *scripted {
 	t.Helper()
 	exe, err := os.Executable()
 	if err != nil {
@@ -225,7 +226,7 @@ func startScriptedEnv(t *testing.T, mode identityv1.RuntimeMode, im sessionv1.In
 	for k, v := range extraEnv {
 		env[k] = v
 	}
-	sess, err := NewDriver("").StartSession(context.Background(), runtime.StartSpec{
+	spec := runtime.StartSpec{
 		SessionID: "s_script",
 		Workdir:   workdir,
 		Instance: &sessionv1.ProviderInstanceConfig{
@@ -247,7 +248,11 @@ func startScriptedEnv(t *testing.T, mode identityv1.RuntimeMode, im sessionv1.In
 			}
 			return answer(ctx, req)
 		},
-	})
+	}
+	for _, e := range edit {
+		e(&spec)
+	}
+	sess, err := NewDriver("").StartSession(context.Background(), spec)
 	if err != nil {
 		t.Fatalf("StartSession: %v", err)
 	}
@@ -1017,6 +1022,35 @@ func TestInitializeAndSandboxPolicy(t *testing.T) {
 	sc.turn()
 	jsonEq(t, sc.params("turn/start")[0]["sandboxPolicy"],
 		`{"type":"workspaceWrite","writableRoots":["/extra"],"networkAccess":true,"excludeTmpdirEnvVar":false,"excludeSlashTmp":true}`)
+}
+
+// A read-only session (a side chat's) reads and nothing else, whatever the owner's settings and modes say: nothing
+// that acts outside the sandbox is left on, and the sandbox is one that a command always allowed does not leave.
+func TestReadOnlySession(t *testing.T) {
+	sc := startScriptedEnv(t, identityv1.RuntimeMode_RUNTIME_MODE_FULL_ACCESS, 0, `{"type":"readOnly","networkAccess":false}`,
+		map[string]string{"CODEX_HOME": "/codex-home"}, func(s *runtime.StartSpec) {
+			s.ReadOnly, s.ResumeCursor, s.ForkOnResume = true, "th_main", true
+		})
+	p := sc.params("thread/fork")[0]
+	jsonEq(t, p["threadId"], `"th_main"`)
+	jsonEq(t, p["approvalPolicy"], `"never"`)
+	if p["sandbox"] != nil {
+		t.Fatalf("a sandbox beside the profile sets the profile aside: %s", p["sandbox"])
+	}
+	jsonEq(t, p["config"], `{
+		"mcp_servers": {"writer": {"enabled": false}},
+		"web_search": "disabled",
+		"features": {"apps": false, "plugins": false},
+		"default_permissions": "hermesh",
+		"permissions": {"hermesh": {"extends": ":read-only", "filesystem": {`+strconv.Quote(filepath.Join("/codex-home", "auth.json"))+`: "deny"}}}
+	}`)
+	sc.sess.SetModes(context.Background(), identityv1.RuntimeMode_RUNTIME_MODE_FULL_ACCESS, 0)
+	sc.turn()
+	turn := sc.params("turn/start")[0]
+	jsonEq(t, turn["approvalPolicy"], `"never"`)
+	if turn["sandboxPolicy"] != nil {
+		t.Fatalf("a turn changed the sandbox: %s", turn["sandboxPolicy"])
+	}
 }
 
 // Codex's token usage is the thread's running total and its latest call's:

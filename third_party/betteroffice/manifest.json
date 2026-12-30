@@ -1,52 +1,60 @@
 {
-  "commit": "d634401102dfaa6533606e583f949e39351252f4",
-  "dirty": false,
+  "commit": "ee8adc4a741eef3a482d4b3157efbd61adb94ca1",
   "packages": {
     "fonts-latin": {
-      "version": "0.5.0",
-      "sha256": "9c134b30b27fd0fd03adca7b977758a5cad4ad4179d1febbf7e489f083d6c321"
+      "version": "0.6.1",
+      "sha256": "270eb25add80ee54d08e4cd4d43809852ae3d94713c391d961710f0101fb2e9f",
+      "sha512": "nOak67W4GK+FKJx3cijQyyrOmL7tuymiNC0XDiU+oMRZOfm8OPQJ+yvR3cgH5vlon3PLBDWBZ1ZraeSkclx9DQ=="
     },
     "fonts": {
-      "version": "0.5.0",
-      "sha256": "604595f1cd5ee2aeceb7df59bb22cd9e41591baeb3ea3acfee6c34effbb07972"
+      "version": "0.6.1",
+      "sha256": "0cf23a5d4615cbe3e86f862d0a1019832391280a96fd411ad8fcec478ff9c4ad",
+      "sha512": "ZEW2eR4UBitaj6/hcaYTMFnefgbzo8Il1WDyLy7KfuZHaGBbEuvGR0yCgqNmK0XuY9xGs3m7FZ436N2WNSWyTQ=="
     },
     "docx": {
-      "version": "0.6.1",
-      "sha256": "eedd6e406c63e8fc8271650eaf2d83b1c4d4b041a58f8c2a2db1c2084123ccbb"
+      "version": "0.8.0",
+      "sha256": "70f567aeb49dc8cbf14e08ceb8390399750c80ecc1e9141ef00f9f3686c0c86e",
+      "sha512": "Jyi1icZctfNqfVKOUTD/2j5sRq310kkjlJAWaXYVa5jbdeitiG6HY+GS15dvOeCxtPO42b1XE9Eft7a7LLOT1Q=="
     },
     "docx-i18n": {
-      "version": "0.6.1",
-      "sha256": "df38dbd99d895f244198def2ba9519f0d1a43e326c5ea936b4cb27fbc92ff3eb"
+      "version": "0.8.0",
+      "sha256": "36057dfc80a5a2096f9ec94a73323fa4017e2cacc688d6cc2e4925ce068dfb53",
+      "sha512": "yFEdHr2fAQQncGY6eL+LRSKoMinjrYpty172jEOczKrS658gEI7Ll+5MJb8wW0Ev5JKxORhbh7vifUj2yWqjCA=="
     },
     "docx-react": {
-      "version": "0.6.1",
-      "sha256": "01c4601ba901b04407edc76ee6ebf491ab95b9dbf17b4717b880e028cb0913ca"
+      "version": "0.8.0",
+      "sha256": "1daa9ba4d903b3d1914024921ed67748d95d8eff41759c2f379a74aaf0e8f9ad",
+      "sha512": "FT+zxQzRQBDaa/bZmkjdID0t/AvNTSNF6XOnDjuuUtOowxhwSXQVWKDpl0iujEMtIDynvVqDqCU6aYhdAmXVBA=="
     },
     "pptx": {
-      "version": "0.6.1",
-      "sha256": "4115454dc2ce6c6f821973badc17ce27f760f6742ae070cf3defe3045c7d8082"
+      "version": "0.8.0",
+      "sha256": "662536a5bc0c35e8554554c279a307525cfe68ca37c0402fce0f9cf924f96701",
+      "sha512": "RxdYGefs6aeXko027eox006oQzxQ084qHkAIWOjNZcuBoJRd7jRRxP4kh7zdv6B9l4CcOrkCTX0edcjLGqD8uw=="
     },
     "pptx-i18n": {
-      "version": "0.6.1",
-      "sha256": "09db3d51e70c1826c001412d175d2a0af2cd4874b6d951e6b63372228e9a45dc"
+      "version": "0.8.0",
+      "sha256": "9b3341e830ece6f0455715baabcbf4c7afc5fe5653f89d2916b21df5834815f5",
+      "sha512": "zs0IV/TevPrx6G1sP08S4kc/2pSGcZ0TSpS3/LtQ+l09Okrjj5quIROv/UB75eRNmGqInhF3aFKupi8mlKuFTw=="
     },
     "pptx-react": {
-      "version": "0.6.1",
-      "sha256": "c76e16403b895abaf7d0bb7c938db286e7e054427edc4c419a19e63a5207d2ee"
+      "version": "0.8.0",
+      "sha256": "2ef9227b7f448d232d9bc57023a382d1643bf5c4d5ddf128b15257de3dd21e5a",
+      "sha512": "yR+57IstvWJxngboQiSNF1cih+ZG/eAwkkV5viV/WW2vj3Z2ERQ3xH+sqSLxwV8HCHQP3mBNjHlslYSLqCsWZQ=="
     },
     "xlsx": {
-      "version": "0.6.1",
-      "sha256": "c5bf3f7811dbde8597099d41988d9cf4c0eb8d83dd880b5f50a6840bc5a0f5d8"
+      "version": "0.8.0",
+      "sha256": "a2a7fabca6c51fef4a780355a9d1db7556e8e8625bc91388c52f4026c4773786",
+      "sha512": "zyMTPeKsHw5cTVrLqT8+kq8sQRh642rMpZqFs9bDe40uk8TGQ9pNDOdXItncaLU9bPyRdegQXnCltuNRinrlwA=="
     },
     "xlsx-i18n": {
-      "version": "0.6.1",
-      "sha256": "6ddb72a2ed8dc8082a6d8d6639d6d1f7a070a90c602d432a0ce49109922238a0"
+      "version": "0.8.0",
+      "sha256": "e439c47c0b1027b349b29057a2be36420201be8b74d086927f6f9c254bd9f39f",
+      "sha512": "xjzmSAphBvoY2HITBVvniBcY1lLqTR/kRAgUFf6+nA26nEKwj74pX2ei2ZVwpaZxIMZTgpLDpLHbop4uxak3vg=="
     },
     "xlsx-react": {
-      "version": "0.6.1",
-      "sha256": "07d298acb273a815302315e2b19007196bbd281c93210000b144b6941ca87fa7"
+      "version": "0.8.0",
+      "sha256": "8846778ecf315acab96c5eb3caec3cae772f3402d5363514d272ca586946b1a7",
+      "sha512": "8lhG0ab7pwMAB3E2epgLFQiW6FDYHloIxtYQD6v2dDgCAslVyx0sJPrhuf9MOHf0bN2CISFIhrQlRbg9pbfezw=="
     }
-  },
-  "xlsxNativeSha256": "bd3838d83b5a69c909992f997ba7159a533c21ab4727c5712128d5a3fda20f08",
-  "docxNativeSha256": "c9f7d6ddaa5f44fe8afe76cbcc0bd701c1c5e6e215c63096a0e314b20372423c"
+  }
 }

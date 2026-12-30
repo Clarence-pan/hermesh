@@ -836,6 +836,14 @@ test("words pasted too long for the box are attached as a file of them; a click 
     const log = page.getByRole("log");
     await expect(log.locator(".um").first().getByTestId("user-attachments")).toContainText("pasted-text.txt");
     await expect(log.locator(".um").first()).not.toContainText("第 1300 行");
+    // Its menu, sent: open it, or keep a copy.
+    await app.evaluate(({ ipcMain }) => {
+      ipcMain.removeHandler("popup-menu");
+      ipcMain.handle("popup-menu", (_e, items: { label?: string }[]) => ((globalThis as unknown as { shown: unknown }).shown = items.map((i) => i.label), "open"));
+    });
+    await log.locator(".um").first().getByTestId("user-attachments").locator(".tile").click({ button: "right" });
+    await expect.poll(() => app.evaluate(() => (globalThis as unknown as { shown: unknown }).shown)).toEqual(["在侧边面板中打开", undefined, "存储到“下载”"]);
+    await expect(page.getByTestId("attachment-bar")).toBeVisible();
     await expect(log.locator(".am").first()).toContainText("看看这段", { timeout: 30_000 });
   } finally {
     await app.close();

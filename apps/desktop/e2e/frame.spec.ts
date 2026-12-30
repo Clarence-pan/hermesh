@@ -794,3 +794,90 @@ test("the sidebar edge shows an accent line on hover, drags to resize, persists,
 
   await app.close();
 });
+
+// macOS's own scrollbar widens under the pointer, over the rows, on its way to the resize handle: the list draws a
+// slim one in its right gutter instead.
+test("the sidebar's scrollbar stays slim and off the rows when the pointer goes to the edge to resize", async () => {
+  const { app, page } = await launch();
+  await sessionList(page);
+  const list = page.locator(".side-list");
+  const sidebar = page.getByRole("complementary", { name: "边栏" });
+  const thumb = () => list.evaluate((el) => getComputedStyle(el, "::-webkit-scrollbar-thumb").backgroundColor);
+  const lane = () => list.evaluate((el: HTMLElement) => el.offsetWidth - el.clientWidth);
+  const rowGap = async () => {
+    const side = (await sidebar.boundingBox())!;
+    const row = (await list.locator(".srow").first().boundingBox())!;
+    return Math.round(side.x + side.width - (row.x + row.width));
+  };
+
+  // The rows keep their place whether or not the list scrolls.
+  expect(await lane()).toBe(8);
+  const gap = await rowGap();
+  expect(gap).toBeGreaterThanOrEqual(8);
+  await list.evaluate((el) => {
+    const spacer = document.createElement("div");
+    spacer.style.height = "2400px";
+    el.appendChild(spacer);
+  });
+  expect(await lane()).toBe(8);
+  expect(await rowGap()).toBe(gap);
+  expect(await thumb()).toBe("rgba(0, 0, 0, 0)");
+
+  // It shows while the list moves, and goes once the list rests. (The pointer stays off the list: over it, the
+  // computed style is the hovered thumb's.)
+  await list.evaluate((el) => el.scrollBy(0, 30));
+  await expect.poll(thumb).not.toBe("rgba(0, 0, 0, 0)");
+  await expect.poll(thumb).toBe("rgba(0, 0, 0, 0)");
+
+  // Scroll, then go to the edge while the scrollbar still shows.
+  const box = (await list.boundingBox())!;
+  await page.mouse.move(box.x + 100, box.y + 100);
+  await page.mouse.wheel(0, 60);
+  await expect(list).toHaveClass(/scrolling/);
+  await page.mouse.move(box.x + box.width - 5, box.y + 100, { steps: 4 });
+  expect(await lane()).toBe(8);
+  expect(await rowGap()).toBe(gap);
+  await snap(page, "sidebar-scrollbar-edge");
+  await app.close();
+});
+
+test("the right panel's resize handle lights up as the sidebar's does", async () => {
+  const { app, page } = await launch();
+  await (await sessionList(page)).getByRole("listitem").filter({ hasText: "写 hello" }).first().click();
+  await page.locator(".ctool").getByTestId("toolbar-panel-btn").click();
+  const panel = page.getByTestId("side-panel");
+  const right = panel.getByRole("separator", { name: "调整侧边面板宽度" });
+  const left = page.getByRole("separator", { name: "调整边栏宽度" });
+  await expect(right).toBeVisible();
+
+  const line = (grip: typeof right) =>
+    grip.evaluate((el) => {
+      const s = getComputedStyle(el, "::after");
+      return { hit: el.getBoundingClientRect().width, cursor: getComputedStyle(el).cursor, left: s.left, width: s.width, color: s.backgroundColor, opacity: s.opacity };
+    });
+  const lit = async (grip: typeof right, y: number) => {
+    const b = (await grip.boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + y);
+    await expect.poll(async () => (await line(grip)).opacity).toBe("1");
+    return line(grip);
+  };
+  const sidebar = await lit(left, 300);
+  await snap(page, "grip-sidebar");
+  expect((await line(right)).opacity).toBe("0");
+  expect(await lit(right, 300)).toEqual(sidebar);
+  await snap(page, "grip-panel");
+  // Its top, beside the title bar, is the handle's too, not the window's to drag.
+  const top = (await right.boundingBox())!;
+  expect(await effectiveAppRegionAt(page, top.x + top.width / 2, 22)).toBe("no-drag");
+
+  // Lit through a drag, even with the pointer past where the panel stops; then dark again.
+  await page.mouse.down();
+  await page.mouse.move(top.x + 40, 300, { steps: 4 });
+  await expect(panel).toHaveClass(/resizing/);
+  expect((await line(right)).opacity).toBe("1");
+  expect((await line(left)).opacity).toBe("0");
+  await page.mouse.up();
+  await page.mouse.move(top.x - 200, 300);
+  await expect.poll(async () => (await line(right)).opacity).toBe("0");
+  await app.close();
+});

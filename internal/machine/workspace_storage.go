@@ -1367,6 +1367,12 @@ func sessionBusyForRelease(s *sessionv1.Session) bool {
 	if s.ActiveRunId != "" || s.PendingRequestId != "" || s.ActiveBackgroundCount > 0 || s.ActiveDaemonCount > 0 {
 		return true
 	}
+	if side := s.SideChat; side != nil { // it reads in the same folder
+		switch side.Status {
+		case sessionv1.SessionStatus_SESSION_STATUS_RUNNING, sessionv1.SessionStatus_SESSION_STATUS_PREPARING, sessionv1.SessionStatus_SESSION_STATUS_QUEUED:
+			return true
+		}
+	}
 	switch s.Status {
 	case sessionv1.SessionStatus_SESSION_STATUS_IDLE,
 		sessionv1.SessionStatus_SESSION_STATUS_CRASHED,

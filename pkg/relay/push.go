@@ -175,7 +175,7 @@ func (o *ownerControl) RegisterPush(ctx context.Context, req *relayv1.RegisterPu
 	switch {
 	case reg.Token == "":
 		err = o.s.pushStore().DeletePushTarget(t.ownerID, key)
-	case len(reg.Token) > 200 || len(reg.NoticePublicKey) != 32 || (reg.Environment != "production" && reg.Environment != "development") || len(reg.Kinds) > 8:
+	case !validPushToken(reg.Environment, reg.Token) || len(reg.NoticePublicKey) != 32 || len(reg.Kinds) > 8:
 		return nil, errf(connect.CodeInvalidArgument, "bad push registration")
 	default:
 		err = o.s.pushStore().PutPushTarget(t.ownerID, key, pt)

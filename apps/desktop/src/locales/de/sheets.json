@@ -544,7 +544,7 @@
     "takeByDefault": "In neuen Sitzungen",
     "takeLabel": "Neue Sitzungen nehmen {{name}} mit",
     "takeOut": "Entfernen",
-    "atLeastTwo": "Eine Projektgruppe hat mindestens zwei Repositorys",
+    "atLeastOne": "Eine Projektgruppe hat mindestens ein Repository",
     "addRepo": "Repository hinzufügen…",
     "noneLeft": "Alle Git-Projekte sind darin",
     "noneLeftInRoot": "Keine weiteren Git-Projekte im Stammordner",

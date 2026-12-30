@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "model": "zhipu-coding-plan/glm-5.3",
-  "surface_sha256": "aab885ba1ef4b3b788d42124003ea9f64e466280729a8f98cf860e2c127dbf3e",
+  "surface_sha256": "620a02b73001bf0519476156a434fc389e1b95802e3cb99edda7d2b459e86f79",
   "cases_sha256": "b09b3a7fad3301360ee73088d8fc2cdc9d88d9428c679c9d1ef03d7cdc457850",
   "total_cases": 37,
   "passed_cases": 37,
@@ -34,7 +34,7 @@
     "her/crates/her-core/src/prompts/handoff.md": "39e710a18f44496c437f0d0cb6a8fdb2d973010e323f698da6748ffdb0ce0389",
     "her/crates/her-core/src/prompts/shared/acting_with_care.md": "7c4db3e42ae6927acf9f9fed8ccdbafbe279c855a2a6ce2281dd65b8d81eb059",
     "her/crates/her-core/src/prompts/shared/who_you_are.md": "1bd4239d4528c101167c8a826ca6590820bb3cbd13d976c4520c24acd98a0c9c",
-    "her/crates/her-core/tests/snapshots/tools.json": "ad3ec3e0ca0f0b933c2dbc745c68cdf804f9e25d197439b9289e6ae723de6d45",
+    "her/crates/her-core/tests/snapshots/tools.json": "3615c80612fa84dfb2465af13468c66c78c421ea802b32e8a36aadb0c0877954",
     "internal/cli/sessiontools.go": "5ed7efb1726c992fa139f9c6365d5c97e2db19e846ef3c4f7f8c465201f36890",
     "internal/herlink/tools.go": "872081dde9fa25771af487ae553833fa6d7145c8d8b5a0e18e2f4f468a5c4908",
     "internal/machine/sessiontools.go": "9aea3183b566f0aac1ba2afaa9589aafc5eee832fe291e80497428078006dd7d",

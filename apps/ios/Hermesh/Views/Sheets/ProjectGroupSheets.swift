@@ -238,7 +238,7 @@ struct ProjectGroupContent: View {
                         }
                     }
                     .swipeActions {
-                        if group.members.count > 2 {
+                        if group.members.count > 1 && (m.offByDefault || onCount > 1) {
                             Button("Take Out", role: .destructive) { save(members: group.members.filter { $0.projectID != m.projectID }) }
                         }
                     }
@@ -264,7 +264,7 @@ struct ProjectGroupContent: View {
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
                     if addable.isEmpty { Text(group.path.isEmpty ? "Every Git project here is in it." : "No other Git project in its root folder; add one as a project first.") }
-                    Text("Changes apply to sessions started from now on. A group keeps at least two repositories.")
+                    Text("Changes apply to sessions started from now on. A group keeps at least one repository.")
                 }
             }
             Section {

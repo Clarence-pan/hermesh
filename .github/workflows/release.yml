@@ -484,9 +484,27 @@ jobs:
       - run: |
           mv "$RUNNER_TEMP/android/hermesh-android-${TAG#v}.apk" "$RUNNER_TEMP/Hermesh-android-arm64.apk"
           gh release upload "$TAG" "$RUNNER_TEMP/Hermesh-android-arm64.apk" --clobber
+  # The HarmonyOS NEXT app (harmony-beta.yml, docs/harmony-beta.md): signed .hap + .app when Huawei AGC secrets are
+  # configured, or Hermesh-harmony-arm64-unsigned.hap otherwise so releases are never blocked on pending AGC certs.
+  harmony-app:
+    needs: notes
+    uses: ./.github/workflows/harmony-beta.yml
+    with:
+      version: ${{ github.ref_name }}
+    secrets: inherit
+  harmony-upload:
+    needs: harmony-app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: hermesh-harmony-*
+          path: ${{ runner.temp }}/harmony
+          merge-multiple: true
+      - run: gh release upload "$TAG" "$RUNNER_TEMP"/harmony/Hermesh-harmony-arm64* --clobber
   # Every file there and right, then a prerelease.
   publish:
-    needs: [binaries, relay-image, mac-app, windows-app, linux-app, android-upload]
+    needs: [binaries, relay-image, mac-app, windows-app, linux-app, android-upload, harmony-upload]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

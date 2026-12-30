@@ -1,6 +1,7 @@
 package owner
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -267,6 +268,51 @@ func (s *ownerSessionService) ReadFile(ctx context.Context, req *sessionv1.ReadF
 	return res, err
 }
 
+// fileHead is how much of a file is read over the tunnel all calls share.
+// The rest takes its own, so that opening a file or a tap, and a reply being
+// typed out, do not wait behind a download.
+const fileHead = 256 << 10
+
+// readFileBytes reads a part of a file from its machine. The apps ask for a
+// file without knowing its size: its head and what may follow are asked for
+// at once, and a small file is answered as soon as its head is here.
+func readFileBytes(ctx context.Context, pm *peer.Machine, req *sessionv1.ReadFileBytesRequest) (*sessionv1.ReadFileBytesResponse, error) {
+	if !pm.HasBulk() || (req.Length > 0 && req.Length <= fileHead) {
+		return pm.Session.ReadFileBytes(ctx, req)
+	}
+	defer pm.Hold()()
+	if req.Offset > 0 {
+		if b := pm.Bulk(ctx); b != nil {
+			pm = b
+		}
+		return pm.Session.ReadFileBytes(ctx, req)
+	}
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	rest := make(chan *sessionv1.ReadFileBytesResponse, 1)
+	go func() {
+		var res *sessionv1.ReadFileBytesResponse
+		if b := pm.Bulk(rctx); b != nil {
+			r := proto.CloneOf(req)
+			r.Offset, r.Length = fileHead, cmp.Or(req.Length, 4<<20)-fileHead // a whole part, as the machine gives
+			res, _ = b.Session.ReadFileBytes(rctx, r)
+		}
+		rest <- res
+	}()
+	h := proto.CloneOf(req)
+	h.Length = fileHead
+	head, err := pm.Session.ReadFileBytes(ctx, h)
+	if err != nil || head.Size <= fileHead {
+		return head, err
+	}
+	// Without the rest, or with that of a file changed meanwhile, the head is
+	// the part: the apps ask on from where it ends.
+	if r := <-rest; r != nil && r.Size == head.Size && r.Turn == head.Turn {
+		head.Data = append(head.Data, r.Data...)
+	}
+	return head, nil
+}
+
 func (s *ownerSessionService) ReadFileBytes(ctx context.Context, req *sessionv1.ReadFileBytesRequest) (*sessionv1.ReadFileBytesResponse, error) {
 	o := s.o()
 	key := func(m string) string {
@@ -285,7 +331,24 @@ func (s *ownerSessionService) ReadFileBytes(ctx context.Context, req *sessionv1.
 			return eng.ReadFileBytes(ctx, o.ownerPrincipal(), req)
 		},
 		func(pm *peer.Machine) (*sessionv1.ReadFileBytesResponse, error) {
-			return pm.Session.ReadFileBytes(ctx, req)
+			return readFileBytes(ctx, pm, req)
 		},
 		func() *sessionv1.ReadFileBytesResponse { return &sessionv1.ReadFileBytesResponse{} })
+}
+
+// Working files are live. Do not use the checkpoint cache or replay stale writes.
+func (s *ownerSessionService) SyncOfficeFile(ctx context.Context, req *sessionv1.SyncOfficeFileRequest) (*sessionv1.SyncOfficeFileResponse, error) {
+	o := s.o()
+	eng, mid, err := o.resolveMachineForSession(ctx, req.SessionId)
+	if err != nil {
+		return nil, err
+	}
+	if eng != nil {
+		return eng.SyncOfficeFile(ctx, o.ownerPrincipal(), req)
+	}
+	pm, err := o.dialRemoteSessionMachine(ctx, mid)
+	if err != nil {
+		return nil, err
+	}
+	return pm.Session.SyncOfficeFile(ctx, req)
 }

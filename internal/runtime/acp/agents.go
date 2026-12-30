@@ -21,7 +21,12 @@ var Agents = []Agent{
 	{Name: "qoder-cn", Command: "qoderclicn", Args: []string{"--acp"}, DesktopApps: []string{"Qoder CN.app"}},
 	{Name: "deepseek", Command: "dsh", Args: []string{"--profile", "acp"}, Apps: []App{
 		{Bundle: "DSH Desktop.app", Exec: "Contents/MacOS/DSH Desktop", Script: "Contents/Resources/app.asar.unpacked/lib/desktop-cli.js"},
-		{Bundle: "DeepSeek Harness", Exec: "DeepSeek Harness.exe", Script: "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh/lib/bin.js"},
+		// DeepSeek's own app, run as its launchers do (apps/desktop/cli in deepseek-harness).
+		{Bundle: "DeepSeek Harness.app", Exec: "Contents/MacOS/DeepSeek Harness", NodeArgs: []string{"--expose-internals"},
+			Script: "Contents/Resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js"},
+		{Bundle: "DeepSeek Harness", Exec: "DeepSeek Harness.exe", NodeArgs: []string{"--expose-internals"},
+			Script:   "resources/app.asar/dsh/node_modules/@deepseek-ai/dsh-desktop-host/lib/cli.js",
+			Launcher: "resources/runtime/cli/bin/dsh.cmd"},
 	}},
 	{Name: "codebuddy", Command: "codebuddy", Args: []string{"--acp"}},
 	{Name: "minimax", Command: "mcode", Args: []string{"acp"}, InstallDirEnv: "MCODE_INSTALL_DIR", Paths: []string{".minimax-code/bin/mcode", ".minimax-code/mcode"}, DesktopApps: []string{"MiniMax Code.app"}},

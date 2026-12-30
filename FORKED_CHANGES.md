@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 共同祖先（上次同步） | `70e6ad2a98063c552aebf05e8ceead0d932ac510`（2026-12-26，「桌面模型选择器改为行内 Agent 切换」；此前已含模型列表刷新、上下文压缩、排队消息与 CI SHA pin） |
-| Fork `main` HEAD | 基于 `e25374246075103dbea58da06a51e49715cf6193` 合入上游 `70e6ad2a` 的同步分支（2026-12-26） |
-| 相对祖先 | fork 多 139 commit；`git diff --stat 70e6ad2a`：590 files，+76745 / −20720 |
-| 上游现状 | `upstream/main` 为 `70e6ad2a`（2026-12-26），已合入本同步分支 |
+| 共同祖先（上次同步） | `5c435bdd2b78d66eda5475c9aeffe64a6e8e6d93`（2026-12-29，「在侧边栏直接编辑与 Agent 共享的工作文件」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0） |
+| Fork `main` HEAD | 基于 `40aed9d80cf706c996943e00c8739df23fae3881` 合入上游 `5c435bdd` 的同步分支（2026-12-29） |
+| 相对祖先 | fork 多 141 commit；`git diff --stat 5c435bdd`：594 files，+79609 / −23486 |
+| 上游现状 | `upstream/main` 为 `5c435bdd`（2026-12-29），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
 
@@ -15,9 +15,9 @@
 
 - **Pi 编码代理**（#2）：ACP 走 `pi-acp`，需 PATH 上有 `pi`。`internal/runtime/acp/agents.go`，`packages/ui/src/agents.ts`。
 - **实时思考与工具状态**（#3、#5）：会话流保留 `thinking` 行，工具调用标 `pending` / `running` / `done` / `failed`。`packages/core/src/transcript.ts`；iOS / Android 同步。
-- **只读旁路对话与进度摘要**（#5、#27、#30）：会话 ⋯ 菜单可开只读 fork；桌面右侧多标签 sidecar，并从左侧任务列表隐藏。进度摘要同一菜单、文档图标。`packages/core/src/readonlyFork.ts`，`apps/desktop/src/renderer/src/session/SidecarPanel.tsx`。
+- **只读旁路对话与进度摘要**（#5、#27、#30）：会话 ⋯ 菜单可开只读 fork；桌面右侧多标签 sidecar，并从左侧任务列表隐藏。进度摘要同一菜单、文档图标。与上游旁聊（`/btw`、`SideChat`）并存。`packages/core/src/readonlyFork.ts`，`apps/desktop/src/renderer/src/session/SidecarPanel.tsx`。
 - **置顶 agent+model**（#5、#10）：选择器顶部最多 24 条，行首显示该模型所属 agent 标志。桌面在上游行内 Agent 切换器之上保留该分区，iOS `threadComposer`，Android `SessionChoiceStore`。
-- **ACP 进程 pid**（#7）：会话记录 `agent_pid` / `agent_host`，检查器可复制。`internal/kernel/agent_proc.go`。
+- **ACP 进程 pid**（#7）：会话记录 `agent_pid` / `agent_host`（protobuf 字段 50/51；上游旁聊字段顺延为 52/53），检查器可复制。`internal/kernel/agent_proc.go`。
 - **Her 日志页**（#9）：Settings 旁第四页，独立投影约 2000 行。`packages/her-client/src/logs.ts`，iOS `HermeshHer/Logs.swift`，Android `her/Logs.kt`。
 - **定时任务进边栏**（#11）：routine 运行映射为普通会话，`lineage.relationship` 为 `routine`，带时钟标记。`internal/kernel/routine_session.go`，`internal/herhost/routine.go`。
 - **模型降级链**（#12、#13、#14）：主模型 + 有序 fallback（`set_fallbacks`）；连续失败跳过 1 小时。旧 Her 提示需更新，并显示运行中版本与 commit。`her/crates/her-core/src/failover.rs`，`apps/desktop/src/renderer/src/her/FallbackEditor.tsx`。
@@ -50,6 +50,6 @@
 ## 工程、脚本与配置
 
 - **Fork 身份**（#19）：图标底部 `FORKED` 条；iOS bundle id `io.hermesh.ios.forked`，中继默认 APNs topic 同步。桌面 bundle id 仍为 `com.hermesh.app`。`apps/desktop/scripts/forked-icon.mjs`。
-- **CI**（#22）：PR 按改动文件路由，并固定构建 iOS、macOS arm64、Linux amd64。`.github/workflows/ci.yml`。
+- **CI**（#22）：PR 按改动文件路由，并固定构建 iOS、macOS arm64、Linux amd64。Harmony HAP 仅在 `apps/harmony` 有改动时跑；该 job 打 unsigned HAP，不依赖签名密钥。`.github/workflows/ci.yml`。
 - **合入后修补**：iOS / Android 编译与 lint（#21、#25）、`run_code` worker 启动（#23）、birthday transport 测试 TURN 重试（#24）。
 - **其它仍留在 diff 中的小修**：项目图标校验 git index checksum（`internal/projecticon/list.go`）；站点登录卡片早到不丢（`her/crates/her-core/tests/cards.rs`）；live-view 交接前等待 console 事件（`her/crates/her-browser/src/session.rs`）。

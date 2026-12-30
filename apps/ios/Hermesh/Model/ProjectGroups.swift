@@ -26,6 +26,11 @@ extension Project {
     var defaultMembers: [String] { members.filter { !$0.offByDefault }.map(\.projectID) }
 }
 
+/// Projects shown in lists and pickers: leaves out unlisted group-only members.
+func listedProjects(_ projects: [Project]) -> [Project] {
+    projects.filter { !$0.unlisted }
+}
+
 /// The groups of these projects that have this one as a member.
 func groupsWith(_ projects: [Project], machineID: String, projectID: String) -> [Project] {
     projects.filter { $0.machineID == machineID && $0.members.contains { $0.projectID == projectID } }

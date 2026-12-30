@@ -142,7 +142,7 @@ fun SessionRequestPanel(
     val approval = request.kind == RuntimeRequestKind.RUNTIME_REQUEST_KIND_TOOL_APPROVAL
     val unsandboxed = approval && (
         request.approval.toolCategory == "unsandboxed_exec" || request.approval.toolName == "run_unsandboxed_bash"
-    )
+        )
     val scopes = availableApprovalScopes(
         canAlwaysAllow = !unsandboxed,
         canSwitchToFullAccess = !unsandboxed && canOfferSessionFullAccess(mode, ceiling),

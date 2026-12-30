@@ -524,7 +524,7 @@
     "takeByDefault": "新しいセッションに含める",
     "takeLabel": "新しいセッションに {{name}} を含める",
     "takeOut": "外す",
-    "atLeastTwo": "プロジェクトグループには 2 つ以上のリポジトリが必要です",
+    "atLeastOne": "プロジェクトグループには 1 つ以上のリポジトリが必要です",
     "addRepo": "リポジトリを追加…",
     "noneLeft": "すべての Git プロジェクトが含まれています",
     "noneLeftInRoot": "ルートフォルダにほかの Git プロジェクトはありません",

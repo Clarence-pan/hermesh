@@ -102,7 +102,7 @@ func (e *Engine) HerNativeToSession() map[string]string {
 
 func (e *Engine) nativeToSession(driver string) map[string]string {
 	out := map[string]string{}
-	sessions, err := e.st.ListSessions("", true, 0)
+	sessions, err := e.st.QuerySessions(store.SessionFilter{IncludeArchived: true, IncludeSide: true})
 	if err != nil {
 		return out
 	}

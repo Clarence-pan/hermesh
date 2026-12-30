@@ -209,6 +209,16 @@ test("a new project group from Add a Project, its root picked; a folder of repos
     await upgrade.getByRole("button", { name: "添加", exact: true }).click();
     await expect(upgrade).toBeHidden();
     await expect(list.getByRole("option", { name: "lab", exact: true })).toContainText("2 个仓库");
+
+    // Removing a member hides it from the list without affecting the group.
+    await list.getByRole("option", { name: "lab-app", exact: true }).click();
+    await settings.locator(".set-pm").getByRole("button", { name: "移除", exact: true }).click();
+    const confirm = settings.getByRole("dialog", { name: "移除项目「lab-app」？" });
+    await expect(confirm).toContainText("目录本身不会被删除。");
+    await confirm.getByRole("button", { name: "移除", exact: true }).click();
+    await expect(confirm).toBeHidden();
+    await expect(list.getByRole("option", { name: "lab-app", exact: true })).toHaveCount(0);
+    await expect(list.getByRole("option", { name: "lab", exact: true })).toContainText("2 个仓库");
   } finally {
     await app.close();
   }
