@@ -152,7 +152,8 @@ func TestPrepareWorktreeCutOff(t *testing.T) {
 	if err != nil || got != wt || branch != "hermesh/s_cut" || !created {
 		t.Fatalf("PrepareWorktree = %q on %q, created %v, %v", got, branch, created, err)
 	}
-	if b, err := os.ReadFile(filepath.Join(wt, "slow.txt")); err != nil || string(b) != "slow\n" {
+	// Windows' git (core.autocrlf) writes CRLF.
+	if b, err := os.ReadFile(filepath.Join(wt, "slow.txt")); err != nil || strings.ReplaceAll(string(b), "\r\n", "\n") != "slow\n" {
 		t.Fatalf("slow.txt = %q, %v", b, err)
 	}
 	if st := git(ctx, wt, "status", "--porcelain"); st != "" {
