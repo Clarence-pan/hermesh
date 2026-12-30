@@ -106,6 +106,7 @@ func (s *session) startACPProcWatch(taskID, command string, isDaemon bool, preEx
 			if !s.Alive() {
 				return
 			}
+			s.taskEvMu.Lock()
 			s.mu.Lock()
 			evs := s.reconcileSidecarsLocked()
 			bg := s.bgTasks[taskID]
@@ -171,6 +172,7 @@ func (s *session) startACPProcWatch(taskID, command string, isDaemon bool, preEx
 			for _, ev := range evs {
 				s.emit(ev)
 			}
+			s.taskEvMu.Unlock()
 			if finishMerge {
 				s.finishDeferredPrompt()
 			}
