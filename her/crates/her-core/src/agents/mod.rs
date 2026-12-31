@@ -8,6 +8,7 @@
 //! (agent-messaging-design §3). A bot's sub-agents also tell its owner how the work goes with
 //! `send_to_user`, which wakes nobody (§17).
 
+mod choice;
 mod driver;
 mod mail;
 mod restore;
@@ -15,7 +16,9 @@ mod run;
 mod tools;
 
 use her_llm::Message;
+use her_llm::Model;
 use her_llm::ModelRegistry;
+use her_llm::ThinkingLevel;
 use her_llm::UsageTotals;
 use her_llm::UserContent;
 use her_protocol::AgentRef;
@@ -47,6 +50,7 @@ use tokio::task::JoinHandle;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) use mail::Mail;
+pub use choice::SubAgentChoice;
 pub use restore::RestoredAgent;
 pub(crate) use restore::restore;
 pub(crate) use tools::agent_tools;
@@ -590,13 +594,21 @@ impl AgentTree {
 
     /// What a new session of the tree starts from: the main session's current settings. A bot's
     /// start from a session's prompt, not the bot's (bot-design §2.3).
-    fn child_launch(&self, root: &Arc<Session>, header: SessionHeader, interactive_approvals: bool) -> ChildLaunch {
+    /// `chosen`: a model of its own instead of the main session's.
+    fn child_launch(
+        &self,
+        root: &Arc<Session>,
+        header: SessionHeader,
+        interactive_approvals: bool,
+        chosen: Option<(Arc<Model>, ThinkingLevel)>,
+    ) -> ChildLaunch {
         let is_routine = header.agent.as_ref().is_some_and(|agent| agent.routine.is_some());
         let state = root.state.lock();
         let (system_prompt, base_prompt) = match &state.sub_agent_prompt {
             Some(prompt) => (crate::mcp::compose(prompt, state.mcp_section.as_deref()).into(), prompt.clone()),
             None => (state.system_prompt.clone(), state.base_prompt.clone()),
         };
+        let (model, thinking) = chosen.unwrap_or_else(|| (state.model.clone(), state.thinking));
         ChildLaunch {
             header,
             bot: state.bot.is_some(),
@@ -605,8 +617,8 @@ impl AgentTree {
             mcp_section: state.mcp_section.clone(),
             mcp: self.deps.mcp.clone(),
             skills: state.skills.clone(),
-            model: state.model.clone(),
-            thinking: state.thinking,
+            model,
+            thinking,
             permission_mode: state.permission_mode,
             session_rules: state.session_rules.clone(),
             site_grants: state.site_grants.clone(),
@@ -647,6 +659,8 @@ impl AgentTree {
             return Err(ToolError::InvalidArgs("task must not be empty".into()));
         }
         let root = self.root()?;
+        // First: the agent's name is free only until something is awaited.
+        let chosen = choice::model_for(&root, &self.deps.llm).await;
         let parent_task = root.state.lock().active_task.as_ref().map(|t| t.id.clone()).unwrap_or_default();
         let name = self.unique_name(args.name.as_deref())?;
         let id = uuid::Uuid::now_v7().to_string();
@@ -660,7 +674,7 @@ impl AgentTree {
             parent_task,
             routine: None,
         });
-        let kernel = kernel::start_child(self.child_launch(&root, header, root.interactive_approvals))
+        let kernel = kernel::start_child(self.child_launch(&root, header, root.interactive_approvals, chosen))
             .map_err(|err| ToolError::Failed(format!("cannot start the agent: {err}")))?;
         let session_file: PathBuf = kernel.session_file().to_path_buf();
         let ops = kernel.op_sender();

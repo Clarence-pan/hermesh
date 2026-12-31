@@ -44,6 +44,9 @@ const launchctlCalls = (app: ElectronApplication) =>
 const respond = (app: ElectronApplication, button: number) =>
   app.evaluate((_, n) => (globalThis as unknown as MainHook).installTest.respond(n), button);
 
+const taskStatus = async (title: string) =>
+  (JSON.parse(await cli("session", "get", fixture.sessions[title], "-o", "json")) as { session: { status: string } }).session.status;
+
 async function openTray(app: ElectronApplication): Promise<Page> {
   const open = () =>
     app.evaluate(() => {
@@ -112,7 +115,7 @@ test("Quit & Stop with active local tasks and pending approval explains every im
   await expect.poll(async () => (await dialogs(app)).length).toBe(1);
   const d = (await dialogs(app))[0];
   expect(d.message).toBe("要退出 Hermesh 并停止后台服务吗？");
-  expect(d.detail).toContain("1 个正在这台 Mac 上运行的任务会被中断");
+  expect(d.detail).toContain("1 个正在这台 Mac 上运行的任务会停止，重新启动服务后不会自动继续");
   expect(d.detail).toContain("跑很久");
   expect(d.detail).toContain("1 个正在等待回答的本机任务");
   expect(d.detail).toContain("待处理的连接或签名审批");
@@ -135,7 +138,7 @@ test("Quit & Stop with active local tasks and pending approval explains every im
   await closed;
 });
 
-test("Quit & Stop with active tasks, choosing Stop Service & Quit, sends launchctl kill SIGTERM before exiting", async () => {
+test("Quit & Stop with active tasks, choosing Stop Service & Quit, stops them and sends launchctl kill SIGTERM before exiting", async () => {
   const app = await installer(true);
   const main = await app.firstWindow();
   await expect(await sessionList(main)).toContainText("跑很久");
@@ -161,7 +164,10 @@ test("Quit & Stop with active tasks, choosing Stop Service & Quit, sends launchc
   await respond(app, 0);
   const calls = await killSeen;
   expect(calls).toContainEqual(["kill", "SIGTERM", expect.stringMatching(/^gui\/\d+\/com\.hermesh\.app\.daemon$/)]);
+  expect([await taskStatus("跑很久"), await taskStatus("选颜色")]).toEqual(["idle", "waiting_input"]);
   await closed;
+  // At work again, for the tests below.
+  await cli("session", "send", fixture.sessions["跑很久"], "--message", "shell sleep 1800");
 });
 
 test("stopping the background service from the Tray explains impact, shows clean Stopped UI everywhere, and starting recovers", async () => {
@@ -198,6 +204,7 @@ test("stopping the background service from the Tray explains impact, shows clean
   await respond(app, 0);
 
   await expect.poll(async () => (await launchctlCalls(app)).filter(([v]) => v === "kill").length).toBe(1);
+  expect(await taskStatus("跑很久")).toBe("idle");
   await expect(main.getByText("后台服务已停止")).toBeVisible();
   await expect(main.getByRole("button", { name: "启动后台服务" })).toBeVisible();
   await expect(main.getByText("后台服务没有响应")).toHaveCount(0);

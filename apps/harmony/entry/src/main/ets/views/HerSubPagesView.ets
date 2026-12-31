@@ -5951,6 +5951,40 @@ struct HerProviderTileView {
 }
 
 @Component
+struct HerThinkingChipsView {
+  @Prop levels: Array<string> = [];
+  @Prop current: string = '';
+  @Prop palette: HermeshPalette = LIGHT_PALETTE;
+  onPick: (level: string) => void = () => {};
+
+  build() {
+    Scroll() {
+      Row({ space: 6 }) {
+        ForEach(
+          this.levels,
+          (lv: string) => {
+            Text(thinkingLevelLabel(lv))
+              .fontSize(12.5)
+              .fontWeight(this.current === lv ? FontWeight.Bold : FontWeight.Regular)
+              .fontColor(this.current === lv ? '#FFFFFF' : this.palette.ink)
+              .backgroundColor(this.current === lv ? this.palette.brandAccent : this.palette.surfaceElevated)
+              .borderRadius(14)
+              .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+              .onClick(() => {
+                if (lv !== this.current) this.onPick(lv);
+              })
+          },
+          (lv: string) => `thk-${lv}-${this.current}`
+        )
+      }
+    }
+    .scrollable(ScrollDirection.Horizontal)
+    .scrollBar(BarState.Off)
+    .width('100%')
+  }
+}
+
+@Component
 struct HerModelPageView {
   @Prop herState: HerMainStateDto = emptySubHerState();
   @Prop palette: HermeshPalette = LIGHT_PALETTE;
@@ -6224,88 +6258,178 @@ struct HerModelPageView {
     .height('100%')
   }
 
+  private setSubAgentThinking(level: string): void {
+    const eng = AppStore.instance.getEngine();
+    if (eng === null || this.settings === null) return;
+    eng.her
+      .setSubAgentModel(this.settings.subAgentModel, level)
+      .then(() => this.reloadModels())
+      .catch((err: Error) => AppStore.instance.showToast(err.message));
+  }
+
+  // The model her sub-agents run on, in all of her conversations: the main conversation's, until one is chosen.
   @Builder
-  renderSettingsBody() {
+  renderSubAgentModel() {
     if (this.settings !== null) {
-      Scroll() {
-        Column({ space: 18 }) {
-          // Active Model & Thinking Level
-          Column({ space: 12 }) {
-            Row({ space: 8 }) {
-              Text(L('Model'))
-                .fontSize(15)
-                .fontColor(this.palette.ink)
-              Blank()
-              Text(resolveModelDisplayTitle(this.settings.currentModel, this.settings.menuGroups, true))
-                .fontSize(14)
-                .fontColor(this.palette.inkSecondary)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-                .constraintSize({ maxWidth: '64%' })
+      Column({ space: 8 }) {
+        Text(L('Sub-agents'))
+          .fontSize(13)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.palette.inkSecondary)
+          .padding({ left: 4 })
+
+        Column({ space: 12 }) {
+          Row({ space: 8 }) {
+            Text(L('Model'))
+              .fontSize(15)
+              .fontColor(this.palette.ink)
+            Blank()
+            Text(
+              this.settings.subAgentNeedsUpdate
+                ? L('Needs Update')
+                : this.settings.subAgentModel.length > 0
+                  ? resolveModelDisplayTitle(this.settings.subAgentModel, this.settings.menuGroups, true)
+                  : L('Same as Main Conversation')
+            )
+              .fontSize(14)
+              .fontColor(this.palette.inkSecondary)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: '64%' })
+            if (!this.settings.subAgentNeedsUpdate) {
               HermeshSymbol({
                 name: 'chevron.right',
                 sizeVp: 14,
                 color: this.palette.inkTertiary,
               })
             }
-            .width('100%')
-            .alignItems(VerticalAlign.Center)
-            .onClick(() => {
-              AppStore.instance.pushRoute(createRouteEntry('HerModelChoice'));
-            })
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center)
+          .onClick(() => {
+            if (this.settings !== null && !this.settings.subAgentNeedsUpdate) {
+              AppStore.instance.pushRoute(createRouteEntry('HerModelChoice', HER_SUB_AGENTS));
+            }
+          })
 
+          if (this.settings.subAgentThinkingLevels.length > 0) {
             Divider().color(this.palette.borderSubtle).strokeWidth(0.5)
 
             Column({ space: 6 }) {
               Text(herL('Thinking'))
                 .fontSize(14)
                 .fontColor(this.palette.inkSecondary)
-              Scroll() {
-                Row({ space: 6 }) {
-                  ForEach(
-                    this.currentThinkingChoices(this.settings),
-                    (lv: string) => {
-                      Text(thinkingLevelLabel(lv))
-                        .fontSize(12.5)
-                        .fontWeight(
-                          (this.settings?.currentThinking ?? '') === lv ? FontWeight.Bold : FontWeight.Regular
-                        )
-                        .fontColor(
-                          (this.settings?.currentThinking ?? '') === lv ? '#FFFFFF' : this.palette.ink
-                        )
-                        .backgroundColor(
-                          (this.settings?.currentThinking ?? '') === lv
-                            ? this.palette.brandAccent
-                            : this.palette.surfaceElevated
-                        )
-                        .borderRadius(14)
-                        .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-                        .onClick(() => {
-                          const eng = AppStore.instance.getEngine();
-                          const cur = this.settings;
-                          if (eng !== null && cur !== null && lv !== cur.currentThinking) {
-                            eng.her.setModelAndThinking(cur.currentModel, lv).then(() => {
-                              this.reloadModels();
-                            });
-                          }
-                        })
-                    },
-                    (lv: string) => `thk-${lv}-${this.settings?.currentThinking ?? ''}`
-                  )
-                }
-              }
-              .scrollable(ScrollDirection.Horizontal)
-              .scrollBar(BarState.Off)
-              .width('100%')
+              HerThinkingChipsView({
+                levels: ['default'].concat(this.settings.subAgentThinkingLevels),
+                current: this.settings.subAgentThinking,
+                palette: this.palette,
+                onPick: (lv: string) => {
+                  this.setSubAgentThinking(lv);
+                },
+              })
             }
             .width('100%')
             .alignItems(HorizontalAlign.Start)
           }
+        }
+        .width('100%')
+        .padding(16)
+        .backgroundColor(this.palette.surface)
+        .borderRadius(18)
+        .border({ width: 0.5, color: this.palette.border })
+
+        if (this.settings.subAgentTrouble === 'unavailable') {
+          Text(L('This model isn’t available right now. Sub-agents use the main conversation’s model for the time being.'))
+            .fontSize(12)
+            .fontColor(this.palette.warning)
+            .padding({ left: 4, right: 4 })
+        } else if (this.settings.subAgentTrouble === 'noImages') {
+          Text(L('This model doesn’t support images, so sub-agents can’t view screenshots or document pages.'))
+            .fontSize(12)
+            .fontColor(this.palette.inkSecondary)
+            .padding({ left: 4, right: 4 })
+        }
+        Text(L('Applies to sub-agents started from now on. Coding agents and scheduled tasks are not affected.'))
+          .fontSize(12)
+          .fontColor(this.palette.inkSecondary)
+          .padding({ left: 4, right: 4 })
+      }
+      .width('100%')
+      .alignItems(HorizontalAlign.Start)
+    }
+  }
+
+  @Builder
+  renderSettingsBody() {
+    if (this.settings !== null) {
+      Scroll() {
+        Column({ space: 18 }) {
+          // Active Model & Thinking Level
+          Column({ space: 8 }) {
+            Text(L('Main Conversation'))
+              .fontSize(13)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(this.palette.inkSecondary)
+              .padding({ left: 4 })
+
+            Column({ space: 12 }) {
+              Row({ space: 8 }) {
+                Text(L('Model'))
+                  .fontSize(15)
+                  .fontColor(this.palette.ink)
+                Blank()
+                Text(resolveModelDisplayTitle(this.settings.currentModel, this.settings.menuGroups, true))
+                  .fontSize(14)
+                  .fontColor(this.palette.inkSecondary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .constraintSize({ maxWidth: '64%' })
+                HermeshSymbol({
+                  name: 'chevron.right',
+                  sizeVp: 14,
+                  color: this.palette.inkTertiary,
+                })
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center)
+              .onClick(() => {
+                AppStore.instance.pushRoute(createRouteEntry('HerModelChoice'));
+              })
+
+              Divider().color(this.palette.borderSubtle).strokeWidth(0.5)
+
+              Column({ space: 6 }) {
+                Text(herL('Thinking'))
+                  .fontSize(14)
+                  .fontColor(this.palette.inkSecondary)
+                HerThinkingChipsView({
+                  levels: this.currentThinkingChoices(this.settings),
+                  current: this.settings.currentThinking,
+                  palette: this.palette,
+                  onPick: (lv: string) => {
+                    const eng = AppStore.instance.getEngine();
+                    const cur = this.settings;
+                    if (eng !== null && cur !== null) {
+                      eng.her.setModelAndThinking(cur.currentModel, lv).then(() => {
+                        this.reloadModels();
+                      });
+                    }
+                  },
+                })
+              }
+              .width('100%')
+              .alignItems(HorizontalAlign.Start)
+            }
+            .width('100%')
+            .padding(16)
+            .backgroundColor(this.palette.surface)
+            .borderRadius(18)
+            .border({ width: 0.5, color: this.palette.border })
+          }
           .width('100%')
-          .padding(16)
-          .backgroundColor(this.palette.surface)
-          .borderRadius(18)
-          .border({ width: 0.5, color: this.palette.border })
+          .alignItems(HorizontalAlign.Start)
+
+          this.renderSubAgentModel()
 
           // Subscriptions (ChatGPT & OpenCode Go)
           Column({ space: 8 }) {
@@ -6766,8 +6890,12 @@ struct HerModelPageView {
   }
 }
 
+// The `HerModelChoice` route's id when the model is for her sub-agents; without it, for the main conversation.
+const HER_SUB_AGENTS: string = 'sub-agents';
+
 @Component
 struct HerModelChoicePageView {
+  @Prop target: string = '';
   @Prop herState: HerMainStateDto = emptySubHerState();
   @Prop palette: HermeshPalette = LIGHT_PALETTE;
 
@@ -6785,16 +6913,33 @@ struct HerModelChoicePageView {
     try {
       const s = await eng.her.loadModelsAndProviders(this.query);
       this.groups = s.menuGroups;
-      this.currentModel = s.currentModel;
+      this.currentModel = this.target === HER_SUB_AGENTS ? s.subAgentModel : s.currentModel;
     } catch {
       // Best-effort
+    }
+  }
+
+  // '' for the sub-agents: what the main conversation runs on.
+  private choose(modelId: string): void {
+    const eng = AppStore.instance.getEngine();
+    if (eng === null) return;
+    triggerLightHaptic();
+    if (this.target === HER_SUB_AGENTS) {
+      eng.her
+        .setSubAgentModel(modelId)
+        .then(() => AppStore.instance.popRoute())
+        .catch((err: Error) => AppStore.instance.showToast(err.message));
+    } else {
+      eng.her.setModelAndThinking(modelId, this.herState.currentThinking).then(() => {
+        AppStore.instance.popRoute();
+      });
     }
   }
 
   build() {
     Column() {
       HerSubPageHeader({
-        title: L('Model'),
+        title: this.target === HER_SUB_AGENTS ? L('Sub-agent Model') : L('Model'),
         palette: this.palette,
       })
 
@@ -6850,6 +6995,31 @@ struct HerModelChoicePageView {
 
       Scroll() {
         Column({ space: 14 }) {
+          if (this.target === HER_SUB_AGENTS && this.query.length === 0) {
+            Row({ space: 10 }) {
+              Text(L('Same as Main Conversation'))
+                .fontSize(14.5)
+                .fontWeight(this.currentModel.length === 0 ? FontWeight.Bold : FontWeight.Regular)
+                .fontColor(this.palette.ink)
+                .layoutWeight(1)
+              if (this.currentModel.length === 0) {
+                HermeshSymbol({
+                  name: 'checkmark',
+                  sizeVp: 16,
+                  color: this.palette.brandAccent,
+                })
+              }
+            }
+            .width('100%')
+            .padding(14)
+            .backgroundColor(this.palette.surface)
+            .borderRadius(18)
+            .border({ width: 0.5, color: this.palette.border })
+            .alignItems(VerticalAlign.Center)
+            .onClick(() => {
+              this.choose('');
+            })
+          }
           ForEach(
             this.groups,
             (grp: HerModelGroupDto) => {
@@ -6902,13 +7072,7 @@ struct HerModelChoicePageView {
                         .padding(14)
                         .alignItems(VerticalAlign.Center)
                         .onClick(() => {
-                          const eng = AppStore.instance.getEngine();
-                          if (eng !== null) {
-                            triggerLightHaptic();
-                            eng.her.setModelAndThinking(m.id, this.herState.currentThinking).then(() => {
-                              AppStore.instance.popRoute();
-                            });
-                          }
+                          this.choose(m.id);
                         })
                       }
                     },
@@ -13736,6 +13900,7 @@ export struct HerRouteDispatcherView {
         })
       } else if (this.route.kind === 'HerModelChoice') {
         HerModelChoicePageView({
+          target: this.route.id,
           herState: this.herState,
           palette: this.palette,
         })

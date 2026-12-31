@@ -164,6 +164,19 @@ func TestTurn(t *testing.T) {
 	}
 }
 
+// A turn that goes on after hermeshd, and she with it, was started again: she would drop what comes
+// under the id of the message she has.
+func TestResumedTurn(t *testing.T) {
+	b := newFakeBridge()
+	s, c := start(t, b, nil, "her_conv_9")
+	if err := s.StartTurn(context.Background(), runtime.TurnInput{RunID: "run_01", Prompt: "go on", Resumed: true}); err != nil {
+		t.Fatal(err)
+	}
+	if o := op(t, c); o["type"] != "prompt" || o["id"] != nil {
+		t.Fatalf("op: %v", o)
+	}
+}
+
 // A question with answers to tap ends the turn on it; the answer comes back as the owner's words.
 func TestQuestion(t *testing.T) {
 	b := newFakeBridge()

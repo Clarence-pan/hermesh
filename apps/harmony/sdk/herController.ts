@@ -569,6 +569,14 @@ export interface HerSubscriptionStatusDto {
 export interface HerModelsSettingsDto {
   currentModel: string;
   currentThinking: string;
+  /** The model her sub-agents run on, "" while they follow the main conversation, and its thinking level. */
+  subAgentModel: string;
+  subAgentThinking: string;
+  subAgentThinkingLevels: string[];
+  /** "unavailable": her falls back from the chosen model; "noImages": it takes none; "": nothing to say. */
+  subAgentTrouble: "" | "unavailable" | "noImages";
+  /** Her there is from before sub-agents had a model of their own. */
+  subAgentNeedsUpdate: boolean;
   defaultModel: string;
   menuGroups: HerModelGroupDto[];
   chatGpt: HerSubscriptionStatusDto;
@@ -4123,10 +4131,33 @@ export class HerController {
     const oc = asRecord(openCodeRaw);
     const ocConn = asString(asRecord(oc?.connection)?.state);
 
+    const subAgent = this.activeBot()?.sub_agent;
+    const subAgentItem = rawModels.find((m) => m.id === subAgent?.model);
+    const subAgentImages = asArray((modelsDoc as JsonRecord).models).some((m) => {
+      const mr = asRecord(m);
+      return mr?.id === subAgent?.model && asBool(mr?.images);
+    });
+    const subAgentProvider = providerRows.find((p) => p.id === subAgent?.model.split("/")[0]);
+    let subAgentTrouble: HerModelsSettingsDto["subAgentTrouble"] = "";
+    if (subAgent && providerRows.length > 0) {
+      if (subAgentItem ? !subAgentItem.available : (subAgentProvider?.credential ?? "missing") === "missing") {
+        subAgentTrouble = "unavailable";
+      } else if (subAgentItem && !subAgentImages) {
+        subAgentTrouble = "noImages";
+      }
+    }
+    const machine = this.activeMachine();
+    const herMethods = machine?.her?.methods.length ? machine.her.methods : (machine?.status?.her?.methods ?? []);
+
     const view = this.activeSessionView();
     return {
       currentModel: view?.info.model ?? asString(asRecord((modelsDoc as JsonRecord).defaults)?.model),
       currentThinking: view?.info.thinking ?? "default",
+      subAgentModel: subAgent?.model ?? "",
+      subAgentThinking: subAgent?.thinking ?? "default",
+      subAgentThinkingLevels: subAgentItem?.thinkingLevels ?? [],
+      subAgentTrouble,
+      subAgentNeedsUpdate: herMethods.length > 0 && !herMethods.includes("bots/set_sub_agent"),
       defaultModel: asString(asRecord((modelsDoc as JsonRecord).defaults)?.model),
       menuGroups: grouped.map((g) => ({
         providerId: g.provider,
@@ -4188,6 +4219,25 @@ export class HerController {
         { key_path: "defaults.thinking", value: thinking || "default" },
       ],
     });
+  }
+
+  /**
+   * The model her sub-agents run on, "" for what the conversation that starts them does. Without a thinking level her
+   * keeps the one they have when the model offers it.
+   */
+  async setSubAgentModel(modelId: string, thinking: string = ""): Promise<void> {
+    const bot = this.activeBot();
+    if (!bot) return;
+    const res = asRecord(
+      await this.callEnvOrAlone("bots/set_sub_agent", {
+        bot_id: bot.id,
+        ...(modelId ? { model: modelId } : {}),
+        ...(modelId && thinking ? { thinking } : {}),
+      }),
+    );
+    const updatedBot = asRecord(res?.bot) as BotSummary | null;
+    if (updatedBot) this.botsList = mergeBots(this.botsList, [updatedBot], []);
+    this.emit();
   }
 
   async setModelShown(modelId: string, shown: boolean): Promise<void> {

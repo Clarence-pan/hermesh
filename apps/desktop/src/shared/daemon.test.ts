@@ -49,7 +49,9 @@ test("assessDaemonImpact counts only local non-archived active tasks and capture
     sessions: [
       session("s1", "m-local", S.RUNNING, "修登录 bug"),
       session("s2", "m-local", S.PREPARING, "跑测试"),
-      session("s3", "m-local", S.WAITING_INPUT, "选颜色"),
+      { ...session("s3", "m-local", S.WAITING_INPUT, "选颜色"), progress: { pendingQuestion: { questionId: "q1" } } } as Session,
+      { ...session("s7", "m-local", S.WAITING_INPUT, "等批准"), activeRunId: "r7" } as Session,
+      session("s8", "m-local", S.WAITING_INPUT, "看计划"), // its turn ended on a plan to review
       session("s4", "m-local", S.IDLE, "已完成"),
       session("s5", "m-local", S.ARCHIVED, "已归档"),
       session("s6", "m-remote", S.RUNNING, "远端任务"),
@@ -59,9 +61,9 @@ test("assessDaemonImpact counts only local non-archived active tasks and capture
 
   const impact = assessDaemonImpact(world, true);
   assert.deepEqual(impact, {
-    runningTasks: 2,
-    waitingTasks: 1,
-    taskTitles: ["修登录 bug", "跑测试", "选颜色"],
+    runningTasks: 3, // an approval cannot be given later: what waits for one stops
+    waitingTasks: 2,
+    taskTitles: ["修登录 bug", "跑测试", "等批准"],
     screenViewer: "Yi's iPhone",
     herRunning: true,
     pendingApprovals: 2,
@@ -71,8 +73,8 @@ test("assessDaemonImpact counts only local non-archived active tasks and capture
 
   const zhLines = impactLines(impact, makeT(zhMain));
   assert.equal(zhLines.length, 6);
-  assert.match(zhLines[0], /2 个正在这台 Mac 上运行的任务会被中断.*修登录 bug、跑测试/);
-  assert.match(zhLines[1], /1 个正在等待回答/);
+  assert.match(zhLines[0], /3 个正在这台 Mac 上运行的任务会停止，重新启动服务后不会自动继续.*修登录 bug、跑测试、等批准/);
+  assert.match(zhLines[1], /2 个正在等待回答/);
   assert.match(zhLines[2], /Yi's iPhone 正在远程操控这台 Mac/);
   assert.match(zhLines[3], /Her 助手会停止运行/);
   assert.match(zhLines[4], /2 项待处理的连接或签名审批/);
@@ -80,8 +82,8 @@ test("assessDaemonImpact counts only local non-archived active tasks and capture
 
   const enLines = impactLines(impact, makeT(enMain));
   assert.equal(enLines.length, 6);
-  assert.match(enLines[0], /2 tasks running on this Mac will be interrupted.*修登录 bug, 跑测试/);
-  assert.match(enLines[1], /1 task on this Mac waiting for an answer/);
+  assert.match(enLines[0], /3 tasks running on this Mac will stop and won’t resume.*修登录 bug, 跑测试, 等批准/);
+  assert.match(enLines[1], /2 tasks on this Mac waiting for an answer/);
   assert.match(enLines[2], /Yi's iPhone is controlling this Mac/);
   assert.match(enLines[3], /Her on this Mac will stop running/);
   assert.match(enLines[4], /2 pending connection or signing approvals/);

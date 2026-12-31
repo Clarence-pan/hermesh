@@ -757,6 +757,9 @@ func (s *Store) Mutate(fn func(tx *Tx) error) ([]*sessionv1.SessionEvent, error)
 	return tx.events, nil
 }
 
+// Sync puts what was written so far on the disk, where a power cut does not undo it.
+func (s *Store) Sync() { s.ckpt.Now() }
+
 func (tx *Tx) PutWorkspace(w WorkspaceRow) error {
 	_, err := tx.tx.Exec(
 		`INSERT INTO workspaces(project_id, path, default_base_ref, workspace_mode, description, agents, members, members_off, updated_at)

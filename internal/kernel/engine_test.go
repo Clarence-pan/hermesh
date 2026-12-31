@@ -648,9 +648,10 @@ func TestDaemonCrashOrphanRecoveryAndStreamingReplay(t *testing.T) {
 	// Abruptly close eng1 while Run 1 is WAITING_REQUEST and Run 2 is QUEUED!
 	_ = eng1.Close()
 
-	// Reopen Engine on the same DataDir -> recoverOrphans runs!
+	// Reopen Engine on the same DataDir -> recoverOrphans runs! The question still waits for its answer.
 	eng2, _, _ := openTestEngine(t, dataDir, time.Minute)
 	defer eng2.Close()
+	eng2.ResumeInterrupted()
 
 	recProj, err := eng2.GetSession(ctx, owner, sid)
 	if err != nil {
@@ -1061,6 +1062,19 @@ func TestDaemonRestartActiveTurnAndHeldQueueRecovery(t *testing.T) {
 		}
 		sc.TitleGenerating = true
 		return tx.PutSession(sc)
+	})
+
+	// A and B have gone on after restarts often enough: this one leaves them to the owner.
+	_, _ = eng1.st.Mutate(func(tx *store.Tx) error {
+		for _, s := range []*sessionv1.Session{sA.Session, sB.Session} {
+			for range 3 {
+				_ = tx.PutTurnItem(&sessionv1.TurnItem{
+					ItemId: newID("ntc"), SessionId: s.SessionId, RunId: s.ActiveRunId,
+					Kind: sessionv1.TurnItemKind_TURN_ITEM_KIND_SYSTEM_NOTICE, Code: restartedCode,
+				})
+			}
+		}
+		return nil
 	})
 
 	// Simulate abrupt daemon restart while A and B are active!

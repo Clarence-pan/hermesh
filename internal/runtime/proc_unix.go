@@ -207,6 +207,7 @@ func runSpawned(ctx context.Context, bin string, args []string, dir string, env 
 		errR.Close()
 		return nil, nil, err
 	}
+	defer os.Remove(recordCommand(ctx, pid))
 	if inW != nil {
 		go func() {
 			_, _ = io.WriteString(inW, stdin)

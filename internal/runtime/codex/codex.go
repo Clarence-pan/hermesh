@@ -522,6 +522,7 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	if err != nil {
 		return nil, err
 	}
+	proc.Record(spec.ProcDir)
 	spec.Timeline.Mark("spawn")
 	sessCtx, sessCancel := context.WithCancel(ctx)
 	s := &session{

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import type { BrowserPathsParams, BrowserStatus, ChatGptStatus, ModelsListResult, OpenCodeStatus, ProviderSummary, SkillsFilesResult, SkillsListResult, StorageUsage, WebSearchSource, WebSearchStatus } from "@hermesh/her-protocol";
+import type { BotSummary, BrowserPathsParams, BrowserStatus, ChatGptStatus, ModelsListResult, OpenCodeStatus, ProviderSummary, SkillsFilesResult, SkillsListResult, StorageUsage, WebSearchSource, WebSearchStatus } from "@hermesh/her-protocol";
 import type { SessionView } from "@hermesh/her-client";
 import { agoText } from "@hermesh/core";
 import { ComputerUse } from "../her-computer/ComputerUse";
@@ -35,7 +35,7 @@ import { useHer } from "./context";
 import { reachable } from "./environments";
 import { CodeModeEditor } from "./CodeModeEditor";
 import { FallbackEditor } from "./FallbackEditor";
-import { ModelRows } from "./menus";
+import { ModelRows, SubAgentRows } from "./menus";
 
 // The pages Her's page opens beside the conversation (docs/her-panel-demo.html), each with a way back to it: her
 // model with the environment's model sign-ins and providers, a provider's models, her environment with its storage,
@@ -150,7 +150,7 @@ function providerLine(p: ProviderSummary, models: ModelsListResult, t: TFunction
  * Her's model and how hard she thinks, then where the environment's models come from: a ChatGPT subscription, Token
  * Plans and providers' keys, each provider opening its models. A new key or plan is added on the console's Models page.
  */
-export function ModelPage({ view, op, onBack, onClose }: { view: SessionView | null; op: SendOp; onBack: () => void; onClose: () => void }) {
+export function ModelPage({ bot, view, op, onBack, onClose }: { bot: BotSummary; view: SessionView | null; op: SendOp; onBack: () => void; onClose: () => void }) {
   const { t, i18n } = useTranslation("her");
   const her = useHer();
   const st = useStore();
@@ -244,11 +244,13 @@ export function ModelPage({ view, op, onBack, onClose }: { view: SessionView | n
       <div className="form">
         {view && (
           <section>
+            <h3 className="fhead">{t("model.main")}</h3>
             <ModelRows below model={view.info.model} thinking={view.info.thinking} onModel={(ref) => void op({ type: "set_model", model: ref })} onThinking={(l) => op({ type: "set_model", model: view.info.model, thinking: l })} />
             <FallbackEditor view={view} op={op} />
             <CodeModeEditor view={view} op={op} />
           </section>
         )}
+        <SubAgentRows bot={bot} />
         {herAnswers(her.machine, "chatgpt/status") !== false && (
           <section>
             <h3 className="fhead">{t("hp.subscription")}</h3>
