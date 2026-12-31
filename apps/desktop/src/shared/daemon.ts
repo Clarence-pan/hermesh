@@ -25,9 +25,9 @@ export type DaemonWorld = {
 
 /** Everything on this computer that stopping the background service affects right now. */
 export type DaemonImpact = {
-  /** Local tasks currently queued, preparing, or running (their turn will be interrupted). */
+  /** Local tasks currently queued, preparing, or running, or waiting for an approval (they are stopped, and do not go on by themselves when it runs again). */
   runningTasks: number;
-  /** Local tasks waiting for an answer (their current turn will end). */
+  /** Local tasks waiting for an answer (it can come when it runs again). */
   waitingTasks: number;
   /** Up to 3 titles of affected local tasks, to make the warning concrete. */
   taskTitles: string[];
@@ -49,8 +49,12 @@ export function assessDaemonImpact(world: DaemonWorld, signerBusy: boolean): Dae
   const localMachine = world.machines.find((m) => m.local);
   const localId = st?.localMachineId || localMachine?.machineId || "";
   const localSessions = localId ? world.sessions.filter((s) => s.machineId === localId && s.status !== STATUS_ARCHIVED) : [];
-  const running = localSessions.filter((s) => activeTurn.has(s.status) && !(s.status === STATUS_QUEUED && s.queueHeld));
-  const waiting = localSessions.filter((s) => s.status === STATUS_WAITING_INPUT);
+  const running = localSessions.filter(
+    (s) =>
+      (activeTurn.has(s.status) && !(s.status === STATUS_QUEUED && s.queueHeld)) ||
+      (s.status === STATUS_WAITING_INPUT && s.activeRunId && !s.progress?.pendingQuestion),
+  );
+  const waiting = localSessions.filter((s) => s.status === STATUS_WAITING_INPUT && !running.includes(s));
   const taskTitles = [...running, ...waiting]
     .map((s) => s.title.trim())
     .filter(Boolean)

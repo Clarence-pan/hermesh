@@ -53,9 +53,18 @@ test("Her: a Mac older than the app says it needs an update, and the page recove
 
   // One that lists its methods, without bots/memory: the Memory card says so before it is opened.
   await memory.getByRole("button", { name: "返回" }).click();
-  await restartHer("bots/memory\n");
+  await restartHer("bots/memory\nbots/set_sub_agent\n");
   await expect(row).toHaveAttribute("aria-label", /需更新/, { timeout: 60_000 });
   await snap(page, "her-older-row");
+
+  // So does the sub-agents' model, on the Model page, instead of a menu that would change nothing.
+  await settings.getByRole("tab", { name: "设置" }).click();
+  await settings.getByTestId("her-model-page").click();
+  const models = page.getByTestId("her-models-page");
+  await expect(models.getByTestId("her-sub-agent-model")).toContainText("需更新");
+  await expect(models.getByTestId("her-sub-agent-model").getByRole("button")).toHaveCount(0);
+  await models.getByRole("button", { name: "返回" }).click();
+  await settings.getByRole("tab", { name: "能力" }).click();
 
   // Updated: the open page loads the memory by itself.
   await row.click();

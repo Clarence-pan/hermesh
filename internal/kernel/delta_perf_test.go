@@ -75,6 +75,7 @@ func TestStreamingDeltasSuppressRedundantSessionWakesWhilePreservingPhaseAndStre
 	subCtx, subCancel := context.WithCancel(ctx)
 	defer subCancel()
 	subscribed := make(chan struct{})
+	completed := make(chan struct{}) // the subscriber got all of the turn
 	go func() {
 		var once atomic.Bool
 		_ = eng.SubscribeSession(subCtx, owner, l.Session.SessionId, 0, func(ev *sessionv1.SessionEvent) error {
@@ -83,6 +84,9 @@ func TestStreamingDeltasSuppressRedundantSessionWakesWhilePreservingPhaseAndStre
 			}
 			if ev.Type == "item.delta" {
 				liveDeltas.Add(1)
+			}
+			if ev.Type == "run.completed" {
+				close(completed)
 			}
 			return nil
 		})
@@ -105,6 +109,11 @@ func TestStreamingDeltasSuppressRedundantSessionWakesWhilePreservingPhaseAndStre
 		t.Fatalf("unexpected LastMessageExcerpt: %q", proj.GetSession().GetProgress().GetLastMessageExcerpt())
 	}
 
+	select {
+	case <-completed:
+	case <-ctx.Done():
+		t.Fatal("the subscriber never got run.completed")
+	}
 	// Live subscriber receives all subsequent streaming deltas (2*(deltaCount-1)) in memory.
 	if got := liveDeltas.Load(); got != int64(2*(deltaCount-1)) {
 		t.Fatalf("expected %d live in-memory item.delta events, got %d", 2*(deltaCount-1), got)

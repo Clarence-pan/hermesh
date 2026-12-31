@@ -42,6 +42,8 @@ data class HerBot(
      */
     val newDeliveries: Int,
     val deliveriesLatest: Int,
+    /** What its sub-agents run on; null: what the conversation that starts them does. */
+    val subAgent: HerSubAgentModel?,
 ) {
     companion object {
         fun of(j: JSON): HerBot? {
@@ -50,10 +52,14 @@ data class HerBot(
                 id, j["name"].string ?: "", j["default"].bool ?: false, j["unread"].int ?: 0, j["muted"].bool ?: false,
                 j["session_id"].string, j["typing"].bool ?: false, (j["routines"].array ?: emptyList()).mapNotNull(HerRoutine::of),
                 j["routines_error"].text, j["new_deliveries"].int ?: 0, j["deliveries_latest"].int ?: 0,
+                j["sub_agent"]["model"].string?.let { HerSubAgentModel(it, j["sub_agent"]["thinking"].string ?: "default") },
             )
         }
     }
 }
+
+/** The model an assistant's sub-agents run on (provider/model-id) and how hard they think (her's SubAgentModel). */
+data class HerSubAgentModel(val model: String, val thinking: String)
 
 /** The list with bots/changed applied: each bot replaces its earlier row or joins; deleted ones leave. */
 fun mergeBots(list: List<HerBot>, changed: JSON): List<HerBot> {
@@ -80,7 +86,11 @@ data class HerModel(
     val thinkingLevels: List<String> = emptyList(),
     /** The level a conversation starts with on it. */
     val defaultThinking: String = "default",
+    /** It takes images. */
+    val images: Boolean = false,
 )
+
+enum class HerModelTrouble { UNAVAILABLE, NO_IMAGES }
 
 /** A provider of models, with how it is signed in to. */
 data class HerProvider(
@@ -93,6 +103,8 @@ data class HerProvider(
     val plan: Boolean,
     /** A Token Plan's page for its key. */
     val keyPage: URI? = null,
+    /** It has what it signs in with, as far as her knows. */
+    val keyed: Boolean = true,
 ) {
     /** Its name in the app's language (zh-Hans takes `zh`), else its own. */
     fun name(language: String): String = names[language] ?: names[language.substringBefore('-')] ?: name
@@ -109,6 +121,20 @@ data class HerModels(val models: List<HerModel>, val providers: List<HerProvider
 
     /** A model as people read it: its name, else its id without the provider. */
     fun title(ref: String): String = models.firstOrNull { it.id == ref }?.name ?: herModelName(ref)
+
+    /**
+     * Why a chosen model needs a word: its provider has no credentials that work, so her falls back from it, or it
+     * takes no images. Null while the models are not loaded.
+     */
+    fun trouble(ref: String): HerModelTrouble? {
+        if (providers.isEmpty()) return null
+        val m = models.firstOrNull { it.id == ref }
+        return when {
+            m == null -> if (provider(ref.substringBefore('/'))?.keyed == true) null else HerModelTrouble.UNAVAILABLE
+            !m.available -> HerModelTrouble.UNAVAILABLE
+            else -> if (m.images) null else HerModelTrouble.NO_IMAGES
+        }
+    }
 
     fun provider(id: String): HerProvider? = providers.firstOrNull { it.id == id }
 
@@ -135,6 +161,7 @@ data class HerModels(val models: List<HerModel>, val providers: List<HerProvider
                     HerModel(
                         it, m["name"].string ?: it, m["provider"].string ?: "", m["available"].bool ?: false, m["shown"].bool ?: false,
                         (m["thinking_levels"].array ?: emptyList()).mapNotNull { l -> l.string }, m["default_thinking"].string ?: "default",
+                        m["images"].bool ?: false,
                     )
                 }
             },
@@ -143,6 +170,7 @@ data class HerModels(val models: List<HerModel>, val providers: List<HerProvider
                     HerProvider(
                         it, p["name"].string ?: it, (p["names"].obj ?: emptyMap()).mapNotNull { (k, v) -> v.string?.let { s -> k to s } }.toMap(),
                         p["auth"].string ?: "", !p["plan"].isNull, p["plan"]["key_url"].string?.let { u -> runCatching { URI(u) }.getOrNull() },
+                        p["credential"].string != "missing",
                     )
                 }
             },

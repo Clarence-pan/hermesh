@@ -140,6 +140,7 @@ Protocol version 2. Generated from `her protocol schema` by `tools/gen-protocol-
 | `bots/routine_runs` | `BotRoutineRunsParams` | `BotRoutineRunsResult` |  |
 | `bots/routine_set_enabled` | `BotRoutineSetEnabledParams` | `Empty` |  |
 | `bots/routine_stop` | `BotRoutineParams` | `Empty` | Parameters of `bots/routine`, `bots/routine_run_now`, `bots/routine_stop` and `bots/routine_delete`. |
+| `bots/set_sub_agent` | `BotSetSubAgentParams` | `BotResult` | Parameters of `bots/set_sub_agent`. It holds for the sub-agents started from then on; those there already keep what they started with, and routines run on their conversation's model. |
 | `bots/subscribe` | — | `BotsResult` | Result of `bots/subscribe`. |
 | `bots/trigger` | `BotTriggerParams` | `BotTriggerResult` | Parameters of `bots/trigger`, `bots/trigger_run_now`, `bots/trigger_stop` and `bots/trigger_delete`. |
 | `bots/trigger_create` | `BotTriggerCreateParams` | `BotTriggerResult` | Parameters of `bots/trigger_create`. |

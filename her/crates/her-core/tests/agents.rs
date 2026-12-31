@@ -1112,6 +1112,34 @@ async fn messages_say_what_is_wrong_with_where_they_went() {
     assert_eq!(root[1], "That is you.");
 }
 
+/// A choice made for sub-agents holds for those started from then on: one already there keeps its
+/// model, also for more work.
+#[tokio::test]
+async fn a_new_choice_of_model_leaves_the_agents_already_there() {
+    let mut h = Harness::start(PermissionMode::BypassPermissions, false).await;
+    let choice = her_core::SubAgentChoice::new(None);
+    h.kernel.set_sub_agent_choice(choice.clone());
+    h.script(ROOT, spawn("c1", "first", "Do one thing.", true));
+    h.script(ROOT, Script::text("done"));
+    h.script("first", Script::text("one"));
+    h.prompt("go").await;
+    h.until_idle().await;
+
+    choice.set(Some(her_protocol::bot::SubAgentModel { model: "test/other".into(), thinking: ThinkingLevel::Default }));
+    h.script(ROOT, Script::tool_call("c2", "send_message", json!({"to": "first", "message": "Again.", "wait": true})));
+    h.script("first", Script::text("two"));
+    h.script(ROOT, spawn("c3", "second", "Do another.", true));
+    h.script("second", Script::text("three"));
+    h.script(ROOT, Script::text("done"));
+    h.prompt("more").await;
+    h.until_idle().await;
+
+    let models = |lane: &str| -> Vec<String> { h.api.calls().into_iter().filter(|c| lane_of(&c.context) == lane).map(|c| c.model).collect() };
+    assert_eq!(models("first"), ["test/scripted", "test/scripted"]);
+    assert_eq!(models("second"), ["test/other"]);
+    assert!(models(ROOT).iter().all(|m| m == "test/scripted"));
+}
+
 /// Input that came before a wait began ends it too: the model has not read it yet, and would not
 /// until the agent is done (bot-turn-design §4.3).
 #[tokio::test]

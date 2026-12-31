@@ -29,6 +29,8 @@ func TestClaudeBackgroundTaskWireReconciliation(t *testing.T) {
 	wantPatchEndMs := int64(1796551234000)
 
 	wireRecords := []map[string]any{
+		// What Claude Code 2.1.355 says first in a resumed conversation whose last process had a task:
+		{"type": "system", "subtype": "task_notification", "task_id": "b_old_1", "tool_use_id": "tu_old", "status": "stopped", "reason": "unfinished_at_resume", "output_file": "", "summary": "Background shell command didn't finish before the previous session ended"},
 		{"type": "user", "isReplay": true, "uuid": "u_1", "message": map[string]any{"role": "user", "content": "run"}},
 		// 1. Monitor + async Bash + out-of-order Bash + ScheduleWakeup:
 		{
@@ -172,6 +174,9 @@ func TestClaudeBackgroundTaskWireReconciliation(t *testing.T) {
 	lastByID := map[string]runtime.Event{}
 	sawMonitorProgress := false
 	for ev := range sess.Events() {
+		if ev.ItemID == "tu_old" {
+			t.Errorf("told of a task that ended with an earlier process: %+v", ev)
+		}
 		if ev.Kind == runtime.EventBackgroundTask {
 			bgEvents = append(bgEvents, ev)
 			lastByID[ev.TaskID] = ev

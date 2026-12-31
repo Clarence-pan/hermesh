@@ -140,6 +140,9 @@ pub struct BotSummary {
     /// The owner asked not to be alerted about this bot, on any device.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub muted: bool,
+    /// What its sub-agents run on; without it, what the conversation that starts them does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_agent: Option<SubAgentModel>,
     /// RFC 3339.
     pub created_at: String,
     /// Its routines, oldest first (docs/kernel/routine-design.md §8).
@@ -158,6 +161,14 @@ pub struct BotSummary {
     /// The latest place left in a file (`reading/set`): the places changed when this moves.
     #[serde(default, skip_serializing_if = "is_zero64")]
     pub reading_latest: u64,
+}
+
+/// The model a bot's sub-agents run on and how hard they think.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct SubAgentModel {
+    /// `provider/model-id`
+    pub model: String,
+    pub thinking: ThinkingLevel,
 }
 
 /// Result of `bots/subscribe`.
@@ -179,7 +190,7 @@ pub struct BotCreateParams {
     pub thinking: Option<ThinkingLevel>,
 }
 
-/// Result of `bots/create` and `bots/update`.
+/// Result of `bots/create`, `bots/update` and `bots/set_sub_agent`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct BotResult {
     pub bot: BotSummary,
@@ -196,6 +207,20 @@ pub struct BotUpdateParams {
     pub pinned: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub muted: Option<bool>,
+}
+
+/// Parameters of `bots/set_sub_agent`. It holds for the sub-agents started from then on; those
+/// there already keep what they started with, and routines run on their conversation's model.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct BotSetSubAgentParams {
+    pub bot_id: String,
+    /// `provider/model-id`; without it they run on what the conversation that starts them does.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<String>,
+    /// Only with `model`. Without it: the level chosen before when the model offers it, else the
+    /// one the model starts with.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub thinking: Option<ThinkingLevel>,
 }
 
 /// Parameters of `bots/avatar`, `bots/read`, `bots/unread`, `bots/clear`, `bots/delete`,

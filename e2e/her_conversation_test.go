@@ -2,6 +2,8 @@ package e2e
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -191,5 +193,51 @@ func TestHerConversationIsATask(t *testing.T) {
 	eventually(t, time.Minute, "the conversation gone from Her", func() bool {
 		res := herCall(t, env, "", "bots/conversations", map[string]any{"bot_id": env.bot.ID})
 		return !strings.Contains(string(res), herConv)
+	})
+}
+
+// hermeshd is killed while Her runs a command in a conversation, and she ends with it. Once both are
+// back she goes on by herself: she hears what cut her off, not that the owner cancelled the command,
+// and runs it again.
+func TestHerConversationGoesOnAfterARestart(t *testing.T) {
+	t.Setenv("HERMESH_HER_ON_MAC", "1") // on the machine whose hermeshd is killed
+	env := newHerEnvironment(t)
+	ctx := context.Background()
+	runs := filepath.ToSlash(filepath.Join(t.TempDir(), "runs"))
+	started, err := env.w.app.sessions.StartSession(ctx, &sessionv1.StartSessionRequest{
+		CommandId:      "her-goes-on",
+		MachineId:      env.machine,
+		ModelSelection: &sessionv1.ModelSelection{InstanceId: "her"},
+		InitialPrompt:  "[[mock:confirm:echo run >> " + runs + "; [ $(wc -l < " + runs + ") -gt 1 ] || sleep 120]] go",
+	})
+	if err != nil {
+		t.Fatalf("StartSession with Her: %v", err)
+	}
+	id := started.GetSession().GetSessionId()
+	session := func() *sessionv1.Session { // with what she asks approved
+		res, err := env.w.app.sessions.GetSession(ctx, &sessionv1.GetSessionRequest{MachineId: env.machine, SessionId: id})
+		if err != nil {
+			return nil
+		}
+		s := res.GetProjection().GetSession()
+		if s.PendingRequestId != "" {
+			env.w.app.sessions.RespondRuntimeRequest(ctx, &sessionv1.RespondRuntimeRequestRequest{
+				CommandId: "approve-" + s.PendingRequestId, MachineId: env.machine, SessionId: id, RequestId: s.PendingRequestId,
+				Decision: sessionv1.ApprovalDecision_APPROVAL_DECISION_ACCEPT_ONCE,
+			})
+		}
+		return s
+	}
+	eventually(t, time.Minute, "her command running", func() bool {
+		session()
+		_, err := os.Stat(runs)
+		return err == nil
+	})
+
+	env.w.restartOwner(true)
+
+	eventually(t, time.Minute, "her answer after the restart", func() bool {
+		s := session()
+		return s.GetStatus() == sessionv1.SessionStatus_SESSION_STATUS_IDLE && strings.HasPrefix(s.GetResult(), "做完了：Exit code: 0")
 	})
 }

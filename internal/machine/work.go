@@ -383,6 +383,11 @@ func (s *Store) recordKernelWork(sess *sessionv1.Session, run *sessionv1.Run, ev
 				return
 			}
 		}
+		if sess.Status == sessionv1.SessionStatus_SESSION_STATUS_RUNNING { // its turn goes on: at work from now
+			if err := w.turnStart(sess.SessionId, who, run.GetAuthor().GetId(), at); err != nil {
+				return
+			}
+		}
 	}
 	if err := w.stateSession(sess); err != nil {
 		return

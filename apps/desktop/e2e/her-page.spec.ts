@@ -138,10 +138,10 @@ test("Her's page: its tabs, and the pages its cards and rows open beside the con
   await expect(models).not.toContainText("撤回第三方 AI 共享授权");
   await expect(models).not.toContainText("Revoke Third-Party AI Sharing");
   await expect(models.getByTestId("her-chatgpt-sign-in")).toBeVisible();
-  const modelButton = models.locator(".bmodel").getByRole("button", { name: "模型", exact: true });
+  const modelButton = models.locator(".bmodel").first().getByRole("button", { name: "模型", exact: true });
   await modelButton.click();
   await page.getByRole("menuitemradio", { name: /^Hy3/ }).click();
-  const thinkingButton = models.locator(".bmodel").getByRole("button", { name: "思考强度", exact: true });
+  const thinkingButton = models.locator(".bmodel").first().getByRole("button", { name: "思考强度", exact: true });
   await expect(thinkingButton).toHaveText("不思考", { timeout: 30_000 });
   await thinkingButton.click();
   await page.getByRole("menuitemradio", { name: "高", exact: true }).click();
@@ -163,6 +163,26 @@ test("Her's page: its tabs, and the pages its cards and rows open beside the con
   await modelButton.click();
   await page.getByRole("menuitemradio", { name: /^Auto/ }).click();
   await expect(thinkingButton).toHaveCount(0);
+  // Her sub-agents follow the conversation until they get a model of their own; thinking there asks nothing first,
+  // and her own model stays.
+  const subAgents = models.getByTestId("her-sub-agent-model");
+  const subModel = subAgents.getByRole("button", { name: "模型", exact: true });
+  const subThinking = subAgents.getByRole("button", { name: "思考强度", exact: true });
+  await expect(subModel).toHaveText("跟随主对话");
+  await expect(subThinking).toHaveCount(0);
+  await subModel.click();
+  await page.getByRole("menuitemradio", { name: /^Hy3/ }).click();
+  await expect(subModel).toContainText("Hy3", { timeout: 30_000 });
+  await subThinking.click();
+  await page.getByRole("menuitemradio", { name: "高", exact: true }).click();
+  await expect(subThinking).toHaveText("高", { timeout: 30_000 });
+  await expect(page.getByRole("dialog", { name: "开启思维链？" })).toHaveCount(0);
+  await expect(modelButton).toContainText("Auto");
+  await snap(page, "her-page-model-sub-agents");
+  await subModel.click();
+  await page.getByRole("menuitemradio", { name: "跟随主对话", exact: true }).click();
+  await expect(subModel).toHaveText("跟随主对话", { timeout: 30_000 });
+  await expect(subThinking).toHaveCount(0);
   const provider = models.getByTestId("her-provider-tencent-token-plan");
   await expect(provider).toContainText("腾讯云 Token Plan", { timeout: 30_000 });
   await snap(page, "her-page-model");
@@ -342,10 +362,10 @@ test("Her's page: its tabs, and the pages its cards and rows open beside the con
     await expect(enModels).not.toContainText("Revoke Third-Party AI Sharing");
     await expect(enModels).not.toContainText("撤回第三方 AI 共享授权");
     await expect(enModels).not.toContainText("Review Third-Party AI Sharing");
-    const enModelButton = enModels.locator(".bmodel").getByRole("button", { name: "Model", exact: true });
+    const enModelButton = enModels.locator(".bmodel").first().getByRole("button", { name: "Model", exact: true });
     // As elsewhere here: the menu closes when its window loses focus, as a second app's launch can make it.
     await pickFrom(enModelButton, enPage.getByRole("menuitemradio", { name: /^Hy3/ }));
-    const enThinkingButton = enModels.locator(".bmodel").getByRole("button", { name: "Thinking", exact: true });
+    const enThinkingButton = enModels.locator(".bmodel").first().getByRole("button", { name: "Thinking", exact: true });
     await expect(enThinkingButton).toHaveText("Off", { timeout: 30_000 });
     await pickFrom(enThinkingButton, enPage.getByRole("menuitemradio", { name: "High", exact: true }));
     const enConfirm = enPage.getByRole("dialog", { name: "Turn on thinking?" });

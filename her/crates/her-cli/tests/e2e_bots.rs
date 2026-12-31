@@ -1222,6 +1222,121 @@ async fn a_bot_starts_with_thinking_off_when_offered_and_keeps_explicit_choice()
     assert_eq!(reopened["snapshot"]["session"]["thinking"], "xhigh", "explicitly enabled thinking is kept across clear");
 }
 
+/// The model and thinking of every chat request so far, in order, as `model/enable_thinking`.
+fn asked(env: &TestEnv) -> Vec<String> {
+    let said = |c: &Value| format!("{}/{}", c["model"].as_str().unwrap_or("?"), c.get("enable_thinking").unwrap_or(&Value::Null));
+    env.mock.stats().chat_controls().iter().map(said).collect()
+}
+
+/// `bots/set_sub_agent`: a bot's sub-agents run on a model and a thinking level of their own, in
+/// all of its conversations and after a restart, while the conversations keep theirs.
+#[tokio::test]
+async fn sub_agents_run_on_the_model_chosen_for_them() {
+    let env = TestEnv::new("manual", "").await;
+    let models_path = env.home.path().join("models.toml");
+    let mut models_cfg = std::fs::read_to_string(&models_path).unwrap();
+    models_cfg.push_str(&format!("\n[providers.bailian-token-plan]\nbase_url = \"{}/bailian/v1\"\n", env.mock.base_url()));
+    std::fs::write(&models_path, models_cfg).unwrap();
+    std::fs::write(
+        env.home.path().join("config.toml"),
+        "model = \"bailian-token-plan/qwen3.8-max\"\npermission_mode = \"manual\"\n[models]\nnetwork = false\n[llm]\nmax_retries = 2\n",
+    )
+    .unwrap();
+    let schema = SchemaCheck::new(&["BotSetSubAgentParams", "BotResult"]);
+    let off = "qwen3.8-max/false".to_string();
+
+    let (mut child, client, incoming) = env.spawn_rpc(&["serve", "--stdio"]);
+    native_init(&client).await;
+    let mut wire = route(incoming);
+    client.request("auth/set", json!({"provider": "bailian-token-plan", "api_key": "sk-plan-test"})).await.unwrap();
+    let listed = client.request("bots/subscribe", Value::Null).await.unwrap();
+    assert!(listed["bots"][0].get("sub_agent").is_none(), "nothing chosen: they follow");
+    let bot = listed["bots"][0]["id"].as_str().unwrap().to_string();
+    let main = open(&client, &bot).await;
+
+    // Without a choice, the conversation's own.
+    say(&client, &main, "[[mock:relay:查资料]] 帮我查一下").await;
+    until_event(&mut wire, |e| e["type"] == "idle").await;
+    let requests = asked(&env);
+    assert!(requests.len() >= 3 && requests.iter().all(|r| *r == off), "{requests:?}");
+
+    // The same model, thinking hard: the loaded conversation takes it up, and stays as it is itself.
+    let params = json!({"bot_id": bot, "model": "bailian-token-plan/qwen3.8-max", "thinking": "xhigh"});
+    schema.check("BotSetSubAgentParams", &params);
+    let set = client.request("bots/set_sub_agent", params).await.unwrap();
+    schema.check("BotResult", &set);
+    assert_eq!(set["bot"]["sub_agent"], json!({"model": "bailian-token-plan/qwen3.8-max", "thinking": "xhigh"}));
+    let row = until_row(&mut wire, &bot, |b| !b["sub_agent"].is_null()).await;
+    assert_eq!(row["sub_agent"]["thinking"], "xhigh", "every device hears");
+    let before = asked(&env).len();
+    say(&client, &main, "[[mock:relay:再查]] 再查一下").await;
+    until_event(&mut wire, |e| e["type"] == "idle").await;
+    let requests = asked(&env).split_off(before);
+    assert!(requests.contains(&"qwen3.8-max/true".to_string()) && requests.contains(&off), "{requests:?}");
+    client.request("server/shutdown", json!({})).await.unwrap();
+    common::exit_code(&mut child).await;
+
+    // Kept in its file, for a conversation loaded again and for a new one. Another model that does
+    // not offer the level gets one it does.
+    let (_child, client, incoming) = env.spawn_rpc(&["serve", "--stdio"]);
+    native_init(&client).await;
+    let mut wire = route(incoming);
+    let listed = client.request("bots/subscribe", Value::Null).await.unwrap();
+    assert_eq!(listed["bots"][0]["sub_agent"]["thinking"], "xhigh");
+    let main = open(&client, &bot).await;
+    let before = asked(&env).len();
+    say(&client, &main, "[[mock:relay:三查]] 三查").await;
+    until_event(&mut wire, |e| e["type"] == "idle").await;
+    let requests = asked(&env).split_off(before);
+    assert!(requests.contains(&"qwen3.8-max/true".to_string()), "{requests:?}");
+
+    let set = client.request("bots/set_sub_agent", json!({"bot_id": bot, "model": "bailian-token-plan/glm-5.3"})).await.unwrap();
+    assert_ne!(set["bot"]["sub_agent"]["thinking"], "off", "glm-5.3 cannot switch thinking off");
+    let other = client.request("bots/conversation_new", json!({"bot_id": bot})).await.unwrap()["session_id"].as_str().unwrap().to_string();
+    client.request("bots/open", json!({"bot_id": bot, "conversation": other})).await.unwrap();
+    let before = asked(&env).len();
+    say(&client, &other, "[[mock:relay:四查]] 四查").await;
+    until_event(&mut wire, |e| e["type"] == "idle").await;
+    let requests = asked(&env).split_off(before);
+    assert!(requests.iter().any(|r| r.starts_with("glm-5.3/")) && requests.contains(&off), "{requests:?}");
+
+    // Back to following.
+    let set = client.request("bots/set_sub_agent", json!({"bot_id": bot})).await.unwrap();
+    assert!(set["bot"].get("sub_agent").is_none(), "{set}");
+    let before = asked(&env).len();
+    say(&client, &other, "[[mock:relay:五查]] 五查").await;
+    until_event(&mut wire, |e| e["type"] == "idle").await;
+    let requests = asked(&env).split_off(before);
+    assert!(requests.iter().all(|r| *r == off), "{requests:?}");
+
+    // What cannot be: a level without a model, a provider that is not there.
+    assert!(client.request("bots/set_sub_agent", json!({"bot_id": bot, "thinking": "low"})).await.is_err());
+    assert!(client.request("bots/set_sub_agent", json!({"bot_id": bot, "model": "nobody/x"})).await.is_err());
+}
+
+/// The model chosen for sub-agents lost its key: the work goes on with the conversation's model,
+/// and the owner hears once.
+#[tokio::test]
+async fn sub_agents_fall_back_when_their_model_cannot_be_used() {
+    let env = TestEnv::new("manual", "").await;
+    let (_child, client, incoming) = env.spawn_rpc(&["serve", "--stdio"]);
+    native_init(&client).await;
+    let mut wire = route(incoming);
+    let listed = client.request("bots/subscribe", Value::Null).await.unwrap();
+    let bot = listed["bots"][0]["id"].as_str().unwrap().to_string();
+    let session = open(&client, &bot).await;
+    client.request("bots/set_sub_agent", json!({"bot_id": bot, "model": "deepseek/deepseek-flash"})).await.unwrap();
+    let mut warnings = 0;
+    for _ in 0..2 {
+        say(&client, &session, "[[mock:relay:查资料]] 帮我查一下").await;
+        let events = until_event(&mut wire, |e| e["type"] == "idle").await;
+        assert!(sent(&events).iter().any(|s| s.starts_with("查到了：")), "{events:?}");
+        warnings += events.iter().filter(|e| e["type"] == "warning" && e["message"].as_str().is_some_and(|m| m.contains("deepseek/deepseek-flash"))).count();
+    }
+    assert_eq!(warnings, 1);
+    assert!(asked(&env).iter().all(|r| r.starts_with("mock-1/")), "{:?}", asked(&env));
+}
+
 /// Changing a bot's permission mode applies across all of its conversations (loaded and unloaded)
 /// and their sub-agents.
 #[tokio::test]
