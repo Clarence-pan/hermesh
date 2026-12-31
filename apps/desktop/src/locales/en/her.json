@@ -434,7 +434,13 @@
     "codeCallsWarn": "More than 100 calls in one script is hard to review. The hard limit is 1000.",
     "codeTimeout": "Each run times out at {{timeout}}s by default, and at most {{max}}s, the same as bash.",
     "codeModels": "Models that may use it",
-    "codeNote": "A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model."
+    "codeNote": "A script can call tools. The chat shows one run_code row; each call inside it is on the log tab. Nothing is checked until you choose a model.",
+    "main": "Main Conversation",
+    "subAgent": "Sub-agents",
+    "follow": "Same as Main Conversation",
+    "subAgentNote": "Applies to sub-agents started from now on. Coding agents and scheduled tasks are not affected.",
+    "subAgentNoImages": "This model doesn’t support images, so sub-agents can’t view screenshots or document pages.",
+    "subAgentNoKey": "This model isn’t available right now. Sub-agents use the main conversation’s model for the time being."
   },
   "sheet": {
     "avatar": "Avatar",

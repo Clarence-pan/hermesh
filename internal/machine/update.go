@@ -13,7 +13,7 @@ import (
 // replacement by hermeshd or app-bundle replacement coordinated with the
 // desktop app).
 type Updater interface {
-	Bind(busy func() int, interrupt func(context.Context), onChange func(), onFailed func(errMsg string))
+	Bind(busy func() int, onChange func(), onFailed func(errMsg string))
 	Status() *machinev1.MachineUpdateStatus
 	CheckNow(ctx context.Context)
 	Trigger(ctx context.Context, whenIdle bool) error

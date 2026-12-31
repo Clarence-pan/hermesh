@@ -4117,6 +4117,9 @@ export struct OverviewPane {
                 this.renderUnreachableNotice(this.world.unreachableBanner!)
               }
 
+              // 磁盘剩余空间告警：警告与临界两级
+              this.renderDiskAlerts()
+
               // 2. Demo section when isDemo
               if (this.isDemo) {
                 this.renderDemoCard()
@@ -4231,6 +4234,50 @@ export struct OverviewPane {
       triggerLightHaptic();
       onTap();
     })
+  }
+
+  @Builder
+  renderDiskAlerts() {
+    Column({ space: 8 }) {
+      ForEach(this.diskAlertMachines(), (m: MachineDto) => {
+        Column({ space: 2 }) {
+          Text(this.diskAlertTitle(m))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(m.diskSeverity === 'critical' ? this.palette.danger : this.palette.warning)
+          Text(m.diskSeverity === 'critical'
+            ? L('New worktree creation is blocked until disk space is freed.')
+            : L('Clean up old worktrees or free disk space.'))
+            .fontSize(12.5)
+            .fontColor(m.diskSeverity === 'critical' ? this.palette.danger : this.palette.warning)
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding({ left: 4, right: 4, top: 4, bottom: 4 })
+      }, (m: MachineDto) => m.machineId)
+    }
+    .width('100%')
+  }
+
+  diskAlertMachines(): MachineDto[] {
+    const out: MachineDto[] = [];
+    for (let i = 0; i < this.world.machines.length; i++) {
+      const m = this.world.machines[i];
+      if (m.diskSeverity === 'warning' || m.diskSeverity === 'critical') {
+        out.push(m);
+      }
+    }
+    return out;
+  }
+
+  diskAlertTitle(m: MachineDto): string {
+    const name = m.local ? L('This computer') : m.name;
+    const free = `${(m.diskFreeBytes / (1024 * 1024 * 1024)).toFixed(1)} GB`;
+    const pct = `${m.diskFreePercent.toFixed(1)}%`;
+    if (m.diskSeverity === 'critical') {
+      return L('%@ is critically low on disk space: %@ (%@) left', name, free, pct);
+    }
+    return L('%@ is low on disk space: %@ (%@) left', name, free, pct);
   }
 
   @Builder

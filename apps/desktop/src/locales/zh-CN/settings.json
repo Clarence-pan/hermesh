@@ -798,5 +798,18 @@
     "badSlug": "标识只能用文字、数字、连字符或下划线，并且不能重复。",
     "needContent": "请填写常用语内容。",
     "dupSlug": "这个标识已经存在。"
+  },
+  "diskMonitor": {
+    "title": "磁盘空间监视",
+    "desc": "Hermesh 会检查此环境的剩余磁盘空间，并在工作树占满磁盘前发出警告。某一项阈值填 0 即关闭该项检查。",
+    "interval": "检查间隔（秒）",
+    "intervalDesc": "默认 30，最少 5。",
+    "warningGb": "警告阈值（GB）",
+    "warningPct": "警告阈值（%）",
+    "criticalGb": "临界阈值（GB）",
+    "criticalPct": "临界阈值（%）",
+    "save": "保存",
+    "saved": "磁盘监视设置已保存。",
+    "configPath": "保存在 {{path}}"
   }
 }

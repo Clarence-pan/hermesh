@@ -521,6 +521,10 @@ func StartCheckpointer(path string, writer *sql.DB, interval time.Duration, obse
 	return c, nil
 }
 
+// Now checkpoints at once, instead of at the next interval: what was committed
+// before then outlasts a power cut (the writer does not sync its commits).
+func (c *Checkpointer) Now() { c.db.Exec("PRAGMA wal_checkpoint(PASSIVE)") }
+
 // Close runs a final checkpoint (call it before closing the writer).
 func (c *Checkpointer) Close() error {
 	close(c.stop)

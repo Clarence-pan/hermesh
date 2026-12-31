@@ -85,7 +85,7 @@ enum Route: Hashable {
     case triggerRun(String, String) // 一次检查：trigger id, run id
     case herMemory // what Her remembers (docs/her-memory.md)
     case herModel // her model and thinking, and the model sign-ins of her environment
-    case herModelChoice // choosing Her's model, holding her connections while browsing
+    case herModelChoice(HerModelTarget) // choosing a model for Her or her sub-agents, holding her connections while browsing
     case herProvider(String) // a model provider's models, by its id
     case herEnvironment // where Her runs: the environments, storage, the console, turning her off
     case herStorage // where her data is on her machine

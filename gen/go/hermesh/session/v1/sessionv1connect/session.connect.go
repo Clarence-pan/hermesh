@@ -214,6 +214,12 @@ const (
 	// SessionServiceSetScratchWorkspaceProcedure is the fully-qualified name of the SessionService's
 	// SetScratchWorkspace RPC.
 	SessionServiceSetScratchWorkspaceProcedure = "/hermesh.session.v1.SessionService/SetScratchWorkspace"
+	// SessionServiceGetDiskMonitorProcedure is the fully-qualified name of the SessionService's
+	// GetDiskMonitor RPC.
+	SessionServiceGetDiskMonitorProcedure = "/hermesh.session.v1.SessionService/GetDiskMonitor"
+	// SessionServiceSetDiskMonitorProcedure is the fully-qualified name of the SessionService's
+	// SetDiskMonitor RPC.
+	SessionServiceSetDiskMonitorProcedure = "/hermesh.session.v1.SessionService/SetDiskMonitor"
 	// SessionServiceSyncOfficeFileProcedure is the fully-qualified name of the SessionService's
 	// SyncOfficeFile RPC.
 	SessionServiceSyncOfficeFileProcedure = "/hermesh.session.v1.SessionService/SyncOfficeFile"
@@ -317,6 +323,10 @@ type SessionServiceClient interface {
 	// Temporary workspace prefix and unique-directory switch. Default on.
 	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	// Disk-space monitor interval and Warning/Critical thresholds. Defaults
+	// apply when hermeshd.toml has no [disk] section.
+	GetDiskMonitor(context.Context, *v1.GetDiskMonitorRequest) (*v1.DiskMonitorSettings, error)
+	SetDiskMonitor(context.Context, *v1.SetDiskMonitorRequest) (*v1.DiskMonitorSettings, error)
 	// Owner-only. Exchange the live Office file, never a checkpoint or blob.
 	SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error)
 }
@@ -698,6 +708,18 @@ func NewSessionServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
 			connect.WithClientOptions(opts...),
 		),
+		getDiskMonitor: connect.NewClient[v1.GetDiskMonitorRequest, v1.DiskMonitorSettings](
+			httpClient,
+			baseURL+SessionServiceGetDiskMonitorProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("GetDiskMonitor")),
+			connect.WithClientOptions(opts...),
+		),
+		setDiskMonitor: connect.NewClient[v1.SetDiskMonitorRequest, v1.DiskMonitorSettings](
+			httpClient,
+			baseURL+SessionServiceSetDiskMonitorProcedure,
+			connect.WithSchema(sessionServiceMethods.ByName("SetDiskMonitor")),
+			connect.WithClientOptions(opts...),
+		),
 		syncOfficeFile: connect.NewClient[v1.SyncOfficeFileRequest, v1.SyncOfficeFileResponse](
 			httpClient,
 			baseURL+SessionServiceSyncOfficeFileProcedure,
@@ -770,6 +792,8 @@ type sessionServiceClient struct {
 	testSandboxPath           *connect.Client[v1.TestSandboxPathRequest, v1.TestSandboxPathResponse]
 	getScratchWorkspace       *connect.Client[v1.GetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
 	setScratchWorkspace       *connect.Client[v1.SetScratchWorkspaceRequest, v1.ScratchWorkspaceSettings]
+	getDiskMonitor            *connect.Client[v1.GetDiskMonitorRequest, v1.DiskMonitorSettings]
+	setDiskMonitor            *connect.Client[v1.SetDiskMonitorRequest, v1.DiskMonitorSettings]
 	syncOfficeFile            *connect.Client[v1.SyncOfficeFileRequest, v1.SyncOfficeFileResponse]
 }
 
@@ -1290,6 +1314,24 @@ func (c *sessionServiceClient) SetScratchWorkspace(ctx context.Context, req *v1.
 	return nil, err
 }
 
+// GetDiskMonitor calls hermesh.session.v1.SessionService.GetDiskMonitor.
+func (c *sessionServiceClient) GetDiskMonitor(ctx context.Context, req *v1.GetDiskMonitorRequest) (*v1.DiskMonitorSettings, error) {
+	response, err := c.getDiskMonitor.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
+// SetDiskMonitor calls hermesh.session.v1.SessionService.SetDiskMonitor.
+func (c *sessionServiceClient) SetDiskMonitor(ctx context.Context, req *v1.SetDiskMonitorRequest) (*v1.DiskMonitorSettings, error) {
+	response, err := c.setDiskMonitor.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // SyncOfficeFile calls hermesh.session.v1.SessionService.SyncOfficeFile.
 func (c *sessionServiceClient) SyncOfficeFile(ctx context.Context, req *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error) {
 	response, err := c.syncOfficeFile.CallUnary(ctx, connect.NewRequest(req))
@@ -1397,6 +1439,10 @@ type SessionServiceHandler interface {
 	// Temporary workspace prefix and unique-directory switch. Default on.
 	GetScratchWorkspace(context.Context, *v1.GetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
 	SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error)
+	// Disk-space monitor interval and Warning/Critical thresholds. Defaults
+	// apply when hermeshd.toml has no [disk] section.
+	GetDiskMonitor(context.Context, *v1.GetDiskMonitorRequest) (*v1.DiskMonitorSettings, error)
+	SetDiskMonitor(context.Context, *v1.SetDiskMonitorRequest) (*v1.DiskMonitorSettings, error)
 	// Owner-only. Exchange the live Office file, never a checkpoint or blob.
 	SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error)
 }
@@ -1774,6 +1820,18 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 		connect.WithSchema(sessionServiceMethods.ByName("SetScratchWorkspace")),
 		connect.WithHandlerOptions(opts...),
 	)
+	sessionServiceGetDiskMonitorHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceGetDiskMonitorProcedure,
+		svc.GetDiskMonitor,
+		connect.WithSchema(sessionServiceMethods.ByName("GetDiskMonitor")),
+		connect.WithHandlerOptions(opts...),
+	)
+	sessionServiceSetDiskMonitorHandler := connect.NewUnaryHandlerSimple(
+		SessionServiceSetDiskMonitorProcedure,
+		svc.SetDiskMonitor,
+		connect.WithSchema(sessionServiceMethods.ByName("SetDiskMonitor")),
+		connect.WithHandlerOptions(opts...),
+	)
 	sessionServiceSyncOfficeFileHandler := connect.NewUnaryHandlerSimple(
 		SessionServiceSyncOfficeFileProcedure,
 		svc.SyncOfficeFile,
@@ -1904,6 +1962,10 @@ func NewSessionServiceHandler(svc SessionServiceHandler, opts ...connect.Handler
 			sessionServiceGetScratchWorkspaceHandler.ServeHTTP(w, r)
 		case SessionServiceSetScratchWorkspaceProcedure:
 			sessionServiceSetScratchWorkspaceHandler.ServeHTTP(w, r)
+		case SessionServiceGetDiskMonitorProcedure:
+			sessionServiceGetDiskMonitorHandler.ServeHTTP(w, r)
+		case SessionServiceSetDiskMonitorProcedure:
+			sessionServiceSetDiskMonitorHandler.ServeHTTP(w, r)
 		case SessionServiceSyncOfficeFileProcedure:
 			sessionServiceSyncOfficeFileHandler.ServeHTTP(w, r)
 		default:
@@ -2157,6 +2219,14 @@ func (UnimplementedSessionServiceHandler) GetScratchWorkspace(context.Context, *
 
 func (UnimplementedSessionServiceHandler) SetScratchWorkspace(context.Context, *v1.SetScratchWorkspaceRequest) (*v1.ScratchWorkspaceSettings, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetScratchWorkspace is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) GetDiskMonitor(context.Context, *v1.GetDiskMonitorRequest) (*v1.DiskMonitorSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.GetDiskMonitor is not implemented"))
+}
+
+func (UnimplementedSessionServiceHandler) SetDiskMonitor(context.Context, *v1.SetDiskMonitorRequest) (*v1.DiskMonitorSettings, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("hermesh.session.v1.SessionService.SetDiskMonitor is not implemented"))
 }
 
 func (UnimplementedSessionServiceHandler) SyncOfficeFile(context.Context, *v1.SyncOfficeFileRequest) (*v1.SyncOfficeFileResponse, error) {

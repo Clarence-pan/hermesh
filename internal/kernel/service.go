@@ -193,6 +193,20 @@ func (s *Service) SetScratchWorkspace(ctx context.Context, req *sessionv1.SetScr
 	return s.engine.SetScratchWorkspaceSettings(req.GetSettings())
 }
 
+func (s *Service) GetDiskMonitor(ctx context.Context, _ *sessionv1.GetDiskMonitorRequest) (*sessionv1.DiskMonitorSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.GetDiskMonitorSettings()
+}
+
+func (s *Service) SetDiskMonitor(ctx context.Context, req *sessionv1.SetDiskMonitorRequest) (*sessionv1.DiskMonitorSettings, error) {
+	if err := s.sandboxPrincipal(ctx); err != nil {
+		return nil, err
+	}
+	return s.engine.SetDiskMonitorSettings(req.GetSettings())
+}
+
 func (s *Service) MarkSessionsSeen(ctx context.Context, req *sessionv1.MarkSessionsSeenRequest) (*sessionv1.MarkSessionsSeenResponse, error) {
 	return s.engine.MarkSessionsSeen(ctx, s.principal(ctx), req)
 }

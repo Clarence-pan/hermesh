@@ -273,7 +273,9 @@ func (t *sideTurn) handoff() string {
 	}
 	b.WriteString(keepLatest(entries, sideHandoffChars*3/4))
 	b.WriteString("\n</main_conversation>")
-	own, _ := t.entries(t.sideID, func(it *sessionv1.TurnItem) bool { return it.RunId != t.run.RunId })
+	own, _ := t.entries(t.sideID, func(it *sessionv1.TurnItem) bool {
+		return it.RunId != t.run.RunId || t.run.ProviderSessionId != "" // it goes on after a restart
+	})
 	if len(own) > 0 {
 		b.WriteString("\n\n<side_chat_so_far>\n" + keepLatest(own, sideOwnChars) + "\n</side_chat_so_far>")
 	}

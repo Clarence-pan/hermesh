@@ -232,7 +232,7 @@ impl TypedTool for BotSpawnAgent {
     type Args = BotSpawnArgs;
     const NAME: &'static str = "spawn_agent";
     const DESCRIPTION: &'static str = spawn_description!(
-        "Hand work to a sub-agent: a separate agent with your workspace, permissions, model and tools, except that it \
+        "Hand work to a sub-agent: a separate agent with your workspace, permissions and tools, except that it \
         cannot start agents. Use this for general research, writing, and files or data in your own folder — not for \
         coding, debugging, repo checks, tests or project work covered by a tool group (such as coding agents on the \
         user's computers). Do not list or read workspace files yourself first: the sub-agent inspects them itself.\n\n\

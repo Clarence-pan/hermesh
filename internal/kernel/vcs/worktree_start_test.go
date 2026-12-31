@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 )
 
 // Sessions that start together each add a worktree to the same repository, with no lock of
@@ -102,6 +103,61 @@ func TestPrepareWorktreeInEmptyFolder(t *testing.T) {
 
 	if _, _, created, err := mgr.PrepareWorktree(ctx, repo, "s_early", "main", ""); err != nil || created {
 		t.Fatalf("a worktree there already: created %v, %v", created, err)
+	}
+}
+
+// A worktree git was killed at, by a power cut, is made anew: it has only some of its files, and
+// the rest look deleted.
+func TestPrepareWorktreeCutOff(t *testing.T) {
+	ctx := context.Background()
+	repo := initTestRepo(t)
+	mgr := NewManager(filepath.Join(t.TempDir(), "worktrees"))
+	git := func(ctx context.Context, dir string, args ...string) string {
+		out, err := runGit(ctx, dir, nil, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for name, text := range map[string]string{".gitattributes": "slow.txt filter=slow\n", "slow.txt": "slow\n"} {
+		if err := os.WriteFile(filepath.Join(repo, name), []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	git(ctx, repo, "add", "-A")
+	git(ctx, repo, "commit", "-qm", "slow")
+
+	started := filepath.Join(t.TempDir(), "started")
+	git(ctx, repo, "config", "filter.slow.smudge", "touch '"+filepath.ToSlash(started)+"'; sleep 60")
+	cut, kill := context.WithTimeout(ctx, 30*time.Second)
+	defer kill()
+	go func() {
+		for cut.Err() == nil {
+			if _, err := os.Stat(started); err == nil {
+				kill()
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}()
+	wt := mgr.WorktreePath("s_cut")
+	if _, err := runGit(cut, repo, nil, "worktree", "add", "-q", "-b", "hermesh/s_cut", wt, "main"); err == nil {
+		t.Fatal("git was not killed")
+	}
+	git(ctx, repo, "config", "--unset", "filter.slow.smudge")
+	if _, err := os.Stat(filepath.Join(wt, "README.md")); err != nil {
+		t.Fatalf("git was killed before it had checked anything out: %v", err)
+	}
+
+	got, branch, created, err := mgr.PrepareWorktree(ctx, repo, "s_cut", "main", "")
+	if err != nil || got != wt || branch != "hermesh/s_cut" || !created {
+		t.Fatalf("PrepareWorktree = %q on %q, created %v, %v", got, branch, created, err)
+	}
+	// Windows' git (core.autocrlf) writes CRLF.
+	if b, err := os.ReadFile(filepath.Join(wt, "slow.txt")); err != nil || strings.ReplaceAll(string(b), "\r\n", "\n") != "slow\n" {
+		t.Fatalf("slow.txt = %q, %v", b, err)
+	}
+	if st := git(ctx, wt, "status", "--porcelain"); st != "" {
+		t.Fatalf("the worktree is not clean:\n%s", st)
 	}
 }
 

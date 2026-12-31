@@ -2,8 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type 
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { modelGroups } from "@hermesh/her-client";
-import type { ModelsListResult, ThinkingLevel } from "@hermesh/her-protocol";
+import type { BotSummary, ModelsListResult, ThinkingLevel } from "@hermesh/her-protocol";
 import { Icon } from "../icons";
+import { herAnswers } from "../skew";
 import { useStore } from "../store";
 import { useHer } from "./context";
 import { menuModels, modelTitle, thinkingFor, thinkingTitle, type MenuModel } from "./format";
@@ -363,5 +364,60 @@ export function ModelRows({ model, thinking, below, onModel, onThinking }: {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The model an assistant's sub-agents run on and how hard they think, for all of its conversations: what the
+ * conversation that starts them does, until one is chosen. Her keeps the level when the new model offers it.
+ */
+export function SubAgentRows({ bot }: { bot: BotSummary }) {
+  const { t } = useTranslation("her");
+  const { t: tc } = useTranslation("common");
+  const her = useHer();
+  const models = her.env.models;
+  const chosen = bot.sub_agent ?? null;
+  const entry = chosen && menuModels(models, chosen.model).find((m) => m.id === chosen.model);
+  const noKey = models.providers.length > 0 && entry?.note === "noKey";
+  const { levels, title } = useModelSwitch({ model: chosen?.model ?? null, thinking: chosen?.thinking ?? "default", models, onModel: () => {} });
+  const set = (model?: string, thinking?: ThinkingLevel) => void her.run(() => her.call("bots/set_sub_agent", { bot_id: bot.id, model, thinking }));
+  const older = herAnswers(her.machine, "bots/set_sub_agent") === false;
+  return (
+    <section data-testid="her-sub-agent-model">
+      <h3 className="fhead">{t("model.subAgent")}</h3>
+      <div className="fgroup bmodel">
+        <div className="frow">
+          <span className="fl">{t("model.model")}</span>
+          <div className="fv">
+            {older ? (
+              <span className="hp-val">{tc("needsUpdate.mark")}</span>
+            ) : (
+              <MenuButton className="mb" align="right" below title={t("model.model")} label={<><span className="lbl strong">{chosen ? title : t("model.follow")}</span><Icon name="chevD" /></>}>
+                {(close) => (
+                  <>
+                    <MenuItem checked={!chosen} label={t("model.follow")} onClick={() => (close(), chosen && set())} />
+                    <div className="msep" role="separator" />
+                    <ModelList models={models} current={chosen?.model} search onClose={close} onPick={(m) => (close(), m.id !== chosen?.model && set(m.id))} />
+                  </>
+                )}
+              </MenuButton>
+            )}
+          </div>
+        </div>
+        {chosen && levels.length > 0 && (
+          <div className="frow">
+            <span className="fl">{t("model.thinking")}</span>
+            <div className="fv">
+              <MenuButton className="mb" align="right" below title={t("model.thinking")} label={<><span className="lbl strong">{thinkingTitle(chosen.thinking)}</span><Icon name="chevD" /></>}>
+                {(close) => <ThinkingItems thinking={chosen.thinking} levels={levels} onThinking={(l) => l !== chosen.thinking && set(chosen.model, l)} close={close} />}
+              </MenuButton>
+            </div>
+          </div>
+        )}
+      </div>
+      {noKey && <p className="set-note warn">{t("model.subAgentNoKey")}</p>}
+      {entry && !entry.note && !entry.images && <p className="set-note">{t("model.subAgentNoImages")}</p>}
+      <p className="set-note">{t("model.subAgentNote")}</p>
+    </section>
   );
 }

@@ -27,6 +27,7 @@ import (
 	identityv1 "github.com/hermeshai/hermesh/gen/go/hermesh/identity/v1"
 	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/diskmon"
 	"github.com/hermeshai/hermesh/internal/flock"
 	"github.com/hermeshai/hermesh/internal/herhost"
 	"github.com/hermeshai/hermesh/internal/kernel"
@@ -135,6 +136,7 @@ type Machine struct {
 	validShareIDs     map[string]bool                    // last seen valid share IDs across held + tunnel shares
 	health            []*machinev1.MachineProblem        // what keeps it from working (health.go)
 	healthAt          time.Time                          // when it was read
+	diskMon           *diskmon.Monitor                   // 工作树/数据盘剩余空间
 	paused            bool
 	infos             map[string]rt.Info       // what the last check of each coding agent found
 	checked           time.Time                // when the last check of all of them ended
@@ -281,9 +283,6 @@ func Open(cfg Config) (*Machine, error) {
 	if n.cfg.Updater != nil {
 		n.cfg.Updater.Bind(
 			n.Busy,
-			func(ctx context.Context) {
-				n.Local().InterruptActive(ctx)
-			},
 			func() {
 				n.kickStatus()
 				n.notifyStateChanged()
@@ -984,7 +983,10 @@ func (n *Machine) Status() *machinev1.MachineStatus {
 			st.Update = n.cfg.Updater.Status()
 		}
 	}
-	if free, _, ok := diskSpaceNearest(n.worktreeRoot()); ok {
+	if snap, ok := n.diskSnapshot(); ok {
+		st.DiskFreeBytes = snap.FreeBytes
+		st.DiskSpace = diskStatusProto(snap)
+	} else if free, _, ok := diskSpaceNearest(n.worktreeRoot()); ok {
 		st.DiskFreeBytes = free
 	} else if free, _, ok := diskSpaceNearest(n.cfg.DataDir); ok {
 		st.DiskFreeBytes = free
@@ -1003,14 +1005,17 @@ func (n *Machine) Run(ctx context.Context) error {
 	}
 	go n.Janitor(ctx)
 	go n.CountWork(ctx)
+	n.startDiskMonitor(ctx)
 	go n.icons().checkAll(true)
 	n.prepareUnsandboxed()
+	context.AfterFunc(ctx, n.sessions.Stopping)
 	go n.serveSessionTools(ctx)
 	go n.serveUnsandboxed(ctx)
 	go n.serveControl(ctx)
 	n.ensureLocalHerGrant()
 	n.startHer()
 	n.startChannels()
+	go n.resumeSessions(ctx)
 	n.log.Info("hermeshd machine running", "machine", n.MachineID(), "name", n.Name(), "paired", n.Paired(), "relay", n.RelayURL())
 	for {
 		if n.Paired() {
@@ -1031,6 +1036,23 @@ func (n *Machine) Run(ctx context.Context) error {
 		case <-n.meshWake:
 		case <-done:
 		}
+	}
+}
+
+// resumeSessions goes on with the turns that this hermeshd's last end cut off, once serveSessionTools
+// listens: an agent is told of its tools only as it starts.
+func (n *Machine) resumeSessions(ctx context.Context) {
+	for range 200 {
+		n.tools.mu.Lock()
+		listening := n.tools.path != ""
+		n.tools.mu.Unlock()
+		if listening {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if ctx.Err() == nil {
+		n.sessions.ResumeInterrupted()
 	}
 }
 

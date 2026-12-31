@@ -593,6 +593,7 @@ func (d *Driver) StartSession(ctx context.Context, spec runtime.StartSpec) (runt
 	if err != nil {
 		return nil, err
 	}
+	proc.Record(spec.ProcDir)
 	spec.Timeline.Mark("spawn")
 	sessCtx, sessCancel := context.WithCancel(ctx)
 	s := &session{
@@ -1317,6 +1318,7 @@ type wireLine struct {
 	ParentToolID   string          `json:"parent_tool_use_id"`
 	Errors         []string        `json:"errors"`
 	TerminalReason string          `json:"terminal_reason"`
+	Reason         json.RawMessage `json:"reason"`
 	CostUSD        float64         `json:"total_cost_usd"`
 	Usage          struct {
 		InputTokens  uint64 `json:"input_tokens"`
@@ -2005,7 +2007,7 @@ func (s *session) readLoop() {
 }
 
 func (s *session) emitResultLine(l wireLine) {
-	if l.Subtype == "interrupted" || l.TerminalReason == "interrupted" {
+	if l.Subtype == "interrupted" || l.TerminalReason == "interrupted" || l.TerminalReason == "aborted_tools" || l.TerminalReason == "aborted_streaming" {
 		s.emit(runtime.Event{Kind: runtime.EventTurnInterrupted})
 		return
 	}
@@ -3117,7 +3119,8 @@ func (s *session) startClaudeOutputTailer(bg *claudeBgTask) {
 
 func (s *session) handleTaskSystemLine(l wireLine) {
 	taskID := strings.TrimSpace(l.TaskID)
-	if taskID == "" {
+	// A resumed conversation tells of the tasks its last process had: those ended with it.
+	if taskID == "" || string(l.Reason) == `"unfinished_at_resume"` {
 		return
 	}
 	kind := sessionv1.BackgroundTaskKind_BACKGROUND_TASK_KIND_COMMAND

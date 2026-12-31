@@ -183,5 +183,13 @@
     "stale": "窗口已重置，下次查询或运行后更新",
     "notStarted": "使用后开始计时",
     "foot": "额度由各提供方给出：打开此页时向这台 Mac 上的 Claude Code、Codex 和 Antigravity 查询，运行任务时也会更新。Hermesh 只转述，不读取账号。其他电脑上的，是它们上次给出的数。"
+  },
+  "disk": {
+    "thisMachine": "这台电脑",
+    "warningTitle": "{{name}} 磁盘空间不足：剩余 {{free}}（{{pct}}）",
+    "warningBody": "警告阈值是 {{threshold}}。请清理旧工作树或释放 {{mount}} 上的空间。",
+    "criticalTitle": "{{name}} 磁盘空间严重不足：剩余 {{free}}（{{pct}}）",
+    "criticalBody": "临界阈值是 {{threshold}}。在 {{mount}} 释放空间之前，无法新建工作树。",
+    "threshold": "{{size}} 或 {{pct}}"
   }
 }

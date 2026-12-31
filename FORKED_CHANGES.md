@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 共同祖先（上次同步） | `5c435bdd2b78d66eda5475c9aeffe64a6e8e6d93`（2026-12-29，「在侧边栏直接编辑与 Agent 共享的工作文件」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0） |
-| Fork `main` HEAD | 基于 `40aed9d80cf706c996943e00c8739df23fae3881` 合入上游 `5c435bdd` 的同步分支（2026-12-29） |
-| 相对祖先 | fork 多 141 commit；`git diff --stat 5c435bdd`：594 files，+79609 / −23486 |
-| 上游现状 | `upstream/main` 为 `5c435bdd`（2026-12-29），已合入本同步分支 |
+| 共同祖先（上次同步） | `3c540e9d2219f905cadcda2cb1c44b2d961c7fba`（2026-12-30，「test(kernel): count streamed deltas once the subscriber has them all」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0、Her 子智能体模型、重启后续跑任务） |
+| Fork `main` HEAD | 基于 `69b11e71ebe3cbed1be9195734c09ce8349bab58` 合入上游 `3c540e9d` 的同步分支（2026-12-31） |
+| 相对祖先 | fork 多 149 commit；`git diff --stat 3c540e9d`：626 files，+82958 / −23761 |
+| 上游现状 | `upstream/main` 为 `3c540e9d`（2026-12-30），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
 
@@ -46,6 +46,7 @@
 - **macOS sandbox-exec**（#28、#44）：默认关闭的黑名单隔离；profile 写入串行化，ENOENT 不再误判为缺运行时。`internal/sandbox/`。iOS 无沙箱设置页。
 - **沙箱外 bash**（#33）：可选 `allow_unsandboxed_exec`；每次仍须人工 Allow Once / Deny。`internal/unsandboxed/`，`her/crates/her-tools/src/builtin/unsandboxed.rs`。
 - **独立临时工作区**（#34、#46）：`[workspace] unique_dirs` 默认开；目录名 `tmp-` + 8 位十六进制（共 12 字符）。`internal/workspace/config.go`。
+- **磁盘剩余空间监视**：Linux / macOS / Windows 按 `[disk]` 间隔检查；警告与临界两级横幅；临界时拒绝新建工作树。`internal/diskmon/`，`MachineStatus.disk_space`。
 
 ## 工程、脚本与配置
 

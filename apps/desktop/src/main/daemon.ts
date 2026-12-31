@@ -1,8 +1,12 @@
+import { createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-node";
+import { LocalService } from "@hermesh/proto/local";
 import { app, BrowserWindow, dialog } from "electron";
 import { assessDaemonImpact, hasActiveWork, impactLines, resolveDaemonState, type DaemonInfo, type DaemonState } from "../shared/daemon";
 import { i18n } from "../shared/i18n";
 import { setGatewayPaused } from "./gateway";
 import { setWatchPaused, wakeWatch, world, worldListeners } from "./notify";
+import { socketPath } from "./paths";
 import { platform } from "./platform";
 import { signerBusy } from "./signer";
 
@@ -118,6 +122,12 @@ export async function startBackgroundService(): Promise<void> {
   }
 }
 
+/** Stops the tasks running on this computer, as its owner was told: they do not go on by themselves once the service is back. */
+async function stopTasks(): Promise<void> {
+  const local = createClient(LocalService, createConnectTransport({ baseUrl: "http://hermeshd", httpVersion: "1.1", useBinaryFormat: true, nodeOptions: { socketPath: socketPath() } }));
+  await local.stopSessions({}, { timeoutMs: 5_000 }).catch((e: unknown) => console.warn("stopping the tasks:", e));
+}
+
 /** Stops the background service after explaining what will be affected. Returns true when stopped. */
 export async function stopBackgroundService(opts: { confirm?: boolean } = {}): Promise<boolean> {
   if (!daemonControlAvailable() || transition !== null) return false;
@@ -145,6 +155,7 @@ export async function stopBackgroundService(opts: { confirm?: boolean } = {}): P
   setWatchPaused(true);
   emit();
   try {
+    await stopTasks();
     await platform.stopDaemon();
   } finally {
     transition = null;
@@ -184,6 +195,7 @@ async function handleQuitWithStop(): Promise<void> {
   setWatchPaused(true);
   emit();
   try {
+    await stopTasks();
     await platform.stopDaemon();
   } finally {
     transition = null;

@@ -3,6 +3,11 @@
 .ov-warn{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--orange)}
 .ov-warn.her-off{color:var(--l2)}
 .ov-warn.her-off .link{margin-left:auto}
+.ov-disk{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.45}
+.ov-disk b{display:block;font-size:13px}
+.ov-disk p{margin:2px 0 0;color:inherit;opacity:.92}
+.ov-disk.warning{background:color-mix(in srgb, var(--orange) 16%, transparent);color:var(--orange);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--orange) 35%, transparent)}
+.ov-disk.critical{background:color-mix(in srgb, var(--red) 16%, transparent);color:var(--red);box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--red) 40%, transparent)}
 .arow .at code{font-size:12px}
 .arow .ai.r{background:var(--red-bg);color:var(--red)}
 .arow .at span.wrap{white-space:normal;line-height:1.5}

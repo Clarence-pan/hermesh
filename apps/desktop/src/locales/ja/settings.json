@@ -797,5 +797,18 @@
     "badSlug": "文字・数字・ハイフン・アンダースコアだけを使い、重複しないでください。",
     "needContent": "定型文の本文を入力してください。",
     "dupSlug": "そのスラッグはすでに使われています。"
+  },
+  "diskMonitor": {
+    "title": "ディスク容量の監視",
+    "desc": "Hermesh はこの環境の空き容量を確認し、worktree がディスクを埋める前に警告します。しきい値を 0 にするとその判定をオフにします。",
+    "interval": "確認間隔（秒）",
+    "intervalDesc": "既定は 30、最小は 5 です。",
+    "warningGb": "警告（GB 未満）",
+    "warningPct": "警告（% 未満）",
+    "criticalGb": "危険（GB 未満）",
+    "criticalPct": "危険（% 未満）",
+    "save": "保存",
+    "saved": "ディスク監視の設定を保存しました。",
+    "configPath": "{{path}} に保存されています"
   }
 }

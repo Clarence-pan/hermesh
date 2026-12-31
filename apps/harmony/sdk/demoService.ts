@@ -1612,6 +1612,7 @@ export function createDemoController(): DemoController {
   let herThinking = "default";
   let herPermissionMode = "manual";
   let herDeliveriesSeen = 1;
+  let herSubAgent: { model: string; thinking: string } | null = null;
   let herMemoryCleared = false;
   const getHerMemoryText = (): string => (herMemoryCleared ? "" : demoLocale().herMemoryText);
   let herMemoryPages = [
@@ -2150,6 +2151,7 @@ export function createDemoController(): DemoController {
       typing: false,
       unread: 0,
       muted: false,
+      ...(herSubAgent ? { sub_agent: herSubAgent } : {}),
       created_at: isoSec(now - 7 * 86400),
       last: last
         ? {
@@ -2462,6 +2464,15 @@ export function createDemoController(): DemoController {
         return {};
       case "bots/update":
         return { bot: buildHerBotSummary() };
+      case "bots/set_sub_agent": {
+        const chosen = herModelsCatalog.find((m) => m.id === rawParams.model);
+        const asked = typeof rawParams.thinking === "string" ? rawParams.thinking : (herSubAgent?.thinking ?? "");
+        herSubAgent = chosen
+          ? { model: chosen.id, thinking: asked === "default" || chosen.thinking_levels.includes(asked) ? asked : chosen.default_thinking }
+          : null;
+        emitHerNotification("bots/changed", { bots: [buildHerBotSummary()], deleted: [] });
+        return { bot: buildHerBotSummary() };
+      }
       case "bots/create":
         return {
           bot: {

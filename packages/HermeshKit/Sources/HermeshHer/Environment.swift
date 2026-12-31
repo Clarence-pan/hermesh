@@ -39,6 +39,8 @@ public struct HerBot: Equatable, Sendable {
     public var deliveriesLatest: Int
     /// The latest place the owner left in one of its files (reading/set): the places changed when it moves.
     public var readingLatest: Int
+    /// What its sub-agents run on; nil: what the conversation that starts them does.
+    public var subAgent: HerSubAgentModel?
 
     public init?(_ j: JSON) {
         guard let id = j["id"].string else { return nil }
@@ -54,7 +56,14 @@ public struct HerBot: Equatable, Sendable {
         newDeliveries = j["new_deliveries"].int ?? 0
         deliveriesLatest = j["deliveries_latest"].int ?? 0
         readingLatest = j["reading_latest"].int ?? 0
+        subAgent = j["sub_agent"]["model"].string.map { HerSubAgentModel(model: $0, thinking: j["sub_agent"]["thinking"].string ?? "default") }
     }
+}
+
+/// The model an assistant's sub-agents run on (provider/model-id) and how hard they think (her's SubAgentModel).
+public struct HerSubAgentModel: Equatable, Sendable {
+    public var model: String
+    public var thinking: String
 }
 
 /// The list with bots/changed applied: each bot replaces its earlier row or joins; deleted ones leave.
@@ -80,6 +89,8 @@ public struct HerModel: Equatable, Sendable {
     public var thinkingLevels: [String] = []
     /// The level a conversation starts with on it.
     public var defaultThinking = "default"
+    /// It takes images.
+    public var images = false
 }
 
 /// A provider of models, with how it is signed in to.
@@ -89,6 +100,8 @@ public struct HerProvider: Equatable, Sendable {
     public var names: [String: String]
     /// "api_key", "connection", "command" or "none".
     public var auth: String
+    /// It has what it signs in with, as far as her knows.
+    public var keyed = true
     /// A Token Plan: a model plan the owner subscribes to, with a key of its own.
     public var plan: Bool
     /// A Token Plan's page for its key.
@@ -118,12 +131,12 @@ public struct HerModels: Equatable, Sendable {
         defaultModel = j["defaults"]["model"].string
         models = (j["models"].array ?? []).compactMap { m in
             m["id"].string.map { HerModel(id: $0, name: m["name"].string ?? $0, provider: m["provider"].string ?? "", available: m["available"].bool ?? false, shown: m["shown"].bool ?? false,
-                                          thinkingLevels: (m["thinking_levels"].array ?? []).compactMap(\.string), defaultThinking: m["default_thinking"].string ?? "default") }
+                                          thinkingLevels: (m["thinking_levels"].array ?? []).compactMap(\.string), defaultThinking: m["default_thinking"].string ?? "default", images: m["images"].bool ?? false) }
         }
         providers = (j["providers"].array ?? []).compactMap { p in
             p["id"].string.map {
                 HerProvider(id: $0, name: p["name"].string ?? $0, names: (p["names"].object ?? [:]).compactMapValues(\.string),
-                            auth: p["auth"].string ?? "", plan: !p["plan"].isNull, keyPage: p["plan"]["key_url"].string.flatMap(URL.init(string:)))
+                            auth: p["auth"].string ?? "", keyed: p["credential"].string != "missing", plan: !p["plan"].isNull, keyPage: p["plan"]["key_url"].string.flatMap(URL.init(string:)))
             }
         }
     }
@@ -138,6 +151,14 @@ public struct HerModels: Equatable, Sendable {
     /// A model as people read it: its name, else its id without the provider.
     public func title(_ ref: String) -> String { models.first { $0.id == ref }?.name ?? herModelName(ref) }
 
+    /// Why a chosen model needs a word: its provider has no credentials that work, so her falls back from it, or it
+    /// takes no images. Nil while the models are not loaded.
+    public func trouble(_ ref: String) -> HerModelTrouble? {
+        guard !providers.isEmpty else { return nil }
+        if let m = models.first(where: { $0.id == ref }) { return !m.available ? .unavailable : m.images ? nil : .noImages }
+        return provider(String(ref.prefix { $0 != "/" }))?.keyed == true ? nil : .unavailable
+    }
+
     public func provider(_ id: String) -> HerProvider? { providers.first { $0.id == id } }
 
     /// The thinking levels a model offers besides "default" (the Mac's thinking menu); none: no control.
@@ -151,6 +172,8 @@ public struct HerModels: Equatable, Sendable {
         return m?.thinkingLevels.contains("off") == true ? "off" : "default"
     }
 }
+
+public enum HerModelTrouble: Equatable, Sendable { case unavailable, noImages }
 
 /// A model's id without its provider ("deepseek/deepseek-chat": deepseek-chat).
 public func herModelName(_ ref: String) -> String {

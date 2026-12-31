@@ -797,5 +797,18 @@
     "badSlug": "문자, 숫자, 하이픈, 밑줄만 쓰고 슬러그는 겹치지 않아야 합니다.",
     "needContent": "상용구 내용을 입력하세요.",
     "dupSlug": "이미 사용 중인 슬러그입니다."
+  },
+  "diskMonitor": {
+    "title": "디스크 공간 모니터",
+    "desc": "Hermesh가 이 환경의 남은 디스크 공간을 확인하고 워크트리가 디스크를 채우기 전에 경고합니다. 임계값을 0으로 두면 해당 검사를 끕니다.",
+    "interval": "확인 간격(초)",
+    "intervalDesc": "기본값 30, 최소 5.",
+    "warningGb": "경고 기준(GB 미만)",
+    "warningPct": "경고 기준(% 미만)",
+    "criticalGb": "위험 기준(GB 미만)",
+    "criticalPct": "위험 기준(% 미만)",
+    "save": "저장",
+    "saved": "디스크 모니터 설정을 저장했습니다.",
+    "configPath": "{{path}} 에 저장됩니다"
   }
 }

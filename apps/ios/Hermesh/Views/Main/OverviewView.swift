@@ -104,6 +104,7 @@ struct OverviewView: View {
     /// map, which stays where it was tapped).
     @ViewBuilder private func live(list: [Need], team: TeamState, step: GuideStep?, map: LinkMap, about: (nodes: Set<String>, line: String?)) -> some View {
         UnreachableNotice()
+        DiskSpaceNotice()
         if model.hasWorld {
             if model.isDemo { demo }
             pendingCopies

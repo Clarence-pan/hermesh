@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/hermeshai/hermesh/internal/diskmon"
 	"github.com/hermeshai/hermesh/internal/kernel/vcs"
 	rt "github.com/hermeshai/hermesh/internal/runtime"
 	"github.com/hermeshai/hermesh/internal/shellenv"
@@ -260,6 +261,9 @@ func (w *Workspace) Create(ctx context.Context, repo, baseRef, sessionID string)
 	if err := os.MkdirAll(w.root, 0o700); err != nil {
 		return "", "", err
 	}
+	if err := diskmon.GuardNewWorktree(w.Path(sessionID)); err != nil {
+		return "", "", err
+	}
 	if common := plainGitDir(repo); common != "" {
 		err = w.addWorktree(ctx, repo, common, base, branch, sessionID, false)
 	} else {
@@ -409,6 +413,9 @@ func (w *Workspace) Restore(ctx context.Context, repo, sessionID string) error {
 		return os.MkdirAll(w.Path(sessionID), 0o700)
 	}
 	if err := os.MkdirAll(w.root, 0o700); err != nil {
+		return err
+	}
+	if err := diskmon.GuardNewWorktree(w.Path(sessionID)); err != nil {
 		return err
 	}
 	branch := "hermesh/" + sessionID

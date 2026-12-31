@@ -90,7 +90,7 @@ message SideChatSummary {
 
 | 位置 | 原因 |
 |---|---|
-| `recoverOrphans` | 重启后把中断的旁聊收尾 |
+| `recoverOrphans` | 重启后让中断的旁聊继续，不能继续的收尾 |
 | `BusyCount`、`SessionSummary().Running` | 更新或重启前要等旁聊答完。Claude 桌面端就因为漏算而丢过旁聊 |
 | `importedSessions`、`SessionOfNative` | 旁聊的原生记录不能被当成可导入的外部会话 |
 | `seedPersonUploads`、`InterruptByClient` | 按全部会话清点 |

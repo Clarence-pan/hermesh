@@ -25,6 +25,48 @@ fileprivate nonisolated struct _GeneratedWithProtocGenSwiftVersion: SwiftProtobu
   typealias Version = _2
 }
 
+public nonisolated enum Hermesh_Machine_V1_DiskSpaceSeverity: SwiftProtobuf.Enum, Swift.CaseIterable {
+  public typealias RawValue = Int
+  case unspecified // = 0
+  case ok // = 1
+  case warning // = 2
+  case critical // = 3
+  case UNRECOGNIZED(Int)
+
+  public init() {
+    self = .unspecified
+  }
+
+  public init?(rawValue: Int) {
+    switch rawValue {
+    case 0: self = .unspecified
+    case 1: self = .ok
+    case 2: self = .warning
+    case 3: self = .critical
+    default: self = .UNRECOGNIZED(rawValue)
+    }
+  }
+
+  public var rawValue: Int {
+    switch self {
+    case .unspecified: return 0
+    case .ok: return 1
+    case .warning: return 2
+    case .critical: return 3
+    case .UNRECOGNIZED(let i): return i
+    }
+  }
+
+  // The compiler won't synthesize support with the UNRECOGNIZED case.
+  public static let allCases: [Hermesh_Machine_V1_DiskSpaceSeverity] = [
+    .unspecified,
+    .ok,
+    .warning,
+    .critical,
+  ]
+
+}
+
 public nonisolated enum Hermesh_Machine_V1_HerLatestKind: SwiftProtobuf.Enum, Swift.CaseIterable {
   public typealias RawValue = Int
   case unspecified // = 0
@@ -869,11 +911,82 @@ public nonisolated struct Hermesh_Machine_V1_MachineStatus: @unchecked Sendable 
   /// Clears the value of `storageCleanup`. Subsequent reads from it will return its default value.
   public mutating func clearStorageCleanup() {_uniqueStorage()._storageCleanup = nil}
 
+  /// Remaining disk space on the filesystems that hold worktrees and data.
+  /// The owner's only. Unset on a hermeshd from before disk monitoring.
+  public var diskSpace: Hermesh_Machine_V1_DiskSpaceStatus {
+    get {_storage._diskSpace ?? Hermesh_Machine_V1_DiskSpaceStatus()}
+    set {_uniqueStorage()._diskSpace = newValue}
+  }
+  /// Returns true if `diskSpace` has been explicitly set.
+  public var hasDiskSpace: Bool {_storage._diskSpace != nil}
+  /// Clears the value of `diskSpace`. Subsequent reads from it will return its default value.
+  public mutating func clearDiskSpace() {_uniqueStorage()._diskSpace = nil}
+
   public var unknownFields = SwiftProtobuf.UnknownStorage()
 
   public init() {}
 
   fileprivate var _storage = _StorageClass.defaultInstance
+}
+
+/// DiskSpaceThresholds are the monitor's interval and two-tier limits.
+/// A bytes or percent value of 0 disables that sub-check.
+public nonisolated struct Hermesh_Machine_V1_DiskSpaceThresholds: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var intervalSeconds: UInt32 = 0
+
+  public var warningBytes: UInt64 = 0
+
+  public var warningPercent: Double = 0
+
+  public var criticalBytes: UInt64 = 0
+
+  public var criticalPercent: Double = 0
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+}
+
+/// DiskSpaceStatus is the latest reading of the machine's worktree/data disks.
+public nonisolated struct Hermesh_Machine_V1_DiskSpaceStatus: Sendable {
+  // SwiftProtobuf.Message conformance is added in an extension below. See the
+  // `Message` and `Message+*Additions` files in the SwiftProtobuf library for
+  // methods supported on all messages.
+
+  public var severity: Hermesh_Machine_V1_DiskSpaceSeverity = .unspecified
+
+  public var freeBytes: UInt64 = 0
+
+  public var totalBytes: UInt64 = 0
+
+  public var freePercent: Double = 0
+
+  /// Path that was checked, and the mount or volume it belongs to.
+  public var path: String = String()
+
+  public var mount: String = String()
+
+  /// True when severity is critical: new worktrees are refused.
+  public var worktreeBlocked: Bool = false
+
+  public var thresholds: Hermesh_Machine_V1_DiskSpaceThresholds {
+    get {_thresholds ?? Hermesh_Machine_V1_DiskSpaceThresholds()}
+    set {_thresholds = newValue}
+  }
+  /// Returns true if `thresholds` has been explicitly set.
+  public var hasThresholds: Bool {self._thresholds != nil}
+  /// Clears the value of `thresholds`. Subsequent reads from it will return its default value.
+  public mutating func clearThresholds() {self._thresholds = nil}
+
+  public var unknownFields = SwiftProtobuf.UnknownStorage()
+
+  public init() {}
+
+  fileprivate var _thresholds: Hermesh_Machine_V1_DiskSpaceThresholds? = nil
 }
 
 /// MachineUpdateStatus reports whether this machine can update Hermesh itself,
@@ -2643,6 +2756,10 @@ public nonisolated struct Hermesh_Machine_V1_SetHerReflectionWatermarkResponse: 
 
 fileprivate nonisolated let _protobuf_package = "hermesh.machine.v1"
 
+nonisolated extension Hermesh_Machine_V1_DiskSpaceSeverity: SwiftProtobuf._ProtoNameProviding {
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0DISK_SPACE_SEVERITY_UNSPECIFIED\0\u{1}DISK_SPACE_SEVERITY_OK\0\u{1}DISK_SPACE_SEVERITY_WARNING\0\u{1}DISK_SPACE_SEVERITY_CRITICAL\0")
+}
+
 nonisolated extension Hermesh_Machine_V1_HerLatestKind: SwiftProtobuf._ProtoNameProviding {
   public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{2}\0HER_LATEST_KIND_UNSPECIFIED\0\u{1}HER_LATEST_KIND_MESSAGE\0\u{1}HER_LATEST_KIND_QUESTION\0\u{1}HER_LATEST_KIND_APPROVAL\0")
 }
@@ -3336,7 +3453,7 @@ nonisolated extension Hermesh_Machine_V1_GetInfoResponse: SwiftProtobuf.Message,
 
 nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
   public static let protoMessageName: String = _protobuf_package + ".MachineStatus"
-  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}protocol_version\0\u{1}platform\0\u{1}agents\0\u{3}running_sessions\0\u{3}max_sessions\0\u{1}paused\0\u{1}version\0\u{2}\u{2}sessions\0\u{2}\u{3}name\0\u{1}problems\0\u{1}her\0\u{1}screen\0\u{3}direct_addrs\0\u{3}direct_quic_addrs\0\u{4}\u{2}max_runtime_mode\0\u{1}methods\0\u{3}provider_maintenance\0\u{3}provider_operations\0\u{1}abilities\0\u{3}device_kind\0\u{3}device_model\0\u{3}network_proxy\0\u{1}update\0\u{3}disk_free_bytes\0\u{3}storage_cleanup\0\u{b}host\0\u{b}agent_processes\0\u{b}started_at\0\u{b}threads\0\u{c}\u{8}\u{1}\u{c}\u{a}\u{1}\u{c}\u{b}\u{1}\u{c}\u{12}\u{1}")
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}protocol_version\0\u{1}platform\0\u{1}agents\0\u{3}running_sessions\0\u{3}max_sessions\0\u{1}paused\0\u{1}version\0\u{2}\u{2}sessions\0\u{2}\u{3}name\0\u{1}problems\0\u{1}her\0\u{1}screen\0\u{3}direct_addrs\0\u{3}direct_quic_addrs\0\u{4}\u{2}max_runtime_mode\0\u{1}methods\0\u{3}provider_maintenance\0\u{3}provider_operations\0\u{1}abilities\0\u{3}device_kind\0\u{3}device_model\0\u{3}network_proxy\0\u{1}update\0\u{3}disk_free_bytes\0\u{3}storage_cleanup\0\u{3}disk_space\0\u{b}host\0\u{b}agent_processes\0\u{b}started_at\0\u{b}threads\0\u{c}\u{8}\u{1}\u{c}\u{a}\u{1}\u{c}\u{b}\u{1}\u{c}\u{12}\u{1}")
 
   fileprivate class _StorageClass {
     var _name: String = String()
@@ -3364,6 +3481,7 @@ nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, S
     var _update: Hermesh_Machine_V1_MachineUpdateStatus? = nil
     var _diskFreeBytes: UInt64 = 0
     var _storageCleanup: Hermesh_Machine_V1_StorageCleanupStatus? = nil
+    var _diskSpace: Hermesh_Machine_V1_DiskSpaceStatus? = nil
 
       // This property is used as the initial default value for new instances of the type.
       // The type itself is protecting the reference to its storage via CoW semantics.
@@ -3399,6 +3517,7 @@ nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, S
       _update = source._update
       _diskFreeBytes = source._diskFreeBytes
       _storageCleanup = source._storageCleanup
+      _diskSpace = source._diskSpace
     }
   }
 
@@ -3442,6 +3561,7 @@ nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, S
         case 27: try { try decoder.decodeSingularMessageField(value: &_storage._update) }()
         case 28: try { try decoder.decodeSingularUInt64Field(value: &_storage._diskFreeBytes) }()
         case 29: try { try decoder.decodeSingularMessageField(value: &_storage._storageCleanup) }()
+        case 30: try { try decoder.decodeSingularMessageField(value: &_storage._diskSpace) }()
         default: break
         }
       }
@@ -3529,6 +3649,9 @@ nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, S
       try { if let v = _storage._storageCleanup {
         try visitor.visitSingularMessageField(value: v, fieldNumber: 29)
       } }()
+      try { if let v = _storage._diskSpace {
+        try visitor.visitSingularMessageField(value: v, fieldNumber: 30)
+      } }()
     }
     try unknownFields.traverse(visitor: &visitor)
   }
@@ -3563,10 +3686,130 @@ nonisolated extension Hermesh_Machine_V1_MachineStatus: SwiftProtobuf.Message, S
         if _storage._update != rhs_storage._update {return false}
         if _storage._diskFreeBytes != rhs_storage._diskFreeBytes {return false}
         if _storage._storageCleanup != rhs_storage._storageCleanup {return false}
+        if _storage._diskSpace != rhs_storage._diskSpace {return false}
         return true
       }
       if !storagesAreEqual {return false}
     }
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_DiskSpaceThresholds: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DiskSpaceThresholds"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{3}interval_seconds\0\u{3}warning_bytes\0\u{3}warning_percent\0\u{3}critical_bytes\0\u{3}critical_percent\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularUInt32Field(value: &self.intervalSeconds) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.warningBytes) }()
+      case 3: try { try decoder.decodeSingularDoubleField(value: &self.warningPercent) }()
+      case 4: try { try decoder.decodeSingularUInt64Field(value: &self.criticalBytes) }()
+      case 5: try { try decoder.decodeSingularDoubleField(value: &self.criticalPercent) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    if self.intervalSeconds != 0 {
+      try visitor.visitSingularUInt32Field(value: self.intervalSeconds, fieldNumber: 1)
+    }
+    if self.warningBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.warningBytes, fieldNumber: 2)
+    }
+    if self.warningPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.warningPercent, fieldNumber: 3)
+    }
+    if self.criticalBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.criticalBytes, fieldNumber: 4)
+    }
+    if self.criticalPercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.criticalPercent, fieldNumber: 5)
+    }
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_DiskSpaceThresholds, rhs: Hermesh_Machine_V1_DiskSpaceThresholds) -> Bool {
+    if lhs.intervalSeconds != rhs.intervalSeconds {return false}
+    if lhs.warningBytes != rhs.warningBytes {return false}
+    if lhs.warningPercent != rhs.warningPercent {return false}
+    if lhs.criticalBytes != rhs.criticalBytes {return false}
+    if lhs.criticalPercent != rhs.criticalPercent {return false}
+    if lhs.unknownFields != rhs.unknownFields {return false}
+    return true
+  }
+}
+
+nonisolated extension Hermesh_Machine_V1_DiskSpaceStatus: SwiftProtobuf.Message, SwiftProtobuf._MessageImplementationBase, SwiftProtobuf._ProtoNameProviding {
+  public static let protoMessageName: String = _protobuf_package + ".DiskSpaceStatus"
+  public static let _protobuf_nameMap = SwiftProtobuf._NameMap(bytecode: "\0\u{1}severity\0\u{3}free_bytes\0\u{3}total_bytes\0\u{3}free_percent\0\u{1}path\0\u{1}mount\0\u{3}worktree_blocked\0\u{1}thresholds\0")
+
+  public mutating func decodeMessage<D: SwiftProtobuf.Decoder>(decoder: inout D) throws {
+    while let fieldNumber = try decoder.nextFieldNumber() {
+      // The use of inline closures is to circumvent an issue where the compiler
+      // allocates stack space for every case branch when no optimizations are
+      // enabled. https://github.com/apple/swift-protobuf/issues/1034
+      switch fieldNumber {
+      case 1: try { try decoder.decodeSingularEnumField(value: &self.severity) }()
+      case 2: try { try decoder.decodeSingularUInt64Field(value: &self.freeBytes) }()
+      case 3: try { try decoder.decodeSingularUInt64Field(value: &self.totalBytes) }()
+      case 4: try { try decoder.decodeSingularDoubleField(value: &self.freePercent) }()
+      case 5: try { try decoder.decodeSingularStringField(value: &self.path) }()
+      case 6: try { try decoder.decodeSingularStringField(value: &self.mount) }()
+      case 7: try { try decoder.decodeSingularBoolField(value: &self.worktreeBlocked) }()
+      case 8: try { try decoder.decodeSingularMessageField(value: &self._thresholds) }()
+      default: break
+      }
+    }
+  }
+
+  public func traverse<V: SwiftProtobuf.Visitor>(visitor: inout V) throws {
+    // The use of inline closures is to circumvent an issue where the compiler
+    // allocates stack space for every if/case branch local when no optimizations
+    // are enabled. https://github.com/apple/swift-protobuf/issues/1034 and
+    // https://github.com/apple/swift-protobuf/issues/1182
+    if self.severity != .unspecified {
+      try visitor.visitSingularEnumField(value: self.severity, fieldNumber: 1)
+    }
+    if self.freeBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.freeBytes, fieldNumber: 2)
+    }
+    if self.totalBytes != 0 {
+      try visitor.visitSingularUInt64Field(value: self.totalBytes, fieldNumber: 3)
+    }
+    if self.freePercent.bitPattern != 0 {
+      try visitor.visitSingularDoubleField(value: self.freePercent, fieldNumber: 4)
+    }
+    if !self.path.isEmpty {
+      try visitor.visitSingularStringField(value: self.path, fieldNumber: 5)
+    }
+    if !self.mount.isEmpty {
+      try visitor.visitSingularStringField(value: self.mount, fieldNumber: 6)
+    }
+    if self.worktreeBlocked != false {
+      try visitor.visitSingularBoolField(value: self.worktreeBlocked, fieldNumber: 7)
+    }
+    try { if let v = self._thresholds {
+      try visitor.visitSingularMessageField(value: v, fieldNumber: 8)
+    } }()
+    try unknownFields.traverse(visitor: &visitor)
+  }
+
+  public static func ==(lhs: Hermesh_Machine_V1_DiskSpaceStatus, rhs: Hermesh_Machine_V1_DiskSpaceStatus) -> Bool {
+    if lhs.severity != rhs.severity {return false}
+    if lhs.freeBytes != rhs.freeBytes {return false}
+    if lhs.totalBytes != rhs.totalBytes {return false}
+    if lhs.freePercent != rhs.freePercent {return false}
+    if lhs.path != rhs.path {return false}
+    if lhs.mount != rhs.mount {return false}
+    if lhs.worktreeBlocked != rhs.worktreeBlocked {return false}
+    if lhs._thresholds != rhs._thresholds {return false}
     if lhs.unknownFields != rhs.unknownFields {return false}
     return true
   }

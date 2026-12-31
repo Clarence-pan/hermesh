@@ -181,6 +181,7 @@ private fun Live(
 ) {
     val model = LocalModel.current
     UnreachableNotice()
+    DiskSpaceNotice()
     if (!model.hasWorld) { // nothing kept yet: the first launch, or after joining
         PageLoader(L("Reading your machines…"))
         return

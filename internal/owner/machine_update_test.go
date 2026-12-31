@@ -35,7 +35,7 @@ type fakeUpdater struct {
 	onTriggered chan bool
 }
 
-func (u *fakeUpdater) Bind(busy func() int, _ func(context.Context), onChange func(), _ func(string)) {
+func (u *fakeUpdater) Bind(busy func() int, onChange func(), _ func(string)) {
 	u.mu.Lock()
 	u.busy = busy
 	u.onChange = onChange
