@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 共同祖先（上次同步） | `3c540e9d2219f905cadcda2cb1c44b2d961c7fba`（2026-12-30，「test(kernel): count streamed deltas once the subscriber has them all」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0、Her 子智能体模型、重启后续跑任务） |
-| Fork `main` HEAD | 基于 `69b11e71ebe3cbed1be9195734c09ce8349bab58` 合入上游 `3c540e9d` 的同步分支（2026-12-31） |
-| 相对祖先 | fork 多 149 commit；`git diff --stat 3c540e9d`：626 files，+82958 / −23761 |
-| 上游现状 | `upstream/main` 为 `3c540e9d`（2026-12-30），已合入本同步分支 |
+| 共同祖先（上次同步） | `7ae2e8bb7788a7511ee152426bde2ca791d05358`（2026-12-31，「fix(acp): a task ending as the turn settles no longer ends the turn early, or never」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0、Her 子智能体模型、重启后续跑任务） |
+| Fork `main` HEAD | 基于 `6f484413ad1a4770d6faff8e850b45e8bb23b73d` 合入上游 `7ae2e8bb` 的同步分支（2026-12-31） |
+| 相对祖先 | fork 多 153 commit；`git diff --stat 7ae2e8bb`：626 files，+82958 / −23761 |
+| 上游现状 | `upstream/main` 为 `7ae2e8bb`（2026-12-31），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
 
