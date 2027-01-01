@@ -489,7 +489,7 @@ class SessionPageState(val model: AppModel, val sessionID: String, val isRoot: B
                     // A shared session that went: its page says so (sharerGone).
                     if (sharer != null) return
                     model.path = model.path.filterNot { it == Route.Session(sessionID) }
-                    if ((model.root as? Root.Session)?.id == sessionID) model.root = Root.Overview
+                    if ((model.root as? Root.Session)?.id == sessionID) model.root = Root.NewSession()
                     return
                 }
                 fallback()

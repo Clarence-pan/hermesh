@@ -29,7 +29,7 @@ function itemPrompt(it: Pick<QuestionSummaryItem, "text" | "header">): string {
   return text || header;
 }
 
-/** Concise single-line summary info (question count + first meaningful prompt) for Overview and Team Panel. */
+/** Concise single-line summary info (question count + first meaningful prompt) for a session's card. */
 export function summarizeQuestion(items: readonly QuestionSummaryItem[]): { count: number; text: string } {
   if (items.length === 0) return { count: 0, text: "" };
   const meaningful = items.filter((i) => !i.text.trim().startsWith(freeFormPrefix));

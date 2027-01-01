@@ -24,16 +24,14 @@ final class DuoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["try-demo"].waitForExistence(timeout: 20))
         shot("onboarding")
         tap("try-demo")
-        if !app.buttons["overview-place"].isHittable { tap("menu") }
-        tap("overview-place")
-        XCTAssertTrue(app.buttons["run-demo-task"].waitForExistence(timeout: 20))
+        showEnvironments()
         sleep(2)
         walk("")
         // On its side: where the app turns with the device (the inner display), the same walk again.
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
         let window = app.windows.firstMatch.frame
-        if window.width > window.height { walk("-side") } else { shot("overview-side") }
+        if window.width > window.height { walk("-side") } else { shot("environments-side") }
     }
 
     /// The menu dragged open and shut by a finger, slowly, HERMESH_DUO_SWIPES times in each of three runs, its
@@ -97,7 +95,7 @@ final class DuoUITests: XCTestCase {
     }
 
     private func walk(_ suffix: String) {
-        shot("overview" + suffix)
+        shot("environments" + suffix)
         hideAndResize(suffix)
         openMenu()
         shot("menu" + suffix)
@@ -145,8 +143,7 @@ final class DuoUITests: XCTestCase {
         tap("her-place")
         sleep(1)
         shot("her" + suffix)
-        if !app.buttons["overview-place"].isHittable { openMenu() }
-        app.buttons["overview-place"].firstMatch.tap()
+        showEnvironments()
         tap("new")
         sleep(1)
         shot("new" + suffix)
@@ -155,6 +152,12 @@ final class DuoUITests: XCTestCase {
         shot("add-machine" + suffix)
         tap("approve") // the demo's machine joins, so the next walk is asked about another
         tap("close")
+    }
+
+    /// The environments' page, from the account menu.
+    private func showEnvironments() {
+        openMenu()
+        tap("account"); app.openEnvironments()
     }
 
     /// Beside the page, the menu's hairline drags it narrower, its sidebar button shrinks it to its rail, and
@@ -228,12 +231,12 @@ final class DuoUITests: XCTestCase {
             XCTAssertLessThan(button.midY, frame.midY, "menu button at the top of the vertical bar")
             XCTAssertFalse(app.buttons["account"].exists, "account is shown only while the sidebar is open")
             XCTAssertFalse(app.buttons["new-session-place"].exists, "no create button in the page's feature UITabBar")
-            if !app.navigationBars["概览"].exists { XCTAssertFalse(app.buttons["new"].exists, "+ on the overview only when sidebar is closed on Duo") }
+            if !app.navigationBars["环境"].exists { XCTAssertFalse(app.buttons["new"].exists, "+ on the environments' page only when sidebar is closed on Duo") }
             if !app.descendants(matching: .any)["sessions-hub"].exists {
                 XCTAssertFalse(app.buttons["search"].exists && app.buttons["view-options"].exists,
                                "sidebar search and sort buttons hidden while sidebar is closed outside Sessions Hub")
             }
-            for id in ["conversations-place", "sessions-place", "her-place", "overview-place"] {
+            for id in ["conversations-place", "sessions-place", "her-place"] {
                 let tab = app.buttons[id]
                 XCTAssertTrue(tab.isHittable, "\(id) in the vertical UITabBar thumb zone")
                 XCTAssertGreaterThan(tab.frame.midY, frame.midY, "\(id) in the bottom thumb zone")
@@ -248,7 +251,7 @@ final class DuoUITests: XCTestCase {
             XCTAssertEqual(close.frame.midY, button.midY, accuracy: 4, "where the menu button was")
             XCTAssertFalse(menu.isHittable, "the page gone from view")
             XCTAssertFalse(app.buttons["session-more"].exists, "session ⋯ must not bleed into vertical bar while sidebar is open")
-            for id in ["conversations-place", "sessions-place", "her-place", "overview-place"] {
+            for id in ["conversations-place", "sessions-place", "her-place"] {
                 XCTAssertFalse(app.buttons[id].isHittable, "page UITabBar (\(id)) hidden while sidebar is open")
             }
             for id in ["search", "view-options"] {
@@ -305,7 +308,7 @@ extension HermeshUITests {
         duoShot(self, "real-onboarding")
         try join()
         sleep(3)
-        duoShot(self, "real-overview")
+        duoShot(self, "real-new-session")
         openMenu()
         duoShot(self, "real-menu")
         openSession("选颜色")

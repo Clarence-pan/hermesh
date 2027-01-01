@@ -4,12 +4,10 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 /// Full Sessions Hub page: opened as a root page on iPhone Duo (`Root.sessions` from the `</>` tab in the vertical
-/// `UITabBar`) or pushed from Overview's See All (`Route.sessions`, `isRoot: false`). Pairs a live network-aware
-/// environment filter strip at the top with the full `MenuSessions` session list (reusing all groupings, sorting,
-/// drag reorder, archived toggle, Git delivery marks and Her sub-session trees), defaulting to two-line metadata rows
-/// for scannability.
+/// `UITabBar`). Pairs a live network-aware environment filter strip at the top with the full `MenuSessions` session
+/// list (reusing all groupings, sorting, drag reorder, archived toggle, Git delivery marks and Her sub-session trees),
+/// defaulting to two-line metadata rows for scannability.
 struct SessionsHubView: View {
-    var isRoot = true
     @Environment(AppModel.self) private var model
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var phase
@@ -26,11 +24,9 @@ struct SessionsHubView: View {
     @State private var envOrderNextDeadline: Date?
     @State private var pillsScrolling = false
 
-    private var duoClosedPhysicalBar: Bool { isRoot && !model.menuBeside && physicalVerticalBars }
-    private var showsNavBar: Bool { !menuCoversPage && (!isRoot || sideBars) }
-    private var isTopmost: Bool {
-        isRoot ? (model.root == .sessions && model.path.isEmpty) : (model.path.last == .sessions)
-    }
+    private var duoClosedPhysicalBar: Bool { !model.menuBeside && physicalVerticalBars }
+    private var showsNavBar: Bool { !menuCoversPage && sideBars }
+    private var isTopmost: Bool { model.root == .sessions && model.path.isEmpty }
     private var animPaused: Bool { phase != .active || menuCoversPage || !isTopmost }
 
     private var selectedMachine: Machine? {
@@ -60,13 +56,10 @@ struct SessionsHubView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if isRoot || connectionBannerState != nil {
-                header
-            }
+            header
             List {
                 if !model.machines.isEmpty {
                     environmentSection
-                        .padding(.top, !isRoot && connectionBannerState == nil ? 8 : 0)
                         .plainRow()
                 }
                 if let notice = selectedMachineNotice {
@@ -95,12 +88,11 @@ struct SessionsHubView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(.systemBackground))
         .ignoresSafeArea(edges: duoClosedPhysicalBar ? .top : [])
-        .pushedTitle("Sessions", active: !isRoot)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showsNavBar ? .visible : .hidden, for: .navigationBar)
         .toolbar {
             if showsNavBar {
-                if isRoot && sideBars {
+                if sideBars {
                     MenuToolbarItem()
                 }
                 if #available(iOS 27.1, *), sideBars {
@@ -145,36 +137,34 @@ struct SessionsHubView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if isRoot {
-                HStack(spacing: 8) {
-                    if !sideBars {
-                        GlassMenuButton()
-                    }
-                    Text("Sessions")
-                        .font(.title.bold())
-                        .foregroundStyle(.primary)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityIdentifier("sessions-hub-title")
-                    Spacer()
-                    if !sideBars {
-                        Button {
-                            model.sheet = .search
-                        } label: {
-                            Image(systemName: "magnifyingglass")
-                                .font(.body.weight(.medium))
-                                .frame(width: 44, height: 44)
-                                .glassEffect(.regular.interactive(), in: .circle)
-                                .contentShape(.circle)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Search")
-                        .accessibilityIdentifier("search")
-                        ViewMenu(metadata: $hubMetadata).frame(width: 44, height: 44)
-                    }
+            HStack(spacing: 8) {
+                if !sideBars {
+                    GlassMenuButton()
                 }
-                .frame(minHeight: 44)
-                .containerCornerOffset(.leading, sizeToFit: true) // clear of an iPad window's controls
+                Text("Sessions")
+                    .font(.title.bold())
+                    .foregroundStyle(.primary)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("sessions-hub-title")
+                Spacer()
+                if !sideBars {
+                    Button {
+                        model.sheet = .search
+                    } label: {
+                        Image(systemName: "magnifyingglass")
+                            .font(.body.weight(.medium))
+                            .frame(width: 44, height: 44)
+                            .glassEffect(.regular.interactive(), in: .circle)
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Search")
+                    .accessibilityIdentifier("search")
+                    ViewMenu(metadata: $hubMetadata).frame(width: 44, height: 44)
+                }
             }
+            .frame(minHeight: 44)
+            .containerCornerOffset(.leading, sizeToFit: true) // clear of an iPad window's controls
 
             if let banner = connectionBannerState {
                 Button {
@@ -214,9 +204,9 @@ struct SessionsHubView: View {
             }
         }
         .animation(.easeOut(duration: 0.2), value: connectionBannerState?.text)
-        .padding(.leading, (!isRoot || sideBars) ? 24 : 16)
+        .padding(.leading, sideBars ? 24 : 16)
         .padding(.trailing, 16)
-        .padding(.top, duoClosedPhysicalBar ? 24 : (isRoot ? 8 : 4))
+        .padding(.top, duoClosedPhysicalBar ? 24 : 8)
         .padding(.bottom, 8)
     }
 
@@ -575,11 +565,5 @@ struct SessionsHubView: View {
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Opens connection diagnostics"))
         .accessibilityIdentifier("hub-machine-offline-banner")
-    }
-}
-
-private extension View {
-    @ViewBuilder func pushedTitle(_ title: LocalizedStringKey, active: Bool) -> some View {
-        if active { navigationTitle(title) } else { self }
     }
 }

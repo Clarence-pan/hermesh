@@ -47,6 +47,7 @@
   --env-tile-lit-sh:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .65px rgba(15,23,42,.13),0 1px 2.5px rgba(15,23,42,.07);
   --env-tile-unlit-bg:rgba(15,23,42,.048);
   --env-tile-unlit-sh:inset 0 1px 2px rgba(15,23,42,.07),inset 0 0 0 .6px rgba(15,23,42,.065);
+  --env-glow:.1;--env-glow-a:#0891b2;--env-glow-b:#6d3cf0;
   color-scheme:light;
 }
 @media (prefers-color-scheme:light){
@@ -114,6 +115,7 @@ html[data-light-style="soft"] :is(.srename,.crename){background:var(--field)}}
   --env-tile-lit-sh:inset 0 1px 0 rgba(255,255,255,.18),inset 0 0 0 .6px rgba(255,255,255,.12),0 1px 3px rgba(0,0,0,.32);
   --env-tile-unlit-bg:rgba(0,0,0,.30);
   --env-tile-unlit-sh:inset 0 1px 2.5px rgba(0,0,0,.52),inset 0 0 0 .6px rgba(255,255,255,.045);
+  --env-glow:.16;--env-glow-a:#0891b2;--env-glow-b:#6d3cf0;
   color-scheme:dark;
 }
 /* Onyx deep black ("暗黑模式"): cool near-black grounds, raised neutral surfaces and crisp contrast. */
@@ -311,7 +313,7 @@ button{font:inherit;color:inherit}
 .ctool .tb:disabled,.ctool .tb:disabled:hover{opacity:.38;background:transparent;color:var(--l2);cursor:default}
 /* Toolbar glyphs a step heavier than those in text, so a 28px button reads at a glance. */
 .tb .ic{stroke-width:1.45}
-/* Her and the overview, rows 32 high, 34 apart; then the sessions, with no line between. */
+/* New Session and Her, rows 32 high; then the sessions, with no line between. */
 .side-nav{padding:12px 8px 8px;display:flex;flex-direction:column;gap:6px;flex:none}
 .nav-i{display:flex;align-items:center;gap:5px;height:32px;padding:0 9px;border-radius:8px;font-size:14px;color:var(--side-fg);border:0;background:none;width:100%;text-align:left}
 .nav-i .ic{width:18px;height:18px;color:currentColor}
@@ -604,6 +606,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 .acct-menu .mi .kbd{margin-left:auto}
 .acct-menu .mi .acct-usage{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct-menu .mi .acct-low{margin-left:auto;flex:none;font-size:12px;color:var(--orange)}
+.acct-menu .mi .acct-low.at{flex:0 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .acct-menu .msep{height:.5px;background:var(--sep);margin:5px 9px}
 .acct-menu .acct-head{height:auto;padding:8px 9px;gap:11px}
 .acct-head .av{width:32px;height:32px;font-size:14px;outline:1.5px solid var(--ring,transparent);outline-offset:2px;margin:3.5px}
@@ -642,7 +645,7 @@ body.is-dragging .srow.has-act:hover .smeta{display:inline-flex}
 html.blurred .ctitle h2,html.blurred .set-top h1,html.blurred .update-title{color:var(--l2)}
 html.blurred .ctitle-logo{opacity:.65}
 .cscroll{flex:1;overflow-y:auto;min-height:0}
-/* overview */
+/* environments */
 .ov{padding:0 var(--sp-4) var(--sp-5);display:flex;flex-direction:column;gap:var(--sp-4);max-width:980px;margin:0 auto}
 /* The title row is as high as ＋ and sits on the sidebar's first button's line (the toolbar above is 44 high, and the sidebar's first button centres at 72). */
 .ov-h{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);height:32px;margin-top:12px;margin-bottom:calc(var(--sp-3) - var(--sp-4))}
@@ -653,14 +656,6 @@ html.blurred .ctitle-logo{opacity:.65}
 .sec-h .n{color:var(--l2);font-weight:500}
 .sec-h .link{margin-left:auto;font-size:12.5px;font-weight:400}
 .card{background:var(--win2);border-radius:var(--r-panel)}
-.attn{display:flex;flex-direction:column}
-.arow{display:flex;align-items:center;gap:var(--sp-2);padding:var(--sp-2) var(--sp-3);border-top:.5px solid var(--sep)}
-.arow:first-child{border-top:0}
-.arow .ai{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:none}
-.arow .ai.a{background:var(--accent-bg);color:var(--accent-t)}.arow .ai.y{background:var(--orange-bg);color:var(--orange)}
-.arow .at{flex:1;min-width:0}
-.arow .at b{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.arow .at span{font-size:12px;color:var(--l2);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .work{padding:4px 0}
 .ok{color:var(--green)}.warn{color:var(--orange)}
 /* session detail & conversation reading surface (per-theme Nebula Indigo bubble palette) */

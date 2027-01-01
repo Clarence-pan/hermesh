@@ -26,7 +26,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,8 +41,11 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -55,6 +60,7 @@ import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
 import io.hermesh.android.SessionDropHighlight
 import io.hermesh.android.SheetKind
+import io.hermesh.android.links.short
 import io.hermesh.android.listedProjects
 import io.hermesh.android.sharedWithCount
 import io.hermesh.android.ui.AccountPicture
@@ -130,7 +136,6 @@ import io.hermesh.sessions.sessionSections
 import io.hermesh.sessions.sliceChildren
 import io.hermesh.sessions.sliceSectionSessions
 import io.hermesh.sessions.statusTitle
-import io.hermesh.sessions.teamState
 import io.hermesh.sessions.treeMark
 import io.hermesh.sessions.treeStatus
 import io.hermesh.sessions.turnStartedDate
@@ -140,10 +145,10 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
 
-// The side menu (DrawerView.swift, docs/her-team.md §16), as the Mac's sidebar: search at the top, Her and the
-// overview, then every session as the view lays them out (grouped, each group collapsible, the view menu by the
-// heading), and at the bottom the account, its picture alone. A row opens its session; long-press it to rename,
-// archive or delete it.
+// The side menu (DrawerView.swift, docs/her-team.md §16), as the Mac's sidebar: search at the top, Her, then every
+// session as the view lays them out (grouped, each group collapsible, the view menu by the heading), and at the bottom
+// the reminders and the account, its picture alone. A row opens its session; long-press it to rename, archive or
+// delete it.
 
 /** The menu's buttons: the bar's, and the smallest target there is. */
 private val BUTTON = 44.dp
@@ -151,6 +156,11 @@ private val BUTTON = 44.dp
 @Composable
 fun DrawerView() {
     val model = LocalModel.current
+    val density = LocalDensity.current
+    // How tall the reminders stand over the list's end.
+    var reminders by remember { mutableIntStateOf(0) }
+    val any by remember { derivedStateOf { reminders > 0 } }
+    val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     Box(Modifier.fillMaxSize().testTag("drawer")) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             // The top stays: search and the menu's own button whatever the list's length.
@@ -161,27 +171,35 @@ fun DrawerView() {
                     Sym("magnifyingglass", 19.dp, color = colors.label)
                 }
             }
-            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
             val list = rememberLazyListState()
             SessionDragHost(list) { drag ->
                 LazyColumn(Modifier.fillMaxWidth().weight(1f).then(drag), state = list) {
                     item(key = "new") { NewSessionPlace() }
                     item(key = "her") { HerPlace() }
-                    item(key = "overview") { OverviewPlace() }
                     item(key = "sessions-heading") { SessionsHeading() }
                     menuSessions(model)
-                    // Room under the floating account button.
-                    item(key = "foot") { Spacer(Modifier.height(90.dp + bottom)) }
+                    // Room under the reminders and the floating account button.
+                    item(key = "foot") { Spacer(Modifier.height(90.dp + bottom + with(density) { reminders.toDp() })) }
                 }
             }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 8.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding())) {
-            AccountMenuButton()
+        Box(Modifier.fillMaxSize().statusBarsPadding(), contentAlignment = Alignment.BottomStart) {
+            val ground = menuBackground()
+            RemindersView(
+                // The list fades out above them; the ground takes the touches: the rows under it can't be seen.
+                (if (any) Modifier.drawBehind {
+                    val fade = 44.dp.toPx()
+                    drawRect(Brush.verticalGradient(listOf(ground.copy(alpha = 0f), ground), startY = -fade, endY = 0f), Offset(0f, -fade), Size(size.width, fade))
+                    drawRect(ground)
+                }.pointerInput(Unit) {} else Modifier)
+                    .padding(bottom = 8.dp + bottom),
+                { reminders = it },
+            ) { AccountMenuButton() }
         }
     }
 }
 
-/** A place of the menu (New, Her, the overview): highlighted while it is the page in view. */
+/** A place of the menu (New, Her): highlighted while it is the page in view. */
 @Composable
 private fun Place(symbol: String, title: String, selected: Boolean, id: String, label: String = title, trailing: @Composable () -> Unit = {}, onClick: () -> Unit) {
     Row(
@@ -216,24 +234,6 @@ private fun HerPlace() {
     }) { model.open(Root.Her) }
 }
 
-/** The overview: an orange dot while something needs the owner. No numbers. */
-@Composable
-private fun OverviewPlace() {
-    val model = LocalModel.current
-    val team = teamState(model.sessions, model.pairings.size)
-    val waits = team.waiting.isNotEmpty() || team.requests > 0
-    val label = listOf(
-        L("Overview"),
-        if (waits) L("%lld need you", team.waiting.size + team.requests) else "",
-        if (team.running.isEmpty()) "" else L("%lld working", team.running.size),
-    ).filter { it.isNotEmpty() }.joinToString(", ")
-    Place(OVERVIEW_SYMBOL, L("Overview"), model.root == Root.Overview && model.path.isEmpty(), "overview-place", label, trailing = {
-        if (waits) Box(Modifier.size(9.dp).background(colors.orange, CircleShape))
-    }) { model.open(Root.Overview) }
-}
-
-const val OVERVIEW_SYMBOL = "gauge.with.dots.needle.bottom.50percent"
-
 /** "Sessions", and the view menu at its end. */
 @Composable
 private fun SessionsHeading() {
@@ -243,7 +243,7 @@ private fun SessionsHeading() {
     }
 }
 
-/** The account menu at the menu's foot: usage and limits, and Settings, as on the Mac. Pairing is in the overview's +. */
+/** The account menu at the menu's foot: usage and limits, the environments, and Settings, as on the Mac. */
 @Composable
 fun AccountMenuButton(id: String = "account") {
     val model = LocalModel.current
@@ -254,10 +254,15 @@ fun AccountMenuButton(id: String = "account") {
     PullDownMenu({
         // The agent with the least left, while a window of it runs low.
         val low = lowLimits(agentLimits(model.machines.map { MachineAgents(it.machineId, it.status.agentsList) }, model.now)).firstOrNull()
+        // The first environment something keeps from working, and what.
+        val sick = model.machines.firstOrNull { it.online && it.status.problemsCount > 0 }
         listOf(
             MenuItem.Action(
                 L("Usage and Limits"), "chart.bar", low?.least?.let { L("%@ %lld%% left", agentTitle(low.agent), it.left) }, id = "account-usage-open",
             ) { model.sheet = SheetKind.UsageLimits },
+            MenuItem.Action(L("Environments"), "desktopcomputer", sick?.let { "${it.machineName} ${it.status.getProblems(0).short}" }, id = "account-environments-open") {
+                model.open(Root.Machines)
+            },
             MenuItem.Action(L("Settings"), "gearshape", "$who · $state", id = "account-settings-open") { model.accountPresented = true },
         )
     }) { open ->
@@ -270,14 +275,13 @@ fun AccountMenuButton(id: String = "account") {
 
 /** The list's view menu: Group, Sort and Show, each a submenu saying what it is set to. */
 @Composable
-fun ViewMenu(metadata: Boolean? = null, setMetadata: ((Boolean) -> Unit)? = null, inBar: Boolean = false) {
+fun ViewMenu() {
     val model = LocalModel.current
     PullDownMenu({
         val v = model.listView
-        val shownMetadata = metadata ?: v.metadata
         val show = when {
-            shownMetadata && v.nest -> L("Metadata, nested")
-            shownMetadata -> L("Metadata")
+            v.metadata && v.nest -> L("Metadata, nested")
+            v.metadata -> L("Metadata")
             v.nest -> L("Nested")
             else -> L("Title Only")
         }
@@ -305,18 +309,16 @@ fun ViewMenu(metadata: Boolean? = null, setMetadata: ((Boolean) -> Unit)? = null
             MenuItem.Sub(
                 L("Show"),
                 listOf(
-                    MenuItem.Action(L("Metadata"), checked = shownMetadata) {
-                        if (setMetadata != null) setMetadata(!shownMetadata) else model.listView = model.listView.copy(metadata = !v.metadata)
-                    },
+                    MenuItem.Action(L("Metadata"), checked = v.metadata) { model.listView = model.listView.copy(metadata = !v.metadata) },
                     MenuItem.Action(L("Nest subtasks"), checked = v.nest) { model.listView = model.listView.copy(nest = !v.nest) },
                 ),
                 subtitle = show,
             ),
         )
     }) { open ->
-        // The menu's own glass, as Search beside it: a size smaller in the menu, a bar button's in a bar.
-        Box(Modifier.size(if (inBar) 44.dp else 36.dp).glass(CircleShape).tap(id = "view-options", label = L("View Options"), onClick = open), contentAlignment = Alignment.Center) {
-            Sym("arrow.up.arrow.down", if (inBar) 19.dp else 15.dp, color = colors.label)
+        // The menu's own glass, as Search beside it, a size smaller.
+        Box(Modifier.size(36.dp).glass(CircleShape).tap(id = "view-options", label = L("View Options"), onClick = open), contentAlignment = Alignment.Center) {
+            Sym("arrow.up.arrow.down", 15.dp, color = colors.label)
         }
     }
 }
@@ -351,18 +353,17 @@ private val menuState = MenuState()
  * Every session, as the view lays them out: by status, In Progress stays while nothing runs, saying so; with no
  * session at all, what will show here. Older ones load as the end comes into view; archived ones on request.
  */
-fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineFilter: String? = null, metadataOverride: Boolean? = null) {
+fun LazyListScope.menuSessions(model: AppModel) {
     val st = menuState
     val machines = model.machines.sortedWith { a, b ->
         if (a.local != b.local) (if (a.local) -1 else 1) else localizedStandardCompare(a.machineName, b.machineName)
     }.map { it.machineId }
-    val filteredMachines = machineFilter?.let { listOf(it) } ?: machines
     val zone = ZoneId.systemDefault()
     val dayMidpoint = model.now.atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().plusSeconds(43_200)
-    val base = machineFilter?.let { id -> model.sessions.filter { it.machineId == id } } ?: model.sessions
+    val base = model.sessions
     val sections = sessionSections(
-        base, model.listView, model.showArchived, dayMidpoint, filteredMachines,
-        includeEmptyMachines = model.listView.group == SessionGrouping.Machine && machineFilter == null,
+        base, model.listView, model.showArchived, dayMidpoint, machines,
+        includeEmptyMachines = model.listView.group == SessionGrouping.Machine,
         alwaysActive = true, pinnedOrder = model.pinnedOrder, activeOrder = model.activeOrder, sectionOrder = model.sectionOrder,
     )
     val allTrees = herChildren(if (model.showArchived) base else base.filter { it.status != SessionStatus.SESSION_STATUS_ARCHIVED })
@@ -384,7 +385,7 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
         item(key = "h/${section.id}") {
             val target = remember { DropTarget.Section(section) }
             target.section = section
-            SectionHeading(section, open, collapsedMark, topPad, machineFilter, isHub, Modifier.sessionDropTarget(target))
+            SectionHeading(section, open, collapsedMark, topPad, Modifier.sessionDropTarget(target))
         }
         if (open) {
             val incoming = if (section.grouping == SessionGrouping.Machine) {
@@ -393,8 +394,8 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
             items(incoming, key = { "in/${section.id}/${it.migrationID}" }) { job -> io.hermesh.android.session.IncomingMigrationListRow(job) }
             if (section.sessions.isEmpty() && incoming.isEmpty()) {
                 item(key = "none/${section.id}") {
-                    val machineDrop = section.grouping == SessionGrouping.Machine && machineFilter == null
-                    val lit = section.grouping == SessionGrouping.Machine &&
+                    val machineDrop = section.grouping == SessionGrouping.Machine
+                    val lit = machineDrop &&
                         (model.sessionDropHighlight as? SessionDropHighlight.MachineSection)?.machineID == section.key
                     val target = remember { DropTarget.Section(section) }
                     target.section = section
@@ -419,12 +420,12 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
             items(rows, key = { "r/${section.id}/${it.key}" }) { r ->
                 when (r) {
                     is SectionRow.Top -> SessionListRow(
-                        r.session, twistShut = r.twistShut, collapsedMark = r.mark, metadataOverride = metadataOverride,
+                        r.session, twistShut = r.twistShut, collapsedMark = r.mark,
                         dropSection = section, visibleTopIDs = visibleTopIDs, dayMidpoint = dayMidpoint,
                     ) {
                         if (r.twistShut != null) toggleTree(model, st, r.session.sessionId)
                     }
-                    is SectionRow.Child -> SessionListRow(r.session, isChild = true, childFirst = r.first, childLast = r.last, metadataOverride = metadataOverride)
+                    is SectionRow.Child -> SessionListRow(r.session, isChild = true, childFirst = r.first, childLast = r.last)
                     is SectionRow.MoreKids -> ShowMore(r.hidden, child = true, id = "show-more-kids-${r.parent}") { st.expandedTrees[r.parent] = true }
                 }
             }
@@ -441,7 +442,7 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
             }
         }
     }
-    if (machineFilter == null) sharedWithMe(model)
+    sharedWithMe(model)
     item(key = "end") {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             when {
@@ -473,8 +474,8 @@ fun LazyListScope.menuSessions(model: AppModel, isHub: Boolean = false, machineF
                 }
             }
         }
-        // The rows in view, while the menu (or the hub) shows: what is read in them counts as read.
-        val shownNow = if (isHub) !model.drawerOpen && model.hubInView else model.drawerOpen || model.menuInView
+        // The rows in view, while the menu shows: what is read in them counts as read.
+        val shownNow = model.drawerOpen || model.menuInView
         LaunchedEffect(visibleIDs, shownNow) { if (shownNow) model.updateVisibleSessions(visibleIDs) }
     }
 }
@@ -558,11 +559,11 @@ private fun sectionRows(model: AppModel, slice: SectionSlice, trees: Map<String,
 
 /** A group's heading: recessed, smaller type, keeping the group's most pressing mark in sight when collapsed. */
 @Composable
-private fun SectionHeading(section: SessionSection, open: Boolean, collapsedMark: Any?, topPad: Int, machineFilter: String?, isHub: Boolean, modifier: Modifier = Modifier) {
+private fun SectionHeading(section: SessionSection, open: Boolean, collapsedMark: Any?, topPad: Int, modifier: Modifier = Modifier) {
     val model = LocalModel.current
     val dark = colors.dark
     val tone = colors.label.copy(alpha = if (dark) 0.40f else 0.44f)
-    val target = sectionNewTarget(section, machineFilter)
+    val target = sectionNewTarget(section)
     val title = sectionTitle(model, section)
     val turn by animateFloatAsState(if (open) 0f else -90f, label = "chevron")
     // Under a dragged session: an environment's heading takes it (orange where it cannot go), Pinned's pins it.
@@ -606,8 +607,8 @@ private fun SectionHeading(section: SessionSection, open: Boolean, collapsedMark
                 Spacer(Modifier.weight(1f).widthIn(min = 8.dp))
                 when (collapsedMark) {
                     is TreeMark -> Box(Modifier.size(8.dp).background(treeMarkColor(collapsedMark), CircleShape))
-                    // Still while its list is out of sight: the hub's, or the menu's.
-                    else -> RunningWaveDots(compact = true, paused = if (isHub) model.drawerOpen || !model.hubInView else !(model.drawerOpen || model.menuInView))
+                    // Still while the menu is out of sight.
+                    else -> RunningWaveDots(compact = true, paused = !(model.drawerOpen || model.menuInView))
                 }
             }
         }
@@ -620,7 +621,7 @@ private fun SectionHeading(section: SessionSection, open: Boolean, collapsedMark
             }
             Box(
                 Modifier.padding(top = (topPad - 4).coerceAtLeast(0).dp, end = 10.dp).size(44.dp, 32.dp).tap(id = "new-in-${section.key}", label = label) {
-                    val resolved = sectionNewTarget(section, machineFilter, projects = listedProjects(model.projects), machines = model.machines) ?: target
+                    val resolved = sectionNewTarget(section, projects = listedProjects(model.projects), machines = model.machines) ?: target
                     model.open(Root.NewSession(resolved))
                 },
                 contentAlignment = Alignment.Center,
@@ -672,7 +673,6 @@ fun SessionListRow(
     childLast: Boolean = false,
     twistShut: Boolean? = null,
     collapsedMark: TreeMark? = null,
-    metadataOverride: Boolean? = null,
     dropSection: SessionSection? = null,
     visibleTopIDs: List<String> = emptyList(),
     dayMidpoint: Instant = Instant.now(),
@@ -681,7 +681,7 @@ fun SessionListRow(
 ) {
     val model = LocalModel.current
     val selected = model.chosenSession == session.sessionId
-    val metadata = metadataOverride ?: model.listView.metadata
+    val metadata = model.listView.metadata
     var pressed by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var archiving by remember { mutableStateOf(false) }
@@ -757,7 +757,7 @@ fun MenuSessionRow(session: Session, metadata: Boolean, selected: Boolean, isChi
     val model = LocalModel.current
     val kids = if (isChild) emptyList() else model.sentFrom(session)
     val running = (if (kids.isEmpty()) session.isActive && !session.needsAttention else treeStatus(session, kids) == SessionBucket.Active) && collapsedMark == null
-    val paused = !(model.drawerOpen || model.menuInView || model.hubInView)
+    val paused = !(model.drawerOpen || model.menuInView)
     val mig = model.migrations[session.sessionId]
     val showMig = mig != null && (mig.phase.isActive || mig.phase == io.hermesh.android.SessionMigrationJob.Phase.FAILED)
     val logo = if (isChild) 18.dp else 20.dp

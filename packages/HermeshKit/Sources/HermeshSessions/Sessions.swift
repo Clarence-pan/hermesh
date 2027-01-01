@@ -2,9 +2,9 @@ import Foundation
 import HermeshProto
 import SwiftProtobuf
 
-// What the app shows about sessions (the list and its filter, the
-// overview), worked out from the sessions alone so it can be checked
-// without a screen. A port of @hermesh/core's sessions.ts.
+// What the app shows about sessions (the list and its filter, usage),
+// worked out from the sessions alone so it can be checked without a
+// screen. A port of @hermesh/core's sessions.ts.
 
 public typealias Session = Hermesh_Session_V1_Session
 public typealias SessionEvent = Hermesh_Session_V1_SessionEvent
@@ -908,7 +908,7 @@ public func searchSessions(_ sessions: [Session], query: String, filter: Session
         .sorted { rank($0) != rank($1) ? rank($0) < rank($1) : $0.updatedDate > $1.updatedDate }
 }
 
-/// The range the overview counts work over (docs/work-stats.md §7): today
+/// The range Usage counts work over (docs/work-stats.md §7): today
 /// by hour, or the last 7 or 30 days, today included, by day.
 public enum WorkPeriod: String, CaseIterable, Sendable {
     case today, week, month

@@ -13,8 +13,8 @@ import { Icon } from "../icons";
 import { machineName, senderName } from "../Sidebar";
 import { useStore, type Store } from "../store";
 
-/** A day as the overview's header and the usage tip show it: "Mon, Sep 29". */
-export function dayText(d: Date): string {
+/** A day as the usage tip shows it: "Mon, Sep 29". */
+function dayText(d: Date): string {
   const date = new Intl.DateTimeFormat(language(), { month: "short", day: "numeric" }).format(d);
   const weekday = new Intl.DateTimeFormat(language(), { weekday: "short" }).format(d);
   return i18n.t("overview:day", { date, weekday });

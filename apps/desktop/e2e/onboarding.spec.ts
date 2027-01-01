@@ -126,8 +126,8 @@ test("without an account: the agents looked for, the sign-in step left for later
   await page.getByRole("button", { name: "进入 Hermesh" }).click();
   await expectMainWindow(app, page);
   await expect(page.locator(".side-foot")).toContainText("未登录");
-  // The main window opens on the overview: Her can't run here.
-  await expect(page.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
+  // The main window opens on New Session: Her can't run here.
+  await expect(page.getByTestId("thread-page")).toBeVisible();
   const status = await daemon(fresh.socket).getStatus({});
   expect([status.initialized, status.localMachineEnabled, status.relayHealth?.phase]).toEqual([false, true, "local"]);
 

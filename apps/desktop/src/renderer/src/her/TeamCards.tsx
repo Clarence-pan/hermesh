@@ -77,14 +77,14 @@ export function SessionCard({ started }: { started: StartedSession }) {
   );
 }
 
-/** The team's work Her counted for the owner: the sessions, what came of them, a bar each hour or day, the agents and who sent the work. It opens Work. */
+/** The team's work Her counted for the owner: the sessions, what came of them, a bar each hour or day, the agents and who sent the work. It opens usage and limits. */
 export function WorkCard({ work }: { work: TeamWork }) {
   const { t } = useTranslation("common");
   const st = useStore();
   const top = Math.max(1, ...work.buckets);
   const client = (id: string) => st.clients.find((c) => c.clientId === id);
   return (
-    <button className="her-card hc-work" onClick={() => st.set({ selection: { kind: "overview" } })} aria-label={t("team.openWork")}>
+    <button className="her-card hc-work" onClick={() => st.set({ sheet: { kind: "usageLimits" } })} aria-label={t("accountMenu.usage")}>
       <span className="hcw-top">
         <b>{work.sessions}</b>
         <span>{work.days === 1 ? t("team.sessionsToday") : t("team.sessionsInDays", { count: work.days })}</span>

@@ -25,8 +25,6 @@ import hermesh.session.v1.SessionOuterClass.SessionStatus
 import io.hermesh.android.AppModel
 import io.hermesh.android.Guide
 import io.hermesh.android.LocalModel
-import io.hermesh.android.Root
-import io.hermesh.android.Route
 import io.hermesh.android.SheetKind
 import io.hermesh.android.ui.BarButton
 import io.hermesh.android.ui.MenuItem
@@ -34,24 +32,20 @@ import io.hermesh.android.ui.PullDownMenu
 import io.hermesh.android.ui.Rounded
 import io.hermesh.android.ui.ShimmerText
 import io.hermesh.android.ui.Styled
-import io.hermesh.android.ui.Sym
 import io.hermesh.android.ui.T
 import io.hermesh.android.ui.Type
 import io.hermesh.android.ui.clockWholeSeconds
 import io.hermesh.android.ui.colors
-import io.hermesh.android.ui.inlineMarkdown
 import io.hermesh.android.ui.monospaced
 import io.hermesh.android.ui.tap
 import io.hermesh.android.ui.weight
 import io.hermesh.kit.L
 import io.hermesh.sessions.Session
 import io.hermesh.sessions.SessionBucket
-import io.hermesh.sessions.agoText
 import io.hermesh.sessions.dateOf
 import io.hermesh.sessions.displayTitle
 import io.hermesh.sessions.isActive
 import io.hermesh.sessions.isFailed
-import io.hermesh.sessions.listText
 import io.hermesh.sessions.listTime
 import io.hermesh.sessions.needsAttention
 import io.hermesh.sessions.statusTitle
@@ -60,14 +54,14 @@ import io.hermesh.sessions.turnStartedDate
 import io.hermesh.sessions.updatedDate
 import java.time.Instant
 
-// Pieces of the overview and the lists (StatisticsView.swift, OverviewView.swift).
+// Pieces of the statistics, the environments page and the lists (StatisticsView.swift, EnvironmentsView.swift).
 
 /** The days a grant has left, whole (Components.swift's Client.daysLeft). */
 fun Local.Client.daysLeft(now: Instant): Int = maxOf(0, (((dateOf(expiresAt)?.epochSecond ?: 0) - now.epochSecond) / 86400).toInt())
 
 /** A section's name over it, and what stands at its end. */
 @Composable
-fun OverviewHeading(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
+fun SectionHeading(title: String, modifier: Modifier = Modifier, trailing: (@Composable RowScope.() -> Unit)? = null) {
     Styled(Type.footnote, colors.secondaryLabel) {
         Row(modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             T(title, Modifier.weight(1f), style = Type.footnote.weight(FontWeight.SemiBold))
@@ -78,7 +72,7 @@ fun OverviewHeading(title: String, modifier: Modifier = Modifier, trailing: (@Co
 
 /** The ground of a group of rows. */
 @Composable
-fun OverviewCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun SectionCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Column(modifier.fillMaxWidth().background(colors.secondaryGroupedBackground, Rounded(26.dp)), content = content)
 }
 
@@ -98,46 +92,6 @@ fun NewMenu() {
             MenuItem.Action(L("Enter a Pairing Code…"), "number") { model.sheet = SheetKind.EnterCode },
         )
     }) { open -> BarButton("plus", L("New"), "new", onClick = open) }
-}
-
-/**
- * A machine whose sessions couldn't be listed: which one, what it means, when it was last seen, and that it catches up
- * by itself. The details are on the machine's page.
- */
-@Composable
-fun UnreachableNotice() {
-    val model = LocalModel.current
-    val gone = model.unreachableMachines
-    if (gone.isEmpty()) return
-    Row(
-        Modifier.fillMaxWidth().tap(id = "unreachable") {
-            val m = if (gone.size == 1) model.machines.firstOrNull { it.machineName == gone[0].name } else null
-            if (m != null) model.path = model.path + Route.Machine(m.machineId) else model.open(Root.Machines)
-        }.padding(horizontal = 20.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Sym("wifi.slash", 17.dp, color = colors.secondaryLabel)
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            T(inlineMarkdown(unreachableLine1(gone)), style = Type.subheadline)
-            T(unreachableLine2(model, gone), style = Type.footnote, color = colors.secondaryLabel)
-        }
-        Sym("chevron.right", 12.dp, color = colors.tertiaryLabel)
-    }
-}
-
-private fun unreachableLine1(gone: List<AppModel.UnreachableMachine>): String {
-    if (gone.size > 1) return L("**%lld machines can’t be reached**; their sessions can’t be shown for now", gone.size)
-    val g = gone[0]
-    return if (g.online) L("**%@ isn’t responding**; its sessions may be missing", g.name) else L("**%@ is offline**; its sessions can’t be shown for now", g.name)
-}
-
-private fun unreachableLine2(model: AppModel, gone: List<AppModel.UnreachableMachine>): String {
-    if (gone.size > 1) return listText(gone.map { it.name })
-    val g = gone[0]
-    if (g.online) return L("Retrying")
-    val seen = g.lastSeen ?: return L("They’ll appear once it reconnects")
-    return L("Last online %@ · they’ll appear once it reconnects", agoText(seen, model.now))
 }
 
 /**
@@ -223,7 +177,7 @@ fun timerText(seconds: Double): String {
 
 /**
  * Get Started (docs/onboarding.md §5.2): what the guide has left, on the phone that set the owner up and put the guide
- * off. The overview's deck shows the next step; Continue goes back to the guide; done or hidden, it is gone for good.
+ * off. The menu reminds of the next step once, then Settings has it; both go back to the guide. Done, it is gone for good.
  */
 enum class GuideStep {
     COMPUTER, PROJECT, CONNECT, TRY_IT;
@@ -249,5 +203,5 @@ enum class GuideStep {
     }
 }
 
-/** Whether the guide is put off with steps left (Get Started shows), read as the overview reads it. */
+/** Whether the guide is put off (its next step shows, in the menu and in Settings). */
 fun guideLater(): Boolean = io.hermesh.android.AppPrefs.string(Guide.KEY) == Guide.LATER

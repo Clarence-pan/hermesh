@@ -1,6 +1,6 @@
 // Disposable offline DemoService implementing FfiTransport in-memory using binary Protobuf,
 // matching apps/android/.../DemoService.kt & iOS DemoService.swift so the entire HarmonyOS UI
-// (Overview, Sessions, Streaming Markdown/Math/Shiki/Mermaid, Diff, Files, Environments, Grants,
+// (Sessions, Streaming Markdown/Math/Shiki/Mermaid, Diff, Files, Environments, Grants,
 // Pairing, Collaboration, Web Share, Session Migration, Import, and Her + Office/XLSX preview)
 // can be explored without sockets or credentials.
 

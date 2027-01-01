@@ -81,6 +81,7 @@ import io.hermesh.sessions.searchExcerpt
 import io.hermesh.sessions.unreadCompletedSessionIds
 import io.hermesh.sessions.updatedDate
 import io.hermesh.sessions.withKnownState
+import io.hermesh.sessions.withoutSolved
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -259,6 +260,7 @@ class AppModel(demo: DemoService? = null) {
     var machines by observed(emptyList<Local.Machine>()) { _, now ->
         searchTextCache.clear()
         if (herLater && now.any { it.her.enabled }) herLater = false // she runs now: the choice is over
+        putOff = withoutSolved(putOff, now, Instant.now())
     }
 
     /** Read the last maintenance report while a machine is unreachable. */
@@ -283,7 +285,7 @@ class AppModel(demo: DemoService? = null) {
     /** Today's work counted, for the team panel's head. */
     var work by observed(emptyMap<WorkPeriod, RangeWork>())
 
-    /** Which of the overview's views shows, and the answers its numbers asked for. */
+    /** What Usage asked for. */
     val stats = StatsModel(isDemo)
     var now by observed(Instant.now())
 
@@ -359,11 +361,11 @@ class AppModel(demo: DemoService? = null) {
 
     // Navigation
 
-    /** Her's page first (docs/her-team.md §4.1); Work once the owner put her first run off. */
-    var root by observed<Root>(Root.Overview) { old, new -> if (old != new) reconcileReadState() }
+    /** Her's page first (docs/her-team.md §4.1); New Session once the owner put her first run off. */
+    var root by observed<Root>(Root.Her) { old, new -> if (old != new) reconcileReadState() }
     private var startSettled = false
 
-    /** "Not Now" on Her's first run: Work is the first page until a machine runs her. Kept on this phone. */
+    /** "Not Now" on Her's first run: New Session is the first page until a machine runs her. Kept on this phone. */
     var herLater by observed(if (demo == null) saved<Boolean>("herLater") ?: false else false) { _, v -> save(v, "herLater") }
     var path by observed(emptyList<Route>()) { old, new ->
         if (old != new) {
@@ -405,9 +407,6 @@ class AppModel(demo: DemoService? = null) {
 
     /** The expanded menu in view beside the page. */
     val menuInView: Boolean get() = wide?.let { !it.rail } ?: false
-
-    /** Whether the sessions hub is the page in view (its root, or pushed from the overview's See All). */
-    val hubInView: Boolean get() = (root == Root.Sessions && path.isEmpty()) || path.lastOrNull() == Route.Sessions
 
     /** The session the menu opened, while its page is in front: its row is the current one. */
     val chosenSession: String?
@@ -457,6 +456,14 @@ class AppModel(demo: DemoService? = null) {
             for (code in added) resolveBadgeItem("pairing:$code")
         }
     }
+
+    /** The menu's reminders the owner closed, by Reminder.id, and when. Kept on this phone. */
+    var putOff by observed(if (demo == null) saved<Map<String, Long>>("putOff")?.mapValues { Instant.ofEpochSecond(it.value) } ?: emptyMap() else emptyMap()) { old, v ->
+        if (old != v) save(v.mapValues { it.value.epochSecond }, "putOff")
+    }
+
+    /** A machine a reminder led to the environments page for: the page takes it, shows its card and rings it. */
+    var shownMachine by observed<String?>(null)
 
     /** A hermesh:// link the app was opened with, for onboarding. */
     var onboardingLink by observed<URI?>(null)
@@ -523,7 +530,7 @@ class AppModel(demo: DemoService? = null) {
             root = Root.Her
         } else {
             readState = saved("readState")
-            root = if (herLater) Root.Overview else Root.Her
+            root = if (herLater) Root.NewSession() else Root.Her
         }
     }
 
@@ -859,6 +866,7 @@ class AppModel(demo: DemoService? = null) {
             AppPrefs.remove(Guide.KEY) // the guide is the owner's
             AppPrefs.remove(Guide.STEP_KEY)
             AppPrefs.remove("sessions.readState")
+            putOff = emptyMap()
         }
         readState = null
         seenTold.clear()
@@ -1211,11 +1219,12 @@ class AppModel(demo: DemoService? = null) {
         if (watched) saveSoon()
         syncBadge()
         // Status-only snapshots before joining know no machines yet. Choose from the initialized owner's first
-        // snapshot: with none, Work has the way to a first machine. Enabled Her wins over an old Not Now choice.
+        // snapshot: with none, Environments has the way to a first machine. Enabled Her wins over an old Not Now choice.
         if (r.reset && status.initialized && !status.signedOut && !startSettled) {
             startSettled = true
-            if (root == Root.Her && path.isEmpty() && machines.isEmpty()) root = Root.Overview
-            if (!isDemo && root == Root.Overview && path.isEmpty() && machines.any { it.her.enabled }) root = Root.Her
+            val start = path.isEmpty() && (root == Root.Her || root == Root.NewSession())
+            if (start && machines.isEmpty()) root = Root.Machines
+            if (start && !isDemo && machines.any { it.her.enabled }) root = Root.Her
         }
     }
 
@@ -1317,19 +1326,6 @@ class AppModel(demo: DemoService? = null) {
     val expiringClients: List<Local.Client>
         get() = clients.filter { c -> !c.revoked && c.hasExpiresAt() && dateOf(c.expiresAt)?.let { Duration.between(now, it).seconds < 7 * 86400 } == true }
 
-    data class UnreachableMachine(val name: String, val lastSeen: Instant?, val online: Boolean)
-
-    /** Machines whose sessions could not be listed, with how long they have been gone. */
-    val unreachableMachines: List<UnreachableMachine>
-        get() = unreachable.map { u ->
-            val m = machines.firstOrNull { it.machineId == u.machineId }
-            UnreachableMachine(
-                u.machineName.ifEmpty { machineName(u.machineId) },
-                m?.takeIf { it.hasLastSeen() }?.let { dateOf(it.lastSeen) },
-                m?.online ?: false,
-            )
-        }
-
     fun searchText(s: Session): String {
         val rev = "${s.updatedAt.seconds}:${s.updatedAt.nanos}:${s.displayTitle}:${s.effectiveBranch}:${s.progress.lastMessageExcerpt.length}"
         searchTextCache[s.sessionId]?.let { if (it.first == rev) return it.second }
@@ -1363,7 +1359,6 @@ class AppModel(demo: DemoService? = null) {
                 reconcileReadState(explicitViewedID = r.id)
                 inspectSessionsGit(listOf(r.id))
             }
-            Root.Sessions -> sweepGitStatus()
             else -> {}
         }
     }
@@ -1381,6 +1376,7 @@ class AppModel(demo: DemoService? = null) {
     fun openSession(id: String) {
         hideKeyboard()
         accountPresented = false
+        drawerOpen = false // opened by one of the menu's reminders
         inspectSessionsGit(listOf(id))
         if (root == Root.Session(id) && path.isEmpty() || path.lastOrNull() == Route.Session(id)) {
             reconcileReadState(explicitViewedID = id)
@@ -1623,7 +1619,7 @@ class AppModel(demo: DemoService? = null) {
             drafts.forget(s.sessionId)
             sessionFiles.forget(s.sessionId)
             path = path.filter { it != Route.Session(s.sessionId) }
-            if (root == Root.Session(s.sessionId)) root = Root.Overview
+            if (root == Root.Session(s.sessionId)) root = Root.NewSession()
             show(L("Deleted “%@”", s.displayTitle))
         }
     }
@@ -2580,7 +2576,6 @@ sealed class SessionDropHighlight {
     data class RowSlot(val sectionID: String, val rowID: String, val after: Boolean) : SessionDropHighlight()
     data object PinHeader : SessionDropHighlight()
     data class MachineSection(val machineID: String, val allowed: Boolean) : SessionDropHighlight()
-    data class MachinePill(val machineID: String, val allowed: Boolean) : SessionDropHighlight()
 }
 
 data class SessionMigrationJob(

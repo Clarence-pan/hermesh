@@ -17,8 +17,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-// What the app shows about sessions (the list and its filter, the overview), worked out from the sessions alone so it
-// can be checked without a screen. A port of HermeshSessions/Sessions.swift (itself of @hermesh/core's sessions.ts).
+// What the app shows about sessions (the list and its filter, usage), worked out from the sessions alone so it can be
+// checked without a screen. A port of HermeshSessions/Sessions.swift (itself of @hermesh/core's sessions.ts).
 
 typealias Session = SessionOuterClass.Session
 typealias SessionEvent = SessionOuterClass.SessionEvent
@@ -540,27 +540,24 @@ data class SectionNewTarget(
     val agentId: String = "",
 )
 
-fun sectionNewTarget(section: SessionSection, machineFilter: String? = null, projectMachines: Map<String, String> = emptyMap(),
+fun sectionNewTarget(section: SessionSection, projectMachines: Map<String, String> = emptyMap(),
     projects: List<Local.Project> = emptyList(), machines: List<Local.Machine> = emptyList()): SectionNewTarget? {
-    val filterMid = machineFilter.orEmpty()
     fun latestCoding() = section.sessions.filter { !it.isHerConversation }.maxByOrNull { it.updatedDate }
     return when (section.grouping) {
         SessionGrouping.Project -> {
-            if (section.key == HER_SECTION) return SectionNewTarget(preferredMachineId = filterMid, agentId = HER_AGENT)
+            if (section.key == HER_SECTION) return SectionNewTarget(agentId = HER_AGENT)
             val latest = latestCoding()
             val remembered = projectMachines[section.key].orEmpty()
             val machineValid = machines.isEmpty() || machines.any { it.machineId == remembered }
             val onRemembered = remembered.isNotEmpty() && machineValid &&
                 (section.key == SCRATCH_PROJECT || projects.any { it.machineId == remembered && it.projectId == section.key })
-            val mid = filterMid.ifEmpty { if (onRemembered) remembered else latest?.machineId.orEmpty() }
-            SectionNewTarget(machineId = mid, projectId = section.key)
+            SectionNewTarget(machineId = if (onRemembered) remembered else latest?.machineId.orEmpty(), projectId = section.key)
         }
         SessionGrouping.Machine -> SectionNewTarget(machineId = section.key, fallbackProjectId = latestCoding()?.projectId.orEmpty())
         SessionGrouping.Agent -> {
-            if (section.key == HER_AGENT) return SectionNewTarget(preferredMachineId = filterMid, agentId = HER_AGENT)
+            if (section.key == HER_AGENT) return SectionNewTarget(agentId = HER_AGENT)
             val latest = latestCoding()
-            SectionNewTarget(machineId = filterMid, preferredMachineId = if (filterMid.isEmpty()) latest?.machineId.orEmpty() else "",
-                fallbackProjectId = latest?.projectId.orEmpty(), agentId = section.key)
+            SectionNewTarget(preferredMachineId = latest?.machineId.orEmpty(), fallbackProjectId = latest?.projectId.orEmpty(), agentId = section.key)
         }
         else -> null
     }
@@ -727,7 +724,7 @@ fun searchSessions(sessions: List<Session>, query: String, filter: SessionFilter
         .sortedWith(compareBy<Session> { rank(it) }.thenByDescending { it.updatedDate })
 }
 
-/** The range the overview counts work over: today by hour, or the last 7 or 30 days, today included, by day. */
+/** The range Usage counts work over: today by hour, or the last 7 or 30 days, today included, by day. */
 enum class WorkPeriod(val raw: String) {
     Today("today"), Week("week"), Month("month");
 

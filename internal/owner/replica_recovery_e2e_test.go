@@ -523,3 +523,43 @@ func TestWarmResumeListPairingRequestsWaitsForRelay(t *testing.T) {
 		t.Fatalf("ListPairingRequests after warm resume = %+v, want [%s 灵光 confirmed]", got, code)
 	}
 }
+
+// TestNetworkChangeBeforeFirstListing: a phone's app tells of the network as
+// it starts, while the relay is dialed for the first time. The sources it
+// restarts held nothing yet, so a screen's first message still waits for the
+// machines: without any, an app opens on its page to add one.
+func TestNetworkChangeBeforeFirstListing(t *testing.T) {
+	for _, waiting := range []bool{true, false} {
+		name := "a screen that waits already"
+		if !waiting {
+			name = "a screen that comes after it"
+		}
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ids := makeTestIdentities(t)
+			relayURL := startRecoveryRelay(t, ids, func(int32, net.Conn) machinev1connect.MachineServiceHandler { return recoveryWatchMachine{} })
+			dev := openRecoveryDevice(t, ids, startLatencyProxy(t, strings.TrimPrefix(relayURL, "http://"), 100*time.Millisecond))
+			o := dev.owner()
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+
+			defer o.rep.remove(o.rep.add())
+			first := make(chan error, 1)
+			if waiting {
+				go func() { first <- o.rep.firstScreen(ctx) }()
+			}
+			time.Sleep(50 * time.Millisecond) // the relay is being dialed: its answer is 200 ms away
+			dev.Reconnect()
+			if !waiting {
+				first <- o.rep.firstScreen(ctx)
+			}
+			if err := <-first; err != nil {
+				t.Fatal(err)
+			}
+			machines, err := o.machines(context.WithValue(ctx, heldOnly{}, true))
+			if err != nil || len(machines) != 1 {
+				t.Fatalf("a screen's first machines = %v, %v; want the one the relay lists", machines, err)
+			}
+		})
+	}
+}

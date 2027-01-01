@@ -10,8 +10,6 @@ import java.util.UUID
 /** Where the side menu leads. */
 sealed class Root {
     data object Her : Root()
-    data object Overview : Root()
-    data object Sessions : Root()
     data object Grants : Root()
     data object Machines : Root()
 
@@ -19,8 +17,8 @@ sealed class Root {
     data class NewSession(val target: SectionNewTarget = SectionNewTarget()) : Root()
     data class Session(val id: String) : Root()
 
-    /** A page with a large title (Her's, the overview's, the sessions hub's and a session's are in the bar or custom). */
-    val titleLarge: Boolean get() = this is Grants || this is Machines
+    /** A page with a large title (Her's, the environments' and a session's are in the bar or custom). */
+    val titleLarge: Boolean get() = this is Grants
 }
 
 /** A project Add a Project just added, for the new-session page it was opened from to take. */
@@ -28,10 +26,7 @@ data class AddedProject(val machineID: String, val projectID: String, val worktr
 
 /** Pages pushed onto the main or account navigation stack. */
 sealed class Route {
-    data object Machines : Route()
     data object Grants : Route()
-    /** The full Sessions Hub pushed from the overview's See All. */
-    data object Sessions : Route()
     data class Session(val id: String) : Route()
     data class Grant(val id: String) : Route()
     /** A machine's environment page (docs/settings-environments.md §5.9). */
@@ -173,7 +168,7 @@ object Guide {
     const val STEP_KEY = "guide.step"
     /** Set up on this phone: the guide follows the first run. */
     const val ON = "on"
-    /** Put off: Get Started on the overview leads back to it. */
+    /** Put off: the menu's reminder and Settings' Get Started lead back to it. */
     const val LATER = "later"
     const val DONE = "done"
 }

@@ -133,7 +133,6 @@ import {
   turnTimeLine,
 } from "@hermesh/core/steps";
 import {
-  agoText,
   clockText,
   elapsedSeconds,
   failureAdvice,
@@ -206,7 +205,6 @@ import {
   emptyWorld,
   removedSharedSessionIds,
   stateKnown,
-  unreachableMachines,
   withKnownState,
   type World,
 } from "@hermesh/core/world";
@@ -243,7 +241,6 @@ export {
   stateKnown,
   statusTitle,
   toggleInteractionMode,
-  unreachableMachines,
   withKnownState,
   withReasoning,
   type ChangedFileEntry,
@@ -254,27 +251,6 @@ export {
   type TodoStepView,
   type World,
 };
-
-export interface UnreachableMachineItemDto {
-  machineId: string;
-  machineName: string;
-  online: boolean;
-  error: string;
-  lastSeenSec: number;
-}
-
-export interface UnreachableBannerDto {
-  count: number;
-  headline: string;
-  detail: string;
-  targetMachineId: string;
-  machineNames: string[];
-  items: UnreachableMachineItemDto[];
-}
-
-function stripBoldMarkdown(text: string): string {
-  return text.replace(/\*\*([^*]+)\*\*/g, "$1");
-}
 
 function resolveMachineName(world: Pick<World, "machines" | "sharing">, machineId: string): string {
   const hit = world.machines.find((m) => m.machineId === machineId);
@@ -298,62 +274,6 @@ function resolveSenderName(world: Pick<World, "clients" | "sharing">, senderId: 
   const shared = world.sharing?.shares.find((s) => s.person?.ownerId === senderId);
   if (shared?.person?.name) return shared.person.name;
   return senderId.slice(0, 12);
-}
-
-export function projectUnreachableBanner(
-  machines: readonly Machine[],
-  now: Date = new Date(),
-): UnreachableBannerDto | null {
-  const gone = unreachableMachines([...machines]);
-  if (gone.length === 0) return null;
-
-  const items: UnreachableMachineItemDto[] = gone.map((u) => {
-    const m = machines.find((x) => x.machineId === u.machineId);
-    const seenDate = dateOf(m?.lastSeen);
-    return {
-      machineId: u.machineId,
-      machineName: u.machineName || m?.machineName || m?.status?.name || u.machineId.slice(0, 12),
-      online: m?.online === true,
-      error: u.error,
-      lastSeenSec: seenDate ? Math.floor(seenDate.getTime() / 1000) : 0,
-    };
-  });
-
-  const names = items.map((it) => it.machineName);
-  let headline: string;
-  let detail: string;
-  if (items.length > 1) {
-    headline = stripBoldMarkdown(
-      L("**%lld machines can’t be reached**; their sessions can’t be shown for now", items.length),
-    );
-    detail = names.join(", ");
-  } else {
-    const first = items[0]!;
-    headline = stripBoldMarkdown(
-      first.online
-        ? L("**%@ isn’t responding**; its sessions may be missing", first.machineName)
-        : L("**%@ is offline**; its sessions can’t be shown for now", first.machineName),
-    );
-    if (first.online) {
-      detail = L("Retrying");
-    } else if (first.lastSeenSec > 0) {
-      detail = L(
-        "Last online %@ · they’ll appear once it reconnects",
-        agoText(new Date(first.lastSeenSec * 1000), now),
-      );
-    } else {
-      detail = L("They’ll appear once it reconnects");
-    }
-  }
-
-  return {
-    count: items.length,
-    headline,
-    detail,
-    targetMachineId: items.length === 1 ? items[0]!.machineId : "",
-    machineNames: names,
-    items,
-  };
 }
 
 // --- 2. Sessions Hub & Drawer Grouping / Trees / Unread / Search ---

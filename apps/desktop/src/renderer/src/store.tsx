@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useLayoutEffect, use
 import { clone } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { ConnectError } from "@connectrpc/connect";
-import type { Activity, Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, PublishedSessions, Sharing, Unreachable, Wake } from "@hermesh/proto/local";
+import type { Activity, Client, Device, GetStatusResponse, Machine, MigrationDecision, MigrationRunningPolicy, PairingDetails, Project, PublishedSessions, Sharing, Wake } from "@hermesh/proto/local";
 import { MigrationPhase } from "@hermesh/proto/local";
 import type { ConnectMethod } from "@hermesh/ui";
 import { RewindMode, SessionSchema, SessionStatus, type AttachmentRef, type ModelSelection, type Session } from "@hermesh/proto/session";
@@ -27,6 +27,7 @@ import { clampSidebarWidth, conversationMin, sidebarWidth as defaultSidebarWidth
 import { closePane as closePaneOf, dropSession, focusedPane, focusPane as focusPaneOf, isSplit, paneById, paneMinWidth, panesOf, paneShowing, parseSplit, showIn, showMade, singlePane, type DropSide, type PaneSelection, type Split } from "./split/model";
 import { openedSession, windowKind } from "./windowKind";
 import { useFirstRunDone, useProgress } from "./firstrun/progress";
+import { parsePutOff, type PutOff } from "./putOff";
 import { notNow, setNotNow, startPage } from "./start";
 import { useWorld } from "./useWorld";
 import { changedKeys, mergeReadState, withKeys } from "./windowSync";
@@ -45,7 +46,6 @@ export type Data = {
   clients: Client[];
   machines: Machine[];
   projects: Project[];
-  projectsUnreachable: Unreachable[];
   pairings: PairingDetails[];
   devices: Device[];
   /** What this owner shares and is shared (docs/collaboration.md); undefined until it comes. */
@@ -56,7 +56,8 @@ export type Data = {
 };
 
 export type Selection =
-  | { kind: "overview" }
+  /** machine: the one a reminder is about, its card ringed for a moment. */
+  | { kind: "environments"; machine?: string }
   | ({ kind: "newSession" } & SectionNewTarget)
   | { kind: "session"; id: string }
   | { kind: "her"; machine?: string }
@@ -188,6 +189,8 @@ type UI = {
   sectionOrder: Record<string, string[]>;
   /** Colours chosen for projects no machine keeps an icon for (ProjectMark.tsx), by name. */
   projectColors: Record<string, ProjectColor>;
+  /** The sidebar's reminders the owner closed (putOff.ts). */
+  putOff: PutOff;
   searching: boolean;
   renaming: string | null;
   searchFor: Partial<SessionFilter>;
@@ -205,7 +208,6 @@ export type Store = Data &
     sessions: Session[];
     unreadSessions: ReadonlySet<string>;
     workVersion: number;
-    sessionsUnreachable: Unreachable[];
     sessionsLoaded: boolean;
     moreSessions: boolean;
     loadOlderSessions: () => void;
@@ -225,7 +227,7 @@ export type Store = Data &
     setSplit: (change: (s: Split) => Split) => void;
     /** A session made from what a pane shows (`from`: a session's fork; null: a new session started) opens in that pane; the current one stays so. */
     openMade: (from: string | null, sessionId: string) => void;
-    /** A session gone (archived, deleted, no longer shared): its pane closes, or the overview shows. */
+    /** A session gone (archived, deleted, no longer shared): its pane closes, or New Session shows. */
     leaveSession: (sessionId: string) => void;
     refresh: () => Promise<void>;
     run: (action: () => Promise<unknown>, done?: string) => Promise<boolean>;
@@ -297,7 +299,7 @@ export interface ProjectColor {
 
 // Kept in "main-view": what is the main window's own, and the sidebar's preferences, which sessions' own windows share.
 const ownKeys = ["selection", "split", "sidebar", "sidebarWidth"] as const;
-const sharedKeys = ["view", "viewChosen", "archived", "collapsed", "pinnedOrder", "activeOrder", "sectionOrder", "projectColors"] as const;
+const sharedKeys = ["view", "viewChosen", "archived", "collapsed", "pinnedOrder", "activeOrder", "sectionOrder", "projectColors", "putOff"] as const;
 type SharedView = Pick<UI, (typeof sharedKeys)[number]>;
 type SavedView = Pick<UI, (typeof ownKeys)[number]> & SharedView;
 function parseProjectColors(raw: unknown): Record<string, ProjectColor> | undefined {
@@ -328,6 +330,7 @@ function sharedView(v: Partial<Record<keyof SharedView, unknown>>): SharedView {
     activeOrder: strings(v.activeOrder),
     sectionOrder: parseSectionOrder(v.sectionOrder) ?? {},
     projectColors: parseProjectColors(v.projectColors) ?? {},
+    putOff: parsePutOff(v.putOff),
   };
 }
 /** The state after a patch: a selection also shows in the panes. */
@@ -339,8 +342,8 @@ function patched(u: UI, patch: Partial<UI>): UI {
 /** The state with its panes changed: the window shows what the focused one does. */
 const withSplit = (u: UI, split: Split): UI => (split === u.split ? u : { ...u, split, selection: showsPanes(u.selection) ? focusedPane(split).show : u.selection });
 /** One session gone from the panes, or from the window when it is the only one. */
-function left(u: UI, paneId: string, to: Selection = { kind: "overview" }): UI {
-  return isSplit(u.split) ? withSplit(u, closePaneOf(u.split, paneId)) : { ...u, selection: to };
+function left(u: UI, paneId: string, to: Selection = { kind: "newSession" }): UI {
+  return isSplit(u.split) ? withSplit(u, closePaneOf(u.split, paneId)) : patched(u, { selection: to });
 }
 
 function savedView(): Partial<SavedView> {
@@ -351,7 +354,7 @@ function savedView(): Partial<SavedView> {
       selection?: { kind?: string; id?: string; machineId?: string; projectId?: string; machine?: string; task?: ProgressTaskRef };
     };
     let selection: Selection | undefined;
-    if (v.selection?.kind === "list") {
+    if (v.selection?.kind === "list" || v.selection?.kind === "overview") {
       selection = undefined;
     } else if (v.selection?.kind === "thread" && v.selection.id) {
       selection = { kind: "session", id: v.selection.id };
@@ -408,8 +411,8 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
   useEffect(() => noteRelay(relayUp), [relayUp]);
   useEffect(() => syncKnownPrsFromSessions(world.sessions), [world.sessions]);
   const data = useMemo<Data>(
-    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, projectsUnreachable: unreachable, pairings: world.pairings, devices: world.devices, sharing: world.sharing, published: world.published, activity: world.activity }),
-    [status, world.clients, world.machines, world.projects, unreachable, world.pairings, world.devices, world.sharing, world.published, world.activity],
+    () => ({ status, clients: world.clients, machines: world.machines, projects: world.projects, pairings: world.pairings, devices: world.devices, sharing: world.sharing, published: world.published, activity: world.activity }),
+    [status, world.clients, world.machines, world.projects, world.pairings, world.devices, world.sharing, world.published, world.activity],
   );
   const [pendingArchived, setPendingArchivedState] = useState<Record<string, { archived: boolean; at: Date }>>({});
   const awaitingCleanup = useRef(new Map<string, string>());
@@ -427,7 +430,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     });
   }, [world.sessions, world.machines, pendingArchived]);
   const [ui, setUI] = useState<UI>(() => ({
-    selection: { kind: "overview" },
+    selection: { kind: "environments" },
     split: singlePane(),
     inspector: saved("inspector", true),
     background: false,
@@ -446,6 +449,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     activeOrder: [],
     sectionOrder: {},
     projectColors: {},
+    putOff: {},
     searching: false,
     renaming: null,
     searchFor: {},
@@ -542,7 +546,7 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
     setUI((u) => {
       const pane = paneShowing(u.split, id);
       if (pane && isSplit(u.split)) return left(u, pane.id);
-      return u.selection.kind === "session" && u.selection.id === id ? { ...u, selection: { kind: "overview" } } : u;
+      return u.selection.kind === "session" && u.selection.id === id ? patched(u, { selection: { kind: "newSession" } }) : u;
     });
   }, []);
 
@@ -1071,7 +1075,6 @@ export function HermeshProvider({ children }: { children: ReactNode }) {
       pairings: data.pairings.filter((p) => !ui.dismissed.includes(p.code)),
       sessions,
       unreadSessions,
-      sessionsUnreachable: data.projectsUnreachable,
       sessionsLoaded,
       moreSessions: world.next !== undefined,
       loadOlderSessions: world.loadOlder,

@@ -15,7 +15,7 @@ export type MenuItem = { id: string; label: string; enabled?: boolean; checked?:
 
 /** Commands from the app menu and the menu bar, handled by the page. */
 export type Command =
-  | "overview" | "newSession" | "search" | "find" | "nextAttention" | "nextActive"
+  | "environments" | "newSession" | "search" | "find" | "nextAttention" | "nextActive"
   | "toggleInspector" | "toggleSidebar"
   | "newGrant" | "addMachine" | "addProject" | "enterCode"
   | "answer" | "interrupt" | "archive" | "unarchive" | "copySessionId" | "copyDiagnostics"
@@ -330,8 +330,8 @@ export type LidSleep = { supported: boolean; on: boolean; needsApproval: boolean
 
 export type MenuState = {
   main: boolean;
-  /** The Her entry shows. */
-  her: boolean;
+  /** The environments page shows. */
+  environments: boolean;
   session: null | {
     interruptible: boolean;
     answerable: boolean;

@@ -5611,74 +5611,6 @@
         }
       }
     },
-    "**%@ is offline**; its sessions can’t be shown for now": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ is offline**; its tasks can’t be shown for now"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ 当前离线**，该环境里的任务暂时无法显示"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@は現在オフラインです**。この環境のタスクは一時的に表示できません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ 환경이 현재 오프라인입니다.** 이 환경의 작업을 지금 표시할 수 없습니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ ist offline**; die Aufgaben dieser Umgebung können derzeit nicht angezeigt werden"
-          }
-        }
-      }
-    },
-    "**%@ isn’t responding**; its sessions may be missing": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ isn’t responding**; its tasks may be missing"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ 暂无响应**，该环境里的任务可能未完全显示"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@が応答していません**。この環境のタスクが一部表示されない場合があります"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ 환경이 응답하지 않습니다.** 이 환경의 작업이 일부 표시되지 않을 수 있습니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%@ antwortet nicht**; möglicherweise fehlen Aufgaben dieser Umgebung"
-          }
-        }
-      }
-    },
     "**%@** is offline · messages wait until it’s back": {
       "localizations": {
         "zh-Hans": {
@@ -5731,64 +5663,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "**%@** antwortet nicht · Neuer Versuch"
-          }
-        }
-      }
-    },
-    "**%lld machines can’t be reached**; their sessions can’t be shown for now": {
-      "localizations": {
-        "en": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "**%lld environment can’t be reached**; its tasks can’t be shown right now"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "**%lld environments can’t be reached**; their tasks can’t be shown right now"
-                }
-              }
-            }
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%lld 个环境无法连接**，这些环境里的任务暂时无法显示"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%lld個の環境に接続できません**。これらの環境のタスクは一時的に表示できません"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**환경 %lld개에 연결할 수 없습니다.** 해당 환경의 작업을 지금 표시할 수 없습니다"
-          }
-        },
-        "de": {
-          "variations": {
-            "plural": {
-              "one": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "**%lld Umgebung ist nicht erreichbar**; ihre Aufgaben können derzeit nicht angezeigt werden"
-                }
-              },
-              "other": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "**%lld Umgebungen sind nicht erreichbar**; ihre Aufgaben können derzeit nicht angezeigt werden"
-                }
-              }
-            }
           }
         }
       }
@@ -26802,34 +26676,6 @@
         }
       }
     },
-    "Hide": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "隐藏"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "非表示"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "가리기"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Ausblenden"
-          }
-        }
-      }
-    },
     "Hide Archived": {
       "localizations": {
         "zh-Hans": {
@@ -30642,34 +30488,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zuletzt online %@"
-          }
-        }
-      }
-    },
-    "Last online %@ · they’ll appear once it reconnects": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@还在线 · 连上后会自动补上"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "最終オンライン %@ · 再接続後に表示されます"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "마지막 온라인 %@ · 다시 연결되면 표시됩니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Zuletzt online %@ · erscheint nach erneuter Verbindung"
           }
         }
       }
@@ -37248,34 +37066,6 @@
         }
       }
     },
-    "Only this iPhone can approve. If you lose it, you’ll set up again and pair your machines and agents again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只有这台 iPhone 能批准。万一丢了，你得重新设置，并重新配对你的环境和 agent。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "承認できるのはこのiPhoneのみです。紛失した場合は、最初から設定し直して環境とエージェントを再ペアリングする必要があります。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "이 iPhone에서만 승인할 수 있습니다. 분실할 경우 처음부터 다시 설정하고 환경과 에이전트를 다시 페어링해야 합니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nur dieses iPhone kann genehmigen. Wenn du es verlierst, musst du alles neu einrichten und deine Umgebungen und Agenten erneut koppeln."
-          }
-        }
-      }
-    },
     "Open": {
       "localizations": {
         "zh-Hans": {
@@ -38028,34 +37818,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Außerhalb des Projekts"
-          }
-        }
-      }
-    },
-    "Overview": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "概览"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "概要"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "개요"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Übersicht"
           }
         }
       }
@@ -46006,34 +45768,6 @@
         }
       }
     },
-    "Sessions from Her, a connected agent or you all show here.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her、连接的 agent 或你自己发起的任务，都会显示在这里。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her、接続されたエージェント、またはあなたが開始したタスクはすべてここに表示されます。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Her, 연결된 에이전트 또는 내가 시작한 작업이 모두 여기에 표시됩니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Aufgaben von Her, einem verbundenen Agenten oder dir erscheinen alle hier."
-          }
-        }
-      }
-    },
     "Sessions through %@": {
       "localizations": {
         "zh-Hans": {
@@ -52150,34 +51884,6 @@
         }
       }
     },
-    "Then it can no longer use your machines": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "到期后不能再用你的环境"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "期限切れ後はあなたの環境を使用できなくなります"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "만료 후에는 더 이상 내 환경을 사용할 수 없습니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Danach kann der Agent deine Umgebungen nicht mehr nutzen"
-          }
-        }
-      }
-    },
     "There is a skill of this name. Replacing it moves the old one to the Trash first.": {
       "localizations": {
         "zh-Hans": {
@@ -54708,34 +54414,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zuerst ausprobieren"
-          }
-        }
-      }
-    },
-    "Try a task, answer the agent’s question, then inspect its changes. Machines, approvals and results here are simulated.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "启动任务、回答 Agent 的问题，再查看代码改动。这里的环境、审批和执行结果均为模拟。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "タスクを実行し、エージェントの質問に答えて、変更内容を確認してみましょう。ここでの環境、承認、実行結果はすべてシミュレーションです。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "작업을 시작하고 에이전트의 질문에 답한 뒤 변경 사항을 확인해 보세요. 여기의 환경, 승인 및 실행 결과는 모두 시뮬레이션입니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Starte eine Aufgabe, beantworte die Frage des Agenten und prüfe seine Änderungen. Umgebungen, Genehmigungen und Ergebnisse sind hier simuliert."
           }
         }
       }
@@ -62187,62 +61865,6 @@
         }
       }
     },
-    "“%@”’s grant ends in %lld days": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」的授权 %2$lld 天后到期"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%1$@」のアクセス権はあと%2$lld日で終了します"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘%1$@’의 액세스 권한이 %2$lld일 후 만료됩니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigung für „%1$@“ endet in %2$lld Tagen"
-          }
-        }
-      }
-    },
-    "“%@”’s grant ends today": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」的授权今天到期"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "「%@」のアクセス権は今日終了します"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "‘%@’의 액세스 권한이 오늘 만료됩니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Berechtigung für „%@“ endet heute"
-          }
-        }
-      }
-    },
     "… (the rest can’t be read now)": {
       "localizations": {
         "zh-Hans": {
@@ -67153,6 +66775,9 @@
       "shouldTranslate": false
     },
     "%@ (%lld)": {
+      "shouldTranslate": false
+    },
+    "%@ %@": {
       "shouldTranslate": false
     },
     "%@%@": {
@@ -77641,34 +77266,6 @@
         }
       }
     },
-    "Sent to your email address. They confirm after you accept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "邀请发到了你的邮箱。你接受后，对方还要确认。"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "あなたのメールアドレスに届いた招待です。承諾後、相手が確認します。"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "회원님의 이메일로 온 초대입니다. 수락하면 상대방이 확인합니다."
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "An deine E-Mail-Adresse gesendet. Nach deiner Annahme bestätigt die Person."
-          }
-        }
-      }
-    },
     "%@’s %@ is offline. This is what was last read.": {
       "localizations": {
         "zh-Hans": {
@@ -81797,34 +81394,6 @@
         }
       }
     },
-    "No Thanks": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不用了"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不要"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "괜찮습니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Nein danke"
-          }
-        }
-      }
-    },
     "While you use your Mac, %@ stays quiet. It notifies you once you leave.": {
       "localizations": {
         "en": {
@@ -82763,34 +82332,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Auf den neuesten Stand gebracht"
-          }
-        }
-      }
-    },
-    "%@ asks to view “%@”": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 申请查看「%2$@」"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ が「%2$@」の閲覧をリクエストしています"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 님이 “%2$@” 보기를 요청합니다"
-          }
-        },
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ möchte „%2$@“ ansehen"
           }
         }
       }
@@ -84553,6 +84094,1128 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dieses Modell ist derzeit nicht verfügbar. Unteragenten verwenden vorerst das Modell der Hauptunterhaltung."
+          }
+        }
+      }
+    },
+    "%@ can’t start new programs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 开不了新程序了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ で新しいプログラムを起動できません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@에서 새 프로그램을 시작할 수 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ kann keine neuen Programme starten"
+          }
+        }
+      }
+    },
+    "%@ is running out of processes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的进程数快满了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のプロセス数が上限に近づいています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 프로세스 수가 한도에 가까워졌습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf %@ werden Prozesse knapp"
+          }
+        }
+      }
+    },
+    "Process limit reached (%@ / %@). Hermesh can’t start agent providers, so new tasks will fail. It will recover automatically once the program holding those processes quits.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程数到了上限（%1$@ / %2$@），Hermesh 启动不了 Agent 提供方，派来的任务会失败。占用进程的程序退出后会自动恢复。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセス数の上限に達しました（%1$@ / %2$@）。Hermesh がエージェントプロバイダを起動できないため、新しいタスクは失敗します。プロセスを占有しているプログラムが終了すると自動的に復旧します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세스 한도에 도달했습니다 (%1$@ / %2$@). Hermesh가 에이전트 프로바이더를 시작할 수 없어 새 작업이 실패합니다. 프로세스를 점유 중인 프로그램이 종료되면 자동으로 복구됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prozesslimit erreicht (%1$@ / %2$@). Hermesh kann keine Agent-Anbieter starten, sodass neue Aufgaben fehlschlagen. Sobald das Programm, das diese Prozesse hält, beendet wird, läuft alles automatisch weiter."
+          }
+        }
+      }
+    },
+    "Process limit reached (%@ / %@), including %@ finished processes that %@ never cleaned up. Hermesh can’t start agent providers, so new tasks will fail. Quit %@ to recover automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程数到了上限（%1$@ / %2$@），其中 %3$@ 个是 %4$@ 结束后没回收的。Hermesh 启动不了 Agent 提供方，派来的任务会失败。退出 %5$@ 后会自动恢复。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセス数の上限に達しました（%1$@ / %2$@）。そのうち %3$@ 個は %4$@ が終了後に解放していないプロセスです。Hermesh がエージェントプロバイダを起動できないため、新しいタスクは失敗します。%5$@ を終了すると自動的に復旧します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세스 한도에 도달했습니다 (%1$@ / %2$@). 이 중 %3$@개는 %4$@ 종료 후 정리되지 않은 프로세스입니다. Hermesh가 에이전트 프로바이더를 시작할 수 없어 새 작업이 실패합니다. %5$@ 프로그램을 종료하면 자동으로 복구됩니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prozesslimit erreicht (%1$@ / %2$@), darunter %3$@ beendete Prozesse, die %4$@ nicht aufgeräumt hat. Hermesh kann keine Agent-Anbieter starten, sodass neue Aufgaben fehlschlagen. Beende %5$@, um das Problem automatisch zu beheben."
+          }
+        }
+      }
+    },
+    "Processes are near the system limit (%@ / %@). Once reached, Hermesh won’t be able to start agent providers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程数快到上限了（%1$@ / %2$@）。到上限后，Hermesh 就启动不了 Agent 提供方。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセス数がシステムの上限に近づいています（%1$@ / %2$@）。上限に達すると、Hermesh はエージェントプロバイダを起動できなくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세스 수가 시스템 한도에 가까워졌습니다 (%1$@ / %2$@). 한도에 도달하면 Hermesh가 에이전트 프로바이더를 시작할 수 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Prozessanzahl nähert sich dem Systemlimit (%1$@ / %2$@). Sobald es erreicht ist, kann Hermesh keine Agent-Anbieter mehr starten."
+          }
+        }
+      }
+    },
+    "Processes are near the system limit (%@ / %@), including %@ finished processes that %@ never cleaned up. Quit %@ before Hermesh can no longer start agent providers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程数快到上限了（%1$@ / %2$@），其中 %3$@ 个是 %4$@ 结束后没回收的。趁 Hermesh 还能启动 Agent 提供方，先退出 %5$@。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセス数がシステムの上限に近づいています（%1$@ / %2$@）。そのうち %3$@ 個は %4$@ が終了後に解放していないプロセスです。Hermesh がエージェントプロバイダを起動できなくなる前に %5$@ を終了してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세스 수가 시스템 한도에 가까워졌습니다 (%1$@ / %2$@). 이 중 %3$@개는 %4$@ 종료 후 정리되지 않은 프로세스입니다. Hermesh가 에이전트 프로바이더를 시작할 수 없게 되기 전에 %5$@ 프로그램을 종료하세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Prozessanzahl nähert sich dem Systemlimit (%1$@ / %2$@), darunter %3$@ beendete Prozesse, die %4$@ nicht aufgeräumt hat. Beende %5$@, bevor Hermesh keine Agent-Anbieter mehr starten kann."
+          }
+        }
+      }
+    },
+    "%@’s disk is nearly full": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的磁盘快满了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のディスク空き容量が残りわずかです"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 디스크 공간이 거의 찼습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicher auf %@ fast voll"
+          }
+        }
+      }
+    },
+    "Only %@ remaining. When the disk is full, new tasks can’t create a worktree or save task records.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只剩 %@。磁盘满了以后，新的任务建不了 worktree，任务记录也存不下。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り %@ しかありません。ディスクがいっぱいになると、新しいタスクで worktree の作成やタスク記録の保存ができなくなります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남은 공간이 %@뿐입니다. 디스크가 가득 차면 새 작업의 worktree를 만들거나 작업 기록을 저장할 수 없습니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur noch %@ frei. Bei vollem Speicher können neue Aufgaben keinen Worktree anlegen und keine Verläufe speichern."
+          }
+        }
+      }
+    },
+    "Hermesh on %@ is running out of open files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的 Hermesh 快打不开新文件了"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上の Hermesh が開けるファイル数の上限に近づいています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 Hermesh가 열 수 있는 파일 한도에 가까워졌습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hermesh auf %@ gehen offene Dateien aus"
+          }
+        }
+      }
+    },
+    "%@ of %@ open files in use. Restarting Hermesh helps; if this keeps happening, copy the diagnostics and send them to us.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的文件数 %1$@ / %2$@。重新启动 Hermesh 可以缓解；如果反复出现，请复制诊断信息发给我们。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "開いているファイル数：%1$@ / %2$@。Hermesh を再起動すると改善します。繰り返し発生する場合は、診断情報をコピーしてお送りください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열린 파일 %1$@ / %2$@개 사용 중입니다. Hermesh를 다시 시작하면 해결되며, 문제가 반복되면 진단 정보를 복사해 보내 주세요."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ von %2$@ offenen Dateien belegt. Ein Neustart von Hermesh hilft; falls das wiederholt auftritt, kopiere die Diagnosedaten und sende sie uns."
+          }
+        }
+      }
+    },
+    "Can’t read the PATH of %@’s Terminal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读不到 %@ 终端里的 PATH"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ のターミナルの PATH を読み取れません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 터미널의 PATH를 읽을 수 없습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terminal-PATH auf %@ konnte nicht gelesen werden"
+          }
+        }
+      }
+    },
+    "%@. Agent providers installed via nvm, npm, or similar tools may not be found. Check whether a new Terminal window opens slowly or waits for input. Hermesh retries every minute.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。通过 nvm、npm 等方式安装的 Agent 提供方 可能无法识别。请检查新建终端窗口是否启动缓慢或需要等待输入；Hermesh 每分钟会自动重试。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@。nvm や npm などでインストールされたエージェントプロバイダが認識されない可能性があります。新しいターミナルウィンドウの起動が遅い、または入力待ちになっていないか確認してください。Hermesh は 1 分ごとに再試行します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. nvm, npm 등으로 설치한 에이전트 프로바이더를 찾지 못할 수 있습니다. 새 터미널 창이 느리게 열리거나 입력을 기다리는지 확인하세요. Hermesh는 1분마다 다시 시도합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@. Über nvm, npm oder ähnliche Tools installierte Agent-Anbieter werden eventuell nicht gefunden. Prüfe, ob ein neues Terminal-Fenster langsam startet oder auf Eingaben wartet. Hermesh versucht es jede Minute erneut."
+          }
+        }
+      }
+    },
+    "Some earlier data on %@ wasn’t moved": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上有旧数据没有迁移过来"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上の一部の旧データが移行されていません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 일부 이전 데이터가 이동되지 않았습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige ältere Daten auf %@ wurden nicht übernommen"
+          }
+        }
+      }
+    },
+    "Some tasks from before the update don’t show yet: %@. The earlier data is untouched; Hermesh tries again the next time it starts.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "升级前的部分任务暂时看不到：%@。旧数据没有被改动；Hermesh 下次启动时会重试。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "アップデート前の一部のタスクがまだ表示されていません：%@。元のデータはそのまま残っており、次回 Hermesh 起動時に再試行されます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "업데이트 이전의 일부 작업이 아직 표시되지 않습니다: %@. 이전 데이터는 그대로 보존되어 있으며, 다음에 Hermesh를 시작할 때 다시 시도합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einige Aufgaben vor dem Update werden noch nicht angezeigt: %@. Die bisherigen Daten sind unverändert; Hermesh versucht es beim nächsten Start erneut."
+          }
+        }
+      }
+    },
+    "Data not moved": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧数据未迁移"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "データ未移行"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "데이터 미이동"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Daten nicht übernommen"
+          }
+        }
+      }
+    },
+    "Can’t start programs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开不了新程序"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プログラム起動不可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로그램 시작 불가"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine neuen Prozesse"
+          }
+        }
+      }
+    },
+    "Running out of processes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进程数快满"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "プロセス上限間近"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "프로세스 한도 임박"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prozesslimit fast erreicht"
+          }
+        }
+      }
+    },
+    "Disk nearly full": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磁盘快满"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ディスク容量不足"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "디스크 거의 참"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speicher fast voll"
+          }
+        }
+      }
+    },
+    "Running out of files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件数快满"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ファイル上限間近"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "열린 파일 한도 임박"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateilimit fast erreicht"
+          }
+        }
+      }
+    },
+    "Can’t read PATH": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读不到 PATH"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PATH 読み取り不可"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PATH 읽기 불가"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PATH nicht lesbar"
+          }
+        }
+      }
+    },
+    "Reminders": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提醒"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リマインダー"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "미리 알림"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerungen"
+          }
+        }
+      }
+    },
+    "Only %@ left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只剩 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "残り %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "남은 공간 %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur noch %@ frei"
+          }
+        }
+      }
+    },
+    "Access for “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」的授权"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」のアクセス権"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”의 액세스 권한"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugriff für „%@“"
+          }
+        }
+      }
+    },
+    "You can find it later in Environments": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可以在「环境」里查看"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとから「環境」で確認できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 ‘환경’에서 확인할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du findest es später unter Umgebungen"
+          }
+        }
+      }
+    },
+    "You can confirm later under Invite to Collaborate in that session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可以在这个任务的「邀请协作」里确认"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとからこのセッションの「共同作業に招待」で確認できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 해당 세션의 ‘공동 작업에 초대’에서 확인할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst das später in der Sitzung unter „Zur Zusammenarbeit einladen“ bestätigen"
+          }
+        }
+      }
+    },
+    "You can answer later under Share in that session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可以在这个任务的分享面板里处理"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとからこのセッションの「共有」で対応できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 해당 세션의 ‘공유’에서 처리할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst später in der Sitzung unter „Teilen“ antworten"
+          }
+        }
+      }
+    },
+    "The link in the invitation email opens it too": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "邀请邮件里的链接也能打开"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "招待メールのリンクからも開けます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "초대 이메일의 링크로도 열 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link in der Einladungs-E-Mail öffnet sie ebenfalls"
+          }
+        }
+      }
+    },
+    "You can renew it later in Settings › Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可以在 设置 › 授权 里续期"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとから「設定 › アクセス権」で更新できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 ‘설정 › 액세스 권한’에서 갱신할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du kannst ihn später unter Einstellungen › Zugriff verlängern"
+          }
+        }
+      }
+    },
+    "All Environments": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部环境"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "すべての環境"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "모든 환경"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Umgebungen"
+          }
+        }
+      }
+    },
+    "%@ free": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "磁盘剩余 %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空き容量 %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "여유 공간 %@"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ frei"
+          }
+        }
+      }
+    },
+    "Expires today": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天到期"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本日期限切れ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "오늘 만료"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Läuft heute ab"
+          }
+        }
+      }
+    },
+    "Her runs here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her 在这里运行"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her はここで動作しています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her가 여기에서 작동합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Her läuft hier"
+          }
+        }
+      }
+    },
+    "%@ asks to view what you shared": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 申请查看你的分享"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ が共有の閲覧をリクエストしています"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 님이 공유한 내용을 보려고 요청합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ möchte ansehen, was du geteilt hast"
+          }
+        }
+      }
+    },
+    "They confirm after you accept": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你接受后，对方还要确认"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承諾後、相手が確認します"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "수락하면 상대방이 확인합니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach deiner Annahme bestätigt die Person"
+          }
+        }
+      }
+    },
+    "Expires in %lld days": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Expires in %lld day"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Expires in %lld days"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天后到期"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あと %lld 日で期限切れ"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld일 후 만료"
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Läuft in %lld Tag ab"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Läuft in %lld Tagen ab"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Expand the menu, %lld need you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开菜单，%lld 项需要处理"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "メニューを展開（要対応%lld件）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "메뉴 펼치기, 확인 필요 %lld개"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menü ausklappen, %lld warten auf dich"
+          }
+        }
+      }
+    },
+    "You can find it later in Settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后可以在「设置」里找到"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "あとから「設定」で確認できます"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "나중에 ‘설정’에서 확인할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du findest es später in den Einstellungen"
+          }
+        }
+      }
+    },
+    "Only this iPhone can approve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有这台 iPhone 能批准"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "承認できるのはこのiPhoneのみです"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 iPhone에서만 승인할 수 있습니다"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur dieses iPhone kann genehmigen"
+          }
+        }
+      }
+    },
+    "If you lose it, you’ll set up again and pair your machines and agents again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "万一丢了，你得重新设置，并重新配对你的环境和 agent。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紛失した場合は、最初から設定し直して環境とエージェントを再ペアリングする必要があります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "분실할 경우 처음부터 다시 설정하고 환경과 에이전트를 다시 페어링해야 합니다."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn du es verlierst, musst du alles neu einrichten und deine Umgebungen und Agenten erneut koppeln."
           }
         }
       }

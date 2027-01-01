@@ -5,7 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { create, toBinary } from "@bufbuild/protobuf";
+import { create, toBinary, type MessageInitShape } from "@bufbuild/protobuf";
 import { TimestampSchema } from "@bufbuild/protobuf/wkt";
 import {
   AdminCommandSchema,
@@ -28,13 +28,17 @@ import {
   ClientSchema,
   DeviceSchema,
   GetStatusResponseSchema,
+  InviteForMeSchema,
   MachineSchema,
   PairingDetailsSchema,
   ProjectRefSchema,
   ProjectSchema,
   PublishedSessionsSchema,
+  SharePersonSchema,
+  ShareRequestSchema,
   SharingSchema,
   SigningRequestSchema,
+  TunnelHealthSchema,
   WatchResponseSchema,
   type SigningRequest,
 } from "@hermesh/proto/local";
@@ -69,8 +73,9 @@ import {
   type ForkSessionRequest,
   type RespondRuntimeRequestRequest,
 } from "@hermesh/proto/session";
-import { AgentLimitsSchema, AgentStatusSchema, MachineStatusSchema } from "@hermesh/proto/machine";
+import { AgentLimitsSchema, AgentStatusSchema, MachineProblemKind, MachineStatusSchema } from "@hermesh/proto/machine";
 import { ErasedSchema } from "@hermesh/proto/local";
+import { PublishMode, PublishedViewerState } from "@hermesh/proto/publish";
 import { fromBinary } from "@bufbuild/protobuf";
 import {
   HER_CURATED_CONNECTOR_CATALOG,
@@ -88,7 +93,8 @@ import {
   chooseLanguage,
   cleanClientDisplayLabel,
   computeAgentLimits,
-  computeOverviewNeeds,
+  computeEnvironmentCards,
+  computeReminders,
   createPkcePair,
   decodeScreenEventToDto,
   defaultGrantScope,
@@ -130,11 +136,14 @@ import {
   translate,
   useLanguage,
   verificationCode,
+  withoutSolvedReminders,
   type FfiTransport,
   type MigrationProgressDto,
   type NoticeCryptoProvider,
+  type PutOffReminderDto,
   type SigningBatchDto,
 } from "./index.ts";
+import type { World } from "@hermesh/core/world";
 import { projectRichSessionDetail } from "./sessionsController.ts";
 import { SIGNING_TYPES } from "./signingPreview.ts";
 
@@ -944,8 +953,6 @@ describe("HermeshEngine Incremental applyWatch & Signer Cancel/DeleteRootKey", (
       assert.equal(snap1.accountName, "Yi");
       assert.equal(snap1.publishedAvailable, true);
       assert.equal(snap1.status.consoleUrl, "https://hermesh.io");
-      assert.ok(snap1.unreachableBanner !== null);
-      assert.equal(snap1.unreachableBanner?.count, 1);
 
       // 2. Incremental WatchResponse removing single project, pairing, device, grant, machine, and session
       // while leaving existing non-removed items intact!
@@ -987,7 +994,6 @@ describe("HermeshEngine Incremental applyWatch & Signer Cancel/DeleteRootKey", (
         snap2.sessions.map((s) => s.sessionId),
         ["s1"],
       );
-      assert.equal(snap2.unreachableBanner, null);
 
       // 3. Verify signing batch cancel + deleteRootKey handling
       const receivedBatches: SigningBatchDto[] = [];
@@ -1049,6 +1055,121 @@ describe("HermeshEngine Incremental applyWatch & Signer Cancel/DeleteRootKey", (
   });
 });
 
+describe("The menu's reminders and the environments' cards (docs/environments.md)", () => {
+  const nowMs = 1_800_000_000_000;
+  const at = (sec: number) => create(TimestampSchema, { seconds: BigInt(sec) });
+  /** Online, with these problems (a disk's has 1.6 GB left) and what else its status says. */
+  const machine = (id: string, problems: MachineProblemKind[], status: MessageInitShape<typeof MachineStatusSchema> = {}) =>
+    create(MachineSchema, {
+      machineId: id,
+      machineName: id,
+      online: true,
+      status: { problems: problems.map((kind) => ({ kind, used: 1_717_986_918n })), ...status },
+    });
+  const world = (more: Partial<World>): World => ({ ...emptyWorld, loaded: true, status: create(GetStatusResponseSchema, { relayConnected: true }), ...more });
+  const quiet = { guideState: "done", notificationsAllowed: true, hideSecondDevice: true, isDemo: false, putOff: [], nowMs };
+
+  test("reminders come in order of urgency, and no session is among them", () => {
+    loadAllSyncedStringTables();
+    useLanguage(["en"]);
+    const all = computeReminders(
+      world({
+        machines: [
+          machine("m1", [MachineProblemKind.DISK, MachineProblemKind.FILES]),
+          { ...machine("gone", [MachineProblemKind.DISK]), online: false },
+        ],
+        pairings: [create(PairingDetailsSchema, { code: "482913", verificationCode: "7H4K-9M2P-3X8Q", kind: PairingKind.CLIENT, label: "Claude" })],
+        sessions: [create(SessionSchema, { sessionId: "s1", machineId: "m1", title: "Add a welcome page", status: SessionStatus.WAITING_INPUT })],
+        sharing: create(SharingSchema, {
+          requests: [
+            create(ShareRequestSchema, { offerId: "o1", here: true, sessionId: "s1", machineId: "m1", requester: create(SharePersonSchema, { name: "Lin Chen" }) }),
+            create(ShareRequestSchema, { offerId: "elsewhere", here: false }),
+          ],
+          invitesForMe: [create(InviteForMeSchema, { offerId: "o2", link: "hermesh://share?x", sharer: create(SharePersonSchema, { name: "Ada" }) })],
+        }),
+        published: create(PublishedSessionsSchema, { sessions: [{ sessionId: "s1", machineId: "m1", mode: PublishMode.PEOPLE, viewers: [{ viewerId: "v1", name: "Kim", state: PublishedViewerState.ASKED }] }] }),
+        clients: [
+          create(ClientSchema, { clientId: "c1", grantId: "g1", label: "Cursor", expiresAt: at(nowMs / 1000 + 5 * 86_400 + 60) }),
+          create(ClientSchema, { clientId: "c2", grantId: "g2", label: "Later", expiresAt: at(nowMs / 1000 + 8 * 86_400) }),
+          create(ClientSchema, { clientId: "c3", grantId: "g3", label: "Gone", expiresAt: at(nowMs / 1000 + 60), revoked: true }),
+        ],
+        devices: [create(DeviceSchema, { keyId: "k1", thisDevice: true })],
+      }),
+      { guideState: "later", notificationsAllowed: false, hideSecondDevice: false, isDemo: false, putOff: [], nowMs },
+    );
+    // Nothing of a machine that is offline.
+    assert.deepEqual(
+      all.map((r) => r.id),
+      ["pairing:482913", "problem:m1:2", "problem:m1:3", "share:o1", "page:v1", "invite:o2", `grant:g1:${nowMs / 1000 + 5 * 86_400 + 60}`, "guide", "her", "notifications", "device"],
+    );
+    const [pairing, disk, , share, page, invite, grant] = all;
+    assert.deepEqual([pairing.detail, pairing.code, pairing.later], ["Verification code 7H4K-9M2P-3X8Q", "7H4K-9M2P-3X8Q", "Skipped for now. Never approve unless the verification codes match."]);
+    assert.deepEqual([disk.title, disk.detail, disk.tone, disk.machineId], ["m1’s disk is nearly full", "Only 1.6 GB left", "orange", "m1"]);
+    assert.deepEqual([share.detail, share.sessionId, page.detail, page.sessionId, invite.shareLink], ["Add a welcome page", "s1", "Add a welcome page", "s1", "hermesh://share?x"]);
+    assert.deepEqual([grant.title, grant.detail, grant.grantId], ["Access for “Cursor”", "Expires in 5 days", "g1"]);
+    for (const r of all) assert.ok(r.title && r.action && r.later && r.symbol, r.id);
+  });
+
+  test("a closed reminder stays away, and a grant renewed is told of again", () => {
+    const left = (putOff: PutOffReminderDto[], end = nowMs / 1000) =>
+      computeReminders(
+        world({ machines: [machine("m1", [MachineProblemKind.DISK])], clients: [create(ClientSchema, { clientId: "c1", grantId: "g1", label: "Cursor", expiresAt: at(end) })] }),
+        { ...quiet, putOff },
+      ).map((r) => r.id);
+    const closed = (...ids: string[]) => ids.map((id) => ({ id, atSec: nowMs / 1000 }));
+    assert.equal(left([]).length, 3);
+    assert.deepEqual(left(closed("problem:m1:2", "her")), [`grant:g1:${nowMs / 1000}`]);
+    const renewed = nowMs / 1000 + 6 * 86_400;
+    assert.ok(left(closed(`grant:g1:${nowMs / 1000}`), renewed).includes(`grant:g1:${renewed}`));
+  });
+
+  test("a solved problem is told of again when it returns", () => {
+    const closed = ["problem:m1:2", "problem:m2:2", "problem:m3:2", "problem:m4:2", "her"].map((id) => ({ id, atSec: nowMs / 1000 }));
+    const now = world({
+      machines: [
+        machine("m1", [MachineProblemKind.FILES]),
+        machine("m2", [MachineProblemKind.DISK]),
+        { ...machine("m3", []), status: undefined },
+        { ...machine("m4", []), online: false },
+      ],
+    });
+    const later = nowMs + 86_400_000;
+    assert.deepEqual(withoutSolvedReminders(closed, now, later - 60_000), closed, "not within a day: it may come and go by the minute");
+    assert.deepEqual(withoutSolvedReminders(closed, now, later).map((x) => x.id), ["problem:m2:2", "problem:m3:2", "problem:m4:2", "her"], "only the one known to be over");
+  });
+
+  test("an environment's card says how it stands, what it runs, and how it is reached", () => {
+    loadAllSyncedStringTables();
+    useLanguage(["en"]);
+    const tunnel = (path: string, rttMs = 0) => create(TunnelHealthSchema, { phase: "ready", path, rttMs });
+    const agents = [
+      { name: "claude", available: true, loggedIn: true },
+      { name: "codex", available: true, loggedIn: false },
+      { name: "goose", available: false },
+      { name: "qwen", available: true, loggedIn: true, disabled: true },
+    ];
+    const cards = computeEnvironmentCards(
+      world({
+        machines: [
+          { ...machine("Tower", []), online: false, status: undefined, lastSeen: at(nowMs / 1000 - 720) },
+          { ...machine("MacBook Pro", [MachineProblemKind.DISK], { agents, diskFreeBytes: 1_717_986_918n, runningSessions: 1, her: { enabled: true } }), tunnel: tunnel("quic_lan", 3) },
+          { ...machine("Studio", [], { diskFreeBytes: 442_381_631_488n }), tunnel: tunnel("relay") },
+          { ...machine("Far", []), unreachable: "timeout" },
+        ],
+        sessions: ["a", "b"].map((id) => create(SessionSchema, { sessionId: id, machineId: "MacBook Pro", status: SessionStatus.RUNNING })),
+        devices: [create(DeviceSchema, { keyId: "k1", machineId: "Studio" })],
+      }),
+      nowMs,
+    );
+    assert.deepEqual(cards.map((c) => c.name), ["MacBook Pro", "Studio", "Far", "Tower"], "those online first");
+    const [mac, studio, far, tower] = cards;
+    assert.deepEqual([mac.problem, mac.state, mac.reach, mac.diskFree, mac.diskLow, mac.her, mac.atWork], ["Disk nearly full", "2 running", "Direct LAN · 3 ms", "1.6 GB free", true, true, false]);
+    assert.deepEqual(mac.agents, [{ id: "claude", loggedIn: true }, { id: "codex", loggedIn: false }]);
+    assert.deepEqual([studio.state, studio.reach, studio.diskFree, studio.trusted], ["Online", "Relay", "412 GB free", true]);
+    assert.deepEqual([far.state, tower.state, tower.reach, tower.diskFree], ["Not responding", "Last online 12 min ago", "", ""]);
+  });
+});
+
 describe("DemoService & HermeshEngine Full P2-P8 Facade Coverage", () => {
   test("covers Overview, LinkMap, Usage, Sessions, RichDetail, Migration, Environments & HerController", async () => {
     loadAllSyncedStringTables();
@@ -1068,15 +1189,10 @@ describe("DemoService & HermeshEngine Full P2-P8 Facade Coverage", () => {
       assert.equal(world.machines.length, 2);
       assert.ok(world.sessions.length >= 2);
 
-      // 1. Overview Needs, Guide, LinkMap, Limits & UsageView
-      const needs = engine.getOverviewNeeds({
-        guideState: "later",
-        notificationsAllowed: true,
-        hideSecondDevice: true,
-        isDemo: true,
-      });
-      assert.ok(needs.length >= 1);
-      assert.ok(needs.some((n) => n.kind === "question" || n.kind === "pairing"));
+      // 1. Reminders, Environment Cards, Guide, LinkMap, Limits & UsageView
+      const listed = engine.getReminders({ guideState: "later", notificationsAllowed: false, hideSecondDevice: false, isDemo: true, putOff: [] });
+      assert.deepEqual(listed.map((r) => r.id), ["demo", "pairing:482913", "share:offer-sam", "page:viewer-kai", "invite:offer-mo"]);
+      assert.deepEqual(engine.getEnvironmentCards().map((c) => c.name), ["Linux Studio", "Mac mini"]);
 
       const linkMap = engine.getLinkMap(390, "");
       assert.equal(linkMap.widthVp, 390);
@@ -1325,18 +1441,13 @@ describe("DemoService & HermeshEngine Full P2-P8 Facade Coverage", () => {
     }
   });
 
-  test("covers parity fixes: pre-load needs, dotTone/prominent, limits, status mapping, search archive, fork, plan review & 5-lang Demo", async () => {
+  test("covers parity fixes: pre-load reminders, limits, status mapping, search archive, fork, plan review & 5-lang Demo", async () => {
     loadAllSyncedStringTables();
     useLanguage(["en"]);
 
     // 1. Pre-watch empty world never flashes "Her isn't on"
     assert.deepEqual(
-      computeOverviewNeeds(emptyWorld, {
-        guideState: "done",
-        notificationsAllowed: true,
-        hideSecondDevice: true,
-        isDemo: false,
-      }),
+      computeReminders(emptyWorld, { guideState: "done", notificationsAllowed: true, hideSecondDevice: true, isDemo: false, putOff: [] }),
       [],
     );
 
@@ -1503,21 +1614,6 @@ describe("DemoService & HermeshEngine Full P2-P8 Facade Coverage", () => {
 
       const bgCard = snap.sessions.find((s) => s.sessionId === "s-bg-idle")!;
       assert.equal(bgCard.status, "running");
-
-      // NeedCard dotTone, prominent, and listLine detail
-      const needs = eng.getOverviewNeeds({
-        guideState: "done",
-        notificationsAllowed: true,
-        hideSecondDevice: true,
-        isDemo: true,
-      });
-      const pairNeed = needs.find((n) => n.kind === "pairing")!;
-      assert.equal(pairNeed.dotTone, "neutral");
-      assert.equal(pairNeed.prominent, true);
-      const failNeed = needs.find((n) => n.kind === "failed")!;
-      assert.equal(failNeed.dotTone, "red");
-      assert.equal(failNeed.prominent, false);
-      assert.equal(failNeed.detail, "api · Studio");
 
       // Session sections: alwaysActive, includeEmptyMachines for machine grouping, and subtitle format
       const machineSections = eng.getSessionSections(

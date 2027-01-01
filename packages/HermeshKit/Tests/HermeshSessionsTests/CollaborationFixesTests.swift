@@ -41,17 +41,6 @@ import Testing
     #expect(proposalPreview(purePlan, approvesPlan: "Approve the plan") == "Approve the plan")
 }
 
-@Test func overviewNeedsSurfacesSessionsWithPendingProposals() {
-    var s = session("s_collab", .idle)
-    s.pendingProposals = 3
-    s.pendingProposalAuthors = ["Bob"]
-    let team = teamState([s], requests: 0)
-    let items = needs(team: team, pairings: [], shareRequests: ["of_1"], shareInvites: ["of_2"], expiring: [],
-                      guide: false, herOff: false, notificationsOff: false, secondDevice: false)
-    #expect(items == [.shareRequest("of_1"), .proposals("s_collab"), .shareInvite("of_2")])
-    #expect(arrived(items, before: ["sr:of_1", "si:of_2"]) == .proposals("s_collab"))
-}
-
 @Test func transcriptCarriesInterruptedByActorAndDisambiguatesInterruptAttribution() {
     var bob = Hermesh_Session_V1_Actor()
     bob.kind = .person

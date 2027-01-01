@@ -145,19 +145,21 @@ const pendingRemoteUpdates = new Map<
   { fromVersion: string; phase: "waiting" | "updating"; startedAt: number; settledAt?: number; ignoredFailedReqId?: string }
 >();
 
-function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
+/**
+ * Updating Hermesh on another machine, from its page or its card: how far one is (`phase`), whether to offer one, and
+ * the sheet that asks first.
+ */
+export function useMachineUpdate(m: Machine): { phase: "waiting" | "updating" | undefined; offered: boolean; prompt: () => void } {
   const { t } = useTranslation("settings");
   const st = useStore();
-  const now = useNow(5_000);
   const [, bump] = useState(0);
-  const live = m.online || m.local;
-  const paused = m.status?.paused ?? false;
   const version = m.status?.version || m.version;
   const upd = m.status?.update;
   const serverPhase = m.online && (upd?.phase === "waiting" || upd?.phase === "updating") ? upd.phase : undefined;
   const tracked = pendingRemoteUpdates.get(m.machineId);
+  const now = useNow(tracked ? 5_000 : 30_000);
   const activeTracked = tracked && now.getTime() - tracked.startedAt < 180_000 ? tracked : undefined;
-  const updPhase = serverPhase ?? activeTracked?.phase;
+  const phase = serverPhase ?? activeTracked?.phase;
   const canRemoteUpdate = Boolean(!m.local && m.status?.abilities?.includes("machine_update") && upd?.supported);
   const availVer = upd?.availableVersion || "";
   const hasUpdate = Boolean(!m.local && version && availVer && newerVersion(availVer, version));
@@ -213,7 +215,7 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
     }
   };
 
-  const promptUpdate = () => {
+  const prompt = () => {
     const running = Math.max(runningOn(st, m.machineId), m.status?.runningSessions ?? 0);
     if (running > 0) {
       st.set({
@@ -246,6 +248,17 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
       },
     });
   };
+
+  return { phase, offered: !phase && m.online && canRemoteUpdate && hasUpdate, prompt };
+}
+
+function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
+  const { t } = useTranslation("settings");
+  const st = useStore();
+  const live = m.online || m.local;
+  const paused = m.status?.paused ?? false;
+  const version = m.status?.version || m.version;
+  const update = useMachineUpdate(m);
   const agents = sortAgents(m.status?.agents);
   const enabledInstalled = agents.installed.filter((a) => !a.disabled);
   const ready = enabledInstalled.filter((a) => a.loggedIn).length;
@@ -290,22 +303,22 @@ function EnvironmentPage({ m, go }: { m: Machine; go: (sub: string) => void }) {
         <b>{m.machineName}</b>
         <span className="sub">
           {[m.local ? t("thisMac") : device ? t("machines.trustedDevice") : "", platformTitle(m.status?.platform ?? ""), version ? `Hermesh ${version}` : ""].filter(Boolean).join(" · ")}
-          {!m.local && updPhase && (
+          {!m.local && update.phase && (
             <>
               {" · "}
-              <span data-testid="machine-updating">{t(updPhase === "waiting" ? "machines.updateWaiting" : "machines.updating")}</span>
+              <span data-testid="machine-updating">{t(update.phase === "waiting" ? "machines.updateWaiting" : "machines.updating")}</span>
             </>
           )}
-          {!m.local && !updPhase && m.online && canRemoteUpdate && hasUpdate && (
+          {update.offered && (
             <>
               {" · "}
-              <button type="button" className="link" data-testid="machine-update" onClick={promptUpdate}>
+              <button type="button" className="link" data-testid="machine-update" onClick={update.prompt}>
                 {t("machines.updateButton")}
               </button>
             </>
           )}
         </span>
-        <StatePill m={m} updating={Boolean(updPhase)} />
+        <StatePill m={m} updating={Boolean(update.phase)} />
       </div>
       <Problems m={m} />
       {paused && live && <PausedBanner m={m} />}

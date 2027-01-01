@@ -2,7 +2,7 @@ import { expect, test, type ElectronApplication, type Page } from "@playwright/t
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { launch, sessionList, onMac } from "./app";
+import { launch, openUsageLimits, sessionList, onMac } from "./app";
 
 // The app's language: the first of the system's preferred languages it has
 // (English or Simplified Chinese), else English; or the one chosen in
@@ -18,7 +18,7 @@ test("on an English system the app is in English, menus and pages", async () => 
   const { app, page } = await launch(undefined, { systemLanguages: ["en-GB", "zh-Hans"] });
   await expect.poll(() => lang(page)).toBe("en");
   await expect.poll(() => menus(app)).toEqual([...appMenu, "File", "Edit", "View", "Task", "Window", "Help"]);
-  await expect(page.getByRole("heading", { name: "Overview", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Environments", level: 1 })).toBeVisible();
   await expect((await sessionList(page))).toContainText("写 hello"); // a session's title stays as written
   await app.close();
 });
@@ -61,7 +61,7 @@ test("on Japanese, Korean, and German systems the app renders menus, pages, and 
       sys: "ja-JP",
       code: "ja",
       menus: ["ファイル", "編集", "表示", "タスク", "ウィンドウ", "ヘルプ"],
-      overview: "概要",
+      environments: "環境",
       usage: "使用量",
       settingsNav: "設定",
       pages: ["一般", "通知", "アクセス権", "アカウント"],
@@ -70,7 +70,7 @@ test("on Japanese, Korean, and German systems the app renders menus, pages, and 
       sys: "ko-KR",
       code: "ko",
       menus: ["파일", "편집", "보기", "작업", "창", "도움말"],
-      overview: "개요",
+      environments: "환경",
       usage: "사용량",
       settingsNav: "설정",
       pages: ["일반", "알림", "액세스 권한", "계정"],
@@ -79,7 +79,7 @@ test("on Japanese, Korean, and German systems the app renders menus, pages, and 
       sys: "de-DE",
       code: "de",
       menus: ["Datei", "Bearbeiten", "Ansicht", "Aufgabe", "Fenster", "Hilfe"],
-      overview: "Übersicht",
+      environments: "Umgebungen",
       usage: "Nutzung",
       settingsNav: "Einstellungen",
       pages: ["Allgemein", "Mitteilungen", "Zugriff", "Konto"],
@@ -90,11 +90,14 @@ test("on Japanese, Korean, and German systems the app renders menus, pages, and 
       await page.setViewportSize({ width: 1280, height: 800 });
       await expect.poll(() => lang(page)).toBe(c.code);
       await expect.poll(() => menus(app)).toEqual([...appMenu, ...c.menus]);
-      await expect(page.getByRole("heading", { name: c.overview, level: 1 })).toBeVisible();
-      await expectNoClippedControls(page, `${c.code} overview`);
+      await expect(page.getByRole("heading", { name: c.environments, level: 1 })).toBeVisible();
+      await expectNoClippedControls(page, `${c.code} environments`);
 
-      await page.getByRole("tab", { name: c.usage }).click();
+      const usage = await openUsageLimits(page);
+      await usage.getByRole("tab", { name: c.usage }).click();
       await expectNoClippedControls(page, `${c.code} usage`);
+      await page.keyboard.press("Escape");
+      await expect(usage).toHaveCount(0);
 
       await page.getByTestId("nav-new-thread").click();
       await expect(page.getByTestId("thread-page")).toBeVisible();

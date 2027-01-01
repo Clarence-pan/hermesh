@@ -78,8 +78,8 @@ import io.hermesh.android.Haptic
 import io.hermesh.android.HermeshApp
 import io.hermesh.android.LocalModel
 import io.hermesh.android.QuoteDraft
-import io.hermesh.android.Root
 import io.hermesh.android.Route
+import io.hermesh.android.SheetKind
 import io.hermesh.android.hideKeyboard
 import io.hermesh.android.main.timerText
 import io.hermesh.android.session.ConnectionGlyph
@@ -879,8 +879,8 @@ private fun HerSessionState(s: io.hermesh.sessions.Session) {
 }
 
 /**
- * The team's work Her counted for the owner (docs/her-team.md §6.3), as Work's card draws it, smaller: the sessions at
- * work, what came of them, a bar for each hour or day, and the coding agents and who sent the work. It opens Work.
+ * The team's work Her counted for the owner (docs/her-team.md §6.3): the sessions at work, what came of them, a bar for
+ * each hour or day, and the coding agents and who sent the work. It opens Usage and Limits.
  */
 @Composable
 private fun HerWorkCard(work: HerWork) {
@@ -889,7 +889,7 @@ private fun HerWorkCard(work: HerWork) {
     val top = max(work.buckets.maxOrNull() ?: 0, 1)
     HerSide {
         Column(
-            Modifier.herReply().tap(id = "her-work") { model.open(Root.Overview) }.padding(12.dp),
+            Modifier.herReply().tap(id = "her-work") { model.sheet = SheetKind.UsageLimits }.padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.Bottom) {

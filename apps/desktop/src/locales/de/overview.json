@@ -1,5 +1,5 @@
 {
-  "title": "Übersicht",
+  "title": "Umgebungen",
   "views": {
     "label": "Ansicht",
     "usage": "Nutzung",
@@ -15,32 +15,6 @@
     "addMachine": "Umgebung hinzufügen…",
     "addProject": "Projekt hinzufügen…",
     "enterCode": "Kopplungscode eingeben…"
-  },
-  "unreachable": {
-    "offline": "<b>{{name}} ist offline</b>; die Aufgaben dort können derzeit nicht angezeigt werden",
-    "notResponding": "<b>{{name}} reagiert nicht</b>; Aufgaben fehlen möglicherweise",
-    "many": "<b>{{count}} Umgebungen nicht erreichbar</b>; ihre Aufgaben können derzeit nicht angezeigt werden",
-    "retrying": "Neuer Versuch",
-    "lastOnline": "Zuletzt online {{ago}} · erscheinen wieder, sobald verbunden",
-    "reconnect": "Erscheinen wieder, sobald verbunden"
-  },
-  "attention": {
-    "title": "Braucht dich",
-    "pairingDetail": "{{device}} · Bestätigungscode <code>{{code}}</code>",
-    "verify": "Prüfen",
-    "review": "Prüfen",
-    "expires_one": "Zugriff für „{{label}}“ läuft in {{count}} Tag ab",
-    "expires_other": "Zugriff für „{{label}}“ läuft in {{count}} Tagen ab",
-    "expiresDetail": "Danach kann der Agent deine Umgebungen nicht mehr nutzen und laufende Aufgaben werden unterbrochen",
-    "renew": "Verlängern…",
-    "pairingDevice": "„{{label}}“ möchte dein vertrauenswürdiges Gerät werden",
-    "pairingClient": "„{{label}}“ möchte sich mit deinem Computer verbinden",
-    "pairingMachine": "„{{label}}“ möchte als Umgebung beitreten",
-    "signer": "Neue Version von Hermesh Signer",
-    "signerDetail": "Dieser PC nutzt {{version}}. Aktualisiere ihn, damit er Anfragen für diese Version von Hermesh signieren kann. Windows fragt einmal nach deiner Zustimmung",
-    "updateSigner": "Aktualisieren…",
-    "signerUpdated": "Signer aktualisiert",
-    "open": "Öffnen"
   },
   "map": {
     "title": "Verbindungen",
@@ -63,6 +37,17 @@
     "notYet": "Noch keine Aufgaben",
     "accepting": "Nimmt Aufgaben an"
   },
+  "envs": {
+    "all": "Alle Umgebungen",
+    "herRuns": "Her läuft hier",
+    "connecting": "Verbinden…",
+    "notResponding": "Antwortet nicht",
+    "lan": "Direkt über LAN",
+    "ipv6": "Direkt über IPv6",
+    "relay": "Relay",
+    "diskLeft": "{{free}} frei",
+    "offlineNote": "Aufgaben dort sind derzeit nicht sichtbar; sie erscheinen wieder, sobald verbunden"
+  },
   "working": {
     "manageAccess": "Zugriff verwalten…",
     "noneThrough": "Keine aktiven Aufgaben für diese Auswahl.",
@@ -75,9 +60,7 @@
     "inProject": "Aufgaben im Projekt {{project}}",
     "waiting": "Wartet auf dich",
     "crashed": "Abgestürzt",
-    "failed": "Fehlgeschlagen",
-    "nothingRuns": "Keine aktiven Aufgaben",
-    "nothingRunsHint": "Sobald ein Agent arbeitet, erscheinen seine Aufgaben hier."
+    "failed": "Fehlgeschlagen"
   },
   "usage": {
     "title": "Nutzung",

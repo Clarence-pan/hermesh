@@ -1083,7 +1083,10 @@ struct MachineJoining: View {
                 CardButton(title: "Open \(name)") {
                     close()
                     if model.accountPresented { model.accountPath.append(.machine(machineID)) }
-                    else { model.path.append(.machine(machineID)) }
+                    else {
+                        model.drawerOpen = false
+                        model.path.append(.machine(machineID))
+                    }
                 }
                 .accessibilityIdentifier("open-machine")
                 .padding(.top, 26)

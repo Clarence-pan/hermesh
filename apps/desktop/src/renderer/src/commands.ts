@@ -24,7 +24,7 @@ export function useCommands() {
   const s = selected(st);
   const state: MenuState = {
     main: true,
-    her: st.selection.kind === "her",
+    environments: st.selection.kind === "environments",
     session: s
       ? {
           interruptible: isInterruptible(s),
@@ -43,7 +43,7 @@ export function useCommands() {
   };
   const key = JSON.stringify(state);
   useEffect(() => window.hermesh?.setMenuState(JSON.parse(key)), [key]);
-  useEffect(() => () => window.hermesh?.setMenuState({ main: false, her: false, session: null, sidebar: true, panes: 1, undo: false }), []);
+  useEffect(() => () => window.hermesh?.setMenuState({ main: false, environments: false, session: null, sidebar: true, panes: 1, undo: false }), []);
 }
 
 /** The session the window shows. */
@@ -55,8 +55,8 @@ function selected(st: Store): Session | undefined {
 function run(st: Store & { cardFloats?: boolean }, c: Command) {
   const s = selected(st);
   switch (c) {
-    case "overview":
-      return st.set({ selection: { kind: "overview" } });
+    case "environments":
+      return st.set({ selection: { kind: "environments" } });
     case "newSession":
       return st.set({ selection: { kind: "newSession" } });
     case "search":
@@ -133,7 +133,7 @@ function next(st: Store, matches: (s: Session) => boolean) {
   st.select(list[(i + 1) % list.length].sessionId);
 }
 
-/** A session from a notification or the menu bar. One newer than the list is fetched first (the window would go back to the overview otherwise). */
+/** A session from a notification or the menu bar. One newer than the list is fetched first (the window would go back to New Session otherwise). */
 async function open(st: Store, id: string) {
   const s = st.sessions.find((x) => x.sessionId === id);
   if (!s) await st.refresh();

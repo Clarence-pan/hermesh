@@ -1,6 +1,6 @@
 // Full Her 24x7 Personal Assistant Conversation Hub (`HerPane`):
 //   - Animated vector Canvas `HerAvatarView` (lavender cat: breathing, blinking, busy eye movement, greeting wave, asleep)
-//   - `HerFirstRun` environment chooser (`enableHerOnMachine`, `Not Now` -> `herLater` + `Overview`)
+//   - `HerFirstRun` environment chooser (`enableHerOnMachine`, `Not Now` -> `herLater` + `NewSession`)
 //   - Header with Menu button, 72vp `HerAvatar`, overlapping `HerCapsule` + `HerTaskList` overlay,
 //     `Progress` button (orange/blue badge), and `⋯` More menu (`Remote Desktop`, `Manage Configuration`, `Her’s Settings`)
 //   - `starting` / `offline` / `failed` gates + conversational `HerOnboardingCardView` (ChatGPT OAuth, 7 Token Plans, 7 API Key providers)
@@ -2893,7 +2893,7 @@ export struct HerPane {
             .onClick(() => {
               triggerLightHaptic();
               AppStore.instance.setBoolPref('herLater', true);
-              AppStore.instance.openRoot('Overview');
+              AppStore.instance.openRoot('NewSession');
             })
         }
         .width('100%')
@@ -4449,7 +4449,7 @@ export struct HerPane {
     .alignItems(HorizontalAlign.Start)
     .onClick(() => {
       triggerLightHaptic();
-      AppStore.instance.openRoot('Overview');
+      AppStore.instance.openSheet(createSheetEntry('UsageLimits'));
     })
   }
 

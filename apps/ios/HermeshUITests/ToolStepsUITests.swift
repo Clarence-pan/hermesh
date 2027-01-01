@@ -18,17 +18,11 @@ class ToolStepsCase: XCTestCase {
         XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
         tryDemo.tap()
         tap("menu")
-        tap("overview-place")
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 15), "Overview page")
+        tap("account")
+        app.openEnvironments()
     }
 
-    func open(_ title: String) {
-        let row = app.descendants(matching: .any)["session-\(title)"].firstMatch
-        for _ in 0..<6 where !row.exists || !row.isHittable { app.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "overview row \(title)")
-        row.tap()
-        XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "session page for \(title)")
-    }
+    func open(_ title: String) { app.openSession(title) }
 
     func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
@@ -235,7 +229,7 @@ final class ToolStepsUITests: ToolStepsCase {
         XCTAssertTrue(infoTitle.waitForNonExistence(timeout: 5), "Session Info closed")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5)), withVelocity: 600, thenHoldForDuration: 0.1)
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 5), "a swipe from the left edge goes back")
+        XCTAssertTrue(app.navigationBars["Environments"].waitForExistence(timeout: 5), "a swipe from the left edge goes back")
         XCTAssertFalse(capsule.exists, "the session's page is gone")
     }
 

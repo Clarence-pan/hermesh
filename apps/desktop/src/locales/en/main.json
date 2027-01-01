@@ -36,7 +36,7 @@
     },
     "view": {
       "title": "View",
-      "overview": "Overview",
+      "environments": "Environments",
       "nextAttention": "Next Task That Needs You",
       "nextActive": "Next Task in Progress",
       "showInspector": "Show Info Panel",

@@ -1,5 +1,5 @@
 {
-  "title": "概要",
+  "title": "環境",
   "views": {
     "label": "表示",
     "usage": "使用量",
@@ -15,31 +15,6 @@
     "addMachine": "環境を追加…",
     "addProject": "プロジェクトを追加…",
     "enterCode": "ペアリングコードを入力…"
-  },
-  "unreachable": {
-    "offline": "<b>{{name}} はオフラインです</b>。この環境のタスクは現在表示できません",
-    "notResponding": "<b>{{name}} が応答していません</b>。一部のタスクが表示されていない可能性があります",
-    "many": "<b>{{count}} 件の環境に接続できません</b>。これらのタスクは現在表示できません",
-    "retrying": "再試行中",
-    "lastOnline": "最終オンライン {{ago}} · 再接続後に表示されます",
-    "reconnect": "再接続後に表示されます"
-  },
-  "attention": {
-    "title": "要確認",
-    "pairingDetail": "{{device}} · 確認コード <code>{{code}}</code>",
-    "verify": "照合",
-    "review": "確認",
-    "expires_other": "「{{label}}」のアクセス権はあと {{count}} 日で期限切れになります",
-    "expiresDetail": "期限切れ後は環境を使用できなくなり、実行中のタスクは中断されます",
-    "renew": "更新…",
-    "pairingDevice": "「{{label}}」が信頼済みデバイスへの追加を求めています",
-    "pairingClient": "「{{label}}」がコンピュータへの接続を求めています",
-    "pairingMachine": "「{{label}}」が環境としての参加を求めています",
-    "signer": "Hermesh Signer の新しいバージョンがあります",
-    "signerDetail": "この PC には {{version}} が入っています。このバージョンの Hermesh のリクエストに署名できるよう更新してください。Windows から一度だけ許可を求められます",
-    "updateSigner": "アップデート…",
-    "signerUpdated": "署名ツールを更新しました",
-    "open": "開く"
   },
   "map": {
     "title": "接続マップ",
@@ -58,6 +33,17 @@
     "notYet": "タスクはまだありません",
     "accepting": "新規タスク受付中"
   },
+  "envs": {
+    "all": "すべての環境",
+    "herRuns": "Her はここで動作しています",
+    "connecting": "接続中…",
+    "notResponding": "応答していません",
+    "lan": "LAN直接接続",
+    "ipv6": "IPv6直接接続",
+    "relay": "リレー",
+    "diskLeft": "空き容量 {{free}}",
+    "offlineNote": "この環境のタスクは現在表示できません。再接続後に表示されます"
+  },
   "working": {
     "manageAccess": "アクセス権を管理…",
     "noneThrough": "ここを経由するタスクはありません。",
@@ -70,9 +56,7 @@
     "inProject": "プロジェクト {{project}} のタスク",
     "waiting": "確認待ち",
     "crashed": "クラッシュ",
-    "failed": "失敗",
-    "nothingRuns": "実行中のタスクはありません",
-    "nothingRunsHint": "エージェントが作業を開始すると、ここにタスクが表示されます。"
+    "failed": "失敗"
   },
   "usage": {
     "title": "使用量",

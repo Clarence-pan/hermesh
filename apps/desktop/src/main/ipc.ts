@@ -52,7 +52,7 @@ function trusted(e: IpcMainEvent | IpcMainInvokeEvent): boolean {
   return !!e.senderFrame && ours(e.senderFrame.url);
 }
 
-const noMenuState: MenuState = { main: false, her: false, session: null, sidebar: true, panes: 1, undo: false };
+const noMenuState: MenuState = { main: false, environments: false, session: null, sidebar: true, panes: 1, undo: false };
 // What the main window's and sessions' own windows' pages report, each.
 const menuStates = new Map<WebContents, MenuState>();
 const menuStateOf = (w: BrowserWindow | undefined) => (w && menuStates.get(w.webContents)) ?? noMenuState;

@@ -103,6 +103,7 @@ import androidx.compose.material.icons.outlined.FormatColorText
 import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.Functions
 import androidx.compose.material.icons.outlined.GppGood
+import androidx.compose.material.icons.outlined.Group
 import androidx.compose.material.icons.outlined.Highlight
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.HourglassEmpty
@@ -140,6 +141,7 @@ import androidx.compose.material.icons.outlined.PersonRemove
 import androidx.compose.material.icons.outlined.PhoneIphone
 import androidx.compose.material.icons.outlined.Photo
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Power
 import androidx.compose.material.icons.outlined.Psychology
@@ -321,6 +323,7 @@ object Symbols {
         "pencil" to Icons.Outlined.Edit,
         "person" to Icons.Outlined.Person,
         "person.fill" to Icons.Filled.Person,
+        "person.2" to Icons.Outlined.Group,
         "person.2.fill" to Icons.Filled.Group,
         "person.crop.circle" to Icons.Outlined.AccountCircle,
         "person.crop.circle.fill" to Icons.Filled.AccountCircle,
@@ -329,6 +332,7 @@ object Symbols {
         "pin" to Icons.Outlined.PushPin,
         "pin.slash" to Icons.Outlined.PushPin,
         "play.circle" to Icons.Outlined.PlayCircle,
+        "play" to Icons.Outlined.PlayArrow,
         "play.fill" to Icons.Filled.PlayArrow,
         "plus" to Icons.Outlined.Add,
         "plus.forwardslash.minus" to Icons.Outlined.Calculate,

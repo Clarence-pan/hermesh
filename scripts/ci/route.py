@@ -19,7 +19,7 @@ DOC_FILES = {"AGENTS.md", "LICENSE", "README.md", "README.zh-CN.md", "README.ja.
 LINUX_DESKTOP_SPECS = {
     f"apps/desktop/e2e/{name}.spec.ts"
     for name in (
-        "shell", "motion", "search", "overview", "sheets", "settings", "session",
+        "shell", "motion", "search", "environments", "sheets", "settings", "session",
         "sessionlist", "star", "conversation", "model-catalogs", "onboarding",
         "language", "menus", "frame", "team", "thread-v2", "title-i18n",
     )

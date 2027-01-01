@@ -27,7 +27,7 @@ BUNDLE_EXECUTABLE = "Hermesh.app/Hermesh"
 BUDGET = {
     "01_her_conversation_idle": 12,
     "02_menu_open_running_sessions": 12,
-    "03_overview_8_running": 10,
+    "03_environments_8_running": 10,
     "04_session_streaming_reply": 55,
     "05_session_running_tool": 10,
     "06_session_idle": 10,

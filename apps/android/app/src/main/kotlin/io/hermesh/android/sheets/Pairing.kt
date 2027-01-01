@@ -440,8 +440,12 @@ fun MachineJoining(machineID: String, name: String, digits: String, close: () ->
             T(L("Add projects to it on its page."), Modifier.padding(top = 4.dp), style = Type.subheadline, color = colors.secondaryLabel)
             CardButton(L("Open %@", name), Modifier.padding(top = 26.dp), id = "open-machine") {
                 close()
-                if (model.accountPresented) model.accountPath = model.accountPath + Route.Machine(machineID)
-                else model.path = model.path + Route.Machine(machineID)
+                if (model.accountPresented) {
+                    model.accountPath = model.accountPath + Route.Machine(machineID)
+                } else {
+                    model.drawerOpen = false
+                    model.path = model.path + Route.Machine(machineID)
+                }
             }
         } else {
             if (digits.isEmpty()) {

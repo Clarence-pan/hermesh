@@ -36,12 +36,12 @@ test("the app menu drives the main window", async () => {
   const row = async (title: string) => (await sessionList(page)).getByRole("listitem").filter({ hasText: title });
   await (await row("写 hello")).click();
   await expect(page.getByRole("heading", { name: "写 hello" })).toBeVisible();
-  await expect.poll(() => menuItem(app, "overview")).toMatchObject({ checked: false, enabled: true });
+  await expect.poll(() => menuItem(app, "environments")).toMatchObject({ checked: false, enabled: true });
 
-  // 显示 → 概览 (⌘1)
-  await clickMenu(app, "overview");
-  await expect(page.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
-  await expect.poll(() => menuItem(app, "overview")).toMatchObject({ checked: true });
+  // 显示 → 环境 (⌘1)
+  await clickMenu(app, "environments");
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
+  await expect.poll(() => menuItem(app, "environments")).toMatchObject({ checked: true });
 
   // ⌘K: the search palette
   await clickMenu(app, "search");

@@ -34,8 +34,10 @@ extension HermeshUITests {
         if go("try-demo") {
             sleep(3)
             shot("demo work")
-            if go("menu") { shot("demo menu"); _ = go("drawer-dim") }
-            if go("run-demo-task") { sleep(2); shot("demo question") }
+            if go("menu") {
+                shot("demo menu")
+                if go("run-demo-task") { sleep(2); shot("demo question") }
+            }
             _ = go("exit-demo")
         }
 
@@ -62,14 +64,17 @@ extension HermeshUITests {
         shot("her first run")
         tap("her-not-now")
 
-        // The overview and the menu with the sessions, before Her.
+        // New Session, the environments and the menu with the sessions, before Her.
         sleep(5)
-        shot("overview")
+        shot("new session")
+        showEnvironments()
+        shot("environments")
         app.swipeUp()
-        shot("overview, further down")
+        shot("environments, further down")
         openMenu()
         shot("menu")
-        if go("view-options") { shot("menu, view menu"); dismiss() }
+        // A tap beside closes the view menu: iOS 27 keeps it open when it is swiped down.
+        if go("view-options") { shot("menu, view menu"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.93)).tap(); sleep(1) }
         if go("search") {
             shot("search")
             cancelSearch()
@@ -104,7 +109,7 @@ extension HermeshUITests {
             let grant = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grant-'")).firstMatch
             if grant.waitForExistence(timeout: 10) { press(grant); sleep(2); shot("grant"); app.swipeUp(); shot("grant, further down") }
         }
-        showOverview()
+        showEnvironments()
         if go("new") {
             shot("new menu")
             if go(app.buttons["添加环境…"]) { sleep(1); shot("add machine"); dismiss() } else { dismiss() }
@@ -235,9 +240,9 @@ extension HermeshUITests {
             }
             openMenu()
             shot("menu, dark")
-            tap("overview-place")
+            showEnvironments()
             sleep(2)
-            shot("work, dark")
+            shot("environments, dark")
         }
         // Back to her page, as the app opens on it: cold start once Her is on.
         app.terminate()

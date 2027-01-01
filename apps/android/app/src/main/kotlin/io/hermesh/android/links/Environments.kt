@@ -232,21 +232,6 @@ private fun lastSeenText(m: Local.Machine): String {
     return (if (m.hasLastSeen()) dateOf(m.lastSeen) else null)?.let { agoText(it, model.now) } ?: L("a long time ago")
 }
 
-/** The environments, each opening its page: where the overview sends the owner when several can't be reached. */
-@Composable
-fun EnvironmentsView(isRoot: Boolean) {
-    val model = LocalModel.current
-    val trusted = model.devices.map { it.machineId }.filter { it.isNotEmpty() }.toSet()
-    Page(
-        L("Environments"), large = true,
-        leading = if (isRoot) ({ io.hermesh.android.main.MenuButton() }) else null,
-        trailing = { BarButton("plus", L("Add Environment…"), "add-machine") { model.sheet = SheetKind.AddMachine } },
-    ) {
-        section("machines") { EnvironmentRows(trusted) }
-        listEnd()
-    }
-}
-
 /** One row per environment, its state on the right. */
 @Composable
 fun EnvironmentRows(trusted: Set<String> = emptySet()) {
@@ -316,6 +301,7 @@ fun EnvironmentView(id: String) {
     Box {
         Page(m.machineName, onRefresh = { model.recheck(m.machineId) }) {
             item(key = "hero") { Hero(m, device != null) }
+            machineProblems(m)
             if (m.online && m.status.paused) {
                 item(key = "paused") {
                     Row(

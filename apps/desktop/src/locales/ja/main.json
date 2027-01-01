@@ -36,7 +36,7 @@
     },
     "view": {
       "title": "表示",
-      "overview": "概要",
+      "environments": "環境",
       "nextAttention": "次の対応が必要なタスク",
       "nextActive": "次の進行中のタスク",
       "showInspector": "情報パネルを表示",

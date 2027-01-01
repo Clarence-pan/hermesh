@@ -4,7 +4,7 @@ import type { Session } from "@hermesh/proto/session";
 export const OWNER_ID = "owner";
 
 export const W = 820;
-const GAP = 56;
+const GAP = 64;
 const MAX = 6;
 // The projects' column shows four (more while more have a session at work), the rest in a line under them.
 const PROJECTS = 4;

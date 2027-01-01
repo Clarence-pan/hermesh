@@ -19,12 +19,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -69,37 +66,25 @@ import io.hermesh.sessions.LinkMap
 import io.hermesh.sessions.LinkMapLayout
 import io.hermesh.sessions.MapCurve
 import io.hermesh.sessions.agentTitle
-import kotlinx.coroutines.delay
 
-/** What is at work on the overview: the map's lines and dots, a tile's bar. */
+/** What is at work: the map's lines and dots. */
 val liveColor: Color
     @Composable get() = if (colors.dark) Color(0.655f, 0.694f, 0.78f) else Color(0.373f, 0.42f, 0.522f)
 
 /**
- * The link map (docs/overview-usage.md §4.2), in a card of the overview's: who may use the owner's environments down
- * the left, Hermesh in the middle, the environments down the right, and one weighted line for each (sender,
- * environment) pair with sessions that have not finished, with dots moving along those at work.
+ * The link map (docs/environments.md), in a card: who may use the owner's environments down the left, Hermesh in the
+ * middle, the environments down the right, and one weighted line for each (sender, environment) pair with sessions that
+ * have not finished, with dots moving along those at work.
  *
- * A node picked keeps what goes through it (lit) and dims the rest; the node picked again, or Hermesh, shows all. When
- * the deck's card in front changes (spot moves), all but what it is about (mine) dips for a moment.
+ * A node picked keeps what goes through it (lit) and dims the rest; the node picked again, or Hermesh, shows all.
  */
 @Composable
-fun LinkMapView(map: LinkMap, lit: Set<String>?, mine: Set<String>, mineLine: String?, spot: Int, awake: Boolean, picked: String?, setPicked: (String?) -> Unit) {
+fun LinkMapView(map: LinkMap, lit: Set<String>?, awake: Boolean, picked: String?, setPicked: (String?) -> Unit) {
     val model = LocalModel.current
     val still = reduceMotion()
-    var dipped by remember { mutableStateOf(false) }
-    LaunchedEffect(spot) {
-        if (spot == 0 || mine.isEmpty() || still) return@LaunchedEffect
-        dipped = true
-        delay(900)
-        dipped = false
-    }
     val live = liveColor
     val primary = colors.label
-    fun shownNode(id: String, own: Boolean): Float =
-        (if (lit?.contains(id) ?: true) 1f else 0.14f) * (if (dipped && !(own && id in mine)) 0.2f else 1f)
-    fun shownLine(line: LinkMap.Line): Float =
-        (if (picked == null || line.sender == picked || line.environment == picked) 1f else 0.14f) * (if (dipped && line.id != mineLine) 0.2f else 1f)
+    fun shownLine(line: LinkMap.Line): Float = if (picked == null || line.sender == picked || line.environment == picked) 1f else 0.14f
 
     Box(
         Modifier.fillMaxWidth().background(colors.secondaryGroupedBackground, Rounded(26.dp)).padding(12.dp)
@@ -109,9 +94,8 @@ fun LinkMapView(map: LinkMap, lit: Set<String>?, mine: Set<String>, mineLine: St
             val width = maxWidth.value.toDouble()
             val layout = remember(map, width) { LinkMapLayout.of(map, width) }
             val nodes = map.senders + map.environments
-            // Each node's share of the light, eased as picks and dips change.
-            val nodeAlpha = nodes.associate { n -> n.id to key(n.id) { animateFloatAsState(shownNode(n.id, true), tween(300), label = "n").value } }
-            val linkAlpha = nodes.associate { n -> n.id to key(n.id) { animateFloatAsState(shownNode(n.id, mineLine == null), tween(300), label = "l").value } }
+            // Each node's share of the light, eased as picks change.
+            val nodeAlpha = nodes.associate { n -> n.id to key(n.id) { animateFloatAsState(if (lit == null || n.id in lit) 1f else 0.14f, tween(300), label = "n").value } }
             val lineAlpha = map.lines.associate { l -> l.id to key(l.id) { animateFloatAsState(shownLine(l), tween(300), label = "w").value } }
             val atWork = map.lines.filter { it.atWork && shownLine(it) == 1f }.mapNotNull { layout.ways[it.id] }
             val t by clockSeconds(running = atWork.isNotEmpty() && awake && !still)
@@ -126,7 +110,7 @@ fun LinkMapView(map: LinkMap, lit: Set<String>?, mine: Set<String>, mineLine: St
                     val path = curves(listOf(link), k)
                     val plain = n.kind == LinkMap.Kind.Sender || n.kind == LinkMap.Kind.Environment
                     drawPath(
-                        path, primary.copy(alpha = 0.13f * (linkAlpha[n.id] ?: 1f)),
+                        path, primary.copy(alpha = 0.13f * (nodeAlpha[n.id] ?: 1f)),
                         style = Stroke(1 * k, pathEffect = if (plain) null else PathEffect.dashPathEffect(floatArrayOf(2 * k, 5 * k))),
                     )
                     // The node's half of its lines, summed, so that a shared run is drawn once.

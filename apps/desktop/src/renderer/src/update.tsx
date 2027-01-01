@@ -17,27 +17,14 @@ export function useUpdate(): UpdateInfo | undefined {
   return info;
 }
 
-/** Whether an update is to be told of now (not snoozed). */
-const reminds = (info: UpdateInfo | undefined, now: number) => {
-  const u = info?.update;
-  if (!info || !u || (u.state !== "ready" && u.state !== "available")) return false;
-  return !(info.snoozedVersion === u.version && info.snoozedUntil > now);
-};
-
-/** Quiet, version-scoped reminder above the account; opening it never restarts. Other reminders wait for it (`other`). */
-export function UpdateReminder({ other }: { other?: React.ReactNode }) {
-  const { t } = useTranslation("updates");
+/** The update the sidebar's reminders tell of now: one there is, not snoozed. */
+export function useUpdateToTell(): { version: string; ready: boolean } | undefined {
   const info = useUpdate();
   const now = useNow(60_000).getTime();
   const u = info?.update;
-  if (!reminds(info, now) || !u || (u.state !== "ready" && u.state !== "available")) return <>{other}</>;
-  return (
-    <button className="update-reminder" onClick={() => window.hermesh?.openUpdates()}>
-      <Icon name="arrowD" />
-      <span><b>{t(u.state === "ready" ? "ready" : "available")}</b><small>{t("version", { version: u.version })}</small></span>
-      <Icon name="chevR" />
-    </button>
-  );
+  if (!info || !u || (u.state !== "ready" && u.state !== "available")) return undefined;
+  if (info.snoozedVersion === u.version && info.snoozedUntil > now) return undefined;
+  return { version: u.version, ready: u.state === "ready" };
 }
 
 function ReleaseSummary({ note }: { note: ReleaseNote }) {

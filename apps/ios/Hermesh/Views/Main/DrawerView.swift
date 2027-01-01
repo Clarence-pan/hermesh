@@ -4,9 +4,9 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// The side menu (docs/her-team.md §16), as the Mac's sidebar: search at the top, Her and the overview, then
-/// every session as the view lays them out (grouped, each group collapsible, the view menu by the heading), and
-/// at the bottom the account, its picture alone. A row opens its session; swipe or long-press it to rename,
+/// The side menu (docs/her-team.md §16), as the Mac's sidebar: search at the top, Her, then every session as the
+/// view lays them out (grouped, each group collapsible, the view menu by the heading), and at the bottom the
+/// reminders and the account, its picture alone. A row opens its session; swipe or long-press it to rename,
 /// archive or delete it.
 struct DrawerView: View {
     @Environment(AppModel.self) private var model
@@ -18,6 +18,11 @@ struct DrawerView: View {
     /// pages): Collapse (`sidebarMenuUIImage`), Search and View Options at its top, and only `Account` + `+` New
     /// Session as two separate Liquid Glass circles at its bottom.
     @Environment(\.barsOnTheSide) private var sideBars
+    /// How tall the reminders stand over the list's end.
+    @State private var remindersHeight: CGFloat = 0
+    /// The menu has too little height for a reminder's card and some sessions both: a phone on its side, or the
+    /// page's keyboard up beside it.
+    @State private var low = false
 
     private var menuOwnsBar: Bool { sideBars && !model.menuBeside }
 
@@ -90,8 +95,16 @@ struct DrawerView: View {
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 .safeAreaBar(edge: .top) { top }
                 .scrollEdgeEffectStyle(.soft, for: .bottom)
-                .safeAreaBar(edge: .bottom) { unfoldedBottomBar }
+                .safeAreaBar(edge: .bottom) {
+                    VStack(spacing: 0) {
+                        RemindersView(low: low, overAccount: true)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remindersHeight = $0 }
+                        unfoldedBottomBar
+                    }
+                    .background { remindersGround }
+                }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .onGeometryChange(for: Bool.self) { $0.size.height < 500 } action: { low = $0 }
                 .background(Color(.menuBackground))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("drawer")
@@ -102,16 +115,34 @@ struct DrawerView: View {
                     top
                     sessionList
                 }
-                if !menuOwnsBar {
-                    AccountMenuButton()
-                        .padding(.leading, 16).padding(.bottom, 8)
+                VStack(alignment: .leading, spacing: 0) {
+                    RemindersView(low: low, overAccount: !menuOwnsBar)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { remindersHeight = $0 }
+                    if !menuOwnsBar {
+                        AccountMenuButton()
+                            .padding(.leading, 16).padding(.bottom, 8)
+                    }
                 }
+                .background { remindersGround }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .onGeometryChange(for: Bool.self) { $0.size.height < 500 } action: { low = $0 }
             .background(Color(.menuBackground))
             .ignoresSafeArea(edges: menuOwnsBar ? .top : [])
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("drawer")
+        }
+    }
+
+    /// Behind the reminders and what is under them: the list fades out above.
+    @ViewBuilder private var remindersGround: some View {
+        if remindersHeight > 0 {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [Color(.menuBackground).opacity(0), Color(.menuBackground)], startPoint: .top, endPoint: .bottom).frame(height: 44)
+                    .allowsHitTesting(false)
+                Color(.menuBackground) // takes the touches: the rows under it can't be seen
+            }
+            .padding(.top, -44).ignoresSafeArea()
         }
     }
 
@@ -122,12 +153,11 @@ struct DrawerView: View {
                     newSessionPlace.plainRow()
                 }
                 herPlace.plainRow()
-                overviewPlace.plainRow()
                 sessionsHeading.plainRow()
             }
             MenuSessions()
-            if !menuOwnsBar && !model.menuBeside {
-                Color.clear.frame(height: 90).plainRow() // room under the floating account button
+            if !model.menuBeside {
+                Color.clear.frame(height: (menuOwnsBar ? 0 : 90) + remindersHeight).plainRow() // room under the reminders and the floating account button
             }
         }
         .listStyle(.plain)
@@ -221,30 +251,6 @@ struct DrawerView: View {
         .accessibilityIdentifier("her-place")
     }
 
-    /// The overview: an orange dot while something needs the owner. No numbers.
-    private var overviewPlace: some View {
-        let team = teamState(model.sessions, requests: model.pairings.count)
-        let waits = !team.waiting.isEmpty || team.requests > 0
-        return Button {
-            model.open(.overview)
-        } label: {
-            HStack(spacing: 12) {
-                Image(systemName: overviewSymbol).frame(width: 28)
-                Text("Overview")
-                Spacer(minLength: 0)
-                if waits {
-                    Circle().fill(.orange).frame(width: 9, height: 9).accessibilityHidden(true)
-                }
-            }
-            .font(.body).frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 16).frame(height: 48)
-        }
-        .buttonStyle(RowStyle(selected: model.root == .overview && model.path.isEmpty))
-        .padding(.horizontal, 10)
-        .accessibilityLabel(Text([String(localized: "Overview"), waits ? String(localized: "\(team.waiting.count + team.requests) need you") : "", team.running.isEmpty ? "" : String(localized: "\(team.running.count) working")].filter { !$0.isEmpty }.joined(separator: ", ")))
-        .accessibilityIdentifier("overview-place")
-    }
-
     /// "Sessions", and the view menu at its end (in the vertical bar instead on iPhone Duo closed).
     private var sessionsHeading: some View {
         HStack {
@@ -283,7 +289,7 @@ struct DrawerView: View {
 }
 
 /// The account menu at the sidebar's foot (or in iPhone Duo's vertical bar while the sidebar is open): usage and limits,
-/// and Settings, as on the Mac. Pairing is in the overview's `+`.
+/// the environments, and Settings, as on the Mac.
 struct AccountMenuButton: View {
     @Environment(AppModel.self) private var model
     var id = "account"
@@ -307,6 +313,8 @@ struct AccountMenuButton: View {
         let state = model.status.relayConnected ? String(localized: "Connected") : String(localized: "Not connected")
         // The agent with the least left, while a window of it runs low.
         let low = lowLimits(agentLimits(model.machines.map { (machineID: $0.machineID, agents: $0.status.agents) }, now: model.now)).first
+        // The first environment something keeps from working, and what.
+        let sick = model.machines.first { $0.online && !$0.status.problems.isEmpty }
         return Menu {
             Button { model.sheet = .usageLimits } label: {
                 Text("Usage and Limits")
@@ -314,6 +322,12 @@ struct AccountMenuButton: View {
                 Image(systemName: "chart.bar")
             }
             .accessibilityIdentifier("account-usage-open")
+            Button { model.open(.machines) } label: {
+                Text("Environments")
+                if let sick, let p = sick.status.problems.first { Text(verbatim: "\(sick.machineName) \(p.short)") }
+                Image(systemName: "desktopcomputer")
+            }
+            .accessibilityIdentifier("account-environments-open")
             Button { model.accountPresented = true } label: {
                 Text("Settings")
                 Text("\(who) · \(state)")
@@ -448,7 +462,7 @@ struct MenuSessions: View {
             return RenderedSection(section: section, open: open, limit: limit, slice: slice, collapsedMark: collapsedMark)
         }
         let surfaceVisible: Bool = isHub
-            ? (!menuCoversPage && !model.drawerOpen && ((model.root == .sessions && model.path.isEmpty) || model.path.last == .sessions))
+            ? (!menuCoversPage && !model.drawerOpen && model.root == .sessions && model.path.isEmpty)
             : (!menuCoversPage && (model.drawerOpen || model.menuInView))
         let animPaused = phase != .active || !surfaceVisible
         let visibleIDs: Set<String> = {
@@ -864,8 +878,6 @@ struct RowStyle: ButtonStyle {
     }
 }
 
-let overviewSymbol = "gauge.with.dots.needle.bottom.50percent"
-
 /// Unified staggered three-line sidebar toggle icon (two full-width round-cap strokes + shorter bottom stroke) shared
 /// across root pages, Duo's slid-out sidebar Collapse button, and wide split-screen expand/collapse controls.
 let sidebarMenuUIImage: UIImage = {
@@ -889,7 +901,7 @@ let sidebarMenuUIImage: UIImage = {
 }()
 
 /// Outline speech-bubble template image for Duo's `Conversations` feature tab so `UITabBar` keeps a clean stroke
-/// matching `herCatUIImage` and `overviewSymbol` instead of substituting `bubble.left.fill`.
+/// matching `herCatUIImage` instead of substituting `bubble.left.fill`.
 let conversationsTabUIImage: UIImage = {
     let sym = UIImage(systemName: "bubble.left", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .medium))!
     let format = UIGraphicsImageRendererFormat.default()
@@ -901,7 +913,7 @@ let conversationsTabUIImage: UIImage = {
 }()
 
 /// Code-brackets (`</>`) template image for Duo's standalone `Sessions` hub tab (`chevron.left.forwardslash.chevron.right`),
-/// rendered at matching optical weight alongside `conversationsTabUIImage`, `herCatUIImage` and `overviewSymbol`.
+/// rendered at matching optical weight alongside `conversationsTabUIImage` and `herCatUIImage`.
 let sessionsHubTabUIImage: UIImage = {
     let sym = UIImage(systemName: "chevron.left.forwardslash.chevron.right",
                       withConfiguration: UIImage.SymbolConfiguration(pointSize: 16, weight: .medium))!

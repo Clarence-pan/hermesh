@@ -3,10 +3,10 @@ import { test } from "node:test";
 import { changedKeys, mergeReadState, withKeys } from "./windowSync.ts";
 
 test("a write changes its own keys only, over what another window wrote meanwhile", () => {
-  const start = JSON.stringify({ selection: { kind: "overview" }, collapsed: [], archived: false });
+  const start = JSON.stringify({ selection: { kind: "newSession" }, collapsed: [], archived: false });
   const other = withKeys(start, { collapsed: ["a"] });
   const both = withKeys(other, { archived: true });
-  assert.deepEqual(JSON.parse(both), { selection: { kind: "overview" }, collapsed: ["a"], archived: true });
+  assert.deepEqual(JSON.parse(both), { selection: { kind: "newSession" }, collapsed: ["a"], archived: true });
   assert.deepEqual(JSON.parse(withKeys(null, { archived: true })), { archived: true });
   assert.deepEqual(JSON.parse(withKeys("not json", { archived: true })), { archived: true });
 });

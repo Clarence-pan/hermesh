@@ -52,7 +52,7 @@ export function QuickAnswer({ s }: { s: Session }) {
   );
 }
 
-/** Concise single-line prompt summary for Overview and a session's card. */
+/** Concise single-line prompt summary for a session's card. */
 export function questionWords(q: Question | undefined, t: TFunction<"common">): string {
   if (!q) return "";
   const { count, text } = summarizeQuestion(q.items);

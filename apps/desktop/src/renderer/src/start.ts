@@ -1,15 +1,14 @@
 // Where the main window opens (docs/her-team.md §4.1, §14.1), as on the iPhone: Her when she runs on a machine;
-// her first run while she runs nowhere and the owner has not said "Not Now" on this Mac; Work otherwise (no machine
-// yet, a machine only, or Not Now). A window that quit on a session opens on it again, with its unfinished answer
-// (decided by the owner on 2026-11-15): null, the window stays where it was.
+// her first run while she runs nowhere and the owner has not said "Not Now" on this Mac; New Session after Not Now;
+// the environments with no machine yet and on a machine only. A window that quit on a session opens on it again, with
+// its unfinished answer (decided by the owner on 2026-11-15): null, the window stays where it was.
 
 type Env = { her?: { enabled: boolean } };
 
-export function startPage(o: { machines: Env[]; machineOnly: boolean; notNow: boolean; onSession: boolean }): "her" | "overview" | null {
+export function startPage(o: { machines: Env[]; machineOnly: boolean; notNow: boolean; onSession: boolean }): "her" | "newSession" | "environments" | null {
   if (o.onSession) return null;
-  if (o.machineOnly) return "overview";
-  if (o.machines.some((m) => m.her?.enabled)) return "her";
-  return o.machines.length > 0 && !o.notNow ? "her" : "overview";
+  if (o.machineOnly || o.machines.length === 0) return "environments";
+  return o.notNow && !o.machines.some((m) => m.her?.enabled) ? "newSession" : "her";
 }
 
 const key = "her-not-now";

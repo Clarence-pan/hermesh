@@ -189,7 +189,7 @@ async function readPageDiagnostics(wc: WebContents): Promise<{ route: string; vi
       }
     }
     const nav = document.querySelector(".nav-i.sel")?.textContent?.trim() || "";
-    const route = location.hash || (document.querySelector(".her") ? "her" : document.querySelector(".lmap") ? "overview" : document.querySelector("[data-testid='thread-composer']") ? "session" : nav || "main");
+    const route = location.hash || (document.querySelector(".her") ? "her" : document.querySelector(".lmap") ? "environments" : document.querySelector("[data-testid='thread-composer']") ? "session" : nav || "main");
     return {
       route,
       visibilityState: document.visibilityState,

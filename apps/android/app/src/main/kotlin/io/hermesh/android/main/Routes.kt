@@ -6,7 +6,6 @@ import io.hermesh.android.links.EnvironmentHerView
 import io.hermesh.android.links.EnvironmentNameView
 import io.hermesh.android.links.EnvironmentScreenView
 import io.hermesh.android.links.EnvironmentView
-import io.hermesh.android.links.EnvironmentsView
 import io.hermesh.android.links.ProjectView
 import io.hermesh.android.links.ProjectsView
 import io.hermesh.android.links.StorageProjectView
@@ -16,9 +15,7 @@ import io.hermesh.android.links.StorageView
 @Composable
 fun RoutePage(route: Route) {
     when (route) {
-        Route.Sessions -> SessionsHubView(isRoot = false)
         is Route.Session -> androidx.compose.runtime.key(route.id) { io.hermesh.android.session.SessionOrHerPage(route.id, isRoot = false) }
-        Route.Machines -> EnvironmentsView(isRoot = false)
         Route.Grants -> io.hermesh.android.links.GrantsView(isRoot = false)
         Route.Account -> io.hermesh.android.sheets.AccountView()
         Route.Sharing -> io.hermesh.android.session.SharingSettingsView()

@@ -27,24 +27,21 @@ final class PowerUITests: XCTestCase {
 
         tap("menu")
         hold("02_menu_open_running_sessions", seconds: 15)
-        tap("overview-place")
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10), "Overview")
-        hold("03_overview_8_running", seconds: 20)
+        tap("account")
+        app.openEnvironments()
+        hold("03_environments_8_running", seconds: 20)
 
-        openSessionFromOverview("Live Streaming Stress")
+        openSessionFromMenu("Live Streaming Stress")
         hold("04_session_streaming_reply", seconds: 40)
-        back()
 
-        openSessionFromOverview("Refactor WebSocket multiplex framing")
+        openSessionFromMenu("Refactor WebSocket multiplex framing")
         hold("05_session_running_tool", seconds: 20)
-        back()
 
-        openSessionFromOverview("Mega 80-Turn Architecture")
+        openSessionFromMenu("Mega 80-Turn Architecture")
         hold("06_session_idle", seconds: 15)
-        back()
 
         // Away, with a session streaming on the page left behind.
-        openSessionFromOverview("Live Streaming Stress")
+        openSessionFromMenu("Live Streaming Stress")
         usleep(2_000_000)
         XCUIDevice.shared.press(.home)
         hold("07_background_streaming_page", seconds: 25)
@@ -79,20 +76,15 @@ final class PowerUITests: XCTestCase {
         e.tap()
     }
 
-    private func back() {
-        let back = app.buttons["BackButton"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 8), "back button")
-        back.tap()
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10), "Back on Overview")
-    }
-
-    private func openSessionFromOverview(_ title: String) {
-        let row = element("session-\(title)")
+    private func openSessionFromMenu(_ title: String) {
+        tap("menu")
+        let drawer = element("drawer"), row = drawer.descendants(matching: .any)["session-\(title)"].firstMatch
         // By its frame: isHittable fails the test outright on a row the list keeps but has not placed on screen.
-        let inView = { row.exists && !row.frame.isEmpty && self.app.windows.firstMatch.frame.contains(row.frame) }
-        for _ in 0 ..< 5 where !inView() { app.swipeDown() }
-        for _ in 0 ..< 5 where !inView() { app.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Overview session row \(title)")
+        let inView = { row.exists && !row.frame.isEmpty && row.frame.minY > self.element("search").frame.maxY && row.frame.maxY < self.element("reminders").frame.minY }
+        usleep(800_000) // the menu opens on the row of the session shown
+        for _ in 0 ..< 5 where !inView() { drawer.swipeDown() }
+        for _ in 0 ..< 8 where !inView() { drawer.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu's row \(title)")
         row.tap()
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 12), "Opened session \(title)")
     }

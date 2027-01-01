@@ -1,5 +1,5 @@
 {
-  "title": "개요",
+  "title": "환경",
   "views": {
     "label": "보기",
     "usage": "사용량",
@@ -15,31 +15,6 @@
     "addMachine": "환경 추가…",
     "addProject": "프로젝트 추가…",
     "enterCode": "페어링 코드 입력…"
-  },
-  "unreachable": {
-    "offline": "<b>{{name}} 환경이 오프라인입니다</b>. 해당 환경의 작업을 지금은 표시할 수 없습니다",
-    "notResponding": "<b>{{name}} 환경이 응답하지 않습니다</b>. 일부 작업이 누락되었을 수 있습니다",
-    "many": "<b>{{count}}개 환경에 연결할 수 없습니다</b>. 해당 작업들을 지금은 표시할 수 없습니다",
-    "retrying": "재시도 중",
-    "lastOnline": "마지막 온라인 {{ago}} · 다시 연결되면 표시됩니다",
-    "reconnect": "다시 연결되면 표시됩니다"
-  },
-  "attention": {
-    "title": "확인 필요",
-    "pairingDetail": "{{device}} · 확인 코드 <code>{{code}}</code>",
-    "verify": "코드 대조",
-    "review": "검토",
-    "expires_other": "“{{label}}”의 액세스 권한이 {{count}}일 후 만료됩니다",
-    "expiresDetail": "만료되면 환경을 사용할 수 없으며 실행 중인 작업이 중단됩니다",
-    "renew": "갱신…",
-    "pairingDevice": "“{{label}}” 기기가 신뢰할 수 있는 기기로 등록을 요청합니다",
-    "pairingClient": "“{{label}}”에서 컴퓨터 연결을 요청합니다",
-    "pairingMachine": "“{{label}}”에서 환경으로 추가를 요청합니다",
-    "signer": "Hermesh 서명 도구의 새 버전이 있습니다",
-    "signerDetail": "이 PC에는 {{version}} 버전이 설치되어 있습니다. 현재 버전의 Hermesh 요청에 서명할 수 있도록 업데이트하세요. Windows에서 한 번 권한을 요청합니다",
-    "updateSigner": "업데이트…",
-    "signerUpdated": "서명 도구가 업데이트되었습니다",
-    "open": "열기"
   },
   "map": {
     "title": "연결 맵",
@@ -58,6 +33,17 @@
     "notYet": "아직 작업 없음",
     "accepting": "새 작업 수락 중"
   },
+  "envs": {
+    "all": "모든 환경",
+    "herRuns": "Her가 여기에서 작동합니다",
+    "connecting": "연결 중…",
+    "notResponding": "응답 없음",
+    "lan": "LAN 직접 연결",
+    "ipv6": "IPv6 직접 연결",
+    "relay": "릴레이",
+    "diskLeft": "여유 공간 {{free}}",
+    "offlineNote": "이 환경의 작업을 지금은 표시할 수 없습니다. 다시 연결되면 표시됩니다"
+  },
   "working": {
     "manageAccess": "액세스 권한 관리…",
     "noneThrough": "여기를 거치는 작업이 없습니다.",
@@ -70,9 +56,7 @@
     "inProject": "{{project}} 프로젝트의 작업",
     "waiting": "응답 대기 중",
     "crashed": "비정상 종료됨",
-    "failed": "실패",
-    "nothingRuns": "실행 중인 작업 없음",
-    "nothingRunsHint": "에이전트가 작업을 시작하면 여기에 표시됩니다."
+    "failed": "실패"
   },
   "usage": {
     "title": "사용량",

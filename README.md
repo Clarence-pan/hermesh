@@ -147,7 +147,7 @@ Her runs the team over the **Hermesh** mesh, a messaging network built for AI ag
   </tr>
 </table>
 
-<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="The Overview page's map while two of Her's checks run: Her and Grok Bot on the left, Hermesh in the middle, this Mac, mac-mini, windows-pc and linux-server on the right. Below, the running task cards: Check on Windows and Check on Linux.">
+<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="The Environments page while two of Her's checks run. On its map: Her and Grok Bot on the left, Hermesh in the middle, this Mac, mac-mini, windows-pc and linux-server on the right. Below, a card for each environment; windows-pc and linux-server each have one task running.">
 
 <details>
 <summary>Two ways to use the mesh without Her</summary>

@@ -10,32 +10,6 @@ private func failed(_ id: String, by: String = "c1", machine: String = "m1") -> 
     return s
 }
 
-@Test func whatNeedsTheOwnerIsInOrderOfUrgency() {
-    var asked = session("q1", .waitingInput, updated: -10), askedEarlier = session("q0", .waitingInput, updated: -90)
-    ask(&asked)
-    ask(&askedEarlier)
-    let team = teamState([session("r", .running), failed("f"), askedEarlier, asked, session("d", .idle)], requests: 1)
-    let all = needs(team: team, pairings: ["482913"], shareRequests: ["o1"], pageAsks: ["v1"], shareInvites: ["o2"], expiring: ["g1"], guide: true, herOff: true,
-                    notificationsOff: true, onlyInUse: true, secondDevice: true)
-    #expect(all.map(\.id) == ["q:q1", "q:q0", "p:482913", "sr:o1", "pa:v1", "si:o2", "f:f", "g:g1", "guide", "her", "notifications", "only-in-use", "device"])
-    #expect(needs(team: teamState([session("d", .idle)], requests: 0), pairings: [], expiring: [], guide: false, herOff: false, notificationsOff: false,
-                  secondDevice: false).isEmpty)
-}
-
-@Test func theDeckKeepsItsPlace() {
-    let all: [Need] = [.question("a"), .pairing("1"), .failed("b")]
-    #expect(deckFront(all, was: nil, at: 0) == 0)
-    #expect(deckFront(all, was: "p:1", at: 0) == 1, "the card in front stays in front when the list changes around it")
-    #expect(deckFront([.question("a"), .failed("b")], was: "p:1", at: 1) == 1, "handled: the next takes its place")
-    #expect(deckFront([.question("a")], was: "f:b", at: 2) == 0, "the last was handled: the one before")
-    #expect(deckFront([], was: "q:a", at: 0) == 0)
-    #expect(arrived(all, before: ["q:a", "f:b"]) == .pairing("1"), "a request to connect that just came goes in front")
-    #expect(arrived(all, before: ["q:a", "p:1"]) == nil, "a failure waits its turn")
-    #expect(arrived(all, before: all.map(\.id)) == nil)
-    #expect(arrived([.failed("b"), .shareRequest("o1")], before: ["f:b"]) == .shareRequest("o1"), "someone asking to observe goes in front")
-    #expect(arrived([.shareInvite("o2")], before: []) == .shareInvite("o2"), "and so does an invite to observe")
-}
-
 @Test func theMapOfOneSenderAndOneEnvironmentDrawsThemAlone() {
     let map = linkMap(senders: [MapSender(clientID: "her", title: "Her")], environments: [MapEnvironment(machineID: "m1", title: "MacBook Pro", agents: ["claude"])],
                       team: teamState([], requests: 0), owner: "You")
@@ -89,7 +63,7 @@ private func failed(_ id: String, by: String = "c1", machine: String = "m1") -> 
     #expect(map.environments.count == 3, "no place to add one is drawn")
 }
 
-@Test func theOverviewIsMadeFast() {
+@Test func theMapIsMadeFast() {
     let all = (0..<500).map { i in session("s\(i)", i % 9 == 0 ? .running : .idle, updated: Double(-i), by: "c\(i % 5)", machine: "m\(i % 3)") }
     let senders = (0..<5).map { MapSender(clientID: "c\($0)", title: "c\($0)") }, environments = (0..<3).map { MapEnvironment(machineID: "m\($0)", title: "m\($0)") }
     let clock = ContinuousClock()
@@ -99,7 +73,6 @@ private func failed(_ id: String, by: String = "c1", machine: String = "m1") -> 
             let team = teamState(all, requests: 0)
             let map = linkMap(senders: senders, environments: environments, team: team, owner: "You")
             lines += LinkMapLayout(map, width: 337).ways.count
-            _ = needs(team: team, pairings: [], expiring: [], guide: false, herOff: false, notificationsOff: false, secondDevice: false)
         }
     }
     #expect(lines == 20 * 5)

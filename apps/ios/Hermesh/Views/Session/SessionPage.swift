@@ -3012,7 +3012,7 @@ struct SessionPage: View {
                 // A shared session that went: its page says so (sharerGone).
                 if !Task.isCancelled, sharer == nil {
                     model.path.removeAll { $0 == .session(sessionID) }
-                    if case .session(let id) = model.root, id == sessionID { model.root = .overview }
+                    if case .session(let id) = model.root, id == sessionID { model.root = .newSession() }
                 }
                 return
             } catch {

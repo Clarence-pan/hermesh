@@ -147,7 +147,7 @@ async function menuOf(app: ElectronApplication, open: () => Promise<void>, want 
   return app.evaluate(() => (globalThis as unknown as { shown: string[] }).shown);
 }
 
-test("wherever a computer shows, its menu opens Remote Desktop: over its group in the sidebar, on the overview's map, in the settings", async () => {
+test("wherever a computer shows, its menu opens Remote Desktop: over its group in the sidebar, on the environments' map and cards, in the settings", async () => {
   const { app, page } = await launch();
   const onWorkMac = ["远程桌面", "在 work-mac 上新建会话", "环境设置…"];
   try {
@@ -160,7 +160,7 @@ test("wherever a computer shows, its menu opens Remote Desktop: over its group i
     const condition = page.locator(".wcond");
     await expect(condition).toContainText("work-mac 上的任务");
     await page.mouse.move(0, 0);
-    await snap(page, "computer-overview");
+    await snap(page, "computer-map");
     const win = await screenOf(app, () => condition.getByRole("button", { name: "远程桌面" }).click());
     await snap(win, "computer-window");
     await closeScreen(win);
@@ -169,6 +169,11 @@ test("wherever a computer shows, its menu opens Remote Desktop: over its group i
     await map.getByRole("button", { name: thisComputer, exact: true }).click();
     await expect(condition).toContainText(thisComputer);
     await expect(condition.getByRole("button", { name: "远程桌面" })).toHaveCount(0);
+    // Its card: a button of its own, and the same menu.
+    await condition.getByRole("button", { name: "显示全部" }).click();
+    const cardOf = page.getByTestId("environment-work-mac");
+    await closeScreen(await screenOf(app, () => cardOf.getByRole("button", { name: "远程桌面" }).click()));
+    await closeScreen(await screenOf(app, async () => expect(await menuOf(app, () => cardOf.click({ button: "right" }), "远程桌面")).toEqual(onWorkMac)));
 
     // Grouped by environment: the computer over its group opens the menu and leaves the group as it is; the name folds it.
     const list = await sessionList(page);

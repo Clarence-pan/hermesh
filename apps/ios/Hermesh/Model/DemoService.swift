@@ -175,6 +175,10 @@ final class DemoService {
             slow.tunnel = .with { $0.phase = "ready"; $0.path = "relay"; $0.rttMs = 380 }
             world.machines.append(slow)
         }
+        if UserDefaults.standard.bool(forKey: "DemoDiskNearlyFull") {
+            world.machines[0].status.diskFreeBytes = 1_600_000_000
+            world.machines[0].status.problems = [.with { $0.kind = .disk; $0.used = 1_600_000_000 }]
+        }
         if ProcessInfo.processInfo.arguments.contains("-DemoLongProjectList") {
             for machine in world.machines {
                 for i in 10 ... 33 {
@@ -588,6 +592,15 @@ final class DemoService {
     static let manyTools: Bool = {
         #if targetEnvironment(simulator)
         ProcessInfo.processInfo.arguments.contains("-DemoManyTools")
+        #else
+        false
+        #endif
+    }()
+
+    // Simulator-only: the menu without reminders (the sample task's always stands there otherwise), for SidebarUITests.
+    static let noReminders: Bool = {
+        #if targetEnvironment(simulator)
+        ProcessInfo.processInfo.arguments.contains("-DemoNoReminders")
         #else
         false
         #endif

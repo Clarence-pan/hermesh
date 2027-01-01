@@ -18,8 +18,8 @@ final class HermeshUITests: XCTestCase {
 
     func testTheIPhoneApp() throws {
         try XCTContext.runActivity(named: "joins the owner by its connection address") { _ in try join() }
-        try XCTContext.runActivity(named: "the menu: the logo, Her and the overview, every session, and the account as a round picture") { _ in try menu() }
-        try XCTContext.runActivity(named: "lists what needs the owner on Work, and answers a question there") { _ in try answerFromOverview() }
+        try XCTContext.runActivity(named: "the menu: the logo, Her, every session, and the account as a round picture") { _ in try menu() }
+        try XCTContext.runActivity(named: "opens a question from the menu, and answers it") { _ in try answerQuestion() }
         try XCTContext.runActivity(named: "interrupts a running session") { _ in try interrupt() }
         try XCTContext.runActivity(named: "shows a reply as the agent writes it") { _ in try streamedReply() }
         try XCTContext.runActivity(named: "shows a conversation as the Mac does: Markdown, code, and tool details folded") { _ in try richConversation() }
@@ -36,9 +36,9 @@ final class HermeshUITests: XCTestCase {
         try XCTContext.runActivity(named: "marks the trusted devices among the machines") { _ in try devices() }
         try XCTContext.runActivity(named: "approves a computer asking to be a trusted device, and shows the digits to type on it") { _ in try approveDevice() }
         try XCTContext.runActivity(named: "chooses light or dark in the account") { _ in try appearance() }
-        try XCTContext.runActivity(named: "shows the work in the overview's views: usage under its filters, and limits") { _ in try usage() }
-        try XCTContext.runActivity(named: "a swipe that starts on a row opens the menu, not the row") { _ in try swipeOnRow() }
-        try XCTContext.runActivity(named: "offers New from the overview's top right") { _ in try newMenu() }
+        try XCTContext.runActivity(named: "shows the work from the account menu: usage under its filters, and limits") { _ in try usage() }
+        try XCTContext.runActivity(named: "a swipe that starts on a card opens the menu, not the card") { _ in try swipeOnRow() }
+        try XCTContext.runActivity(named: "offers pairing from the environments' top right") { _ in try newMenu() }
         try XCTContext.runActivity(named: "adds a machine: the app on a Mac or a PC, or a command; Linux has only the command") { _ in try addMachine() }
         try XCTContext.runActivity(named: "connects an agent by the CLI, and by MCP only once MCP connections are turned on") { _ in try mcpConnector() }
         try XCTContext.runActivity(named: "searches sessions from the menu") { _ in try search() }
@@ -89,7 +89,7 @@ final class HermeshUITests: XCTestCase {
         tap("close")
     }
 
-    /// Notifying only the device in use (docs/notifications-presence.md): told of once on the overview, turned on
+    /// Notifying only the device in use (docs/notifications-presence.md): told of once in the menu, turned on
     /// after what it takes was read, and then quiet while the Mac is in use:
     ///     HERMESH_IPHONE_E2E=1 HERMESH_IPHONE_GREP=testOnlyInUse go test ./e2e -run 'TestIPhone$' -v
     func testOnlyInUse() throws {
@@ -106,12 +106,9 @@ final class HermeshUITests: XCTestCase {
         try join()
         XCTAssertFalse(try phoneInUse(), "nothing is told before the owner agreed")
 
-        // The card, behind what is more pressing: it leads to the settings, and is gone for good.
-        let open = app.buttons["only-in-use-open"]
-        for _ in 0..<12 where !(open.exists && open.isHittable) {
-            app.descendants(matching: .any)["needs"].firstMatch.swipeLeft()
-            usleep(600_000)
-        }
+        // The reminder, behind what is more pressing: it leads to the settings, and is gone for good.
+        openMenu()
+        let open = app.reminder("only-in-use")
         shot("only-in-use-card")
         open.tap()
         let row = app.switches["notify-only-in-use"]
@@ -158,18 +155,16 @@ final class HermeshUITests: XCTestCase {
         try waitFor("nothing is told any more") { try phoneInUse() ? nil : true }
         app.navigationBars.buttons.element(boundBy: 0).tap()
         tap("close")
-        // The whole deck, once around: the card is not in it.
-        let deck = app.descendants(matching: .any)["needs"].firstMatch
-        XCTAssertTrue(deck.waitForExistence(timeout: 10))
-        for _ in 0..<6 {
-            XCTAssertFalse(open.exists)
-            deck.swipeLeft()
-            usleep(600_000)
-        }
+        openMenu()
+        XCTAssertTrue(app.reminder("her-off").exists, "the other reminders")
+        if app.buttons["reminders-all"].exists, app.buttons["reminders-all"].value as? String == "已折叠" { tap("reminders-all") }
+        sleep(1)
+        XCTAssertFalse(open.exists)
     }
 
     func testHomeScreenBadge() throws {
         try join()
+        openMenu()
         XCTAssertTrue(app.descendants(matching: .any)["session-选颜色"].firstMatch.waitForExistence(timeout: 30))
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let icon = springboard.icons.matching(NSPredicate(format: "label BEGINSWITH %@ AND NOT (label BEGINSWITH %@)", "Hermesh", "HermeshUI")).firstMatch
@@ -202,7 +197,7 @@ final class HermeshUITests: XCTestCase {
         // Answering the question clears the badge.
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        try answerFromOverview()
+        try answerQuestion()
         goHome()
         try expectBadge(0)
 
@@ -225,8 +220,8 @@ final class HermeshUITests: XCTestCase {
         // Putting off the connection request drops the badge to 1; answering the question clears it to 0.
         app.activate()
         XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
-        showOverview()
-        tap("verify-pairing", timeout: 30)
+        openMenu()
+        app.reminder("verify-pairing", timeout: 30).tap()
         XCTAssertTrue(text("「Cursor」想连接你的电脑").waitForExistence(timeout: 10))
         app.buttons["拒绝"].tap()
         goHome()
@@ -248,6 +243,7 @@ final class HermeshUITests: XCTestCase {
     /// (docs/notifications.md §6.3), and the Mac learns what was seen here.
     func testNoticesTakenBack() throws {
         try join()
+        openMenu()
         XCTAssertTrue(app.descendants(matching: .any)["session-选颜色"].firstMatch.waitForExistence(timeout: 30))
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let notice = springboard.descendants(matching: .any)
@@ -362,7 +358,8 @@ final class HermeshUITests: XCTestCase {
 
         // Signing back in needs neither Face ID nor approval on the Mac.
         app.buttons["sign-in-again"].tap()
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 20), "back in Overview without re-pairing")
+        XCTAssertTrue(app.descendants(matching: .any)["new-session-title"].firstMatch.waitForExistence(timeout: 20), "back in the app without re-pairing")
+        openMenu()
         XCTAssertTrue(app.descendants(matching: .any)["session-选颜色"].firstMatch.waitForExistence(timeout: 20))
         try waitFor("notifications registered again after signing back in") {
             (try self.control("registered")["devices"] as? Int ?? 0) > 0 ? true : nil
@@ -683,9 +680,9 @@ final class HermeshUITests: XCTestCase {
         allowNotifications(after: finish)
         if herRuns { return }
         // Her's page is the first one; she runs nowhere yet, so it asks where she should, and Not Now leads to
-        // Work, which is then the first page.
+        // New Session, which is then the first page.
         tap("her-not-now", timeout: 30)
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 10) && app.buttons["menu"].exists, "Work")
+        XCTAssertTrue(app.descendants(matching: .any)["new-session-title"].firstMatch.waitForExistence(timeout: 10) && app.buttons["menu"].exists, "New Session")
         try waitFor("this iPhone registers for notifications") { (try self.control("registered")["devices"] as? Int ?? 0) > 0 ? true : nil }
     }
 
@@ -693,9 +690,9 @@ final class HermeshUITests: XCTestCase {
         openMenu()
         let drawer = app.descendants(matching: .any)["drawer"]
         XCTAssertTrue(drawer.descendants(matching: .any)["Hermesh"].exists, "the logo")
-        // Her (off, she runs nowhere) and the overview, then every session (docs/her-team.md §16); no machines
-        // or agents: those are in Settings.
-        for id in ["her-place", "overview-place", "view-options"] {
+        // Her (off, she runs nowhere), then every session (docs/her-team.md §16); no machines or agents: those
+        // are in Settings.
+        for id in ["her-place", "view-options"] {
             XCTAssertTrue(drawer.descendants(matching: .any)[id].firstMatch.waitForExistence(timeout: 20), id)
         }
         XCTAssertTrue(drawer.buttons["her-place"].label.contains("未启用"), drawer.buttons["her-place"].label)
@@ -708,7 +705,7 @@ final class HermeshUITests: XCTestCase {
         XCTAssertTrue(running.waitForExistence(timeout: 20), "the running session in the menu")
         XCTAssertTrue(running.label.contains("跑很久") && !running.label.contains("bot"), running.label)
         XCTAssertEqual(running.value as? String, "运行中", "its mark, in words")
-        XCTAssertGreaterThan(drawer.descendants(matching: .any)["group-进行中"].firstMatch.frame.minY, drawer.buttons["overview-place"].frame.maxY, "under the pages")
+        XCTAssertGreaterThan(drawer.descendants(matching: .any)["group-进行中"].firstMatch.frame.minY, drawer.buttons["her-place"].frame.maxY, "under Her")
         // A picture alone, no name beside it: on a server of one's own, a server.
         let account = drawer.buttons["account"]
         XCTAssertTrue(account.exists)
@@ -728,23 +725,17 @@ final class HermeshUITests: XCTestCase {
         app.descendants(matching: .any)["drawer-dim"].tap()
     }
 
-    func answerFromOverview() throws {
-        // Work lists them (one asks, two failed). The question is a card that says its project and machine, and one
-        // tap on an answer answers it there.
-        let card = app.descendants(matching: .any)["session-选颜色"].firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 30), "the question's card")
-        for _ in 0..<6 where !card.isHittable { app.swipeUp() }
-        XCTAssertTrue(card.label.contains(" · ") && !card.label.contains("→"), card.label)
-        XCTAssertTrue(text("需要你处理").exists)
-        tap("quick-answer-蓝")
-        XCTAssertTrue(toast(containing: "已回答"))
+    func answerQuestion() throws {
+        openSession("选颜色", timeout: 30)
+        let panel = app.descendants(matching: .any)["question"]
+        XCTAssertTrue(panel.waitForExistence(timeout: 30), "its question")
+        panel.buttons["蓝"].tap()
+        tap("answer")
         try waitFor("the question is answered") { try self.sessionStatus("选颜色") != "waiting_input" ? true : nil }
     }
 
     func interrupt() throws {
-        // There is running work now: its tile is on Work, under the link map.
-        reach("session-跑很久")
-        tap("session-跑很久")
+        openSession("跑很久")
         XCTAssertTrue(text("跑很久").waitForExistence(timeout: 20))
         tap("interrupt")
         tap("interrupt-confirm")
@@ -757,7 +748,7 @@ final class HermeshUITests: XCTestCase {
         let title = "慢慢写".addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!
         _ = try control("start?title=\(title)", method: "POST")
         openSession("慢慢写")
-        // Start writing once the owner is looking: navigating through Work must not race a short reply.
+        // Start writing once the owner is looking: getting there must not race a short reply.
         _ = try control("stream?title=\(title)", method: "POST")
         // The reply shows while the turn still runs...
         let draft = app.descendants(matching: .any)["session-draft"].firstMatch
@@ -959,12 +950,10 @@ final class HermeshUITests: XCTestCase {
     }
 
     func approveAgent() throws {
-        showOverview()
+        openMenu()
         let code = try control("agent", method: "POST")["code"] as! String
         XCTAssertFalse(code.isEmpty)
-        let verify = app.buttons["verify-pairing"]
-        XCTAssertTrue(verify.waitForExistence(timeout: 30), "the request shows on the overview")
-        verify.tap()
+        app.reminder("verify-pairing", timeout: 30).tap()
         XCTAssertTrue(text("「Cursor」想连接你的电脑").waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["approve"].isEnabled, "no project chosen yet")
         let request = XCTAttachment(screenshot: app.screenshot())
@@ -1200,12 +1189,10 @@ final class HermeshUITests: XCTestCase {
     }
 
     func approveDevice() throws {
-        showOverview()
+        openMenu()
         let asked = try control("device", method: "POST")
         let verification = asked["verification"] as! String
-        let verify = app.buttons["verify-pairing"]
-        XCTAssertTrue(verify.waitForExistence(timeout: 30), "the request shows on the overview")
-        verify.tap()
+        app.reminder("verify-pairing", timeout: 30).tap()
         // A card: the computer, the code it shows to compare, Approve with Face ID.
         let code = app.descendants(matching: .any)["verification-code"].firstMatch
         XCTAssertTrue(code.waitForExistence(timeout: 10), "the code to compare")
@@ -1277,20 +1264,16 @@ final class HermeshUITests: XCTestCase {
 
     func swipeOnRow() throws {
         // The page follows the finger, so the finger ends where it started on
-        // the row: the row must not open as well (See All would push the sessions' page).
-        for id in ["see-all"] {
-            let row = app.descendants(matching: .any)[id].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 20), id)
-            // The overview is longer than the screen: the row in view first.
-            for _ in 0..<4 where !row.isHittable { app.swipeUp() }
-            for _ in 0..<8 where !row.isHittable { app.swipeDown() }
-            row.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-            XCTAssertTrue(app.descendants(matching: .any)["drawer-dim"].waitForExistence(timeout: 5), "the menu opens from \(id)")
-            app.descendants(matching: .any)["drawer-dim"].tap()
-            sleep(1)
-            XCTAssertTrue(app.navigationBars["概览"].exists && app.buttons["menu"].exists, "\(id) opened too")
-        }
+        // the card: its environment must not open as well.
+        let card = app.buttons["machine-owner-mac"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "owner-mac's card")
+        for _ in 0..<4 where !card.isHittable { app.swipeUp() }
+        card.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: card.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
+        XCTAssertTrue(app.descendants(matching: .any)["drawer-dim"].waitForExistence(timeout: 5), "the menu opens from the card")
+        app.descendants(matching: .any)["drawer-dim"].tap()
+        sleep(1)
+        XCTAssertTrue(app.navigationBars["环境"].exists && app.buttons["menu"].exists, "the card opened too")
     }
 
     func newMenu() throws {
@@ -1342,6 +1325,7 @@ final class HermeshUITests: XCTestCase {
             a.lifetime = .keepAlways
             add(a)
         }
+        showEnvironments()
         tap("new")
         let connect = app.buttons["连接 agent…"]
         XCTAssertTrue(connect.waitForExistence(timeout: 5), "the New menu")
@@ -1497,8 +1481,8 @@ final class HermeshUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["account-card"].firstMatch.waitForExistence(timeout: 20))
         XCTAssertFalse(app.descendants(matching: .any)["account-usage"].exists, "no usage in the account")
         tap("close")
-        // Back on Work, where the next steps start.
-        tap("overview-place")
+        // To the environments, where the next steps start.
+        showEnvironments()
     }
 
     func search() throws {
@@ -1517,7 +1501,7 @@ final class HermeshUITests: XCTestCase {
         tap("search-state-failed")
         XCTAssertTrue(text("2 个结果").waitForExistence(timeout: 10), "the failed ones")
         XCTAssertTrue(results.descendants(matching: .any)["session-崩溃"].firstMatch.exists && results.descendants(matching: .any)["session-限流"].firstMatch.exists)
-        XCTAssertFalse(results.descendants(matching: .any)["session-写 hello"].firstMatch.exists, "only what matches, excluding Work under the sheet")
+        XCTAssertFalse(results.descendants(matching: .any)["session-写 hello"].firstMatch.exists, "only what matches")
         cancelSearch()
 
         tap("search")
@@ -1561,9 +1545,9 @@ final class HermeshUITests: XCTestCase {
     func centeredLoader() throws {
         let title = "还读不到"
         _ = try control("start?title=\(title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed)!)", method: "POST")
-        showOverview()
-        let row = app.descendants(matching: .any)["session-\(title)"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 30), "the new session on Work")
+        openAllSessions()
+        let row = app.descendants(matching: .any)["drawer"].descendants(matching: .any)["session-\(title)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 30), "the new session in the menu")
         reach(row)
         // Be ready to open it before disconnecting: menu navigation can outlast the ten-second loading state.
         _ = try control("relay?up=0", method: "POST")
@@ -1596,8 +1580,8 @@ final class HermeshUITests: XCTestCase {
         }
         openSession(read, timeout: 30)
         XCTAssertTrue(app.staticTexts["say 离线前读到"].waitForExistence(timeout: 30), "the conversation, read while the Mac is online")
-        showOverview()
-        XCTAssertTrue(app.descendants(matching: .any)["session-\(unread)"].waitForExistence(timeout: 30), "the other session on Work")
+        openAllSessions()
+        XCTAssertTrue(app.descendants(matching: .any)["session-\(unread)"].waitForExistence(timeout: 30), "the other session in the menu")
         openSession("还读不到") // away from it (centeredLoader's session): what was read is kept as its page goes
         _ = try control("machine?up=0", method: "POST")
         openSession(read)
@@ -1638,11 +1622,12 @@ final class HermeshUITests: XCTestCase {
         app.terminate()
         app.launch()
         // The link map from what it kept: the agents that may use the Mac, and the Mac (its coding agents come with its status, once it is reached).
+        showEnvironments()
         XCTAssertTrue(app.descendants(matching: .any)["map-owner-mac"].waitForExistence(timeout: 3) && app.descendants(matching: .any)["map-bot"].exists, "what it kept shows at once")
         let line = app.descendants(matching: .any)["sync-line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 5), "it says it is connecting")
         try waitFor("it says it can't reach the relay", timeout: 30) { line.exists && line.label.contains("连不上") ? true : nil }
-        let bar = app.navigationBars["概览"].frame
+        let bar = app.navigationBars["环境"].frame
         XCTAssertTrue(bar.contains(CGPoint(x: line.frame.midX, y: line.frame.midY)), "the sync line in the middle of the bar, not over the page: \(line.frame) in \(bar)")
         XCTAssertEqual(line.frame.midX, bar.midX, accuracy: 2, "the sync line in the middle of the bar")
         let shot = XCTAttachment(screenshot: app.screenshot())
@@ -1663,7 +1648,7 @@ final class HermeshUITests: XCTestCase {
     /// their coding agents the link map showed while it reads the Mac again.
     func backAndForth() throws {
         let line = app.descendants(matching: .any)["sync-line"].firstMatch
-        let unreachable = app.descendants(matching: .any)["unreachable"].firstMatch
+        let mac = app.buttons["machine-owner-mac"].firstMatch
         let agentRows = environments(with: "Gemini CLI")
         let agents = agentRows.count
         XCTAssertTrue(agents > 0, "the link map's environments with their coding agents: \(agents)")
@@ -1674,7 +1659,7 @@ final class HermeshUITests: XCTestCase {
             XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
             let deadline = Date().addingTimeInterval(30)
             repeat {
-                XCTAssertFalse(unreachable.exists, "the Mac shown unreachable on the way back")
+                XCTAssertFalse(["暂无响应", "最近在线"].contains { mac.label.contains($0) }, "the Mac shown unreachable on the way back: \(mac.label)")
                 XCTAssertEqual(agentRows.count, agents, "the environments and their coding agents held while the Mac is read again")
             } while line.exists && Date() < deadline
             // Foregrounding may publish its sync line just after the loop first sees it absent.
@@ -1792,7 +1777,7 @@ final class HermeshUITests: XCTestCase {
 
     func openMenu() {
         // Open already (a sheet opened from it was closed): the page behind is dimmed.
-        if app.descendants(matching: .any)["drawer-dim"].isHittable { return }
+        if app.descendants(matching: .any)["drawer-dim"].isHittable { return app.stackReminders() }
         // Unwind the account's navigation stack and dismiss its sheet before opening the menu.
         for _ in 0..<10 where !app.buttons["menu"].isHittable && !app.descendants(matching: .any)["drawer-dim"].isHittable {
             let own = app.buttons["BackButton"] // a session's page draws its bar
@@ -1800,21 +1785,22 @@ final class HermeshUITests: XCTestCase {
             guard back.exists else { break }
             back.tap()
         }
-        if app.descendants(matching: .any)["drawer-dim"].isHittable { return }
+        if app.descendants(matching: .any)["drawer-dim"].isHittable { return app.stackReminders() }
         tap("menu")
         XCTAssertTrue(app.descendants(matching: .any)["drawer"].waitForExistence(timeout: 5))
         sleep(1) // until it has slid in
     }
 
-    /// The overview, from wherever the app is: by the menu.
     /// The link map's environments that have a coding agent (their label names them).
     func environments(with agent: String) -> XCUIElementQuery {
         app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'map-' AND label CONTAINS %@", agent))
     }
 
-    func showOverview() {
+    /// The environments' page, from wherever the app is: by the account menu.
+    func showEnvironments() {
         openMenu()
-        tap("overview-place")
+        tap("account")
+        app.openEnvironments()
         XCTAssertTrue(app.descendants(matching: .any)["drawer-dim"].waitForNonExistence(timeout: 5), "the menu closed")
     }
 

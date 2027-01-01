@@ -1081,15 +1081,15 @@ struct HerSessionCard: View {
     }
 }
 
-/// The team's work Her counted for the owner (docs/her-team.md §6.3), as Work's card draws it, smaller: the sessions
-/// at work, what came of them, a bar for each hour or day, and the coding agents and who sent the work. It opens Work.
+/// The team's work Her counted for the owner (docs/her-team.md §6.3): the sessions at work, what came of them, a bar
+/// for each hour or day, and the coding agents and who sent the work. It opens Usage and Limits.
 struct HerWorkCard: View {
     @Environment(AppModel.self) private var model
     let work: HerWork
 
     var body: some View {
         let top = max(work.buckets.max() ?? 0, 1)
-        Button { model.open(.overview) } label: {
+        Button { model.sheet = .usageLimits } label: {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(work.sessions)").font(.system(size: 34, weight: .bold)).monospacedDigit()

@@ -99,11 +99,11 @@ type freshOwner struct {
 // windowsSpecs are the specs that run on Windows too (docs/windows.md §14);
 // the others are the Mac's (its menu bar, Touch ID, moving to
 // Applications, the process limit).
-var windowsSpecs = map[string]bool{"windows": true, "shell": true, "motion": true, "search": true, "overview": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true, "thread-v2": true, "title-i18n": true}
+var windowsSpecs = map[string]bool{"windows": true, "shell": true, "motion": true, "search": true, "environments": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true, "thread-v2": true, "title-i18n": true}
 
 // linuxSpecs are the specs that run on Linux too (docs/linux.md §7.1), under
 // a display such as Xvfb's and an init that reaps orphans (docker --init).
-var linuxSpecs = map[string]bool{"shell": true, "motion": true, "search": true, "overview": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true,
+var linuxSpecs = map[string]bool{"shell": true, "motion": true, "search": true, "environments": true, "sheets": true, "settings": true, "session": true, "sessionlist": true, "star": true,
 	"conversation": true, "model-catalogs": true, "onboarding": true, "language": true, "menus": true, "frame": true, "health": true, "team": true, "thread-v2": true, "title-i18n": true}
 
 // These specs read back what they copied. The clipboard is the whole
@@ -1021,6 +1021,8 @@ func desktopWorld(t *testing.T, fresh, limited, wake bool, titleGen ...bool) des
 	env = append(env, "HERMESH_CLAUDE_BIN="+missing, "HERMESH_ANTIGRAVITY_BIN="+missing)
 	// The provider list fixture has Gemini installed and two folded, missing CLIs.
 	env = append(env, "HERMESH_AUGGIE_BIN="+missing, "HERMESH_DEEPSEEK_BIN="+missing)
+	// Not this machine's Qoder, whose conversations the sidebar would offer to import.
+	env = append(env, "HERMESH_QODER_BIN="+missing, "HERMESH_QODER_CN_BIN="+missing)
 	if runtime.GOOS != "windows" { // a shell script
 		env = append(env, "HERMESH_CODEX_BIN="+codex)
 	}

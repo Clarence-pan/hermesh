@@ -703,7 +703,7 @@ struct HerChoices: View {
 }
 
 /// The Her entry while Her runs nowhere (docs/her-team.md §4.9): her, asleep, and where she should run. Not Now
-/// makes Work the first page until a machine runs her.
+/// makes New Session the first page until a machine runs her.
 struct HerFirstRun: View {
     @Environment(AppModel.self) private var model
 
@@ -717,7 +717,7 @@ struct HerFirstRun: View {
                 HerChoices()
                 Button("Not Now") {
                     model.herLater = true
-                    model.open(.overview)
+                    model.open(.newSession())
                 }
                 .font(.subheadline).foregroundStyle(.secondary)
                 .frame(minHeight: 44).padding(.top, 8)

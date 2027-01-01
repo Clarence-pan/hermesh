@@ -11,7 +11,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { answerMenu, fixture, launch, openWork, snap } from "./app";
+import { answerMenu, fixture, launch, openEnvironments, snap } from "./app";
 
 // The share panel (docs/collaboration.md §3.1), and the one of a session shared as a web page (docs/session-web-share.md §5.4). Sharing needs a center of many owners, which the fixture's relay is
 // not: the app talks to its hermeshd through a stand-in that adds sharing to what hermeshd says, and answers
@@ -195,7 +195,7 @@ test("the share panel: one role for both ways to invite, one list of people, and
   });
   const { app, page } = await launch(w.socket);
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     // Copied, as the system's clipboard would: it is the whole computer's, which other specs use too.
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => void Object.assign(window, { copied: s }) } }));
     await answerMenu(app, "share");
@@ -289,7 +289,7 @@ test("the share panel where the center sends no email, in the language with the 
   });
   const { app, page } = await launch(w.socket, { systemLanguages: ["de"], dark: true });
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => Promise.reject(new Error("refused")) } }));
     await answerMenu(app, "share");
     const panel = await openPanel(page);
@@ -336,7 +336,7 @@ test("who is here, for the owner: a list under the faces, read only, and from it
   });
   const { app, page } = await launch(w.socket, { dark: true });
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await page.locator(".srow").filter({ hasText: title }).first().click();
     const faces = page.getByTestId("share-faces");
     const who = page.getByTestId("share-who");
@@ -390,7 +390,7 @@ test("who is here, for someone invited: the owner and the others, and nothing to
   });
   const { app, page } = await launch(w.socket);
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await page.locator(".srow").filter({ hasText: title }).first().click();
     await page.getByTestId("share-faces").click();
     const who = page.getByTestId("share-who");
@@ -418,7 +418,7 @@ test("a shared session deleted or archived: its owner is told who loses it, thos
   });
   const { app, page } = await launch(w.socket);
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await answerMenu(app, "delete");
     await page.locator(".srow").filter({ hasText: title }).first().click({ button: "right" });
     await expect(page.getByText("2 位协作者将无法再查看。")).toBeVisible();
@@ -454,7 +454,7 @@ test("on the owner's own server both entries say what they need", async () => {
   // The fixture's own hermeshd, whose relay is self-hosted: nothing stands in for it.
   const { app, page } = await launch();
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     const note = page.getByTestId("official-only");
     for (const [entry, heading, words] of [["publish", "分享需要官方服务", "服务器能读取"], ["share", "邀请协作需要官方服务", "端到端加密"]]) {
       await answerMenu(app, entry);
@@ -486,7 +486,7 @@ test("a session shared as a web page: made, its people, everyone, and stopped", 
   const w = await sharingWorld({});
   const { app, page } = await launch(w.socket);
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async (s: string) => void Object.assign(window, { copied: s }) } }));
     await page.locator(".srow").filter({ hasText: title }).first().click();
     await expect(page.getByTestId("publish-chip")).toHaveCount(0);
@@ -565,10 +565,17 @@ test("who asks to see a web page is told of where the owner looks, and what is n
   });
   const { app, page } = await launch(w.socket, { dark: true });
   try {
-    await openWork(app, page);
-    await expect(page.getByText(`王磊 申请查看「${title}」`)).toBeVisible();
-    await snap(page, "publish-attention");
-    await page.getByTestId("attention-publish").first().click();
+    await openEnvironments(app, page);
+    // The sidebar's reminders: one in front, all of them on the line over it.
+    const reminders = page.getByRole("region", { name: "提醒" });
+    const asks = reminders.getByTestId("reminder-page");
+    await expect(asks).toHaveCount(1);
+    await expect(asks).toContainText("王磊 申请查看你的分享");
+    await expect(asks).toContainText(title);
+    await snap(page, "publish-reminder");
+    await reminders.getByRole("button", { name: /^提醒/ }).click();
+    await expect(asks).toHaveCount(2);
+    await asks.filter({ hasText: "王磊" }).click();
     const panel = page.getByTestId("publish-panel");
     await expect(page.getByTestId("publish-chip")).toHaveText("已分享2");
     await expect(panel.getByTestId("publish-ask")).toHaveCount(2);
@@ -603,7 +610,7 @@ test("the panel of a web page in the language with the longest words", async () 
   });
   const { app, page } = await launch(w.socket, { systemLanguages: ["de"] });
   try {
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await answerMenu(app, "publish");
     const panel = await openPagePanel(page);
     await expect(panel).toBeVisible();

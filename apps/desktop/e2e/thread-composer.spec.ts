@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fixture, gitRepo, launch, pickFrom, snap, expectWords } from "./app";
+import { fixture, gitRepo, launch, openEnvironments, pickFrom, snap, expectWords } from "./app";
 
 // The new-session composer (docs/thread-composer.md) against two real
 // machines: this Mac (owner-mac) and work-mac, a machine joined over the
@@ -331,7 +331,7 @@ test("a session on another machine: its folder added as a project, the model pic
     await switchGroup("按项目");
 
     // ⌘N afterwards opens on what the last session used: work-mac, the project, the model.
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    await openEnvironments(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("launch-machine-chip")).toHaveText("work-mac");
     await expect(page.getByTestId("launch-project-chip")).toHaveText(name);
@@ -402,7 +402,7 @@ test("a new session's branch: a worktree from another branch, and the project's 
     await expect(plus.getByRole("menuitemradio", { checked: true })).toContainText("受控审批");
     await plus.getByRole("menuitemradio", { name: /完全权限/ }).click();
     await pickFrom(page.getByRole("button", { name: "项目" }), page.getByTestId(`project-item-${name}`));
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    await openEnvironments(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("launch-machine-chip")).toHaveText("work-mac");
     await expect(page.getByTestId("launch-project-chip")).toHaveText(name);
@@ -437,8 +437,8 @@ test("a new session's branch: a worktree from another branch, and the project's 
     await expect(panel.getByTestId("branch-remote")).toHaveCount(0);
     await panel.getByTestId("branch-item-feat/x").click();
     await expect(page.getByTestId("branch-trigger")).toHaveText("feat/x");
-    // Unsent checkout branch stays while checking Overview, before sending.
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    // Unsent checkout branch stays while looking at another page, before sending.
+    await openEnvironments(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("branch-trigger")).toHaveText("feat/x");
     await page.getByRole("button", { name: "在哪个分支上工作" }).click();
@@ -504,7 +504,7 @@ test("a new session's branch: a worktree from another branch, and the project's 
     await panel.getByTestId(`branch-item-${longBranch}`).click();
     await expect(page.getByTestId("branch-trigger")).toHaveText(`基于 ${longBranch}`);
     git("branch", "-D", longBranch);
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    await openEnvironments(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("branch-trigger")).toHaveText("基于 main");
   } finally {

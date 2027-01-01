@@ -182,7 +182,8 @@ A computer that runs no coding agents can approve instead: hermeshd device.`}
 		her := herBin()
 		return machine.Config{DataDir: filepath.Join(dataDir, "machine"), WorktreesDir: wtDir, Logger: logger(verbose), Discoverers: discoverers(), Limits: lim, WorkspaceMode: workspaceMode,
 			HerBin: her, HerConsole: herConsole(her), HerExtensionHost: herExtensionHost(), NewHerLink: herlink.New,
-			ScreenBin: screenBin(), ScreenArgs: strings.Fields(os.Getenv("HERMESH_SCREEN_ARGS")), TestBeforeHer: os.Getenv("HERMESH_TEST_BEFORE_HER") == "1"}
+			ScreenBin: screenBin(), ScreenArgs: strings.Fields(os.Getenv("HERMESH_SCREEN_ARGS")), TestBeforeHer: os.Getenv("HERMESH_TEST_BEFORE_HER") == "1",
+			TestPlatform: os.Getenv("HERMESH_TEST_PLATFORM")}
 	}
 	openMachine := func() (*machine.Machine, error) { return machine.Open(machineConfig()) }
 	openActiveMachine := func() (*machine.Machine, error) {

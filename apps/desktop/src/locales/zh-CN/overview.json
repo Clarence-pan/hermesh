@@ -1,5 +1,5 @@
 {
-  "title": "概览",
+  "title": "环境",
   "views": {
     "label": "视图",
     "usage": "用量",
@@ -15,31 +15,6 @@
     "addMachine": "添加环境…",
     "addProject": "添加项目…",
     "enterCode": "输入配对码…"
-  },
-  "unreachable": {
-    "offline": "<b>{{name}} 离线了</b>，它上面的任务暂时看不到",
-    "notResponding": "<b>{{name}} 暂时没有回应</b>，它上面的任务可能没列全",
-    "many": "<b>{{count}} 个环境连不上</b>，它们上面的任务暂时看不到",
-    "retrying": "正在重试",
-    "lastOnline": "{{ago}}还在线 · 连上后会自动补上",
-    "reconnect": "连上后会自动补上"
-  },
-  "attention": {
-    "title": "需要你处理",
-    "pairingDetail": "{{device}} · 核对码 <code>{{code}}</code>",
-    "verify": "核对",
-    "review": "查看",
-    "expires_other": "「{{label}}」的授权 {{count}} 天后到期",
-    "expiresDetail": "到期后它就不能再用你的环境，正在跑的任务会被打断",
-    "renew": "续期…",
-    "pairingDevice": "「{{label}}」想成为你的可信设备",
-    "pairingClient": "「{{label}}」想连接你的电脑",
-    "pairingMachine": "「{{label}}」想作为环境加入",
-    "signer": "Hermesh 签名器有新版本",
-    "signerDetail": "这台电脑装的是 {{version}}。更新后它才能签下新版 Hermesh 的请求；Windows 会请你允许一次",
-    "updateSigner": "更新…",
-    "signerUpdated": "签名器已更新",
-    "open": "打开"
   },
   "map": {
     "title": "链路",
@@ -58,6 +33,17 @@
     "notYet": "尚无任务",
     "accepting": "接新任务"
   },
+  "envs": {
+    "all": "全部环境",
+    "herRuns": "Her 在这里运行",
+    "connecting": "正在连接…",
+    "notResponding": "暂时没有回应",
+    "lan": "局域网直连",
+    "ipv6": "IPv6 直连",
+    "relay": "中继服务",
+    "diskLeft": "磁盘剩余 {{free}}",
+    "offlineNote": "它上面的任务暂时看不到，连上后会自动补上"
+  },
   "working": {
     "manageAccess": "管理授权…",
     "noneThrough": "当前没有任务经过此节点。",
@@ -70,9 +56,7 @@
     "inProject": "{{project}} 项目的任务",
     "waiting": "等你回答",
     "crashed": "已崩溃",
-    "failed": "出错",
-    "nothingRuns": "当前没有运行中的任务",
-    "nothingRunsHint": "Agent 开始工作后，任务会显示在这里。"
+    "failed": "出错"
   },
   "usage": {
     "title": "用量",

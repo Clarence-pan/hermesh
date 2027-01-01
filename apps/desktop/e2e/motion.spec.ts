@@ -4,7 +4,7 @@ import { launch, sessionList } from "./app";
 // What moves on the main window, and that the page itself does no work for
 // it: every animation is one the compositor runs (transform and opacity
 // only), a comet rides its session's link exactly as the link is drawn,
-// and while nothing happens the only changes to the page are its clocks,
+// and while nothing happens the page doesn't change but for its clocks,
 // all ticking in the same frame.
 
 /** The page's changes over ms: [element class, kind] of each, by the batch (task) they came in. */
@@ -28,7 +28,7 @@ async function changes(page: Page, ms: number): Promise<string[][]> {
   );
 }
 
-test("the overview's motion is all the compositor's: comets ride the running session's link, and every session's line is alike", async () => {
+test("the environments' motion is all the compositor's: comets ride the running session's link, and every session's line is alike", async () => {
   const { app, page } = await launch();
   const map = page.getByRole("region", { name: "链路" });
   // One running session: two comets of a head and five tail dots each.
@@ -79,7 +79,14 @@ test("the overview's motion is all the compositor's: comets ride the running ses
 
 test("while nothing happens, the page changes only its clocks, all in the same frame", async () => {
   const { app, page } = await launch();
-  const running = page.getByRole("region", { name: "进行中" }).getByRole("listitem").filter({ hasText: "跑很久" });
+  // The environments have none.
+  await expect(page.getByTestId(/^environment-/)).toContainText("个任务运行中");
+  await page.waitForTimeout(1500);
+  expect((await changes(page, 2200)).flat()).toEqual([]);
+  // The tasks through a node picked have one each at work.
+  await page.getByRole("region", { name: "链路" }).getByRole("button", { name: "demo", exact: true }).click();
+  await page.mouse.move(0, 0);
+  const running = page.getByRole("region", { name: "demo 项目的任务" }).getByRole("listitem").filter({ hasText: "跑很久" });
   await expect(running.locator(".tm-when")).toHaveText(/^\d+:\d\d$/);
   // Its tool says nothing: 15 s on, hermeshd marks it quiet and names the program it runs. That happens; wait it out.
   const seconds = async () => (await running.locator(".tm-when").textContent())!.split(":").reduce((n, x) => n * 60 + Number(x), 0);

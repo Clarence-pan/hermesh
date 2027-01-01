@@ -36,7 +36,7 @@
     },
     "view": {
       "title": "Ansicht",
-      "overview": "Übersicht",
+      "environments": "Umgebungen",
       "nextAttention": "Nächste Aufgabe, die dich braucht",
       "nextActive": "Nächste laufende Aufgabe",
       "showInspector": "Infobereich einblenden",

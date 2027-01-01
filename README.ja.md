@@ -147,7 +147,7 @@ Her がチームを動かす基盤となっているのが、AI エージェン�
   </tr>
 </table>
 
-<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="概要ページのネットワークマップ：Her の検証タスクが 2 件進行中。左に Her と Grok Bot、中央に Hermesh、右にこの Mac・mac-mini・windows-pc・linux-server が並び、下部に実行中のタスクカードが表示されている。">
+<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="環境ページ：Her の検証タスクが 2 件進行中。ネットワークマップは左に Her と Grok Bot、中央に Hermesh、右にこの Mac・mac-mini・windows-pc・linux-server が並ぶ。下部には環境ごとのカードがあり、windows-pc と linux-server でタスクが 1 件ずつ実行中。">
 
 <details>
 <summary>Her を介さずにメッシュを使う 2 つの方法</summary>

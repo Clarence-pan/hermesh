@@ -41,7 +41,7 @@ async function launch(main: string, socket: string, profile: string, withOcclusi
 }
 
 /**
- * Wall time from launch to the frame after the overview has its data drawn
+ * Wall time from launch to the frame after the environments have their data drawn
  * (an observer in the page, there from DOMContentLoaded, so before any data),
  * and how much of it is the renderer's own (from its navigation start).
  */
@@ -61,7 +61,7 @@ async function ready(c: Ctx & { launched: number }, selectors: string[]) {
   return { total: r.origin + r.at - c.launched, renderer: r.at };
 }
 
-const overviewReady = [".srow", ".lmap .lm-node.m", ".wk-list .tm-row"];
+const environmentsReady = [".srow", ".lmap .lm-node.m", ".dev"];
 
 type Probe = { app: ElectronApplication; cdp: CDPSession };
 async function cpu(c: Probe) {
@@ -251,7 +251,12 @@ async function timed(page: Page, click: () => Promise<void>, ...done: Done[]): P
 }
 
 const row = (page: Page, title: string) => page.locator(".srow", { has: page.locator(".stitle", { hasText: title }) }).first();
-const toOverview = (page: Page) => page.locator(".nav-i", { hasText: "概览" }).click();
+const toEnvironments = async (page: Page) => (await openAccount(page)).click();
+/** Opens the account menu; its item for the environments. */
+async function openAccount(page: Page) {
+  await page.locator(".side-foot").click();
+  return page.locator(".acct-menu").getByRole("menuitem").nth(2);
+}
 
 /** Event Timing (what Chromium measures from input to the next frame) for everything since observe(). */
 async function observeEvents(page: Page) {
@@ -357,7 +362,7 @@ async function toolsBench(c: Ctx) {
   record("tools.fold.ms", await timed(page, () => head.click(), { sel: ".tgroup:not(.open)" }));
   const clicks = await eventDurations(page);
   record("tools.inp.max", Math.max(0, ...clicks));
-  await toOverview(page);
+  await toEnvironments(page);
   await sleep(1000);
 }
 
@@ -374,8 +379,8 @@ async function richBench(c: Ctx, daemon: Daemon) {
   const opens: number[] = [];
   let maxAnchorShiftPx = 0;
   for (let i = 0; i < reps; i++) {
-    await toOverview(page);
-    await page.locator(".wk-list .tm-row").first().waitFor();
+    await toEnvironments(page);
+    await page.locator(".dev").first().waitFor();
     await sleep(350);
     await row(page, titles.richIdle).scrollIntoViewIfNeeded();
     const openMs = await timed(
@@ -466,7 +471,7 @@ async function richBench(c: Ctx, daemon: Daemon) {
  */
 async function idleBackgroundBench(main: string, socket: string, profile: string, ms = Math.min(window, 6_000)) {
   const c = await launch(main, socket, profile, false);
-  await ready(c, overviewReady);
+  await ready(c, environmentsReady);
   await sleep(1500);
 
   // Her page while idle (if reachable in sidebar).
@@ -531,7 +536,7 @@ test("benchmark", async () => {
     // PERF_ONLY=rich: dense rich Markdown content, background churn, streaming, scroll, and CLS.
     if (process.env.PERF_ONLY === "rich") {
       const c = await launch(main, socket, path.join(tmp, "rich"));
-      await ready(c, overviewReady);
+      await ready(c, environmentsReady);
       await sleep(1500);
       await richBench(c, daemon);
       await c.app.close();
@@ -574,7 +579,7 @@ test("benchmark", async () => {
       for (let i = 0; i <= reps * 3; i++) {
         for (const [k, o] of outs.entries()) {
           const c = await launch(path.join(o, "main", "index.js"), socket, path.join(tmp, `ab${k}`));
-          const r = await ready(c, overviewReady);
+          const r = await ready(c, environmentsReady);
           if (i > 0) t[k].push(r.renderer);
           await c.app.close();
         }
@@ -592,7 +597,7 @@ test("benchmark", async () => {
       const renderer: number[] = [];
       for (let i = 0; i <= reps * 2; i++) {
         const c = await launch(main, socket, profile);
-        const t = await ready(c, overviewReady);
+        const t = await ready(c, environmentsReady);
         if (i > 0) {
           total.push(t.total);
           renderer.push(t.renderer);
@@ -606,7 +611,7 @@ test("benchmark", async () => {
     if (process.env.PERF_ONLY === "start") return;
     const c = await launch(main, socket, profile);
     const { page } = c;
-    await ready(c, overviewReady);
+    await ready(c, environmentsReady);
     await sleep(2000);
     await memory(c, "fresh");
 
@@ -614,16 +619,16 @@ test("benchmark", async () => {
     const t0 = Date.now();
     await loadAll(page);
     record("loadAll.ms", Date.now() - t0);
-    await toOverview(page);
+    await toEnvironments(page);
     await sleep(2000);
     await memory(c, "loaded");
 
-    // Steady states: the overview while nothing changes, then while the machines work.
-    await steady(c, "overview.quiet");
+    // Steady states: the environments while nothing changes, then while the machines work.
+    await steady(c, "environments.quiet");
     daemon.live(true);
     await sleep(2000);
-    await steady(c, "overview.live");
-    await frames(c, "overview.live");
+    await steady(c, "environments.live");
+    await frames(c, "environments.live");
 
     // The long running conversation while it grows.
     await timed(page, () => row(page, titles.bigLive).click(), { sel: "[data-testid='thread-composer']" });
@@ -644,12 +649,13 @@ test("benchmark", async () => {
     const back: number[] = [];
     const sw: number[] = [];
     for (let i = 0; i < reps; i++) {
-      await toOverview(page);
-      await page.locator(".wk-list .tm-row").first().waitFor();
+      await toEnvironments(page);
+      await page.locator(".dev").first().waitFor();
       await sleep(500);
       open.push(await timed(page, () => row(page, titles.bigIdle).click(), { sel: ".tr > :last-child", text: `第 40 轮：` }));
       await sleep(500);
-      back.push(await timed(page, () => toOverview(page), { sel: ".lmap .lm-node.m" }));
+      const item = await openAccount(page);
+      back.push(await timed(page, () => item.click(), { sel: ".lmap .lm-node.m" }));
       await sleep(500);
       await row(page, titles.smallA).click();
       await page.locator(`.ctitle h2:text-is("${titles.smallA}")`).first().waitFor();
@@ -659,7 +665,7 @@ test("benchmark", async () => {
       await sleep(300);
     }
     record("open.long.ms", median(open));
-    record("back.overview.ms", median(back));
+    record("back.environments.ms", median(back));
     record("switch.session.ms", median(sw));
     const clicks = await eventDurations(page);
     record("inp.clicks.p50", median(clicks.length ? clicks : [0]));
@@ -679,7 +685,7 @@ test("benchmark", async () => {
     await scroll;
 
     // The search palette: opening it and typing.
-    await toOverview(page);
+    await toEnvironments(page);
     await sleep(500);
     await eventDurations(page);
     const pal: number[] = [];
@@ -711,7 +717,7 @@ test("benchmark", async () => {
     }
     await row(page, titles.bigIdle).click();
     await page.locator(".tr > :last-child:has-text('第 40 轮：')").first().waitFor();
-    await toOverview(page);
+    await toEnvironments(page);
     await sleep(2000);
     await memory(c, "visited");
     record("leak.heap.MB", results["visited.heap.MB"] - results["loaded.heap.MB"]);

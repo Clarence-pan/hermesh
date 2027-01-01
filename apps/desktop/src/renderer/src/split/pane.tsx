@@ -64,7 +64,7 @@ export function usePaneStore(st: Store, pane: Pane, split: boolean): Store {
         if (background !== undefined) mine.background = background;
         if (bgTask !== undefined) mine.bgTask = bgTask;
         if (Object.keys(mine).length > 0) setPaneUI(session, mine);
-        // A page that is no pane's (Her, the overview) covers them all, as from the sidebar. What closes a pane says so (leaveSession).
+        // A page that is no pane's (Her, the environments) covers them all, as from the sidebar. What closes a pane says so (leaveSession).
         if (selection && showsPanes(selection)) showInPane(id, selection);
         else if (selection) window.selection = selection;
         if (Object.keys(window).length > 0) set(window);

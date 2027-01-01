@@ -13,15 +13,15 @@ private let appConnLog = Logger(subsystem: "ai.hermesh.app", category: "connecti
 
 /// Where the side menu leads.
 enum Root: Hashable {
-    case her, overview, sessions, grants, machines
+    case her, sessions, grants, machines
     /// A new session: what its entry asked for (empty: as last time).
     case newSession(SectionNewTarget = SectionNewTarget())
     case session(String)
 
-    /// A page with a large title (Her's, the overview's, the sessions hub's and a session's are in the bar or custom).
+    /// A page with a large title (Her's, the environments', the sessions hub's and a session's are in the bar or custom).
     var titleLarge: Bool {
         switch self {
-        case .her, .overview, .sessions, .session, .newSession: false
+        case .her, .machines, .sessions, .session, .newSession: false
         default: true
         }
     }
@@ -36,8 +36,7 @@ struct AddedProject: Equatable {
 
 /// Pages pushed onto the main or account navigation stack.
 enum Route: Hashable {
-    case machines, grants
-    case sessions // full Sessions Hub pushed from the overview's See All
+    case grants
     case session(String)
     case grant(String) // grant id
     case machine(String) // machine id: its environment page (docs/settings-environments.md §5.9)
@@ -269,6 +268,8 @@ final class AppModel {
         didSet {
             searchTextCache.removeAll(keepingCapacity: true)
             if herLater, machines.contains(where: \.her.enabled) { herLater = false } // she runs now: the choice is over
+            let closed = withoutSolved(putOff, machines: machines, now: Date())
+            if closed != putOff { putOff = closed }
         }
     }
     // Read the last maintenance report while a machine is unreachable.
@@ -297,7 +298,7 @@ final class AppModel {
     var pairings: [PairingDetails] = []
     /// Today's work counted, for the team panel's head.
     var work: [WorkPeriod: RangeWork] = [:]
-    /// Which of the overview's views shows, and the answers its numbers asked for.
+    /// What Usage asked for.
     let stats: StatsModel
     var now = Date()
     /// There is a world to show: kept from before, or watched.
@@ -358,12 +359,12 @@ final class AppModel {
     }
 
     // Navigation
-    /// Her's page first (docs/her-team.md §4.1); Work once the owner put her first run off.
-    var root: Root = .overview {
+    /// Her's page first (docs/her-team.md §4.1); New Session once the owner put her first run off.
+    var root: Root = .her {
         didSet { if root != oldValue { reconcileReadState() } }
     }
     @ObservationIgnored private var startSettled = false
-    /// "Not Now" on Her's first run: Work is the first page until a machine runs her. Kept on this iPhone.
+    /// "Not Now" on Her's first run: New Session is the first page until a machine runs her. Kept on this iPhone.
     var herLater = false { didSet { save(herLater, "herLater") } }
     var path: [Route] = [] {
         didSet {
@@ -481,6 +482,10 @@ final class AppModel {
             for code in added { resolveBadgeItem("pairing:\(code)") }
         }
     }
+    /// The menu's reminders the owner closed, by Reminder.id, and when. Kept on this iPhone.
+    var putOff: [String: Date] = [:] { didSet { if putOff != oldValue { save(putOff, "putOff") } } }
+    /// A machine a reminder led to the environments page for: the page takes it, shows its card and rings it.
+    var shownMachine: String?
     /// A hermesh:// link the app was opened with, for onboarding.
     var onboardingLink: URL?
     /// A hermesh://share invite link opened before the app entered `.ready`.
@@ -515,7 +520,8 @@ final class AppModel {
         menuWidth = Self.saved("menuWidth") ?? 322
         herLater = Self.saved("herLater") ?? false
         readState = Self.saved("readState")
-        root = herLater ? .overview : .her
+        putOff = Self.saved("putOff") ?? [:]
+        root = herLater ? .newSession() : .her
     }
 
     private func reconcileReadState(deletedIDs: [String] = [], explicitViewedID: String? = nil) {
@@ -938,6 +944,7 @@ final class AppModel {
             UserDefaults.standard.removeObject(forKey: Guide.key) // the guide is the owner's
             UserDefaults.standard.removeObject(forKey: Guide.stepKey)
             UserDefaults.standard.removeObject(forKey: "sessions.readState")
+            putOff = [:]
             var prefs = NotificationPrefs.current // what the owner agreed to was for their devices, not the next one's
             prefs.onlyInUse = false
             prefs.save()
@@ -1401,11 +1408,12 @@ final class AppModel {
         syncBadge()
         tidyNotices()
         // Status-only snapshots before joining know no machines yet. Choose from the initialized owner's first
-        // snapshot: with none, Work has the way to a first machine. Enabled Her wins over an old Not Now choice.
+        // snapshot: with none, Environments has the way to a first machine. Enabled Her wins over an old Not Now choice.
         if r.reset && status.initialized && !status.signedOut && !startSettled {
             startSettled = true
-            if root == .her && path.isEmpty && machines.isEmpty { root = .overview }
-            if !isDemo && root == .overview && path.isEmpty && machines.contains(where: \.her.enabled) { root = .her }
+            let start = path.isEmpty && (root == .her || root == .newSession())
+            if start && machines.isEmpty { root = .machines }
+            if start && !isDemo && machines.contains(where: \.her.enabled) { root = .her }
         }
     }
 
@@ -1518,14 +1526,6 @@ final class AppModel {
         clients.filter { !$0.revoked && $0.hasExpiresAt && $0.expiresAt.date.timeIntervalSince(now) < 7 * 86400 }
     }
 
-    /// Machines whose sessions could not be listed, with how long they have been gone.
-    var unreachableMachines: [(name: String, lastSeen: Date?, online: Bool)] {
-        unreachable.map { u in
-            let m = machines.first { $0.machineID == u.machineID }
-            return (u.machineName.isEmpty ? machineName(u.machineID) : u.machineName, m.flatMap { $0.hasLastSeen ? $0.lastSeen.date : nil }, m?.online ?? false)
-        }
-    }
-
     func searchText(_ s: Session) -> String {
         let rev = "\(s.updatedAt.seconds):\(s.updatedAt.nanos):\(s.displayTitle):\(s.effectiveBranch):\(s.progress.lastMessageExcerpt.count)"
         if let hit = searchTextCache[s.sessionID], hit.rev == rev { return hit.text }
@@ -1568,6 +1568,7 @@ final class AppModel {
     func openSession(_ id: String) {
         hideKeyboard()
         accountPresented = false
+        drawerOpen = false // opened by one of the menu's reminders
         // A session shared with this owner: its machine answers only what an observer may read.
         if sharedSession(id) == nil { inspectSessionsGit([id]) }
         if case .session(let cur) = root, cur == id, path.isEmpty {
@@ -1876,7 +1877,7 @@ final class AppModel {
             drafts.forget(sessionID: s.sessionID)
             sessionFiles.forget(s.sessionID)
             path.removeAll { $0 == .session(s.sessionID) }
-            if case .session(let id) = root, id == s.sessionID { root = .overview }
+            if case .session(let id) = root, id == s.sessionID { root = .newSession() }
             show(String(localized: "Deleted “\(s.displayTitle)”"))
             return true
         } catch {

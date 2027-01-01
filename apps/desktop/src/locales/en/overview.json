@@ -1,5 +1,5 @@
 {
-  "title": "Overview",
+  "title": "Environments",
   "views": {
     "label": "View",
     "usage": "Usage",
@@ -15,32 +15,6 @@
     "addMachine": "Add Environment…",
     "addProject": "Add Project…",
     "enterCode": "Enter Pairing Code…"
-  },
-  "unreachable": {
-    "offline": "<b>{{name}} is offline</b>; its tasks can’t be shown for now",
-    "notResponding": "<b>{{name}} isn’t responding</b>; its tasks may be missing",
-    "many": "<b>{{count}} environments can’t be reached</b>; their tasks can’t be shown for now",
-    "retrying": "Retrying",
-    "lastOnline": "Last online {{ago}} · they’ll appear once it reconnects",
-    "reconnect": "They’ll appear once it reconnects"
-  },
-  "attention": {
-    "title": "Needs You",
-    "pairingDetail": "{{device}} · verification code <code>{{code}}</code>",
-    "verify": "Verify",
-    "review": "Review",
-    "expires_one": "Access for “{{label}}” expires in {{count}} day",
-    "expires_other": "Access for “{{label}}” expires in {{count}} days",
-    "expiresDetail": "After that it can’t use your environments, and its running tasks will be interrupted",
-    "renew": "Renew…",
-    "pairingDevice": "“{{label}}” wants to become your trusted device",
-    "pairingClient": "“{{label}}” wants to connect to your computer",
-    "pairingMachine": "“{{label}}” wants to join as an environment",
-    "signer": "A new version of Hermesh Signer",
-    "signerDetail": "This PC has {{version}}. Update it so it can sign requests for this version of Hermesh. Windows will ask for permission once",
-    "updateSigner": "Update…",
-    "signerUpdated": "Signer updated",
-    "open": "Open"
   },
   "map": {
     "title": "Connections",
@@ -63,6 +37,17 @@
     "notYet": "No tasks yet",
     "accepting": "Taking new tasks"
   },
+  "envs": {
+    "all": "All Environments",
+    "herRuns": "Her runs here",
+    "connecting": "Connecting…",
+    "notResponding": "Not responding",
+    "lan": "Direct LAN",
+    "ipv6": "Direct IPv6",
+    "relay": "Relay",
+    "diskLeft": "{{free}} free",
+    "offlineNote": "Its tasks can’t be shown for now; they’ll appear once it reconnects"
+  },
   "working": {
     "manageAccess": "Manage Access…",
     "noneThrough": "No active tasks for this selection.",
@@ -75,9 +60,7 @@
     "inProject": "Tasks in project {{project}}",
     "waiting": "Waiting for you",
     "crashed": "Crashed",
-    "failed": "Failed",
-    "nothingRuns": "No active tasks",
-    "nothingRunsHint": "When an agent starts working, its tasks appear here."
+    "failed": "Failed"
   },
   "usage": {
     "title": "Usage",

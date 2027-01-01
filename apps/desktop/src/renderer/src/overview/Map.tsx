@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import type { Client, Machine } from "@hermesh/proto/local";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
 import { agoText, codingAgentTitle, createdDate, dateOf, isActive, isFailed, monthDay, sameDay } from "@hermesh/core";
-import { AgentLogo, agentName, grantColor, Mark, type GrantLook } from "@hermesh/ui";
+import { agentName, grantColor, Mark, type GrantLook } from "@hermesh/ui";
 import { i18n } from "../../../shared/i18n";
 import { grantFace } from "../components";
 import { problemShort, problemsOf, severe } from "../health";
@@ -17,13 +17,15 @@ import {
   grantKey,
   HUB,
   layout,
+  machineKey,
   OWNER_ID,
   sessionKeys,
   W,
   type Spot,
 } from "./mapLayout";
+import { MachineAgents } from "./EnvironmentCard";
 
-export { OWNER_ID, sessionKeys };
+export { machineKey, OWNER_ID, sessionKeys };
 
 /** A session the map shows: a turn in progress, a question open, or a failure. */
 export function liveOnMap(s: Session): boolean {
@@ -43,9 +45,10 @@ export function liveOnMap(s: Session): boolean {
 
 /**
  * The map; pick is the node the owner clicked (its links stay lit and the
- * sessions through it show under the map), onPick toggles it ("" for none).
+ * sessions through it show under the map), onPick toggles it ("" for none);
+ * hover is the node the pointer is on, there or on its machine's card.
  */
-export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: string) => void; now: Date }) {
+export function LinkMap({ pick, onPick, hover, onHover, now }: { pick: string; onPick: (key: string) => void; hover: string | null; onHover: (key: string | null) => void; now: Date }) {
   const { t } = useTranslation("overview");
   const st = useStore();
   const live = useMemo(() => st.sessions.filter(liveOnMap), [st.sessions]);
@@ -71,7 +74,6 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
   }, []);
 
   // Hovering a node lights what it is linked to; without a hover, the picked node does.
-  const [hover, setHover] = useState<string | null>(null);
   const focus = hover ?? (pick || null);
   const toggle = (key: string) => onPick(pick === key ? "" : key);
   // A machine only: a grant's card shows while the pointer rests on it (or
@@ -212,7 +214,7 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
               !p.atWork
                 ? null
                 : [0, 1].map((j) => (
-                    <div key={`${p.id}-${j}`} className="lm-comet" data-i={i} data-o={j / 2} data-dur={4200 + i * 600}>
+                    <div key={`${p.id}-${j}`} className={`lm-comet ${onPath(p.keys)}`} data-i={i} data-o={j / 2} data-dur={4200 + i * 600}>
                       {[5, 4, 3, 2, 1, 0].map((t) => (
                         <i key={t} data-t={t} data-a={t ? 0.4 - t * 0.07 : 1} style={dot(t)} />
                       ))}
@@ -253,7 +255,7 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
                 className={`g ${only && c && !c.lastSeen ? "off" : ""} ${lightNode(n.key)}`}
                 pinned={pick === n.key}
                 label={label}
-                onFocus={setHover}
+                onFocus={onHover}
                 onClick={() => toggle(n.key)}
               >
                 {c ? <GrantIcon c={c} /> : <OwnerIcon />}
@@ -271,20 +273,14 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
               className={`m ${n.machine.online ? "" : "off"} ${lightNode(n.key)}`}
               label={n.machine.local ? t("thisMac") : n.machine.machineName}
               pinned={pick === n.key}
-              onFocus={setHover}
+              onFocus={onHover}
               onClick={() => toggle(n.key)}
               onMenu={() => machineMenu(st, n.machine)}
             >
-              <EnvironmentBadge machine={n.machine} tiled />
+              <EnvironmentBadge machine={n.machine} size="lg" tiled />
               <span className="lm-t">
                 <b>{n.machine.local ? t("thisMac") : n.machine.machineName}</b>
-                <span className="lm-agents">
-                  {(n.machine.status?.agents ?? []).filter((a) => a.available && !a.disabled).map((a) => (
-                    <span key={a.name} className={a.loggedIn ? "" : "out"} title={a.loggedIn ? undefined : t("map.notSignedIn")}>
-                      <AgentLogo agent={a.name} size={13} />
-                    </span>
-                  ))}
-                </span>
+                <span className="lm-agents"><MachineAgents m={n.machine} size={13} /></span>
               </span>
               <MachineMeta m={n.machine} />
             </Node>
@@ -296,7 +292,7 @@ export function LinkMap({ pick, onPick, now }: { pick: string; onPick: (key: str
               className={`p ${n.online ? "" : "off"} ${lightNode(n.key)}`}
               label={n.projectId}
               pinned={pick === n.key}
-              onFocus={setHover}
+              onFocus={onHover}
               onClick={() => toggle(n.key)}
             >
               <span className="lm-ic"><Icon name="folder" /></span>

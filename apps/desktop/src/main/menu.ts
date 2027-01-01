@@ -87,7 +87,7 @@ function menuSignature(): string {
     main ? 1 : 0,
     owner ? 1 : 0,
     st.main ? 1 : 0,
-    st.her ? 1 : 0,
+    st.environments ? 1 : 0,
     st.sidebar ? 1 : 0,
     st.undo ? 1 : 0,
     closesPane() ? 1 : 0,
@@ -232,7 +232,7 @@ function template(): MenuItemConstructorOptions[] {
     {
       label: t("view.title"),
       submenu: [
-        item("overview", t("view.overview"), "overview", main, { accelerator: "CmdOrCtrl+1", type: "checkbox", checked: st.main && !s && !st.her }),
+        item("environments", t("view.environments"), "environments", main, { accelerator: "CmdOrCtrl+1", type: "checkbox", checked: st.environments }),
         item("nextAttention", t("view.nextAttention"), "nextAttention", main, { accelerator: "CmdOrCtrl+2" }),
         item("nextActive", t("view.nextActive"), "nextActive", main, { accelerator: "CmdOrCtrl+3" }),
         sep,

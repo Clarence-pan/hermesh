@@ -1,11 +1,4 @@
-/* The overview's additions to the prototype's styles (styles/app.css). */
-
-.ov-warn{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--orange)}
-.ov-warn.her-off{color:var(--l2)}
-.ov-warn.her-off .link{margin-left:auto}
-.arow .at code{font-size:12px}
-.arow .ai.r{background:var(--red-bg);color:var(--red)}
-.arow .at span.wrap{white-space:normal;line-height:1.5}
+/* The link map, and the usage and limits window (docs/overview-usage.md). */
 
 /* Connections: one muted ink for every session's line. */
 :root{--live:#5f6b85;--lm-node:#ffffff;--lm-node-bd:rgba(0,0,0,.09);--lm-line:rgba(0,0,0,.12);--lm-hover:rgba(0,0,0,.28)}
@@ -13,7 +6,7 @@
   :root{--live:#a7b1c7;--lm-node:#323237;--lm-node-bd:rgba(255,255,255,.08);--lm-line:rgba(255,255,255,.13);--lm-hover:rgba(255,255,255,.3)}
   :root[data-dark-style="black"]{--lm-node:#1a1a20;--lm-node-bd:rgba(255,255,255,.075)}
 }
-.lmap{background:var(--win2);border-radius:14px;overflow:hidden;padding:14px 0 10px}
+.lmap{padding:8px 0 2px}
 .lmap-box{position:relative}
 .lmap-stage{position:absolute;left:50%;top:0;transform-origin:top center;margin-left:-410px}
 .lmap-stage>svg{position:absolute;left:0;top:0;overflow:visible}
@@ -23,6 +16,7 @@
 .lm-edge.scope{stroke:var(--live);stroke-dasharray:3 4;stroke-width:1.2;opacity:.75}
 .lm-flow{fill:none;stroke:var(--live);stroke-width:1.3;stroke-linecap:round;opacity:.55;transition:opacity .25s}
 .lmap-comets,.lm-comet,.lm-comet i{position:absolute;left:0;top:0}
+.lm-comet{transition:opacity .25s}
 .lm-comet i{border-radius:50%;background:var(--live);opacity:0}
 .lmap-aura{position:absolute;background:radial-gradient(closest-side,color-mix(in srgb,var(--live) 35%,transparent),transparent);opacity:.3}
 .lmap-aura.on{animation:lm-breathe 3.6s ease-in-out infinite}
@@ -41,7 +35,7 @@
 .lm-node.pin{background:color-mix(in srgb,var(--accent) 8%,var(--lm-node));box-shadow:0 0 0 1.5px var(--accent),0 2px 10px color-mix(in srgb,var(--accent) 22%,transparent)}
 .lm-node.off{opacity:.42}
 .lm-node.off:hover{opacity:.7}
-.lm-node .lm-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.lm-node .lm-t{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
 .lm-node .lm-t b{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lm-node .lm-t small{font-size:10.5px;color:var(--l2)}
 .lm-node .lm-t small.soon{color:var(--orange)}
@@ -56,6 +50,7 @@
 .lm-meta{font-size:10.5px;color:var(--l2);flex:none}
 .lm-node.more{justify-content:center;background:none;box-shadow:none;color:var(--l2);font-size:12px}
 .lmap.focus .lm-edge:not(.on),.lmap.focus .lm-flow:not(.on),.lmap.focus .lm-node:not(.on){opacity:.12}
+.lmap.focus .lm-comet:not(.on){opacity:0}
 .lmap-foot{display:flex;gap:var(--sp-3);flex-wrap:wrap;align-items:center;padding:0 var(--sp-3) 2px;font-size:11.5px;color:var(--l2);min-height:16px}
 .lmap-foot span{display:inline-flex;align-items:center;gap:6px}
 .lmap-foot i{width:14px;height:2px;border-radius:2px;display:inline-block}
@@ -65,6 +60,7 @@
 .lmap-icon.mac{color:var(--l1)}
 .lmap-icon.mac .ic{width:38px;height:38px;stroke-width:1.1}
 .lmap-hub span .dotc{width:6px;height:6px}
+.lm-meta:is(.warn,.bad){flex:0 1000 auto;min-width:3em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lmap-hub span.bad,.lm-meta.bad{color:var(--red)}
 .lmap-hub span.warn,.lm-meta.warn{color:var(--orange)}
 .dotc.bad{background:var(--red)}
@@ -81,24 +77,6 @@
 .lm-chips em{font-style:normal;background:var(--fill2);border-radius:6px;padding:0 7px}
 .lm-card-note{margin:10px 0 0;color:var(--l3);font-size:11px}
 @media (prefers-reduced-motion:reduce){.lmap-aura.on{animation:none}}
-
-/* In Progress: a tile a session at work, and a line when there is none. */
-.wtiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:var(--sp-2)}
-.wtiles>div{min-width:0;display:flex}
-.wtile{flex:1;min-width:0;border:0;padding:13px 16px 14px;text-align:left;color:var(--l1);display:flex;flex-direction:column}
-.wtile:hover{background:color-mix(in srgb,var(--l1) 4%,var(--win2))}
-.wtile-h{display:flex;justify-content:space-between;align-items:center}
-.wtile b{font-size:14px;font-weight:600;margin-top:10px}
-.wtile small{font-size:12px;color:var(--l2);margin-top:2px}
-.wtile code{font-family:var(--mono);font-size:11px;color:var(--l2);min-height:16px;margin:7px 0 13px}
-.wtile b,.wtile small,.wtile code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.wtile-bar{height:3px;border-radius:2px;background:var(--fill2);overflow:hidden}
-.wtile-bar i{display:block;width:38%;height:100%;border-radius:2px;background:var(--live);animation:wtile-run 1.7s ease-in-out infinite}
-@keyframes wtile-run{from{transform:translateX(-100%)}to{transform:translateX(265%)}}
-@media (prefers-reduced-motion:reduce){.wtile-bar i{animation:none;transform:translateX(80%)}}
-.wrest{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap;padding:14px 18px}
-.wrest b{font-weight:600}
-.wrest span{color:var(--l2);font-size:12.5px}
 
 /* The sessions through a node of the map. */
 .wcond{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 4px 0 9px;border-radius:999px;background:var(--accent-bg);color:var(--accent-t);font-size:12px;font-weight:500}

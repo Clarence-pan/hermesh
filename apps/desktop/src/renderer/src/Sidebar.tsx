@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SessionStatus, type ArchiveCheck, type Session } from "@hermesh/proto/session";
 import {
   bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, agentLimits, codingAgentShort, codingAgentTitle, lowLimits, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
-  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, updatedDate, type SessionBucket, type SessionSection, type SessionView,
+  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, updatedDate, type SessionBucket, type SessionSection, type SessionView,
   SCRATCH_PROJECT,
   canPublish,
   listedProjects,
@@ -19,8 +19,7 @@ import { buildSessionExcerpt } from "./searchModel";
 import { MachineIconButton, machineMenu } from "./machineMenu";
 import { ProjectIconButton } from "./ProjectMark";
 import { lastProjects, remembered } from "./session/choices";
-import { UpdateReminder } from "./update";
-import { ImportReminder } from "./importReminder";
+import { Reminders } from "./Reminders";
 import { sessions as sessionApi } from "./api";
 import type { MenuItem as NativeMenuItem } from "../../shared/bridge";
 import { menuGroups, PopMenu, type MenuEntry } from "./components";
@@ -29,7 +28,7 @@ import { EnvironmentBadge, Icon } from "./icons";
 import { setSidebar } from "./layout";
 import { syncRunningAnimations, TitleShine } from "./runningMotion";
 import { unreadCount } from "./her/environments";
-import { expiringClients } from "./overview/Attention";
+import { machineLabel, problemShort, problemsOf } from "./health";
 import { keys, ownKeys, platform } from "./platform";
 import { openRemoteDesktop } from "./screen/ScreenPanel";
 import { canShowRemoteDesktopInMenu } from "./screenModel";
@@ -331,18 +330,17 @@ export function Sidebar() {
           <Icon name="search" />
         </button>
       </div>
-      {/* Her and the overview, then every session, as the view lays them out (docs/her-team.md §16). */}
+      {/* Her, then every session, as the view lays them out (docs/her-team.md §16). */}
       <nav className="side-nav">
         <NewSessionItem />
         {!st.status?.machineOnly && <HerItem />}
-        <OverviewItem now={now} />
       </nav>
       <div className="side-h">
         <span>{t("sidebar.sessions")}</span>
         <ListViewMenu />
       </div>
       <Sessions now={now} />
-      <UpdateReminder other={<ImportReminder />} />
+      <Reminders />
       <AccountMenu />
     </aside>
   );
@@ -363,29 +361,6 @@ function HerItem() {
       <Icon name="her" />
       <span>{t("sidebar.her")}</span>
       {!on ? <span className="cnt">{t("sidebar.herOff")}</span> : unread > 0 && <span className="nav-marks"><span className="dot-u" role="img" aria-label={t("sidebar.herUnread", { count: unread })} /></span>}
-    </button>
-  );
-}
-
-/** What the overview's mark says: how many things need the owner. */
-function overviewMarks(st: Store, now: Date) {
-  const team = teamState(st.sessions, st.pairings.length);
-  return { waits: team.waiting.length + st.pairings.length + expiringClients(st, now).length };
-}
-
-/** The overview (⌘1): an orange dot when something needs the owner; nothing while sessions run (each row shows its own). */
-function OverviewItem({ now }: { now: Date }) {
-  const st = useStore();
-  const { t } = useTranslation("common");
-  const { waits } = overviewMarks(st, now);
-  return (
-    <button className={`nav-i ${st.selection.kind === "overview" ? "sel" : ""}`} onClick={() => st.set({ selection: { kind: "overview" } })}>
-      <Icon name="grid" />
-      <span>{t("sidebar.overview")}</span>
-      <span className="nav-marks">
-        {waits > 0 && <span className="dot-w" role="img" aria-label={t("sidebar.attention", { count: waits })} />}
-        {waits === 0 && <span className="kbd">{keys("CmdOrCtrl+1")}</span>}
-      </span>
     </button>
   );
 }
@@ -1165,8 +1140,8 @@ function Sessions({ now }: { now: Date }) {
 /**
  * The account menu, from the avatar at the sidebar's foot: it opens upward, as wide as the foot. Its head is the
  * account and its link to the server (a ring around the avatar, one line under the name) and opens the account's
- * settings; under it, Settings. Connecting an agent, environments and pairing codes are in the File menu, the
- * palette and the overview.
+ * settings; under it, usage and limits, the environments and Settings. Connecting an agent, adding an environment and
+ * pairing codes are in the File menu, the palette and on the environments page.
  */
 export function AccountMenu() {
   const st = useStore();
@@ -1180,6 +1155,8 @@ export function AccountMenu() {
   const model = useMemo(() => accountFootModel(st.status, window.hermesh?.userName), [st.status]);
   // The agent with the least left, while a window of it runs low.
   const low = open ? lowLimits(agentLimits(st.machines, new Date()))[0] : undefined;
+  // The first machine kept from working.
+  const sick = open ? st.machines.find((m) => (m.local || m.online) && problemsOf(m).length > 0) : undefined;
   const avatarBroken = !!model.avatarUrl && brokenAvatar === model.avatarUrl;
   useEffect(() => {
     if (!open) return;
@@ -1261,6 +1238,20 @@ export function AccountMenu() {
             <Icon name="gauge" />
             <span className="acct-usage">{t("accountMenu.usage")}</span>
             {low && <span className="acct-low">{t("accountMenu.usageLow", { agent: codingAgentShort(low.card.agent), left: low.window.left })}</span>}
+          </button>
+          <button
+            className="mi"
+            role="menuitem"
+            tabIndex={-1}
+            onMouseEnter={(e) => e.currentTarget.focus()}
+            onClick={() => {
+              setOpen(false);
+              st.set({ selection: { kind: "environments" } });
+            }}
+          >
+            <Icon name="server" />
+            <span>{i18n.t("overview:title")}</span>
+            {sick ? <span className="acct-low at">{machineLabel(sick)} {problemShort(problemsOf(sick)[0])}</span> : <span className="kbd">{keys("CmdOrCtrl+1")}</span>}
           </button>
           <button className="mi" role="menuitem" tabIndex={-1} onMouseEnter={(e) => e.currentTarget.focus()} onClick={() => choose()}>
             <Icon name="gear" />

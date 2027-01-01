@@ -70,7 +70,6 @@ private struct PageView: View {
     @ViewBuilder private var rootPage: some View {
         switch model.root {
         case .her: HerView()
-        case .overview: OverviewView()
         case .sessions: SessionsHubView()
         case .grants: GrantsView()
         case .machines: EnvironmentsView()
@@ -97,8 +96,6 @@ struct SessionOrHerPage: View {
 
 @ViewBuilder func routePage(_ route: Route) -> some View {
     switch route {
-    case .machines: EnvironmentsView(isRoot: false)
-    case .sessions: SessionsHubView(isRoot: false)
     case .grants: GrantsView(isRoot: false)
     case .session(let id): SessionOrHerPage(sessionID: id, isRoot: false).id(id)
     case .grant(let id): GrantView(id: id).syncSubtitle()
@@ -214,7 +211,6 @@ private struct SideMenu: UIViewControllerRepresentable {
             case "conversations": model.open(.newSession())
             case "sessions": model.open(.sessions)
             case "her": model.open(.her)
-            case "overview": model.open(.overview)
             default: break
             }
         }
@@ -222,27 +218,23 @@ private struct SideMenu: UIViewControllerRepresentable {
         case .newSession: "conversations"
         case .sessions, .session: "sessions"
         case .her: "her"
-        case .overview: "overview"
         default: nil
         }
         let unread = herUnread(model.machines)
         let off = herEnvironments(model.machines).isEmpty
         let herLabel = off ? String(localized: "Her, not on") : unread > 0 ? String(localized: "Her, \(unread) unread") : String(localized: "Her")
-        let team = teamState(model.sessions, requests: model.pairings.count)
-        let waits = team.waiting.count + team.requests
+        let team = teamState(model.sessions, requests: 0)
         let sessionsLabel = [String(localized: "Sessions"),
                              team.waiting.isEmpty ? "" : String(localized: "\(team.waiting.count) need you"),
                              team.running.isEmpty ? "" : String(localized: "\(team.running.count) working")].filter { !$0.isEmpty }.joined(separator: ", ")
-        let overviewLabel = [String(localized: "Overview"), waits > 0 ? String(localized: "\(waits) need you") : "",
-                             team.running.isEmpty ? "" : String(localized: "\(team.running.count) working")].filter { !$0.isEmpty }.joined(separator: ", ")
         tbc.sync(activeID: activeID, menuBeside: model.menuBeside, drawerOpen: model.drawerOpen,
-                 sessionsLabel: sessionsLabel, herLabel: herLabel, overviewLabel: overviewLabel)
+                 sessionsLabel: sessionsLabel, herLabel: herLabel)
     }
 }
 
 /// Hosts `SideMenuController` inside the active tab's view controller of a native `UITabBarController` so iPhone Duo
 /// closed (`verticalBarEdge != .unspecified && !menuBeside`) renders the system's Liquid Glass vertical `UITabBar` of
-/// four pure features (`[ Conversations -> New Session | Sessions </> | Her | Overview ]`) while a page is in view:
+/// three pure features (`[ Conversations -> New Session | Sessions </> | Her ]`) while a page is in view:
 /// `Conversations` opens and locks onto New Session, while `Sessions </>` opens the standalone `SessionsHubView` and
 /// stays locked while viewing any active or historical session so a single thumb tap returns to the session list.
 final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
@@ -255,11 +247,9 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
     private let conversationsSlot = UIViewController()
     private let sessionsSlot = UIViewController()
     private let herSlot = UIViewController()
-    private let overviewSlot = UIViewController()
     private let conversationsTab: UITab
     private let sessionsTab: UITab
     private let herTab: UITab
-    private let overviewTab: UITab
     private var syncing = false
     private var menuBeside = false
     private var drawerOpen = false
@@ -270,15 +260,12 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
         let conversationsSlot = self.conversationsSlot
         let sessionsSlot = self.sessionsSlot
         let herSlot = self.herSlot
-        let overviewSlot = self.overviewSlot
         conversationsTab = UITab(title: String(localized: "Conversations"), image: conversationsTabUIImage, identifier: "conversations") { _ in conversationsSlot }
         conversationsTab.accessibilityIdentifier = "conversations-place"
         sessionsTab = UITab(title: String(localized: "Sessions"), image: sessionsHubTabUIImage, identifier: "sessions") { _ in sessionsSlot }
         sessionsTab.accessibilityIdentifier = "sessions-place"
         herTab = UITab(title: String(localized: "Her"), image: herCatUIImage, identifier: "her") { _ in herSlot }
         herTab.accessibilityIdentifier = "her-place"
-        overviewTab = UITab(title: String(localized: "Overview"), image: UIImage(systemName: overviewSymbol), identifier: "overview") { _ in overviewSlot }
-        overviewTab.accessibilityIdentifier = "overview-place"
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -294,7 +281,7 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
         delegate = self
         attachSideMenu(to: herSlot)
         syncing = true
-        tabs = [conversationsTab, sessionsTab, herTab, overviewTab]
+        tabs = [conversationsTab, sessionsTab, herTab]
         desiredTab = herTab
         selectedTab = herTab
         isTabBarHidden = !showsVerticalTabBar
@@ -311,7 +298,6 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
     private func slot(for tab: UITab) -> UIViewController {
         if tab === conversationsTab { return conversationsSlot }
         if tab === sessionsTab { return sessionsSlot }
-        if tab === overviewTab { return overviewSlot }
         return herSlot
     }
 
@@ -364,7 +350,7 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
         attachSideMenu(to: slot(for: target))
     }
 
-    func sync(activeID: String?, menuBeside: Bool, drawerOpen: Bool, sessionsLabel: String, herLabel: String, overviewLabel: String) {
+    func sync(activeID: String?, menuBeside: Bool, drawerOpen: Bool, sessionsLabel: String, herLabel: String) {
         syncing = true
         defer { syncing = false }
         let visibilityChanged = self.menuBeside != menuBeside || self.drawerOpen != drawerOpen
@@ -379,14 +365,10 @@ final class DuoTabController: UITabBarController, UITabBarControllerDelegate {
         if herTab.accessibilityLabel != herLabel {
             herTab.accessibilityLabel = herLabel
         }
-        if overviewTab.accessibilityLabel != overviewLabel {
-            overviewTab.accessibilityLabel = overviewLabel
-        }
         desiredTab = switch activeID {
         case "conversations": conversationsTab
         case "sessions": sessionsTab
         case "her": herTab
-        case "overview": overviewTab
         default: desiredTab
         }
         syncSelectedTabIfNeeded()
@@ -965,7 +947,7 @@ final class SideMenuController: UIViewController, UIGestureRecognizerDelegate {
     }
 
     /// A sideways scroller or horizontal swipe control under the finger that is not at its start
-    /// (the overview's deck on a later card, or New Session on Her): a swipe to the right is its own,
+    /// (a wide table, or New Session on Her): a swipe to the right is its own,
     /// to go back in it, before it is the menu's.
     private func scrollsBack(at point: CGPoint) -> Bool {
         let inWindow = view.convert(point, to: nil)
