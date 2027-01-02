@@ -4,10 +4,10 @@
 
 | 项 | 值 |
 | --- | --- |
-| 共同祖先（上次同步） | `7ae2e8bb7788a7511ee152426bde2ca791d05358`（2026-12-31，「fix(acp): a task ending as the turn settles no longer ends the turn early, or never」；此前已含旁聊、HarmonyOS NEXT、BetterOffice 0.8.0、Her 子智能体模型、重启后续跑任务） |
-| Fork `main` HEAD | 基于 `6f484413ad1a4770d6faff8e850b45e8bb23b73d` 合入上游 `7ae2e8bb` 的同步分支（2026-12-31） |
-| 相对祖先 | fork 多 153 commit；`git diff --stat 7ae2e8bb`：626 files，+82958 / −23761 |
-| 上游现状 | `upstream/main` 为 `7ae2e8bb`（2026-12-31），已合入本同步分支 |
+| 共同祖先（上次同步） | `393d6467c001118a25d13c0cf3e24c59a4c7c7c3`（2027-01-02，「test(kernel): import into a group's root with a date that does not expire」；此前 `43d7be9d` 用 Environments 页和侧边栏 Reminders 替换 Overview） |
+| Fork `main` HEAD | 基于 `fb5098cfb6bcc6801921cb7ec6edb16d06bc0e9c` 合入上游 `393d6467` 的同步分支（2027-01-02） |
+| 相对祖先 | fork 多 156 commit；`git diff --stat 393d6467`：625 files，+83361 / −23703 |
+| 上游现状 | `upstream/main` 为 `393d6467`（2027-01-02），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
 
@@ -37,7 +37,7 @@
 - **智能语音输入**（#31）：桌面与 iOS，BYOK 调百炼 `qwen-audio-3.1-asr-flash`。`packages/core/src/voice.ts`。Android 无此入口。
 - **HTML / 源码行号标注**（#35、#38）：仅桌面预览；发送附带 `[HTML annotations v1]` / `[Source annotations v1]`。`htmlAnnotations.ts`，`sourceAnnotations.ts`。
 - **可选中文件路径**（#41）：侧栏与 Her 预览路径可拖选复制。`SidePanel` / `ChangesView` / `.fpv-name`。
-- **轻量模式**（#37）：仅桌面，销毁主窗口释放渲染进程，托盘与 hermeshd 保留。`apps/desktop/src/main/lightweight.ts`。
+- **轻量模式**（#37）：仅桌面，销毁主窗口释放渲染进程，托盘与 hermeshd 保留。入口在 Environments 标题右侧羽毛按钮。`apps/desktop/src/main/lightweight.ts`。
 
 ## 运行时、沙箱与工作区
 
@@ -46,7 +46,7 @@
 - **macOS sandbox-exec**（#28、#44）：默认关闭的黑名单隔离；profile 写入串行化，ENOENT 不再误判为缺运行时。`internal/sandbox/`。iOS 无沙箱设置页。
 - **沙箱外 bash**（#33）：可选 `allow_unsandboxed_exec`；每次仍须人工 Allow Once / Deny。`internal/unsandboxed/`，`her/crates/her-tools/src/builtin/unsandboxed.rs`。
 - **独立临时工作区**（#34、#46）：`[workspace] unique_dirs` 默认开；目录名 `tmp-` + 8 位十六进制（共 12 字符）。`internal/workspace/config.go`。
-- **磁盘剩余空间监视**：Linux / macOS / Windows 按 `[disk]` 间隔检查；警告与临界两级横幅；临界时拒绝新建工作树。`internal/diskmon/`，`MachineStatus.disk_space`。
+- **磁盘剩余空间监视**：Linux / macOS / Windows 按 `[disk]` 间隔检查；警告与临界两级横幅；临界时拒绝新建工作树。横幅在桌面 / iOS / Android / Harmony 的 Environments 页。`internal/diskmon/`，`MachineStatus.disk_space`。
 
 ## 工程、脚本与配置
 

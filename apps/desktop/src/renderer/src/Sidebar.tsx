@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { SessionStatus, type ArchiveCheck, type Session } from "@hermesh/proto/session";
 import {
   bucketTitle, childrenOf, clockText, HER_AGENT, HER_SECTION, herChildren, isHerConversation, isQueuePaused, isRoutineSession, isTreeArchivable, sliceChildren, treeMark, treeStatus, elapsedSeconds, agentLimits, codingAgentShort, codingAgentTitle, lowLimits, createdDate, dateOf, displayTitle, hasGitDeliveryBox, isActive, isArchivable, isFailed, listTime, naturalSectionKey, needsAttention,
-  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, teamState, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
+  SECTION_EXPAND_STEP, SECTION_INITIAL_LIMIT, filterSessionsByTime, sectionNewTarget, sessionGitMark, sessionSections, sliceSectionSessions, statusTitle, timeFilterHidesAll, updatedDate, type SessionBucket, type SessionSection, type SessionTimeFilter, type SessionView,
   SCRATCH_PROJECT,
   canPublish,
   listedProjects,
