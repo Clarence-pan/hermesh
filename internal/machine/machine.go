@@ -93,6 +93,9 @@ type Config struct {
 	// machine (docs/version-skew.md §6.7): its status carries no Her, and
 	// Her's admin commands are unknown, answered as that version did.
 	TestBeforeHer bool
+	// TestPlatform is the platform this machine says it is, "windows/amd64":
+	// the PC of the README's pictures is the computer that takes them.
+	TestPlatform string
 	// TestRelayOnly opens no direct doors, so that a test which cuts the way
 	// to the relay cuts the machine off.
 	TestRelayOnly bool
@@ -928,8 +931,14 @@ func (n *Machine) Status() *machinev1.MachineStatus {
 		envProxy = n.proxy.EnvStatus(n.statusEnv())
 	}
 	n.mu.Lock()
+	platform := runtime.GOOS + "/" + runtime.GOARCH
 	deviceKind, deviceModel := hostDevice()
-	st := &machinev1.MachineStatus{Name: n.machineName, ProtocolVersion: transport.ProtocolVersion, Platform: runtime.GOOS + "/" + runtime.GOARCH,
+	if n.cfg.TestPlatform != "" {
+		platform = n.cfg.TestPlatform
+		goos, _, _ := strings.Cut(platform, "/")
+		deviceKind, deviceModel = classifyDevice(goos, "", "")
+	}
+	st := &machinev1.MachineStatus{Name: n.machineName, ProtocolVersion: transport.ProtocolVersion, Platform: platform,
 		MaxSessions: uint32(n.cfg.Limits.MaxConcurrent), Paused: n.paused, Version: Version,
 		MaxRuntimeMode: maxMode, DeviceKind: deviceKind, DeviceModel: deviceModel, NetworkProxy: envProxy}
 	for _, name := range append(AgentNames(), "fake") {

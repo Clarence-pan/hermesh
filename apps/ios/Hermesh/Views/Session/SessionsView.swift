@@ -189,7 +189,7 @@ struct MenuSessionRow: View {
     var body: some View {
         let running = isRowRunning
         let visibleInDrawer = !menuCoversPage && (model.drawerOpen || model.menuInView)
-        let visibleInHub = !menuCoversPage && ((model.root == .sessions && model.path.isEmpty) || model.path.last == .sessions)
+        let visibleInHub = !menuCoversPage && model.root == .sessions && model.path.isEmpty
         let paused = phase != .active || !(visibleInDrawer || visibleInHub)
         let logoSize: CGFloat = isChild ? 18 : 20
         let metaLogoSize: CGFloat = 14

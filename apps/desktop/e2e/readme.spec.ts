@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { fixture, launch, navTo, snap } from "./app";
+import { fixture, launch, navTo, openEnvironments, snap } from "./app";
 
 // The README's and the website's screenshots (e2e TestReadmeScreens, HERMESH_README_DEMO=zh|en): Her on a Mac mini
 // in a demo world, whose model and coding agents play a script (e2e/readme_test.go has their words; the owner's are
@@ -67,7 +67,7 @@ test("the README's screenshots", async () => {
     const onWindows = t("Windows 验证", "Check on Windows");
     await allowUntil(shown(onWindows));
     await allowUntil(shown(t("Linux 验证", "Check on Linux")));
-    await navTo(page, zh ? /^概览/ : /^Overview/);
+    await openEnvironments(app, page);
     await shot("overview-working", 1500);
     await navTo(page, her);
 
@@ -127,6 +127,7 @@ test("the README's screenshots", async () => {
 
   // The new session page, with a request typed: the workbench without Her.
   await page.locator(".side").getByRole("button", { name: zh ? /新建/ : /New/ }).first().click();
+  await page.getByRole("button", { name: t("知道了", "Got it") }).click(); // the tip about starting with Her, shown once
   await page.waitForTimeout(1200);
   await page.getByRole("textbox").first().fill(t("给设置页加上深色模式，跑通测试后提个 PR。", "Add dark mode to Settings, and open a PR once the tests pass."));
   await shot("new", 800);

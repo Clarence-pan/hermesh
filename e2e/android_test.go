@@ -479,11 +479,8 @@ func TestAndroid(t *testing.T) {
 		d.tap(t, byID("close"))
 	})
 
-	// The timed checks on the overview: its sync line is the one the app traces (HermeshSync).
-	d.tap(t, byID("menu"))
-	d.wait(t, 10*time.Second, "the menu", byID("drawer"))
-	d.tap(t, byID("overview-place"))
-	d.wait(t, 10*time.Second, "the overview", func(n uiNode) bool { return n.ID == "menu" })
+	// The timed checks on the environments page: its sync line is the one the app traces (HermeshSync).
+	d.openEnvironments(t)
 
 	t.Run("back within 3 seconds of the network after airplane mode", func(t *testing.T) {
 		t.Cleanup(func() { d.adb("shell", "cmd", "connectivity", "airplane-mode", "disable") })
@@ -581,12 +578,21 @@ func (d androidEmulator) start(t *testing.T, apk string) {
 	d.adb("shell", "am", "start", "-n", androidPackage+"/.MainActivity")
 }
 
-// join joins the owner by its invite, from the app's first page to the overview.
+// demo opens the sample workspace in a debug scenario (DemoService.kt's -Demo… arguments), the app's data wiped.
+func (d androidEmulator) demo(t *testing.T, args string) {
+	t.Helper()
+	d.adb("shell", "am", "force-stop", androidPackage)
+	d.adb("shell", "pm", "clear", androidPackage)
+	d.adb("shell", "am", "start", "-n", androidPackage+"/.MainActivity", "--es", "args", "'"+args+"'")
+	d.tap(t, byID("try-demo"))
+}
+
+// join joins the owner by its invite, from the app's first page until its menu is there.
 func (d androidEmulator) join(t *testing.T, control string) {
 	t.Helper()
 	d.joined(t, control)
 	d.tap(t, byID("her-not-now"))
-	d.wait(t, 30*time.Second, "the overview with the menu", byID("menu"))
+	d.wait(t, 30*time.Second, "a page with the menu", byID("menu"))
 }
 
 // joined joins the owner by its invite, from the app's first page until notifications are on.
@@ -848,6 +854,17 @@ func (d androidEmulator) fail(t *testing.T, what string) {
 	t.Fatalf("no %s; the screen shows: %s", what, strings.Join(shown, " | "))
 }
 
+// openEnvironments opens the environments page from the account menu.
+func (d androidEmulator) openEnvironments(t *testing.T) {
+	t.Helper()
+	d.tap(t, byID("menu"))
+	d.wait(t, 10*time.Second, "the menu", byID("drawer"))
+	d.tap(t, byID("account"))
+	d.tap(t, byExactText("Environments"))
+	d.wait(t, 10*time.Second, "the link map", byID("link-map"))
+	d.gone(t, 10*time.Second, "the menu", byID("drawer"))
+}
+
 // openSession opens the session titled so from the menu.
 func (d androidEmulator) openSession(t *testing.T, title string) {
 	t.Helper()
@@ -868,7 +885,7 @@ func (d androidEmulator) current(t *testing.T, timeout time.Duration) time.Time 
 		at := time.Now()
 		line, root := false, false
 		for _, n := range nodes {
-			if n.ID == "unreachable" {
+			if n.Text == "Not responding" { // its card
 				t.Fatal("the Mac shown unreachable on the way back")
 			}
 			line = line || notCurrent(n)
@@ -941,7 +958,7 @@ func (d androidEmulator) clock(t *testing.T, script string) float64 {
 	return v
 }
 
-// timed waits for the overview to be current again, then fails if the debug build's sync line (logcat HermeshSync)
+// timed waits for the environments page to be current again, then fails if the debug build's sync line (logcat HermeshSync)
 // went away more than 3 seconds after since, on the device's clock. A line that never showed is current at once.
 func (d androidEmulator) timed(t *testing.T, after string, since float64) {
 	t.Helper()

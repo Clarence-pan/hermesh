@@ -65,11 +65,12 @@ fun AppModel.environmentSpokenState(m: Local.Machine?): String = when (environme
     EnvironmentConnectionState.Offline -> L("Offline")
 }
 
-/** The badge's sizes: compact (headers), rows of menus, settings rows, and an environment's own page. */
+/** The badge's sizes: compact (headers), rows of menus, settings rows, the environments page's cards, and an environment's own page. */
 enum class BadgeSize(val box: Float, val bareBox: Float, val art: Float, val radius: Float, val dot: Float, val ring: Float, val tiledOffset: Float, val bareOffset: Float) {
     SM(19f, 16f, 15f, 5.5f, 5f, 1.15f, 2f, 1.5f),
     MD(23f, 20f, 17f, 6.5f, 6f, 1.3f, 2.5f, 1.8f),
     LG(30f, 24f, 21.5f, 8.5f, 7f, 1.45f, 2.8f, 2f),
+    XL(52f, 43f, 37f, 14f, 8f, 1.8f, 3f, 2.2f),
     HERO(68f, 56f, 46f, 18f, 8f, 1.8f, 3.2f, 2.4f),
 }
 

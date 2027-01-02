@@ -49,7 +49,6 @@ import io.hermesh.android.LocalModel
 import io.hermesh.android.Root
 import io.hermesh.android.Route
 import io.hermesh.android.hideKeyboard
-import io.hermesh.android.links.EnvironmentsView
 import io.hermesh.android.links.GrantsView
 import io.hermesh.android.session.SessionOrHerPage
 import io.hermesh.android.session.SessionPage
@@ -78,7 +77,7 @@ private val CARD_RADIUS = 44.dp
 
 /** The menu's ground: in the dark a near-black grey rather than the pages' black, so it reads as a panel. */
 @Composable
-private fun menuBackground(): Color = if (colors.dark) Color(0.07f, 0.07f, 0.07f) else colors.background
+fun menuBackground(): Color = if (colors.dark) Color(0.07f, 0.07f, 0.07f) else colors.background
 
 /** Fades the page back over the menu, to a card a step lighter than it. */
 @Composable
@@ -231,10 +230,8 @@ private fun RootPage(root: Root) {
     val model = LocalModel.current
     when (root) {
         Root.Her -> io.hermesh.android.her.HerView()
-        Root.Overview -> OverviewView()
-        Root.Sessions -> SessionsHubView(isRoot = true)
         Root.Grants -> GrantsView(isRoot = true)
-        Root.Machines -> EnvironmentsView(isRoot = true)
+        Root.Machines -> EnvironmentsView()
         // A fresh page each time New Session is opened, and one per session (iOS's .id).
         is Root.NewSession -> androidx.compose.runtime.key(model.newSessionSeq) { SessionPage(target = root.target) }
         is Root.Session -> androidx.compose.runtime.key(root.id) { SessionOrHerPage(root.id, isRoot = true) }

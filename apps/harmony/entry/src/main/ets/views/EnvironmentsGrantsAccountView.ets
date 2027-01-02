@@ -2,8 +2,8 @@
 //   - Delegates Account Settings routes (`AccountSettingsRoot`, `Account`, `Sharing`, `Devices`,
 //     `Appearance`, `Notifications`, `NetworkDiagnostics`, `Erase`) to `AccountSettingsRouteView`
 //   - Re-exports `ManagementSheetDispatcherView` from `./AccountSettingsAndSheetsView`
-//   - Implements all 13 Environments & Grants routes:
-//     `Machines`/`Environments`, `Machine`, `EnvironmentName`, `EnvironmentHer`, `RemoteDesktop`,
+//   - Implements the Environments & Grants routes (their list is EnvironmentsPane.ets):
+//     `Machine`, `EnvironmentName`, `EnvironmentHer`, `RemoteDesktop`,
 //     `Providers`, `MachineAgent`, `ProviderHistory`, `Network`, `Projects`, `Project`,
 //     `Storage`, `StorageProject`, `Grants`, and `Grant`.
 
@@ -35,6 +35,7 @@ import {
   L,
   MachineDetailDto,
   MachineDto,
+  MachineProblemDto,
   MachineProviderDetailDto,
   MachineStorageViewDto,
   MachineWorkspaceItemDto,
@@ -175,11 +176,11 @@ function canManageProviderOnMachine(
   return true;
 }
 
-function machineSupportsRemoteDesktop(m: MachineDto): boolean {
+export function machineSupportsRemoteDesktop(m: MachineDto): boolean {
   return !m.local && (m.screenAvailable || m.screenOff || m.screenError.length > 0);
 }
 
-function launchRemoteDesktopForMachine(m: MachineDto): void {
+export function launchRemoteDesktopForMachine(m: MachineDto): void {
   if (m.local || !m.online) return;
   if (m.screenOff) {
     AppStore.instance.showToast(
@@ -320,7 +321,7 @@ function providerLoginCommand(agent: string): string {
   return '';
 }
 
-function formatPlatformLabel(platform: string): string {
+export function formatPlatformLabel(platform: string): string {
   if (platform.length === 0) return '';
   const parts: Array<string> = platform.split('/');
   const osRaw: string = parts[0];
@@ -634,207 +635,6 @@ struct EnvRouteHeaderBar {
     .width('100%')
     .padding({ left: 16, right: 16, top: 10, bottom: 10 })
     .border({ width: { bottom: 0.5 }, color: this.palette.borderSubtle })
-  }
-}
-
-// --- 1. Environments List (`Machines` / `Environments`) ---
-
-@Component
-struct MachinesListView {
-  @Prop world: WorldSnapshotDto = createEmptyWorldSnapshot();
-  @Prop palette: HermeshPalette = LIGHT_PALETTE;
-
-  private findMachineById(machineId: string): MachineDto | null {
-    for (let i = 0; i < this.world.machines.length; i++) {
-      if (this.world.machines[i].machineId === machineId) {
-        return this.world.machines[i];
-      }
-    }
-    return null;
-  }
-
-  private isTrustedDevice(machineId: string): boolean {
-    for (let i = 0; i < this.world.devices.length; i++) {
-      if (this.world.devices[i].machineId === machineId) {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private subtitleText(m: MachineDto): string {
-    if (m.online) {
-      return formatPlatformLabel(m.platform);
-    }
-    const whenText: string = m.lastSeenSec > 0 ? formatDateTime(m.lastSeenSec) : L('a long time ago');
-    return L('Last online %@', whenText);
-  }
-
-  @Builder
-  renderMachineRowContextMenu(machineId: string) {
-    Menu() {
-      if (this.findMachineById(machineId) !== null) {
-        if (
-          this.findMachineById(machineId)!.online &&
-          machineSupportsRemoteDesktop(this.findMachineById(machineId)!)
-        ) {
-          MenuItem({ content: L('Remote Desktop') })
-            .onClick(() => {
-              const target: MachineDto | null = this.findMachineById(machineId);
-              if (target !== null) {
-                triggerLightHaptic();
-                launchRemoteDesktopForMachine(target);
-              }
-            })
-        } else if (
-          !this.findMachineById(machineId)!.local &&
-          !this.findMachineById(machineId)!.online
-        ) {
-          MenuItem({ content: L('Remote Desktop'), labelInfo: L('Offline') })
-            .enabled(false)
-        }
-
-        MenuItem({ content: L('New Session on %@', this.findMachineById(machineId)!.name) })
-          .onClick(() => {
-            triggerLightHaptic();
-            AppStore.instance.openRoot('NewSession', machineId);
-          })
-      }
-    }
-  }
-
-  build() {
-    Column() {
-      EnvRouteHeaderBar({
-        title: L('Environments'),
-        trailingText: '+',
-        palette: this.palette,
-        onTrailingClick: () => {
-          AppStore.instance.openSheet(createSheetEntry('AddMachine'));
-        },
-      })
-
-      Scroll() {
-        Column({ space: 12 }) {
-          if (this.world.machines.length === 0) {
-            Column({ space: 12 }) {
-              if (!this.world.loaded) {
-                MovingMarkView({
-                  sizeVp: 34,
-                  motion: 'pulse',
-                  isDark: this.palette.isDark,
-                })
-              } else {
-                HermeshSymbol({
-                  name: 'desktopcomputer',
-                  sizeVp: 32,
-                  color: this.palette.inkTertiary,
-                })
-              }
-              Text(this.world.loaded ? L('No environments yet.') : L('Reading your environments…'))
-                .fontSize(14)
-                .fontColor(this.palette.inkSecondary)
-            }
-            .width('100%')
-            .padding({ top: 52, bottom: 52 })
-            .alignItems(HorizontalAlign.Center)
-          } else {
-            Column() {
-              ForEach(
-                this.world.machines,
-                (m: MachineDto, idx: number) => {
-                  Column() {
-                    if (idx > 0) {
-                      Row()
-                        .width('100%')
-                        .height(0.5)
-                        .backgroundColor(this.palette.separator)
-                        .margin({ left: 64 })
-                    }
-                    Row({ space: 12 }) {
-                      EnvironmentBadgeView({
-                        platform: m.platform,
-                        machineName: m.name,
-                        online: m.online,
-                        sizeVp: 36,
-                        tiled: true,
-                        showDot: true,
-                        isDark: this.palette.isDark,
-                      })
-
-                      Column({ space: 2 }) {
-                        Row({ space: 6 }) {
-                          Text(m.name)
-                            .fontSize(15.5)
-                            .fontWeight(FontWeight.Medium)
-                            .fontColor(m.online ? this.palette.ink : this.palette.inkSecondary)
-                            .maxLines(1)
-                            .textOverflow({ overflow: TextOverflow.Ellipsis })
-                          if (this.isTrustedDevice(m.machineId)) {
-                            TrustedShieldGlyphView({
-                              sizeVp: 16,
-                              color: this.palette.success,
-                            })
-                          }
-                        }
-
-                        Text(this.subtitleText(m))
-                          .fontSize(12.5)
-                          .fontColor(this.palette.inkSecondary)
-                          .fontFeature('"tnum" 1')
-                          .maxLines(1)
-                          .textOverflow({ overflow: TextOverflow.Ellipsis })
-                      }
-                      .layoutWeight(1)
-                      .alignItems(HorizontalAlign.Start)
-
-                      if (m.online && !m.paused && m.runningSessions > 0) {
-                        Text(L('%lld running', m.runningSessions))
-                          .fontSize(12.5)
-                          .fontColor(this.palette.inkSecondary)
-                          .fontFeature('"tnum" 1')
-                      } else if (m.online && m.paused) {
-                        Text(L('Paused'))
-                          .fontSize(12.5)
-                          .fontColor(this.palette.indicatorOrange)
-                      }
-
-                      HermeshSymbol({
-                        name: 'chevron.right',
-                        sizeVp: 14,
-                        color: this.palette.inkTertiary,
-                      })
-                    }
-                    .width('100%')
-                    .constraintSize({ minHeight: 56 })
-                    .padding({ left: 16, right: 16, top: 11, bottom: 11 })
-                    .onClick(() => {
-                      triggerLightHaptic();
-                      AppStore.instance.pushRoute(createRouteEntry('Machine', m.machineId, m.machineId));
-                    })
-                    .bindContextMenu(this.renderMachineRowContextMenu(m.machineId), ResponseType.LongPress)
-                  }
-                },
-                (m: MachineDto) =>
-                  `m-${m.machineId}-${m.online}-${m.paused}-${m.runningSessions}-${m.name}-${m.screenOff}-${m.screenAvailable}-${this.palette.isDark}`
-              )
-            }
-            .width('100%')
-            .backgroundColor(this.palette.surface)
-            .borderRadius(18)
-            .clip(true)
-            .border({ width: 0.5, color: this.palette.borderSubtle })
-          }
-        }
-        .width('100%')
-        .padding({ left: 16, right: 16, top: 14, bottom: 28 })
-      }
-      .align(Alignment.Top)
-      .width('100%')
-      .layoutWeight(1)
-    }
-    .width('100%')
-    .height('100%')
   }
 }
 
@@ -1159,6 +959,54 @@ struct MachineDetailRouteView {
     .height('100%')
   }
 
+  private machineProblems(): Array<MachineProblemDto> {
+    const detail: MachineDetailDto | null = this.getDetail();
+    return detail !== null ? detail.problems : [];
+  }
+
+  /** What keeps it from working, and what helps (iOS MachineProblems.swift). */
+  @Builder
+  renderProblems() {
+    Column() {
+      ForEach(
+        this.machineProblems(),
+        (p: MachineProblemDto, idx: number) => {
+          if (idx > 0) {
+            Row()
+              .width('100%')
+              .height(0.5)
+              .backgroundColor(this.palette.separator)
+              .margin({ left: 48 })
+          }
+          Row({ space: 12 }) {
+            HermeshSymbol({
+              name: 'exclamationmark.triangle',
+              sizeVp: 20,
+              color: p.severe ? this.palette.danger : this.palette.indicatorOrange,
+            })
+            Column({ space: 2 }) {
+              Text(p.title)
+                .fontSize(15)
+                .fontColor(this.palette.ink)
+              Text(p.body)
+                .fontSize(13)
+                .fontColor(this.palette.inkSecondary)
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Start)
+          }
+          .width('100%')
+          .padding({ left: 16, right: 16, top: 12, bottom: 12 })
+        },
+        (p: MachineProblemDto) => `problem-${p.kind}-${p.title}-${p.body}-${this.palette.isDark}`
+      )
+    }
+    .width('100%')
+    .backgroundColor(this.palette.surface)
+    .borderRadius(18)
+    .border({ width: 0.5, color: this.palette.borderSubtle })
+  }
+
   @Builder
   renderMachineBody() {
     Scroll() {
@@ -1265,6 +1113,10 @@ struct MachineDetailRouteView {
         .padding({ top: 6, bottom: 4 })
         .alignItems(HorizontalAlign.Center)
         .bindContextMenu(this.renderMachineDetailContextMenu(), ResponseType.LongPress)
+
+        if (this.mustMachine().online && this.machineProblems().length > 0) {
+          this.renderProblems()
+        }
 
         // Paused Orange Banner (matching Environments.swift:164-177)
         if (this.mustMachine().online && this.mustMachine().paused) {
@@ -10691,7 +10543,7 @@ struct GrantDetailRouteView {
 @Component
 export struct EnvironmentsGrantsRouteView {
   @Prop routeKind: string = '';
-  @Prop route: AppRouteEntry = createRouteEntry('Machines');
+  @Prop route: AppRouteEntry = createRouteEntry('Machine');
   @Prop world: WorldSnapshotDto = createEmptyWorldSnapshot();
   @Prop isDemo: boolean = false;
   @Prop darkMode: boolean = false;
@@ -10706,11 +10558,6 @@ export struct EnvironmentsGrantsRouteView {
           world: this.world,
           isDemo: this.isDemo,
           darkMode: this.darkMode,
-          palette: this.palette,
-        })
-      } else if (this.routeKind === 'Machines' || this.routeKind === 'Environments') {
-        MachinesListView({
-          world: this.world,
           palette: this.palette,
         })
       } else if (this.routeKind === 'Machine') {
@@ -10797,11 +10644,6 @@ export struct EnvironmentsGrantsRouteView {
       } else if (this.routeKind === 'Grant') {
         GrantDetailRouteView({
           grantId: this.route.id,
-          world: this.world,
-          palette: this.palette,
-        })
-      } else {
-        MachinesListView({
           world: this.world,
           palette: this.palette,
         })

@@ -3,28 +3,23 @@ import HermeshProto
 import HermeshSessions
 import SwiftUI
 
-/// The link map (docs/overview-usage.md §4.2), in a card of the overview's:
+/// The link map (docs/environments.md), in a card of the environments page:
 /// who may use the owner's environments down the left, Hermesh in the middle,
 /// the environments down the right, and one weighted line for each (sender,
 /// environment) pair with sessions that have not finished, with dots moving
-/// along those at work. What state a session is in is the deck's to say.
+/// along those at work.
 ///
 /// A node picked keeps what goes through it (lit) and dims the rest; the
-/// node picked again, or Hermesh, shows all. When the deck's card in front
-/// changes (spot moves), all but what it is about (mine) dips for a moment.
+/// node picked again, or Hermesh, shows all.
 struct LinkMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var still
     let map: LinkMap
     /// With a node picked: the nodes its sessions touch.
     let lit: Set<String>?
-    let mine: Set<String>
-    let mineLine: String?
-    let spot: Int
     /// The app is in front: the dots move.
     let awake: Bool
     @Binding var picked: String?
-    @State private var dipped = false
 
     var body: some View {
         // The height follows the rows, not the width.
@@ -42,7 +37,7 @@ struct LinkMapView: View {
                     if let link = layout.links[n.id] {
                         Curves(curves: [link])
                             .stroke(Color.primary.opacity(0.13), style: StrokeStyle(lineWidth: 1, dash: n.kind == .sender || n.kind == .environment ? [] : [2, 5]))
-                            .opacity(shown(node: n.id, own: mineLine == nil))
+                            .opacity(shown(node: n.id))
                         if let seg = segment(for: n.id) {
                             Curves(curves: [link])
                                 .stroke(Color.live.opacity(seg.alpha), style: StrokeStyle(lineWidth: seg.width, lineCap: .round))
@@ -59,7 +54,7 @@ struct LinkMapView: View {
                 let centerSpan = max(72, layout.size.width - (map.senders.compactMap { layout.frames[$0.id]?.width }.max() ?? 0)
                     - (map.environments.compactMap { layout.frames[$0.id]?.width }.max() ?? 0) - 12)
                 VStack(spacing: 1.5) {
-                    Text(verbatim: "Hermesh").font(.caption.weight(.semibold))
+                    Text(verbatim: "Hermesh").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
                     Text("End-to-end encrypted").font(.system(size: 10)).foregroundStyle(.secondary)
                         .lineLimit(1).minimumScaleFactor(0.82)
                 }
@@ -69,40 +64,28 @@ struct LinkMapView: View {
                 ForEach(map.senders + map.environments) { n in
                     if let frame = layout.frames[n.id] {
                         node(n).frame(width: frame.width, height: frame.height).position(x: frame.midX, y: frame.midY)
-                            .opacity(shown(node: n.id, own: true))
+                            .opacity(shown(node: n.id))
                     }
                 }
             }
             .animation(.easeInOut(duration: 0.3), value: picked)
-            .animation(.easeInOut(duration: 0.35), value: dipped)
         }
         .frame(height: LinkMapLayout.height(for: map))
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-        .onChange(of: spot) {
-            guard !mine.isEmpty, !still else { return }
-            dipped = true
-            Task {
-                try? await Task.sleep(for: .seconds(0.9))
-                dipped = false
-            }
-        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("link-map")
     }
 
     /// How much of a node (and its link) shows: dimmed when another is
-    /// picked and nothing of the picked one's reaches it; dipped for a
-    /// moment when the deck turns to something that is not about it. own:
-    /// what the deck's card is about counts for it (a session's plain links
-    /// under its line dip with the rest).
-    private func shown(node id: String, own: Bool) -> Double {
-        (lit.map { $0.contains(id) } ?? true ? 1 : 0.14) * (dipped && !(own && mine.contains(id)) ? 0.2 : 1)
+    /// picked and nothing of the picked one's reaches it.
+    private func shown(node id: String) -> Double {
+        lit.map { $0.contains(id) } ?? true ? 1 : 0.14
     }
 
     private func shown(_ line: LinkMap.Line) -> Double {
-        (picked == nil || line.sender == picked || line.environment == picked ? 1 : 0.14) * (dipped && line.id != mineLine ? 0.2 : 1)
+        picked == nil || line.sender == picked || line.environment == picked ? 1 : 0.14
     }
 
     /// Stroke weight and opacity for a node's half-link to the hub, summed across

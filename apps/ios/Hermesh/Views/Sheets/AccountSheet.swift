@@ -16,6 +16,7 @@ struct AccountSheet: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var notifications: UNAuthorizationStatus?
     @AppStorage("appearance") private var appearance = "system"
+    @AppStorage(Guide.key) private var guide = ""
 
     private var appearanceSelection: Binding<String> {
         model.isDemo ? Binding(get: { model.demoAppearance }, set: { model.demoAppearance = $0 }) : $appearance
@@ -28,6 +29,23 @@ struct AccountSheet: View {
                 Section {
                     NavigationLink(value: Route.account) { AccountCard() }
                         .accessibilityIdentifier("account-card")
+                }
+                // The guide put off, while it has a step left.
+                if guide == Guide.later, let step = GuideStep.next(model) {
+                    Section {
+                        Button {
+                            model.accountPresented = false
+                            guide = Guide.on
+                        } label: {
+                            LabeledContent {
+                                Text("Step \(step.rawValue + 1) of \(GuideStep.allCases.count)")
+                            } label: {
+                                Label { Text("Get Started") } icon: { SettingsIcon(symbol: "checklist") }
+                            }
+                        }
+                        .tint(.primary)
+                        .accessibilityIdentifier("account-get-started")
+                    }
                 }
                 // What is this device's own: as Settings › General on the Mac (docs/settings-iphone-demo.html).
                 Section {

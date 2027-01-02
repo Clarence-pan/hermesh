@@ -12,7 +12,7 @@ enum Guide {
     static let stepKey = "guide.step"
     /// Set up on this iPhone: the guide follows the first run.
     static let on = "on"
-    /// Put off: Get Started on the overview leads back to it.
+    /// Put off: the menu's reminder and Settings lead back to it.
     static let later = "later"
     static let done = "done"
 }

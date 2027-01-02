@@ -35,9 +35,10 @@ extension HermeshUITests {
         try XCTContext.runActivity(named: "typing: the header stays in place, the conversation fading at the top") { _ in try herTypingRoom() }
     }
 
-    /// Relaunched, the app has read its machines (Work's banner says Her is off): the menu opened now stays open.
+    /// Relaunched, the app has read its machines: the menu reminds that Her is off, and stays open.
     func settled() {
-        XCTAssertTrue(app.descendants(matching: .any)["her-off"].firstMatch.waitForExistence(timeout: 90), "Work, its machines read")
+        openMenu()
+        _ = app.reminder("her-off", timeout: 90)
         sleep(1)
     }
 

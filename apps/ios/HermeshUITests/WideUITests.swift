@@ -21,8 +21,7 @@ final class WideUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         tap("try-demo")
-        tap("menu"); tap("overview-place")
-        XCTAssertTrue(app.buttons["run-demo-task"].waitForExistence(timeout: 20))
+        tap("menu"); tap("account"); app.openEnvironments()
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(2)
         let drawer = element("drawer"), rail = element("rail"), scrim = element("menu-scrim")
@@ -35,7 +34,7 @@ final class WideUITests: XCTestCase {
         XCTAssertFalse(element("list-column").exists, "no list column: the menu is the list")
         let rows = drawer.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "session-"))
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10), "the demo's sessions in the menu")
-        shot("1-overview-expanded")
+        shot("1-environments-expanded")
 
         // A session opens beside the menu, which stays, its row the current one; another takes its place.
         rows.element(boundBy: 0).tap()
@@ -50,7 +49,7 @@ final class WideUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "session-info").count, 1, "in the first's place, not over it")
 
         // The menu's own collapse button sits to the right of search in its top bar and shrinks it to its rail:
-        // Her, the overview, search, and the agents at work.
+        // a new session, Her, search, and the agents at work.
         let search = drawer.buttons["search"], hide = drawer.buttons["menu-hide"]
         XCTAssertTrue(hide.exists, "collapse button belongs to the menu's own top bar")
         XCTAssertLessThan(abs(hide.frame.midY - search.frame.midY), 4, "on the same row as search")
@@ -61,16 +60,12 @@ final class WideUITests: XCTestCase {
         XCTAssertTrue(drawer.waitForNonExistence(timeout: 5), "in the menu's place")
         XCTAssertLessThan(rail.frame.width, 160)
         XCTAssertFalse(app.buttons["menu"].exists || element("menu-hide").exists, "the rail expands it, not a button of the page's")
-        for id in ["rail-new", "rail-her", "rail-overview", "rail-search", "rail-account"] { XCTAssertTrue(element(id).exists, id) }
+        for id in ["rail-new", "rail-her", "rail-search", "rail-account"] { XCTAssertTrue(element(id).exists, id) }
         XCTAssertFalse(element("rail-sessions").exists || element("rail-work").exists, "no places of the old map")
         shot("3-rail")
         tap("rail-account")
         XCTAssertTrue(app.accountSettingsItem.waitForExistence(timeout: 5), "rail account opens the native menu")
-        XCTAssertFalse(app.buttons["account-menu-overview"].exists, "no redundant places in account menu")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.5)).tap()
-        XCTAssertTrue(app.accountSettingsItem.waitForNonExistence(timeout: 5))
-        tap("rail-overview")
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 5))
+        app.openEnvironments()
         XCTAssertTrue(rail.exists, "the rail stays from page to page")
         tap("rail-expand")
         XCTAssertTrue(drawer.waitForExistence(timeout: 5), "expanded again")
@@ -124,18 +119,19 @@ final class WideUITests: XCTestCase {
         // 1. Scrolling the sidebar list dismisses the keyboard.
         composer.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "keyboard up beside sidebar")
-        let startY = min(drawer.frame.maxY - 24, keyboard.frame.minY - 24)
-        let endY = max(drawer.frame.minY + 72, startY - 90)
+        let startY = element("account").frame.minY - 8 // over the row of the account and the reminders
+        let endY = drawer.frame.minY + 60
         let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: drawer.frame.midX, dy: startY))
         let end = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: drawer.frame.midX, dy: endY))
         start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5), "scrolling beside sidebar dismisses keyboard")
 
         // 2. Tapping the already-open session row or sidebar controls dismisses the keyboard.
-        if (rows.allElementsBoundByIndex.first { $0.isHittable }?.frame.minY ?? 300) > 150 {
+        // Over the keyboard the list shows one row's height: a row is brought there first.
+        let up = visibleRow(rows).frame.midY - 90
+        if up > 0 {
             let s = drawer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
-            let e = drawer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.30))
-            s.press(forDuration: 0.05, thenDragTo: e, withVelocity: .slow, thenHoldForDuration: 0.15)
+            s.press(forDuration: 0.05, thenDragTo: s.withOffset(CGVector(dx: 0, dy: -up - 10)), withVelocity: .slow, thenHoldForDuration: 0.15)
         }
         composer.tap()
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5), "keyboard up before tapping sidebar")
@@ -423,9 +419,9 @@ final class WideUITests: XCTestCase {
         XCTAssertTrue(drawer.waitForNonExistence(timeout: 5), "menu-hide inside peek puts floating peek away without setting manual rail")
         XCTAssertTrue(panel.exists && rail.exists, "side panel and rail remain intact after menu-hide closes peek")
 
-        // 3. Navigating to Overview (no trailing panel) re-expands sidebar; returning to Mega session yields back to rail.
-        tap("rail-overview")
-        XCTAssertTrue(drawer.waitForExistence(timeout: 5), "sidebar re-expands on Overview")
+        // 3. Navigating to Environments (no trailing panel) re-expands sidebar; returning to Mega session yields back to rail.
+        tap("rail-account"); app.openEnvironments()
+        XCTAssertTrue(drawer.waitForExistence(timeout: 5), "sidebar re-expands on Environments")
         XCTAssertTrue(rail.waitForNonExistence(timeout: 5))
         let drawerMega = drawer.buttons["session-Mega 80-Turn Architecture"].firstMatch
         XCTAssertTrue(drawerMega.waitForExistence(timeout: 10))
@@ -492,8 +488,8 @@ final class WideUITests: XCTestCase {
     /// A session row the list shows whole (it scrolls under the menu's top band, and keeps where it was left).
     private func visibleRow(_ rows: XCUIElementQuery) -> XCUIElement {
         let band = element("search").frame.maxY + 16
-        let row = rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.minY >= band }
-        XCTAssertNotNil(row, "a session row in view")
+        let row = rows.allElementsBoundByIndex.first { $0.isHittable && $0.frame.midY >= band } // tapped in its middle
+        XCTAssertNotNil(row, "a session row in view under \(band): \(rows.allElementsBoundByIndex.map { ($0.frame, $0.isHittable) })")
         return row ?? rows.firstMatch
     }
 

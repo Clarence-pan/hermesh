@@ -147,7 +147,7 @@ Her koordiniert das Team über das **Hermesh**-Mesh – ein speziell für KI-Age
   </tr>
 </table>
 
-<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="Netzwerkansicht auf der Übersichtsseite während zweier laufender Prüfungen von Her: links Her und Grok Bot, in der Mitte Hermesh, rechts dieser Mac, mac-mini, windows-pc und linux-server. Darunter die aktiven Aufgabenkarten: Check on Windows und Check on Linux.">
+<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="Die Seite „Umgebungen“ während zweier laufender Prüfungen von Her. In der Netzwerkansicht: links Her und Grok Bot, in der Mitte Hermesh, rechts dieser Mac, mac-mini, windows-pc und linux-server. Darunter eine Karte pro Umgebung; auf windows-pc und linux-server läuft je eine Aufgabe.">
 
 <details>
 <summary>Zwei Wege, das Mesh auch ohne Her zu nutzen</summary>

@@ -4,7 +4,7 @@ import path from "node:path";
 import { expect, test } from "@playwright/test";
 import type { ElectronApplication, Page } from "@playwright/test";
 import type { TrayView } from "../src/shared/bridge";
-import { cli, fixture, launch, onWindows, pickFrom, snap, expectWords, thisComputer } from "./app";
+import { cli, fixture, launch, onWindows, openEnvironments, pickFrom, snap, expectWords, thisComputer } from "./app";
 
 // The composer's line (docs/thread-composer.md): the project and model menus, and the permission mode menu.
 async function pickDemoAndScripted(page: Page) {
@@ -157,8 +157,8 @@ test("launches a supervised v2 thread, handles live tool approval, and shows it 
     await expect(note).toHaveCount(0);
     await expect(page.getByTestId("thread-composer-input")).toBeVisible();
 
-    // Navigating back to Overview closes the session's own subscription: Watch stays.
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    // Leaving for another page closes the session's own subscription: Watch stays.
+    await openEnvironments(app, page);
     await expect.poll(openStreams).toBe(1);
   } finally {
     await app.close();
@@ -571,7 +571,7 @@ test("sniffs shell blocks, masks secrets, runs multiline scripts in an inline te
   }
 });
 
-test("remembers unsent composer text and attachments independently across new session, existing sessions, overview, and app restarts", async () => {
+test("remembers unsent composer text and attachments independently across new session, existing sessions, another page, and app restarts", async () => {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), "hmdesk-drafts-"));
   let { app, page } = await launch(fixture.socket, { profile });
   try {
@@ -637,8 +637,8 @@ test("remembers unsent composer text and attachments independently across new se
     await demoGroup.getByRole("button", { name: "在 demo 里新建会话" }).click();
     await expectWords(input(), "new session staging idea");
 
-    // Leave SessionPage completely (Overview) and verify all three drafts survive unmounting.
-    await page.locator(".side-nav").getByRole("button", { name: /^概览/ }).click();
+    // Leave SessionPage completely and verify all three drafts survive unmounting.
+    await openEnvironments(app, page);
     await alphaRow().click();
     await expectWords(input(), "alpha draft line 1\nalpha draft line 2");
     await expect(tiles()).toHaveCount(1);

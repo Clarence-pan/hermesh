@@ -149,7 +149,7 @@ struct UsagePage: View {
 
     /// A measure's heading: its name, and its change against the span before.
     private func heading(_ title: Text, delta: Int?) -> some View {
-        OverviewHeading(title: title) {
+        SectionHeading(title: title) {
             if let delta {
                 Text(verbatim: "\(deltaPrefix) \(delta >= 0 ? "↑" : "↓") \(abs(delta))%").monospacedDigit()
             }
@@ -670,7 +670,7 @@ struct WeeksCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            OverviewHeading(title: Text("Last 18 Weeks")) {
+            SectionHeading(title: Text("Last 18 Weeks")) {
                 if let u = usage { Text("\(u.active) active days · \(u.streak)-day streak").monospacedDigit() }
             }
             .padding(.top, 6)

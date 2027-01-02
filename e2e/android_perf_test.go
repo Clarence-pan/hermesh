@@ -46,12 +46,12 @@ func TestAndroidPerf(t *testing.T) {
 	t.Run("the sample workspace stops the first page under it", func(t *testing.T) {
 		d.tap(t, byID("try-demo"))
 		d.wait(t, 10*time.Second, "the sample workspace", byID("exit-demo"))
-		d.openOverview(t)
+		d.openEnvironments(t)
 		time.Sleep(2 * time.Second) // it has risen, and the page under it has stopped
 		fps, cpu := d.load(t, 3*time.Second)
-		note("sample overview: %.1f frames/s, %.0f ms/s of CPU", fps, cpu)
+		note("the sample's environments: %.1f frames/s, %.0f ms/s of CPU", fps, cpu)
 		if fps > 0 {
-			d.fail(t, fmt.Sprintf("stillness: the sample overview drew %.1f frames a second", fps))
+			d.fail(t, fmt.Sprintf("stillness: the sample's environments page drew %.1f frames a second", fps))
 		}
 		d.tap(t, byID("exit-demo"))
 		d.wait(t, 10*time.Second, "the first page", byID("scan-computer"))
@@ -61,14 +61,14 @@ func TestAndroidPerf(t *testing.T) {
 		t.FailNow()
 	}
 
-	t.Run("an overview with a task at work is drawn at most 30 times a second", func(t *testing.T) {
-		d.openOverview(t)
-		time.Sleep(3 * time.Second) // what the overview loads has come
-		d.wait(t, 10*time.Second, "the task at work", byText("跑很久"))
+	t.Run("the environments page with tasks at work is drawn at most 30 times a second", func(t *testing.T) {
+		d.openEnvironments(t)
+		d.wait(t, 10*time.Second, "tasks at work", byText(" running"))
+		time.Sleep(2 * time.Second) // it has settled
 		fps, cpu := d.load(t, 3*time.Second)
-		note("overview, a task at work (its bar and the map's comets, 30 a second): %.1f frames/s, %.0f ms/s of CPU", fps, cpu)
+		note("environments, tasks at work (the card's dots and the map's comets, 30 a second): %.1f frames/s, %.0f ms/s of CPU", fps, cpu)
 		if fps > 32 {
-			d.fail(t, fmt.Sprintf("at most 30 frames a second: the overview drew %.1f", fps))
+			d.fail(t, fmt.Sprintf("at most 30 frames a second: the environments page drew %.1f", fps))
 		}
 	})
 
@@ -126,7 +126,7 @@ func TestAndroidPerf(t *testing.T) {
 				d.openSession(t, "perf-"+kind)
 				d.scroll(t, 4)
 			}
-			d.openOverview(t)
+			d.openEnvironments(t)
 			time.Sleep(3 * time.Second)
 		}
 		visit()
@@ -135,7 +135,7 @@ func TestAndroidPerf(t *testing.T) {
 			visit()
 		}
 		last := d.pss(t)
-		note("memory (PSS) on the overview after opening two conversations once: %d MB; six times: %d MB", first, last)
+		note("memory (PSS) on the environments page after opening two conversations once: %d MB; six times: %d MB", first, last)
 		if last > first+25 {
 			t.Errorf("memory grew from %d MB to %d MB over five more visits", first, last)
 		}
@@ -143,14 +143,6 @@ func TestAndroidPerf(t *testing.T) {
 			t.Errorf("memory is %d MB, over 250", last)
 		}
 	})
-}
-
-// openOverview opens the overview from the menu.
-func (d androidEmulator) openOverview(t *testing.T) {
-	t.Helper()
-	d.tap(t, byID("menu"))
-	d.tap(t, byID("overview-place"))
-	d.gone(t, 10*time.Second, "the menu", byID("drawer"))
 }
 
 // pid is the app's process.

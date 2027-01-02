@@ -71,7 +71,7 @@ final class DemoUITests: XCTestCase {
     func testTaskAndExit() {
         enterWorkDemo()
         XCTAssertTrue(app.staticTexts["Demo Mode"].waitForExistence(timeout: 15))
-        tap("run-demo-task")
+        runDemoTask()
         XCTAssertTrue(app.staticTexts["Which greeting should the sample app show?"].waitForExistence(timeout: 10))
         tap("Welcome aboard!")
         tap("answer")
@@ -101,8 +101,7 @@ final class DemoUITests: XCTestCase {
         tap("exit-demo")
         XCTAssertTrue(app.buttons["scan-computer"].waitForExistence(timeout: 10))
         // Reopening starts a new disposable world, and never initializes the real owner.
-        enterWorkDemo()
-        reach("session-Choose a greeting")
+        enterWorkDemo(); openMenu()
         XCTAssertEqual(app.buttons.matching(identifier: "session-Choose a greeting").count, 1)
         tap("exit-demo")
         app.terminate(); app.launch()
@@ -115,7 +114,7 @@ final class DemoUITests: XCTestCase {
         app.launchArguments.append("-HermeshDemoMultiQuestion")
         app.launch()
         enterWorkDemo()
-        tap("run-demo-task")
+        runDemoTask()
 
         XCTAssertTrue(app.staticTexts["1/3"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Which greeting should the sample app show?"].exists)
@@ -147,8 +146,8 @@ final class DemoUITests: XCTestCase {
     }
 
     func testApprovalsAndMachineControls() {
-        enterWorkDemo()
-        tap("verify-pairing")
+        enterWorkDemo(); openMenu()
+        app.reminder("verify-pairing").tap()
         XCTAssertFalse(app.buttons["approve"].isEnabled)
         tap("scope-projects")
         let all = app.switches["All projects (including ones added later)"]
@@ -171,7 +170,7 @@ final class DemoUITests: XCTestCase {
         shot.name = "demo-machine"; shot.lifetime = .keepAlways; add(shot)
         reach("env-providers"); tap("env-providers")
         tap("agent-codex")
-        tap("test-agent")
+        reach("test-agent"); tap("test-agent")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Hello from the demo agent! This response is simulated.")).firstMatch.waitForExistence(timeout: 10))
         back(); back()
         reach("env-projects"); tap("env-projects")
@@ -182,7 +181,8 @@ final class DemoUITests: XCTestCase {
         tap("choose-folder")
         tap("add-project-confirm")
         XCTAssertTrue(app.buttons["project-playground"].waitForExistence(timeout: 10))
-        tap("exit-demo")
+        // The machine opened in Settings, a sheet over the demo's bar.
+        back(); back(); tap("close"); tap("exit-demo")
         XCTAssertTrue(app.buttons["scan-computer"].waitForExistence(timeout: 10))
     }
 
@@ -194,7 +194,7 @@ final class DemoUITests: XCTestCase {
         app.launchArguments += ["-HermeshHapticLog"]
         app.launch()
         enterWorkDemo()
-        tap("run-demo-task")
+        runDemoTask()
         XCTAssertTrue(app.staticTexts["Which greeting should the sample app show?"].waitForExistence(timeout: 10))
         sleep(2)
         played("")
@@ -202,8 +202,8 @@ final class DemoUITests: XCTestCase {
         tap("answer")
         // The answer at once; the turn it lets finish, when the demo's task does (8 seconds on).
         played("success success", within: 15)
-        backToOverview()
-        tap("verify-pairing")
+        openMenu()
+        app.reminder("verify-pairing").tap()
         tap("scope-projects")
         let all = app.switches["All projects (including ones added later)"]
         XCTAssertTrue(all.waitForExistence(timeout: 10))
@@ -320,11 +320,13 @@ final class DemoUITests: XCTestCase {
         welcome.name = "welcome-zh"; welcome.lifetime = .keepAlways; add(welcome)
         enterWorkDemo()
         XCTAssertTrue(app.staticTexts["演示模式"].waitForExistence(timeout: 15))
-        // The overview in Chinese: what needs the owner, the link map, what finished.
-        XCTAssertTrue(app.staticTexts["需要你处理"].waitForExistence(timeout: 10) && app.staticTexts["端到端加密"].exists && app.staticTexts["最近完成"].exists)
-        let overview = XCTAttachment(screenshot: app.screenshot())
-        overview.name = "overview-zh"; overview.lifetime = .keepAlways; add(overview)
-        tap("run-demo-task")
+        // The environments in Chinese: the link map and a card for each; then the menu, its reminders over the account.
+        XCTAssertTrue(app.staticTexts["全部环境"].waitForExistence(timeout: 10) && app.staticTexts["端到端加密"].exists)
+        checkpoint("environments-zh")
+        openMenu()
+        XCTAssertTrue(app.buttons["reminders-all"].waitForExistence(timeout: 10) && app.buttons["reminders-all"].label.hasPrefix("提醒"))
+        checkpoint("reminders-zh")
+        app.reminder("run-demo-task").tap()
         XCTAssertTrue(app.staticTexts["示例应用应该显示哪句问候语？"].waitForExistence(timeout: 10))
         let shot = XCTAttachment(screenshot: app.screenshot())
         shot.name = "demo-question-zh"; shot.lifetime = .keepAlways; add(shot)
@@ -381,7 +383,7 @@ final class DemoUITests: XCTestCase {
     /// The demo's side chats (docs/side-chat.md §10): /btw is answered beside the session, whose menu then says how much
     /// was asked (a menu tells tests nothing of its second lines: the picture has it).
     func testSideChat() {
-        enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        enterWorkDemo(); openSession("Add a welcome page")
         let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
         composer.tap(); composer.typeText("/btw what is this about?")
@@ -398,7 +400,7 @@ final class DemoUITests: XCTestCase {
     }
 
     func testReviewSessionLifecycle() {
-        enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        enterWorkDemo(); openSession("Add a welcome page")
         tap("session-more")
         XCTAssertFalse(app.buttons["Regenerate Title"].exists)
         XCTAssertFalse(app.buttons["Copy Task ID"].exists)
@@ -441,7 +443,7 @@ final class DemoUITests: XCTestCase {
         let surface = app.descendants(matching: .any)["screen-surface"].firstMatch
 
         // 1. Coding Agent Session ⋯ menu (Scheme B: no standalone top-bar icon; in ⋯ after what moves the session on, on a non-Her Linux environment).
-        reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        openSession("Add a welcome page")
         XCTAssertTrue(app.buttons["session-more"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars.buttons["Remote Desktop"].exists, "no standalone top-bar Remote Desktop icon")
         tap("session-more")
@@ -452,7 +454,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(surface.waitForNonExistence(timeout: 10))
 
         // 2. Her ⋯ menu entry.
-        backToOverview()
+        backToMenu()
         tap("menu"); tap("her-place")
         XCTAssertTrue(app.descendants(matching: .any)["her-composer"].firstMatch.waitForExistence(timeout: 10))
         tap("her-more")
@@ -479,8 +481,8 @@ final class DemoUITests: XCTestCase {
         back(); back(); tap("close"); tap("exit-demo")
     }
 
-    /// Wherever a computer shows, its menu opens Remote Desktop: on the overview's map, in the drawer grouped by machine,
-    /// in the list of environments.
+    /// Wherever a computer shows, its menu opens Remote Desktop: on the link map, on its card, in the drawer grouped by
+    /// machine, in the list of environments.
     func testRemoteDesktopWhereverAComputerShows() {
         enterWorkDemo()
         let any = app.descendants(matching: .any)
@@ -495,20 +497,30 @@ final class DemoUITests: XCTestCase {
         reach("map-Mac mini"); tap("map-Mac mini")
         XCTAssertTrue(any["through"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["through-remote-desktop"].waitForExistence(timeout: 5))
-        checkpoint("computer-overview")
+        checkpoint("computer-map")
         tap("through-remote-desktop")
         opened(from: "the sessions through it")
         app.buttons["map-Mac mini"].firstMatch.press(forDuration: 1)
         XCTAssertTrue(app.buttons["machine-remote-desktop"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["machine-new-session"].exists)
         XCTAssertTrue(app.buttons["machine-settings"].exists)
-        checkpoint("computer-overview-menu")
+        checkpoint("computer-map-menu")
         tap("machine-remote-desktop")
         opened(from: "the map's menu")
+        reach("show-all"); tap("show-all")
+
+        // Its card: a button of its own, and the same menu.
+        reach("remote-desktop-Mac mini"); tap("remote-desktop-Mac mini")
+        opened(from: "its card")
+        app.buttons["machine-Mac mini"].firstMatch.press(forDuration: 1)
+        XCTAssertTrue(app.buttons["machine-new-session"].waitForExistence(timeout: 5))
+        checkpoint("computer-card-menu")
+        tap("machine-remote-desktop")
+        opened(from: "its card's menu")
 
         // The drawer: the computer over its group opens the menu, and the group stays as it is; the name folds it.
         place("All Sessions"); tap("view-options"); menuItem("Group"); tap("By Machine")
-        backToOverview(); tap("menu")
+        openMenu()
         let heading = app.buttons["group-Mac mini"].firstMatch
         XCTAssertTrue(heading.waitForExistence(timeout: 5))
         XCTAssertEqual(heading.value as? String, "Expanded")
@@ -525,7 +537,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(any["env-screen"].firstMatch.waitForExistence(timeout: 10), "its settings")
 
         // The settings' list of environments.
-        backToOverview(); place("Machines")
+        backToMenu(); place("Machines")
         app.buttons["machine-Mac mini"].firstMatch.press(forDuration: 1)
         tap("machine-remote-desktop")
         opened(from: "the list of environments")
@@ -563,7 +575,7 @@ final class DemoUITests: XCTestCase {
 
     private func openMachines() {
         if app.descendants(matching: .any)["drawer-dim"].isHittable { tap("drawer-dim") }
-        backToOverview()
+        backToMenu()
         if !app.descendants(matching: .any)["drawer-dim"].isHittable { tap("menu") }
         if !app.descendants(matching: .any)["drawer"].firstMatch.waitForExistence(timeout: 3) { tap("menu") }
         tap("account")
@@ -584,7 +596,7 @@ final class DemoUITests: XCTestCase {
         app.launchArguments.append(holdTask)
         app.launch()
 
-        enterWorkDemo(); tap("run-demo-task")
+        enterWorkDemo(); runDemoTask()
         answerWithText("Reviewer says hello")
         tap("thread-stop")
         XCTAssertTrue(contains("The simulated task was stopped.").waitForExistence(timeout: 10))
@@ -596,7 +608,7 @@ final class DemoUITests: XCTestCase {
         app.terminate()
         app.launchArguments.removeAll { $0 == holdTask }
         app.launch()
-        enterWorkDemo(); tap("run-demo-task")
+        enterWorkDemo(); runDemoTask()
         answerWithText("Reviewer says hello")
         XCTAssertTrue(contains("The sample page now says “Reviewer says hello”").waitForExistence(timeout: 15))
         app.terminate(); app.launch()
@@ -720,28 +732,28 @@ final class DemoUITests: XCTestCase {
         tap("close"); tap("exit-demo")
     }
 
-    /// The overview is only now (docs/overview-usage.md §4): what needs the owner as a deck, what runs,
-    /// the link map and what finished, with every session one tap away; the counts are in the account menu.
-    func testOverviewNow() {
+    /// The environments' page (docs/environments.md), from the account menu: the link map, and a card for each
+    /// environment; a node of the map picked, the sessions through it in place of the cards. No counts: they are in the
+    /// account menu.
+    func testEnvironments() {
+        app.terminate()
+        app.launchArguments += ["-DemoOfflineMachine", "YES"]
+        app.launch()
         enterWorkDemo()
         let any = app.descendants(matching: .any)
         let map = any["link-map"].firstMatch
         XCTAssertTrue(map.waitForExistence(timeout: 15), "the link map")
-        XCTAssertFalse(any["filter-range"].exists, "no counts on the overview")
-        checkpoint("overview-now")
+        XCTAssertFalse(any["filter-range"].exists, "no counts here")
+        let mini = app.buttons["machine-Mac mini"].firstMatch, linux = app.buttons["machine-Linux Studio"].firstMatch
+        XCTAssertTrue(mini.waitForExistence(timeout: 5))
+        for part in ["Mac mini", "macOS · arm64", "1 running", "Claude Code, Codex", "GB free"] { XCTAssertTrue(mini.label.contains(part), mini.label) }
+        XCTAssertTrue(linux.label.contains("Last online 2 hr ago") || linux.label.contains("Last online Yesterday"), linux.label) // yesterday, just after midnight
+        XCTAssertTrue(linux.label.contains("They’ll appear once it reconnects"), linux.label)
+        XCTAssertLessThan(mini.frame.maxY, linux.frame.minY, "those online first")
+        XCTAssertFalse(app.buttons["environments-add"].exists, "with two, the + in the bar is enough")
+        checkpoint("environments")
 
-        // The deck: one card in front; its edge, or a swipe, brings the next.
-        let front = any["needs-place"].firstMatch
-        XCTAssertTrue(front.waitForExistence(timeout: 5), "the deck says which card is in front")
-        XCTAssertTrue(front.label.hasPrefix("1 / "), front.label)
-        tap("needs-next")
-        XCTAssertTrue(wait { front.label.hasPrefix("2 / ") }, front.label)
-        checkpoint("overview-deck-second")
-        any["needs"].firstMatch.swipeRight()
-        XCTAssertTrue(wait { front.label.hasPrefix("1 / ") }, front.label)
-
-        // A limit nearly used up is no card in the deck: the account menu says it, over the page that has it.
-        XCTAssertFalse(any["limit-claude"].firstMatch.exists, "no heavy limit card in the deck")
+        // A limit nearly used up is said by the account menu, over the page that has it.
         tap("menu"); tap("account")
         XCTAssertTrue(wait { app.accountUsageItem.exists } && app.accountUsageItem.label.contains("Claude Code 18% left"), app.accountUsageItem.label)
         checkpoint("account-menu-low-limit")
@@ -750,88 +762,97 @@ final class DemoUITests: XCTestCase {
         checkpoint("usage-limits")
         numbers(.usage)
         reach("filter-range")
-        tap("close"); tap("overview-place")
+        tap("close"); tap("drawer-dim")
         XCTAssertTrue(map.waitForExistence(timeout: 10))
 
-        // A node picked: every session through it, in place of what finished.
+        // A node picked: every session through it, in place of the cards.
         reach("map-Mac mini"); tap("map-Mac mini")
         XCTAssertTrue(any["through"].firstMatch.waitForExistence(timeout: 5), "the sessions through the node")
-        checkpoint("overview-picked")
+        XCTAssertFalse(mini.exists, "in place of the cards")
+        XCTAssertTrue(app.buttons["session-Choose a greeting"].exists)
+        checkpoint("environments-picked")
         reach("show-all"); tap("show-all")
         XCTAssertFalse(any["show-all"].firstMatch.waitForExistence(timeout: 1))
 
-        // Answered on the card: it goes, the next comes up, and the session runs as a tile.
-        let before = Int(front.label.split(separator: " ").last ?? "") ?? 0
-        reach("quick-answer-Hello, world!"); tap("quick-answer-Hello, world!")
-        XCTAssertTrue(wait { !front.exists || (Int(front.label.split(separator: " ").last ?? "") ?? 0) == before - 1 }, "the answered card left the deck")
-        checkpoint("overview-answered")
-
-        // Every session, one tap from what finished: pushes the full Sessions Hub (Tasks) instead of the old list.
-        reach("see-all"); tap("see-all")
-        let hub = any["sessions-hub"].firstMatch
-        XCTAssertTrue(hub.waitForExistence(timeout: 5), "full sessions hub pushed from overview See All")
-        XCTAssertFalse(any["tasks"].firstMatch.exists, "old TasksView is removed")
-        XCTAssertTrue(app.navigationBars["Tasks"].exists, "pushed hub uses unified Tasks title")
-        XCTAssertTrue(app.buttons["hub-env-all"].exists, "environment filter strip shown")
-        XCTAssertTrue(app.buttons["search"].exists && app.buttons["view-options"].exists, "search and view options shown")
-        checkpoint("overview-tasks")
-        tap("session-Add a welcome page")
-        XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "opens session from pushed hub")
+        // A card opens the environment's page.
+        tap("machine-Mac mini")
+        XCTAssertTrue(any["env-providers"].firstMatch.waitForExistence(timeout: 10))
         back()
-        XCTAssertTrue(hub.waitForExistence(timeout: 5), "back from session returns to pushed hub")
-        back()
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
     }
 
-    /// Where the screen has side safe-area insets (iPhone Duo's side bar, or an iPhone turned on its side),
-    /// the deck clips at the column's edge and pages by the card's width, never bleeding the next card into the margin.
-    func testOverviewDeckSafeAreaClipping() {
+    /// The menu's reminders (docs/environments.md): what waits for the owner that no session's row shows, one card in
+    /// front of the others, all of them listed by the line over them. A session's question is not among them.
+    func testReminders() {
         app.terminate()
-        app.launchArguments += ["-HermeshTestTurns", "YES"]
+        app.launchArguments += ["-DemoDiskNearlyFull", "YES"]
+        app.launch()
+        tap("try-demo"); tap("menu")
+        let any = app.descendants(matching: .any)
+        let all = app.buttons["reminders-all"], run = app.buttons["run-demo-task"].firstMatch
+        let pairing = app.buttons["verify-pairing"].firstMatch, disk = app.buttons["reminder-problem"].firstMatch
+        XCTAssertTrue(run.waitForExistence(timeout: 10), "the sample task in front")
+        XCTAssertTrue(all.label.contains("3"), all.label)
+        XCTAssertFalse(pairing.exists || disk.exists, "the others behind it")
+        XCTAssertLessThan(run.frame.maxY, app.buttons["account"].frame.minY, "over the account")
+        checkpoint("reminders")
+        all.tap()
+        XCTAssertTrue(pairing.waitForExistence(timeout: 5) && disk.waitForExistence(timeout: 5))
+        XCTAssertTrue(pairing.label.contains("Verification code DEMO"), pairing.label)
+        XCTAssertTrue(disk.label.contains("Mac mini’s disk is nearly full") && disk.label.contains("Only 1.6 GB left"), disk.label)
+        checkpoint("reminders-listed")
+
+        // Closed, one is put off, and says so.
+        tap("verify-pairing-close")
+        XCTAssertTrue(contains("Dismissed for now").waitForExistence(timeout: 5))
+        XCTAssertTrue(pairing.waitForNonExistence(timeout: 5))
+        // The disk's: the environments' page, at that machine's card; told once, it is gone from here.
+        disk.tap()
+        let card = app.buttons["machine-Mac mini"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10))
+        XCTAssertTrue(card.label.contains("Disk nearly full") && card.label.contains("1.6 GB free"), card.label)
+        checkpoint("reminder-to-card")
+        card.tap()
+        XCTAssertTrue(any["env-problem"].firstMatch.waitForExistence(timeout: 10), "its page says what that breaks")
+        checkpoint("environment-problem")
+        openMenu()
+        XCTAssertTrue(run.waitForExistence(timeout: 5))
+        XCTAssertFalse(all.exists || disk.exists, "the sample task's alone")
+        // The account menu goes on saying it.
+        tap("account")
+        XCTAssertTrue(wait { app.accountEnvironmentsItem.exists } && app.accountEnvironmentsItem.label.contains("Mac mini Disk nearly full"), app.accountEnvironmentsItem.label)
+        checkpoint("account-menu-problem")
+    }
+
+    /// Held sideways, where the menu is low, the listed reminders stay between its top and the account.
+    func testRemindersSideways() {
+        app.terminate()
+        app.launchArguments += ["-HermeshTestTurns", "YES", "-DemoDiskNearlyFull", "YES"]
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
-
-        enterWorkDemo()
-        let any = app.descendants(matching: .any)
-        let map = any["link-map"].firstMatch
-        let deck = any["needs"].firstMatch
-        let front = any["needs-place"].firstMatch
-        let answer = any["quick-answer-Hello, world!"].firstMatch
-        let verify = any["verify-pairing"].firstMatch
-        XCTAssertTrue(map.waitForExistence(timeout: 15) && front.waitForExistence(timeout: 5))
-
-        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
-            XCUIDevice.shared.orientation = orientation
-            sleep(2)
-            XCTAssertTrue(front.label.hasPrefix("1 / "), front.label)
-            let column = map.frame
-            // The deck's scroller stays inside the safe-area column rather than bleeding into side bars or margins.
-            XCTAssertEqual(deck.frame.minX, column.minX, accuracy: 2, "deck leading edge matches column (\(orientation.rawValue))")
-            XCTAssertEqual(deck.frame.maxX, column.maxX, accuracy: 2, "deck trailing edge matches column (\(orientation.rawValue))")
-            XCTAssertGreaterThanOrEqual(answer.frame.minX, column.minX - 1)
-            XCTAssertLessThanOrEqual(answer.frame.maxX, column.maxX + 1)
-            XCTAssertGreaterThan(verify.frame.minX, column.maxX, "next card clipped outside column (\(orientation.rawValue))")
-
-            if !answer.isHittable || answer.frame.maxY > app.frame.height - 65 {
-                let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))
-                let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35))
-                from.press(forDuration: 0.05, thenDragTo: to)
-            }
-            checkpoint("overview-deck-1-\(orientation.rawValue)")
-            deck.swipeLeft()
-            XCTAssertTrue(wait { front.label.hasPrefix("2 / ") }, front.label)
-            XCTAssertTrue(verify.waitForExistence(timeout: 5) && verify.isHittable)
-            XCTAssertGreaterThanOrEqual(verify.frame.minX, column.minX - 1, "second card aligned with column leading edge (\(orientation.rawValue))")
-            XCTAssertLessThanOrEqual(verify.frame.maxX, column.maxX + 1, "second card aligned with column trailing edge (\(orientation.rawValue))")
-            checkpoint("overview-deck-2-\(orientation.rawValue)")
-
-            deck.swipeRight()
-            XCTAssertTrue(wait { front.label.hasPrefix("1 / ") }, front.label)
-            if orientation == .portrait {
-                // Keep the scroll at the top before turning sideways.
-                app.swipeDown()
-            }
-        }
+        tap("try-demo"); tap("menu")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        sleep(2)
+        let line = app.buttons["reminders-all"], drawer = app.descendants(matching: .any)["drawer"].firstMatch
+        if !line.isHittable { tap("menu") }
+        // The menu is low now, and the sessions': the reminders are a button beside the account.
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["run-demo-task"].exists, "a card where the menu is low")
+        XCTAssertEqual(line.frame.midY, app.buttons["account"].frame.midY, accuracy: 2, "in the account's row")
+        XCTAssertGreaterThan(line.frame.minX, app.buttons["account"].frame.maxX, "beside it")
+        let rows = drawer.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'session-'")).allElementsBoundByIndex
+        XCTAssertTrue(rows.contains(where: \.isHittable), "a session in view: \(rows.map(\.frame)) over \(line.frame)")
+        checkpoint("reminders-sideways-line")
+        app.reminder("run-demo-task").tap()
+        XCTAssertTrue(app.buttons["answer"].waitForExistence(timeout: 10))
+        if !line.isHittable { openMenu() } // beside the page on the largest phones
+        if line.value as? String != "Expanded" { line.tap() }
+        sleep(1)
+        checkpoint("reminders-sideways")
+        let all = app.buttons["reminders-all"].frame, account = app.buttons["account"].frame
+        XCTAssertGreaterThanOrEqual(all.minY, 0, "the line over them is on the screen: \(all)")
+        XCTAssertLessThan(all.maxY, account.minY, "\(all) over \(account)")
     }
 
     /// Her on two machines (docs/her-team.md §17): no machine on the top; over her box the machine shown, as a new
@@ -882,7 +903,7 @@ final class DemoUITests: XCTestCase {
     }
 
     /// Multiple concurrent sessions between the same nodes merge into one weighted line, hosted MCP labels show
-    /// their short app names, and picking a node filters the overview to its sessions.
+    /// their short app names, and picking a node lists its sessions.
     func testLinkMapMergedLinesAndShortNames() {
         app.terminate()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-DemoLinkMap"]
@@ -911,7 +932,7 @@ final class DemoUITests: XCTestCase {
                 RunLoop.current.run(until: Date().addingTimeInterval(0.6))
             }
         }
-        checkpoint("linkmap-multi-overview")
+        checkpoint("linkmap-multi")
 
         // Picking "You" dims unrelated nodes and lists the owner's five sessions underneath.
         tap("map-You")
@@ -929,7 +950,7 @@ final class DemoUITests: XCTestCase {
         return done()
     }
 
-    func testReviewOverviewAndSettings() {
+    func testReviewUsageAndSettings() {
         enterWorkDemo()
         // The link map draws what there is: adding an agent or an environment is rare, and has its place elsewhere.
         XCTAssertTrue(app.descendants(matching: .any)["link-map"].firstMatch.waitForExistence(timeout: 10))
@@ -958,7 +979,7 @@ final class DemoUITests: XCTestCase {
         today.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
         let callout = app.descendants(matching: .any)["usage-sessions-callout"].firstMatch
         XCTAssertTrue(callout.waitForExistence(timeout: 5) && callout.label.contains("task"), "today's bar says its tasks")
-        checkpoint("overview-usage-day")
+        checkpoint("review-usage-day")
         today.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -1.5)).tap()
         XCTAssertTrue(callout.waitForNonExistence(timeout: 5))
         group.buttons["None"].tap()
@@ -969,7 +990,7 @@ final class DemoUITests: XCTestCase {
         let inForce = app.buttons["filter-in-force-agent"]
         XCTAssertTrue(inForce.waitForExistence(timeout: 5) && inForce.label.contains("Codex"), "Codex's work alone")
         XCTAssertTrue(app.descendants(matching: .any)["usage-sessions"].firstMatch.waitForExistence(timeout: 5))
-        checkpoint("overview-usage")
+        checkpoint("review-usage")
         inForce.tap()
         XCTAssertTrue(inForce.waitForNonExistence(timeout: 5), "every agent's again")
         numbers(.limits)
@@ -978,7 +999,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(five.waitForExistence(timeout: 5))
         XCTAssertTrue(five.label.contains("18%"), five.label)
         XCTAssertTrue(app.descendants(matching: .any)["limits-codex"].firstMatch.exists)
-        checkpoint("overview-limits")
+        checkpoint("review-limits")
         tap("close")
         // The environments, in settings; an environment's page from them.
         place("Machines"); tap("machine-Mac mini"); back()
@@ -992,24 +1013,17 @@ final class DemoUITests: XCTestCase {
         tap("close"); tap("exit-demo")
     }
 
-    /// Her and her team (docs/her-team.md): the overview lists what needs the owner and answers a question where
-    /// it is listed; the menu is Her, the overview and every session (§16), a session it opens a place of the menu's;
-    /// Her's entry opens the public sample conversation without configuring a host.
+    /// Her and her team (docs/her-team.md): the menu is Her and every session (§16), a session it opens a place of the
+    /// menu's; Her's entry opens the public sample conversation without configuring a host.
     func testReviewHerAndHerTeam() {
         enterWorkDemo()
-        // The question's card says its project and machine; one tap answers it.
-        reach("session-Choose a greeting")
-        let card = app.descendants(matching: .any).matching(identifier: "session-Choose a greeting").firstMatch
-        XCTAssertTrue(card.label.contains("hello-world · Mac mini"), card.label)
-        checkpoint("work-needs-you")
-        tap("quick-answer-Hello, world!")
-        XCTAssertTrue(app.buttons["quick-answer-Hello, world!"].waitForNonExistence(timeout: 15), "answered: no answers to tap")
-        // The menu: Her, the overview, then the sessions by status, titles alone; no map of the team.
         tap("menu")
+        // The menu: Her, then the sessions by status, titles alone, what waits for the owner first; no map of the team.
         let drawer = app.descendants(matching: .any).matching(identifier: "drawer").firstMatch
-        for id in ["her-place", "overview-place", "view-options", "session-Add a welcome page"] {
+        for id in ["her-place", "view-options", "session-Choose a greeting", "session-Add a welcome page"] {
             XCTAssertTrue(drawer.descendants(matching: .any)[id].firstMatch.waitForExistence(timeout: 10), id)
         }
+        XCTAssertLessThan(drawer.buttons["session-Choose a greeting"].frame.minY, drawer.buttons["session-Add a welcome page"].frame.minY)
         XCTAssertFalse(drawer.buttons["her-place"].label.contains("not on"), drawer.buttons["her-place"].label)
         for id in ["menu-machines", "menu-grants", "menu-machine-Mac mini", "menu-agent-ChatGPT"] {
             XCTAssertFalse(drawer.buttons[id].exists, "\(id): no map of the team")
@@ -1023,12 +1037,10 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "the session")
         XCTAssertTrue(app.buttons["menu"].waitForExistence(timeout: 10), "the menu's button, not Back")
         swipeMenuOut()
-        XCTAssertTrue(drawer.buttons["overview-place"].isHittable, "the menu")
+        XCTAssertTrue(drawer.buttons["her-place"].isHittable, "the menu")
         XCTAssertTrue(drawer.buttons["session-Add a welcome page"].isSelected, "its row the current one")
-        tap("overview-place")
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10))
         // Her: the sample conversation, with no model or real machine setup.
-        tap("menu"); tap("her-place")
+        tap("her-place")
         XCTAssertTrue(app.descendants(matching: .any)["her-composer"].firstMatch.waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Delegate a sample task"].exists)
         XCTAssertFalse(app.buttons["her-not-now"].exists)
@@ -1037,7 +1049,7 @@ final class DemoUITests: XCTestCase {
     }
 
     func testReviewToolOutputsAndClipboard() {
-        enterWorkDemo(); reach("session-Add a welcome page"); tap("session-Add a welcome page")
+        enterWorkDemo(); openSession("Add a welcome page")
         let group = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Edited 1 file'")).firstMatch
         XCTAssertTrue(group.waitForExistence(timeout: 10)); group.tap()
         let shell = app.buttons.matching(NSPredicate(format: "label CONTAINS 'npm test'")).firstMatch
@@ -1055,7 +1067,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Regenerate Title"].exists)
         XCTAssertFalse(app.buttons["Copy Task ID"].exists)
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2)).tap()
-        place("Overview"); tap("run-demo-task")
+        runDemoTask()
         answerWithText("demo-finished-session")
         let reply = contains("The sample page now says “demo-finished-session”")
         XCTAssertTrue(reply.waitForExistence(timeout: 15))
@@ -1067,7 +1079,7 @@ final class DemoUITests: XCTestCase {
         XCTAssertFalse(app.buttons["Select Text"].exists, "no context-menu popup before selecting")
         tapEditMenu("Whole Message")
         tapEditMenu("Copy Whole Message")
-        place("Overview"); tap("run-demo-task")
+        runDemoTask()
         let pasted = app.textFields["answer-text"]
         XCTAssertTrue(pasted.waitForExistence(timeout: 10))
         pasted.tap()
@@ -1139,14 +1151,14 @@ final class DemoUITests: XCTestCase {
     }
 
     func testReviewBackgroundAndReset() {
-        enterWorkDemo(); tap("run-demo-task")
+        enterWorkDemo(); runDemoTask()
         XCTAssertTrue(app.buttons["answer"].waitForExistence(timeout: 10))
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(app.buttons["answer"].waitForExistence(timeout: 10))
         tap("Hello, world!"); tap("answer")
         XCUIDevice.shared.press(.home); app.activate()
         XCTAssertTrue(contains("The sample page now says “Hello, world!”").waitForExistence(timeout: 15))
-        tap("exit-demo"); enterWorkDemo(); reach("session-Choose a greeting")
+        tap("exit-demo"); enterWorkDemo(); openMenu()
         XCTAssertEqual(app.buttons.matching(identifier: "session-Choose a greeting").count, 1)
         tap("exit-demo")
         app.terminate(); app.launch()
@@ -1262,7 +1274,7 @@ final class DemoUITests: XCTestCase {
         reach("add-project"); tap("add-project"); tap("browse-folders")
         tap("folder-menu"); tap("Show Hidden Folders")
         back(); tap("close")
-        place("Overview"); tap("menu"); tap("account"); app.openAccountSettings(); tap("account-appearance")
+        openMenu(); tap("account"); app.openAccountSettings(); tap("account-appearance")
         reach("appearance-dark"); tap("appearance-dark"); back(); tap("close")
         tap("exit-demo")
         XCTAssertTrue(app.buttons["try-demo"].waitForExistence(timeout: 10))
@@ -1718,15 +1730,32 @@ final class DemoUITests: XCTestCase {
         sleep(1)
     }
 
-    /// A place: the overview, the sessions (the menu itself, open), and Machines and Grants, from the account.
-    private func place(_ title: String) {
+    /// The menu, from wherever the app is.
+    private func openMenu() {
         if app.descendants(matching: .any)["drawer-dim"].isHittable { tap("drawer-dim") }
-        backToOverview()
+        backToMenu()
         // A tap while the page under it is still coming back (after Back or a delete) can be lost: again, once.
         if !app.descendants(matching: .any)["drawer-dim"].isHittable { tap("menu") }
         if !app.descendants(matching: .any)["drawer"].firstMatch.waitForExistence(timeout: 3) { tap("menu") }
+    }
+
+    /// The sample task, from the menu's reminder.
+    private func runDemoTask() {
+        openMenu()
+        app.reminder("run-demo-task").tap()
+    }
+
+    /// A session, from the menu.
+    private func openSession(_ title: String) {
+        openMenu()
+        tap("session-\(title)")
+    }
+
+    /// A place: the sessions (the menu itself, open), the environments' page, and Machines and Grants, from the account.
+    private func place(_ title: String) {
+        openMenu()
         switch title {
-        case "Overview": tap("overview-place")
+        case "Environments": tap("account"); app.openEnvironments()
         case "Grants": tap("account"); app.openAccountSettings(); reachInSheet("account-grants"); tap("account-grants")
         case "Machines": tap("account"); app.openAccountSettings(); reachInSheet("account-machines")
         case "All Sessions": break
@@ -1757,7 +1786,8 @@ final class DemoUITests: XCTestCase {
         XCTAssertTrue(item.exists && item.isHittable && item.frame.midY < app.frame.height - 75, "\(identifier): \(item.frame)")
     }
 
-    private func backToOverview() {
+    /// Back until the page has the menu's button.
+    private func backToMenu() {
         // A page may still be going (after a delete): until the menu's button or a Back shows.
         _ = app.buttons["menu"].waitForExistence(timeout: 5) || app.buttons["BackButton"].waitForExistence(timeout: 5)
         while !app.buttons["menu"].isHittable && !app.descendants(matching: .any)["drawer-dim"].isHittable {
@@ -1779,10 +1809,10 @@ final class DemoUITests: XCTestCase {
         XCTAssertFalse(entry.exists, "the menu closed on \(item)")
     }
 
+    /// The sample workspace, on the environments' page: one of the menu's, with no session on it.
     private func enterWorkDemo() {
         tap("try-demo")
-        tap("menu")
-        tap("overview-place")
+        tap("menu"); tap("account"); app.openEnvironments()
     }
 
     /// Turns an "All …" switch off and waits for what it lists (the projects, the agents ready on the machines): on a

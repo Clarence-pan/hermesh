@@ -589,8 +589,7 @@ func TestImportIntoGroupRoot(t *testing.T) {
 	if err := w.eng.SyncGroup("shop", root, "", []string{"shop-api", "shop-web"}, []string{"shop-web"}); err != nil {
 		t.Fatal(err)
 	}
-	// 默认导入窗口是最近 30 天，会话时间必须相对当前时刻，不能写死日历日期。
-	at := time.Now().UTC().Add(-time.Hour)
+	at := time.Now().UTC().Truncate(time.Second).AddDate(0, 0, -1) // inside the 30 days listed by default
 	w.drv.add(conv("thr_shop", root, "Across the shop", at,
 		runtime.NativeTurn{ID: "t1", Prompt: "Change both.", Replies: []string{"Done."}, Status: sessionv1.RunStatus_RUN_STATUS_COMPLETED, StartedAt: at, CompletedAt: at.Add(time.Minute)}))
 	folders := w.list(&sessionv1.ListImportableSessionsRequest{InstanceId: "importable"})

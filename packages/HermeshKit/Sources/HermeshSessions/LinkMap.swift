@@ -2,93 +2,9 @@ import CoreGraphics
 import Foundation
 import HermeshProto
 
-// The overview (docs/overview-usage.md §4): what needs the owner, as a deck;
-// the link map of who may use which environment and what goes between them
-// now; under it what runs and what finished. All of it is made here from
-// what the device already holds, so the page asks for nothing.
-
-/// A thing that needs the owner, by what it is about.
-public enum Need: Hashable, Identifiable, Sendable {
-    /// A session waits for an answer.
-    case question(String)
-    /// A request to connect, by its code.
-    case pairing(String)
-    /// Someone asks to observe a session this device shared (docs/collaboration.md §3.1), by the offer's id.
-    case shareRequest(String)
-    /// Someone asks to see a session shared as a web page (docs/session-web-share.md), by their id on its list.
-    case pageAsk(String)
-    /// A session has collaborator messages waiting for the owner (docs/collaboration-collaborator.md §3.5).
-    case proposals(String)
-    /// An invite to observe someone's session, sent to this account's email address (§4.10), by the offer's id.
-    case shareInvite(String)
-    /// A session's last turn failed.
-    case failed(String)
-    /// A grant about to end, by its id.
-    case expiring(String)
-    /// The guide put off has a step left.
-    case guide
-    /// Her runs nowhere yet.
-    case herOff
-    case notificationsOff
-    /// This device could stay quiet while a Mac is in use, told of once (docs/notifications-presence.md).
-    case onlyInUse
-    /// This phone is the only device that can approve.
-    case secondDevice
-
-    public var id: String {
-        switch self {
-        case .question(let id): "q:" + id
-        case .pairing(let code): "p:" + code
-        case .shareRequest(let id): "sr:" + id
-        case .pageAsk(let id): "pa:" + id
-        case .proposals(let id): "pr:" + id
-        case .shareInvite(let id): "si:" + id
-        case .failed(let id): "f:" + id
-        case .expiring(let id): "g:" + id
-        case .guide: "guide"
-        case .herOff: "her"
-        case .notificationsOff: "notifications"
-        case .onlyInUse: "only-in-use"
-        case .secondDevice: "device"
-        }
-    }
-}
-
-/// What needs the owner, the most pressing first: someone or something that
-/// waits (questions, the latest first; then requests to connect, then people
-/// asking to observe or inviting this owner to), what went wrong, then reminders.
-public func needs(team: TeamState, pairings: [String], shareRequests: [String] = [], pageAsks: [String] = [], shareInvites: [String] = [], expiring: [String],
-                  guide: Bool, herOff: Bool, notificationsOff: Bool, onlyInUse: Bool = false, secondDevice: Bool) -> [Need] {
-    var seenProposals: Set<String> = []
-    let proposed = (team.waiting + team.running + team.failed + team.finished)
-        .filter { $0.pendingProposals > 0 && seenProposals.insert($0.sessionID).inserted }
-        .sorted { $0.updatedDate > $1.updatedDate }
-        .map { Need.proposals($0.sessionID) }
-    return team.waiting.map { .question($0.sessionID) } + pairings.map(Need.pairing) + shareRequests.map(Need.shareRequest)
-        + pageAsks.map(Need.pageAsk)
-        + proposed + shareInvites.map(Need.shareInvite) + team.failed.map { .failed($0.sessionID) }
-        + expiring.map(Need.expiring) + (guide ? [.guide] : []) + (herOff ? [.herOff] : [])
-        + (notificationsOff ? [.notificationsOff] : []) + (onlyInUse ? [.onlyInUse] : []) + (secondDevice ? [.secondDevice] : [])
-}
-
-/// Which of the needs is in front of the deck: the one that was, while it
-/// is still there; else the one that took its place (the next, or the last
-/// when it was the last); the first when there was none.
-public func deckFront(_ needs: [Need], was id: String?, at index: Int) -> Int {
-    if let id, let i = needs.firstIndex(where: { $0.id == id }) { return i }
-    return max(0, min(index, needs.count - 1))
-}
-
-/// What just came that waits on the owner (a question, a request to
-/// connect): it goes in front of the deck, as it is why the phone rang.
-public func arrived(_ needs: [Need], before: [String]) -> Need? {
-    needs.first { need in
-        switch need {
-        case .question, .pairing, .shareRequest, .proposals, .shareInvite: !before.contains(need.id)
-        default: false
-        }
-    }
-}
+// The link map of the environments page (docs/environments.md): who may use
+// which environment and what goes between them now. All of it is made here
+// from what the device already holds, so the page asks for nothing.
 
 /// Who may use the owner's environments, the environments, and one line per
 /// (sender, environment) pair that has sessions not finished (at work,

@@ -5,7 +5,7 @@ import XCTest
 ///   composer typing, and 25Hz live token streaming
 /// - Action Panels: SideMenu drawer, 240-step ToolGroup & step output, BackgroundTasksPanel, SessionInfo 1,500-line
 ///   DiffView, and Landscape WideSidePanelHost
-/// - Demo & File Previews: Live Overview (LinkMap comets + 8 concurrent shimmers/orbits), 1,200-file directory tree,
+/// - Demo & File Previews: Environments (LinkMap comets of 8 running sessions), 1,200-file directory tree,
 ///   interactive HTML Demo (`WKWebView`), 600-line Markdown + Mermaid doc, and 3,000-line highlighted TypeScript code
 ///
 /// Invoke with:
@@ -77,8 +77,7 @@ final class PerfStressUITests: XCTestCase {
                 if dim.waitForExistence(timeout: 5) { dim.tap() }
             }
             tap("menu")
-            let overviewBtn = element("overview-place")
-            XCTAssertTrue(overviewBtn.waitForExistence(timeout: 5))
+            XCTAssertTrue(element("drawer").waitForExistence(timeout: 5))
             let drawerArea = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.72))
             let drawerTop = app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.28))
             for _ in 0 ..< 3 {
@@ -87,16 +86,16 @@ final class PerfStressUITests: XCTestCase {
             for _ in 0 ..< 3 {
                 drawerTop.press(forDuration: 0.01, thenDragTo: drawerArea, withVelocity: .fast, thenHoldForDuration: 0)
             }
-            overviewBtn.tap()
-            XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10), "Overview loaded")
+            tap("account")
+            app.openEnvironments()
         }
 
-        // 3. Overview Live Dashboard (LinkMap comets + 8 RunningTiles shimmers/orbits + scroll + tabs)
-        measure("03_Overview_LiveDashboard_IdleAndScroll") {
-            // Observe 2.0s of active Overview animations (LinkMap + 8 concurrent shimmers & orbits)
+        // 3. Environments (LinkMap comets of 8 running sessions + the cards + scroll)
+        measure("03_Environments_LinkMap_IdleAndScroll") {
+            // Observe 2.0s of the page's animations
             Thread.sleep(forTimeInterval: 2.0)
             fastScrollVertical(rounds: 2)
-            // Scroll back to top of Overview
+            // Scroll back to its top
             let top = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
             let bottom = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85))
             for _ in 0 ..< 3 {
@@ -134,7 +133,7 @@ final class PerfStressUITests: XCTestCase {
 
         // 5. Cold Open 80-Turn Mega Session (~1,800 items, Markdown, Tables, Code, Diagrams, Images, 240-step ToolGroup)
         measure("05_MegaSession_80Turns_ColdOpen") {
-            openSessionFromOverview("Mega 80-Turn Architecture")
+            openSessionFromMenu("Mega 80-Turn Architecture")
             XCTAssertTrue(element("tool-steps-summary").waitForExistence(timeout: 15), "240-step summary visible")
         }
 
@@ -283,9 +282,7 @@ final class PerfStressUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.8)
 
         // 11. Live 25Hz Token & Reasoning Streaming Session
-        if app.buttons["BackButton"].exists { app.buttons["BackButton"].tap() }
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10), "Back on Overview")
-        openSessionFromOverview("Live Streaming Stress")
+        openSessionFromMenu("Live Streaming Stress")
         measure("11_LiveStreaming_25Hz_FollowAndScroll") {
             // 2.5s of active 25Hz token + reasoning streaming while pinned to bottom, plus user scroll up & back
             Thread.sleep(forTimeInterval: 2.5)
@@ -315,15 +312,10 @@ final class PerfStressUITests: XCTestCase {
         if back.waitForExistence(timeout: 5) { back.tap() }
     }
 
-    private func openSessionFromOverview(_ title: String) {
-        let row = element("session-\(title)")
-        for _ in 0 ..< 5 where !row.exists || !row.isHittable {
-            app.swipeDown()
-        }
-        for _ in 0 ..< 5 where !row.exists || !row.isHittable {
-            app.swipeUp()
-        }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "Overview session row \(title)")
+    private func openSessionFromMenu(_ title: String) {
+        tap("menu")
+        let row = element("drawer").descendants(matching: .any)["session-\(title)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu's row \(title)")
         row.tap()
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 12), "Opened session \(title)")
     }

@@ -10,7 +10,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Ports of UnreadTests and EnvironmentOrderTests.
+// A port of UnreadTests.
 
 private fun ms(d: Instant) = d.epochSecond * 1000.0 + d.nano / 1e6
 
@@ -120,98 +120,5 @@ class UnreadTest {
         val s = SessionReadState(1.5e12, mapOf("a" to 3))
         val json = kotlinx.serialization.json.Json
         assertEquals(s, json.decodeFromString(SessionReadState.serializer(), json.encodeToString(SessionReadState.serializer(), s)))
-    }
-}
-
-class EnvironmentOrderTest {
-    private fun item(id: String, name: String, tier: EnvironmentSortTier, rtt: Long? = null) = EnvironmentOrderItem(id, name, tier, rtt)
-    private fun t(s: Double) = Instant.ofEpochMilli((s * 1000).toLong())
-
-    @Test fun ranksAllTiersWithNameTieBreak() {
-        val res = EnvironmentOrderStabilizer().update(
-            listOf(
-                item("off-a", "Alpha Offline", EnvironmentSortTier.Offline),
-                item("unr", "Bravo Unreachable", EnvironmentSortTier.Unreachable),
-                item("pause", "Charlie Paused", EnvironmentSortTier.Paused),
-                item("conn", "Delta Connecting", EnvironmentSortTier.Connecting),
-                item("slow", "Echo Slow", EnvironmentSortTier.Slow, 320),
-                item("on-b", "Zulu Online", EnvironmentSortTier.Online, 35),
-                item("on-a", "Foxtrot Online", EnvironmentSortTier.Online, 90),
-            ),
-            t(1000.0),
-        )
-        assertEquals(listOf("on-a", "on-b", "slow", "conn", "pause", "unr", "off-a"), res.orderedIds)
-        assertNull(res.nextDeadline)
-        assertFalse(res.didReorder)
-    }
-
-    @Test fun snapsImmediatelyOnFirstConnectedSnapshotAfterColdStart() {
-        val st = EnvironmentOrderStabilizer()
-        val r0 = st.update(listOf(item("linux", "Linux Studio", EnvironmentSortTier.Connecting), item("mac", "Mac mini", EnvironmentSortTier.Connecting)), t(1000.0), globalConnectivityDown = true)
-        assertEquals(listOf("linux", "mac"), r0.orderedIds)
-        val r1 = st.update(listOf(item("linux", "Linux Studio", EnvironmentSortTier.Offline), item("mac", "Mac mini", EnvironmentSortTier.Online, 40)), t(1000.2))
-        assertEquals(listOf("mac", "linux"), r1.orderedIds)
-        assertTrue(r1.didReorder)
-        assertNull(r1.nextDeadline)
-    }
-
-    @Test fun resistsBriefBlipsAndRttBoundaryOscillation() {
-        val st = EnvironmentOrderStabilizer(250, 180, 1.0, 2.5)
-        fun two(a: EnvironmentSortTier, rttA: Long?, at: Double) = st.update(listOf(item("a", "Alpha", a, rttA), item("b", "Bravo", EnvironmentSortTier.Online, 50)), t(at))
-        two(EnvironmentSortTier.Online, 50, 2000.0)
-        val blip = two(EnvironmentSortTier.Connecting, null, 2001.0)
-        assertEquals(listOf("a", "b"), blip.orderedIds)
-        assertEquals(t(2003.5), blip.nextDeadline)
-        val recovered = two(EnvironmentSortTier.Online, 60, 2002.5)
-        assertEquals(listOf("a", "b"), recovered.orderedIds)
-        assertNull(recovered.nextDeadline)
-
-        assertEquals(listOf("a", "b"), two(EnvironmentSortTier.Slow, 265, 2010.0).orderedIds)
-        val s2 = two(EnvironmentSortTier.Online, 230, 2011.5)
-        assertEquals(listOf("a", "b"), s2.orderedIds)
-        assertEquals(t(2012.5), s2.nextDeadline)
-        val s3 = two(EnvironmentSortTier.Online, 220, 2012.5)
-        assertEquals(listOf("b", "a"), s3.orderedIds)
-        assertTrue(s3.didReorder)
-        val deadband = two(EnvironmentSortTier.Online, 195, 2020.0)
-        assertEquals(listOf("b", "a"), deadband.orderedIds)
-        assertNull(deadband.nextDeadline)
-        val h1 = two(EnvironmentSortTier.Online, 160, 2022.0)
-        assertEquals(listOf("b", "a"), h1.orderedIds)
-        assertEquals(t(2023.0), h1.nextDeadline)
-        val h2 = two(EnvironmentSortTier.Online, 155, 2023.0)
-        assertEquals(listOf("a", "b"), h2.orderedIds)
-        assertTrue(h2.didReorder)
-    }
-
-    @Test fun coalescesBurstPromotionsIntoOneReorder() {
-        val st = EnvironmentOrderStabilizer(promoteDwell = 1.0, demoteDwell = 2.5, coalesceMinAge = 0.4)
-        val on = EnvironmentSortTier.Online
-        val off = EnvironmentSortTier.Offline
-        st.update(listOf(item("c", "Charlie", on, 30), item("a", "Alpha", off), item("b", "Bravo", off)), t(3000.0))
-        st.update(listOf(item("c", "Charlie", on, 30), item("a", "Alpha", on, 30), item("b", "Bravo", off)), t(3001.0))
-        st.update(listOf(item("c", "Charlie", on, 30), item("a", "Alpha", on, 30), item("b", "Bravo", on, 30)), t(3001.4))
-        val burst = st.update(listOf(item("c", "Charlie", on, 30), item("a", "Alpha", on, 30), item("b", "Bravo", on, 30)), t(3002.0))
-        assertEquals(listOf("a", "b", "c"), burst.orderedIds)
-        assertTrue(burst.didReorder)
-        assertNull(burst.nextDeadline)
-    }
-
-    @Test fun freezesDuringGlobalOutageAndActiveScroll() {
-        val st = EnvironmentOrderStabilizer(promoteDwell = 1.0, demoteDwell = 2.5)
-        assertEquals(listOf("z", "a"), st.update(listOf(item("z", "Zulu", EnvironmentSortTier.Online, 40), item("a", "Alpha", EnvironmentSortTier.Offline)), t(4000.0)).orderedIds)
-        val outage = st.update(
-            listOf(item("z", "Zulu", EnvironmentSortTier.Connecting), item("a", "Alpha", EnvironmentSortTier.Connecting)), t(4005.0), globalConnectivityDown = true,
-        )
-        assertEquals(listOf("z", "a"), outage.orderedIds)
-        assertNull(outage.nextDeadline)
-        val both = listOf(item("z", "Zulu", EnvironmentSortTier.Online, 40), item("a", "Alpha", EnvironmentSortTier.Online, 40))
-        st.update(both, t(4010.0), interactionLocked = true)
-        val stillScrolling = st.update(both, t(4015.0), interactionLocked = true)
-        assertEquals(listOf("z", "a"), stillScrolling.orderedIds)
-        assertNull(stillScrolling.nextDeadline)
-        val released = st.update(both, t(4015.1))
-        assertEquals(listOf("a", "z"), released.orderedIds)
-        assertTrue(released.didReorder)
     }
 }

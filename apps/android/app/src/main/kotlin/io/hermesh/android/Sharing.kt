@@ -190,7 +190,7 @@ suspend fun AppModel.openShareNotice(offer: String) {
 /** Closes a session's page wherever it is open. */
 fun AppModel.leaveSession(id: String) {
     path = path.filter { it != Route.Session(id) }
-    if (root == Root.Session(id)) root = Root.Overview
+    if (root == Root.Session(id)) root = Root.NewSession()
 }
 
 // Changing it.

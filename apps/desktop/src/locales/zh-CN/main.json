@@ -36,7 +36,7 @@
     },
     "view": {
       "title": "显示",
-      "overview": "概览",
+      "environments": "环境",
       "nextAttention": "下一个需要处理的任务",
       "nextActive": "下一个进行中的任务",
       "showInspector": "显示信息面板",

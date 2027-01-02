@@ -121,13 +121,9 @@
     "proposal": "Nachricht von {{name}} wartet auf dich"
   },
   "attention": {
-    "asks": "{{name}} hat deine Einladung zu „{{title}}“ angenommen und wartet auf deine Bestätigung",
-    "open": "Ansehen",
+    "asks": "{{name}} hat deine Einladung angenommen und wartet auf deine Bestätigung",
     "invited": "{{name}} hat dich zur Zusammenarbeit an einer Sitzung eingeladen",
-    "invitedDetail": "An deine E-Mail-Adresse gesendet. Nach deiner Annahme bestätigt die Person.",
-    "proposals_one": "Nachricht von {{name}} wartet auf dich · {{count}}",
-    "proposals_other": "Nachrichten von {{name}} warten auf dich · {{count}}",
-    "and": ", ",
+    "invitedDetail": "Nach deiner Annahme bestätigt die Person",
     "proposalsShort_one": "{{count}} Nachricht wartet auf dich",
     "proposalsShort_other": "{{count}} Nachrichten warten auf dich"
   },
@@ -257,7 +253,6 @@
     "changed": "Die Unterhaltung hat sich seitdem geändert",
     "update": "Aktualisieren",
     "updated": "Auf den neuesten Stand gebracht",
-    "attention": "{{name}} möchte „{{title}}“ ansehen",
     "notice": "{{name}} möchte ansehen, was du geteilt hast",
     "noticeBody": "Wenn du es erlaubst, kann die Person die Seite öffnen.",
     "deleteEnds": "Sie wird auch nicht mehr geteilt, und ihr Link funktioniert nicht mehr.",

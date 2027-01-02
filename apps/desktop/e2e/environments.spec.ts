@@ -1,12 +1,12 @@
 import { create, toBinary } from "@bufbuild/protobuf";
 import { QueryWorkResponseSchema } from "@hermesh/proto/local";
 import { expect, test, type ElectronApplication, type Locator, type Page } from "@playwright/test";
-import { launch, mapHeight, openUsageLimits, snap, thisComputer, sessionList, navTo, pickFrom } from "./app";
+import { launch, mapHeight, openEnvironments, openUsageLimits, snap, thisComputer, sessionList, pickFrom } from "./app";
 
 test("map height waits for the first resize delivery after navigation", async () => {
   const { app, page } = await launch();
   try {
-    await (await sessionList(page)).getByRole("listitem").first().click(); // Unmount the overview before observing its next first layout.
+    await (await sessionList(page)).getByRole("listitem").first().click(); // Unmount the page before observing its next first layout.
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setSize(1009, 800));
     await page.evaluate(() => {
       const real = window.ResizeObserver;
@@ -22,7 +22,7 @@ test("map height waits for the first resize delivery after navigation", async ()
         }
       };
     });
-    await navTo(page, /^概览/);
+    await openEnvironments(app, page);
     const map = page.getByRole("region", { name: "链路" });
     await expect(map).toBeVisible();
     const stage = map.locator(".lmap-stage");
@@ -41,40 +41,59 @@ test("map height waits for the first resize delivery after navigation", async ()
   }
 });
 
-// The overview: what needs the owner, what runs now, the link map of grants,
-// machines and projects, and what finished last, from the fixture's sessions.
-// The numbers are in the account menu (docs/overview-usage.md).
-test("进行中 is a tile per session at work: who sent it to whom, the tool in use and the time worked; what waits or failed is under 需要你处理", async () => {
+// The environments (docs/environments.md), from the account menu: the link map of grants, machines and projects, and a
+// card for every machine, on the fixture's one. The numbers are in the account menu (docs/overview-usage.md).
+test("a card for every machine under the map: what it is, how much runs there, its agents, how it is reached and its disk; it opens the machine's settings", async () => {
   const { app, page } = await launch();
-  // What waits, what runs, then the map; no views to switch.
   await expect(page.getByRole("tab")).toHaveCount(0);
-  await expect.poll(() => page.locator(".ov > section").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["需要你处理", "进行中", "链路", "最近完成"]);
-  const work = page.getByRole("region", { name: "进行中" });
-  const rows = work.getByRole("listitem");
-  await expect(rows).toHaveCount(1);
-  await expect(work.locator(".sec-h .n")).toHaveText("1");
-  const running = rows.filter({ hasText: "跑很久" });
-  await expect(running).toContainText(/demo · \S/);
-  await expect(running).not.toContainText("→");
-  await expect(running.locator(".tm-when")).toHaveText(/^\d+:\d\d$/);
-  // The question and the failures are under 需要你处理 only (docs/her-team.md §14.4), who waits before what failed,
-  // and the overview's row says so with a dot.
-  for (const title of ["选颜色", "限流", "崩溃"]) await expect(work).not.toContainText(title);
-  const needs = page.getByRole("region", { name: "需要你处理" });
-  await expect(needs.getByRole("listitem")).toHaveText([/选颜色/, /限流|崩溃/, /限流|崩溃/]);
-  await expect(page.getByRole("button", { name: /^概览/ }).getByRole("img", { name: /项需要处理/ })).toBeVisible();
-  // What finished last, under it; every session is the sidebar's list, so 查看全部 is there only while it is hidden.
-  const finished = page.getByRole("region", { name: "最近完成" });
-  await expect(finished.locator(".tm-row")).toHaveText(/写 hello.*2 个文件/);
-  await expect(finished.getByRole("button", { name: "查看全部" })).toHaveCount(0);
-  await page.getByRole("button", { name: "隐藏边栏" }).click();
-  await finished.getByRole("button", { name: "查看全部" }).click();
-  await expect(await sessionList(page)).toBeVisible();
-  await expect(finished.getByRole("button", { name: "查看全部" })).toHaveCount(0);
-  await snap(page, "overview");
-  await running.getByRole("button").click();
-  await expect(page.getByRole("heading", { name: "跑很久" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "概览" })).toHaveCount(0);
+  await expect.poll(() => page.locator(".ov > section").evaluateAll((els) => els.map((el) => el.getAttribute("aria-label")))).toEqual(["链路", "全部环境"]);
+  await expect(page.locator(".ov-h")).toContainText("你的 agent 能用 1 个环境");
+  const map = page.getByRole("region", { name: "链路" });
+  const card = page.getByTestId(/^environment-/);
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".dev-t small")).toHaveText(new RegExp(`^${thisComputer} · `));
+  // The one at work and the one that waits for an answer, as the machine's own page counts them.
+  await expect(card.locator(".dev-st")).toHaveText("2 个任务运行中");
+  await expect(card.locator(".dev-f")).toContainText("本机");
+  await expect(card.locator(".dev-f")).toContainText(/磁盘剩余 \d/);
+  // Codex is installed and not signed in: faint, and it says so.
+  await expect(card.locator(".dev-ags [title='未登录']")).toHaveCount(1);
+  await snap(page, "environments");
+  // The card and its node on the map light each other.
+  const node = map.getByRole("button", { name: thisComputer, exact: true });
+  await card.hover();
+  await expect(map.locator(".lm-edge.scope, .lm-edge.on").first()).toBeAttached();
+  await node.hover();
+  await expect(card).toHaveClass(/\blit\b/);
+  await page.mouse.move(0, 0);
+  await expect(card).not.toHaveClass(/\blit\b/);
+
+  // With one machine there is room to add another; the page's head adds too, and connects an agent.
+  await page.locator(".dev.add").click();
+  await expect(page.getByRole("dialog", { name: "添加环境" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.locator(".ov-h").getByRole("button", { name: "连接 agent…" }).click();
+  await expect(page.getByRole("dialog", { name: "连接你的 Agent" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const [settings] = await Promise.all([app.waitForEvent("window"), card.click()]);
+  await settings.waitForLoadState();
+  await expect(settings.getByRole("main", { name: thisComputer })).toBeVisible();
+  await app.close();
+});
+
+test("the account menu opens the environments, over the sidebar's rows, which keep to New Session and Her", async () => {
+  const { app, page } = await launch();
+  await (await sessionList(page)).getByText("写 hello", { exact: true }).click();
+  await expect(page.getByRole("heading", { name: "写 hello" })).toBeVisible();
+  const foot = page.locator(".side-foot");
+  const item = page.locator(".acct-menu").getByRole("menuitem", { name: /^环境/ });
+  await pickFrom(foot, item);
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
+  await expect(page.locator(".side-nav .nav-i")).toHaveText([/^新建/, /^Her/]);
+  await expect(page.locator(".side-nav .nav-i.sel")).toHaveCount(0);
   await app.close();
 });
 
@@ -87,10 +106,9 @@ test("pointers: what can be clicked shows the hand, the map's cards too; the hub
   // The hand on whatever can be clicked (docs/her-conversations.md D17).
   for (const name of ["bot", thisComputer, "demo"]) expect(await cursor(map.getByRole("button", { name, exact: true }))).toBe("pointer");
   expect(await cursor(page.getByRole("button", { name: "管理授权…" }))).toBe("pointer");
-  // The session list: a heading and a text link, the hand both; then back to the overview.
+  // The session list: a heading and a text link, the hand both.
   expect(await cursor((await sessionList(page)).getByRole("button", { name: /^已结束/ }))).toBe("pointer");
   expect(await cursor(page.getByRole("button", { name: "显示已归档" }))).toBe("pointer");
-  await navTo(page, /^概览/);
   const icon = map.locator(".lmap-icon");
   expect(await icon.evaluate((el) => (el as HTMLElement).offsetWidth)).toBe(72); // before scaling to the window
   const look = () => icon.evaluate((el) => getComputedStyle(el).backgroundImage + getComputedStyle(el.querySelector(".hm-beam")!).mixBlendMode);
@@ -98,12 +116,12 @@ test("pointers: what can be clicked shows the hand, the map's cards too; the hub
   const light = await look();
   expect(light).toContain("rgb(255, 255, 255)");
   expect(light).toContain("multiply");
-  await snap(page, "overview-hub-light");
+  await snap(page, "environments-hub-light");
   await page.emulateMedia({ colorScheme: "dark" });
   const dark = await look();
   expect(dark).toContain("rgb(38, 40, 51)");
   expect(dark).toContain("plus-lighter");
-  await snap(page, "overview-hub-dark");
+  await snap(page, "environments-hub-dark");
   await app.close();
 });
 
@@ -118,10 +136,10 @@ test("a node clicked on the link map shows the sessions through it under the map
   // Hovering a grant shows where it may work: here, every machine and project.
   await bot.hover();
   await expect(map.locator(".lm-edge.scope")).toHaveCount(2); // hub → this Mac, this Mac → demo
-  await snap(page, "overview-scope");
+  await snap(page, "environments-scope");
   await page.mouse.move(0, 0);
   await expect(map.locator(".lm-edge.scope")).toHaveCount(0);
-  const work = page.getByRole("region", { name: "进行中" });
+  const cards = page.getByRole("region", { name: "全部环境" });
   const condition = page.locator(".wcond");
   const top = (await map.boundingBox())!.y;
 
@@ -138,17 +156,16 @@ test("a node clicked on the link map shows the sessions through it under the map
     const rows = page.getByRole("region", { name: text }).getByRole("listitem");
     // Who waits, what failed, what runs, then what finished: each says how it stands.
     await expect(rows).toHaveText([/选颜色.*等你回答/, /出错|已崩溃/, /出错|已崩溃/, /跑很久.*\d+:\d\d/, /写 hello/]);
-    await expect(page.getByRole("region", { name: "最近完成" })).toHaveCount(0);
-    // What runs stays above the map, which does not move.
-    await expect(work.getByRole("listitem")).toHaveCount(1);
+    // They take the cards' place; the map does not move.
+    await expect(cards).toHaveCount(0);
     expect((await map.boundingBox())!.y).toBe(top);
   }
   await page.mouse.move(0, 0);
-  await snap(page, "overview-pick");
+  await snap(page, "environments-pick");
   // Clicking it again, the hub or 显示全部 goes back to all.
   await map.getByRole("button", { name: "demo", exact: true }).click();
   await expect(condition).toHaveCount(0);
-  await expect(page.getByRole("region", { name: "最近完成" })).toBeVisible();
+  await expect(cards).toBeVisible();
   await bot.click();
   await map.locator(".lmap-hub").click();
   await expect(condition).toHaveCount(0);
@@ -167,7 +184,7 @@ test("a node clicked on the link map shows the sessions through it under the map
   await app.close();
 });
 
-test("the same token usage follows the overview language", async () => {
+test("the same token usage follows the app's language", async () => {
   const turn = { bucket: 6, inputTokens: 999_000_000_000n, outputTokens: 1_000_000_000n };
   const body = Array.from(toBinary(QueryWorkResponseSchema, create(QueryWorkResponseSchema, { turns: [turn], rangeTurns: [turn] })));
   for (const [language, tab, title, total, facts] of [
@@ -245,7 +262,7 @@ test("用量 counts a range under its filters: a measure a row beside its chart,
   const { app, page } = await launch();
   try {
     const usage = page.getByRole("region", { name: "用量" });
-    await expect(usage).toHaveCount(0); // the overview asks for no counts
+    await expect(usage).toHaveCount(0); // the page asks for no counts
     const sheet = await openUsageLimits(page);
     await sheet.getByRole("tab", { name: "用量" }).click();
     const menu = await menus(app);
@@ -281,7 +298,7 @@ test("用量 counts a range under its filters: a measure a row beside its chart,
     expect(await tasks.locator(".us-bar").evaluate((el) => getComputedStyle(el).borderTopLeftRadius)).toBe("3px");
     await tasks.locator(".us-slots i").last().hover();
     await expect(tasks.locator(".u-tip")).toHaveText(new RegExp(`^${ran} 个任务运行过.*周.*Gemini CLI${ran}$`));
-    await snap(page, "overview-usage");
+    await snap(page, "usage");
     // Clicked in the legend a part is seen alone in both charts; the page's filters and numbers stay. Again, all.
     await legend.first().click();
     await expect(legend.first()).toHaveAttribute("aria-pressed", "true");
@@ -304,7 +321,7 @@ test("用量 counts a range under its filters: a measure a row beside its chart,
     await expect(tasks.locator(".u-tip")).toHaveText(new RegExp(`^${ran} 个任务运行过.*周`));
     await tokens.locator(".us-slots i.now").hover();
     await expect(tokens.locator(".u-tip")).toHaveText(/^\d+(\.\d)?(?:千|万|亿|万亿)? token/);
-    await snap(page, "overview-usage-total");
+    await snap(page, "usage-total");
 
     // A filter's menu is the system's, under its button: each choice with its work in the range, the chosen checked.
     const agent = usage.getByRole("button", { name: "Agent 提供方" });
@@ -378,32 +395,31 @@ test("用量 counts a range under its filters: a measure a row beside its chart,
     await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].setContentSize(640, 900));
     await expect.poll(async () => (await tasks.locator(".us-plot").boundingBox())!.y - (await tasks.locator(".us-lead").boundingBox())!.y).toBeGreaterThan(100);
     expect(await sheet.locator(".ul-b").evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-    await snap(page, "overview-usage-narrow");
+    await snap(page, "usage-narrow");
   } finally {
     await app.close();
   }
 });
 
 // One line across the top, as in Apple Music: the title and the sidebar's
-// first button are centred on the same height. Adding lives in the sidebar.
-test("the overview's title and the sidebar's first button share a centre line", async () => {
+// first button are centred on the same height.
+test("the environments' title and the sidebar's first button share a centre line", async () => {
   const { app, page } = await launch();
   const centre = async (l: ReturnType<typeof page.locator>) => {
     const b = (await l.boundingBox())!;
     return b.y + b.height / 2;
   };
-  const title = await centre(page.getByRole("heading", { name: "概览", level: 1 }));
+  const title = await centre(page.getByRole("heading", { name: "环境", level: 1 }));
   const first = await centre(page.locator(".side-nav .nav-i").first());
   console.log("centres", { title, first });
   expect(Math.abs(title - first)).toBeLessThanOrEqual(1);
-  await expect(page.getByRole("button", { name: "新建", exact: true })).toHaveCount(0);
   await app.close();
 });
 
-test("the overview stays centered when resizing the window or hiding the sidebar", async () => {
+test("the environments stay centered when resizing the window or hiding the sidebar", async () => {
   const { app, page } = await launch();
   try {
-    await expect(page.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
     for (const width of [980, 1360]) {
       await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
       for (const sidebar of [true, false]) {
@@ -423,7 +439,7 @@ test("the overview stays centered when resizing the window or hiding the sidebar
         }));
         expect(layout.width).toBeCloseTo(Math.min(980, layout.available), 0);
         expect(layout.overflow).toBeLessThanOrEqual(1);
-    await snap(page, `overview-centered-${width}-${sidebar ? "sidebar" : "no-sidebar"}`);
+    await snap(page, `environments-centered-${width}-${sidebar ? "sidebar" : "no-sidebar"}`);
         if (!sidebar) await page.getByRole("button", { name: "显示边栏" }).click();
       }
     }
@@ -469,13 +485,16 @@ test("owner sessions add 你 to the link map, merge same-route lines by stroke w
       await expect(page.getByTestId("thread-page")).toBeVisible();
       await pickFrom(page.getByRole("button", { name: "项目" }), page.getByTestId("project-item-demo"));
       await page.getByTestId("thread-composer-input").click();
-      await pickFrom(page.getByRole("button", { name: "模型" }), page.getByTestId("picker-provider-scripted").getByTestId("picker-model-scripted-pro"));
+      // The picker shows one agent's models at a time: the scripted agent first, then its model.
+      await pickFrom(page.getByRole("button", { name: "模型" }), page.getByTestId("model-agent-switcher"));
+      await page.getByTestId("model-tab-scripted").click();
+      await page.getByTestId("picker-provider-scripted").getByTestId("picker-model-scripted-pro").click();
       await page.getByTestId("thread-composer-input").fill(`sleep 30s\nsay owner_${n}`);
       await page.getByTestId("composer-submit-btn").click();
       await expect(page.getByTestId("composer-stop-btn")).toBeVisible({ timeout: 15_000 });
     }
 
-    await navTo(page, /^概览/);
+    await openEnvironments(app, page);
     const you = map.getByRole("button", { name: "你", exact: true });
     await expect(you).toBeVisible();
     await expect(you).toHaveText("你");

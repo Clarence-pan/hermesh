@@ -124,6 +124,19 @@ export const DARK_PALETTE: HermeshPalette = {
   mathArgb: 0xfff5f5f7,
 };
 
+export function hexWithAlpha(hexColor: string, alpha: number): string {
+  const clean: string = hexColor.startsWith('#') ? hexColor.slice(1) : hexColor;
+  const rgb: string = clean.length === 8 ? clean.slice(2) : clean;
+  if (rgb.length !== 6) {
+    return hexColor;
+  }
+  const r: number = Number.parseInt(rgb.slice(0, 2), 16);
+  const g: number = Number.parseInt(rgb.slice(2, 4), 16);
+  const b: number = Number.parseInt(rgb.slice(4, 6), 16);
+  const a: number = Math.max(0, Math.min(1, alpha));
+  return `rgba(${r}, ${g}, ${b}, ${a.toFixed(3)})`;
+}
+
 export function paletteForMode(darkMode: boolean): HermeshPalette {
   return darkMode ? DARK_PALETTE : LIGHT_PALETTE;
 }

@@ -234,7 +234,7 @@ test("CSS variables resolve across desktop and console, light tokens pair with d
     "apps/desktop/src/renderer/src/her/her.css": 43,
     "apps/desktop/src/renderer/src/her/preview/preview.css": 4,
     "apps/desktop/src/renderer/src/her/progress.css": 1,
-    "apps/desktop/src/renderer/src/importReminder.css": 2,
+    "apps/desktop/src/renderer/src/reminders.css": 2,
     "apps/desktop/src/renderer/src/overview/overview.css": 29,
     "apps/desktop/src/renderer/src/screen/screen.css": 2,
     "apps/desktop/src/renderer/src/session/composer.css": 6,

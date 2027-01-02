@@ -14,7 +14,7 @@ export type DropLabel = `${"open" | "move"}${Cap[Side]}` | "openInPane" | "openH
 export type Aim = { drop: SessionDrop | null; area?: Rect; label?: DropLabel; refused?: Exclude<Refusal, "same"> };
 export type Places = {
   window: { width: number; height: number };
-  /** The session area while a page that is no pane's covers it (the overview, Her). */
+  /** The session area while a page that is no pane's covers it (the environments, Her). */
   page: Rect | null;
   /** Where the panes are, and those that show. */
   area: Rect;

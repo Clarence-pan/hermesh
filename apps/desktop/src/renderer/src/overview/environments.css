@@ -1,0 +1,37 @@
+/* The environments page (Environments.tsx): a faint glow behind its head and map, and a card for every machine. */
+.env-aura{position:absolute;inset:0 0 auto;height:600px;overflow:hidden;pointer-events:none;-webkit-mask-image:linear-gradient(black 60%,transparent);mask-image:linear-gradient(black 60%,transparent)}
+.env-aura::before{content:"";position:absolute;inset:0;opacity:var(--env-glow);background:radial-gradient(380px 310px at 64% 262px,var(--env-glow-b) 12%,transparent),radial-gradient(380px 310px at 33% 262px,var(--env-glow-a) 12%,transparent)}
+/* A fine grain over the glow, so that it doesn't band. */
+.env-aura::after{content:"";position:absolute;inset:0;opacity:.05;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E")}
+.env-s{position:relative}
+.env-acts{display:flex;gap:8px;flex:none}
+.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:13px}
+.dev{min-width:0;padding:15px 16px 0;display:flex;flex-direction:column;cursor:pointer;text-align:left;transition:background .15s,box-shadow .2s}
+.dev:hover,.dev.lit{background:color-mix(in srgb,var(--l1) 3.5%,var(--win2))}
+.dev.ring{box-shadow:0 0 0 1.5px var(--accent)}
+.dev-h{display:flex;gap:14px;align-items:flex-start}
+.dev-t{flex:1;min-width:0;display:flex;flex-direction:column;padding-top:3px}
+.dev-t b{font-size:15px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:center;gap:5px}
+.dev-t :is(b,small)>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dev-ok{display:flex;flex:none;color:var(--green)}
+.dev-ok .ic{width:13px;height:13px}
+.dev-t small{display:flex;font-size:12px;color:var(--l2);margin-top:1px}
+.dev-t small>:is(.link,i){flex:none;font-size:12px;font-style:normal}
+.dev-t small>:is(.link,i)::before{content:"·";margin:0 4px;color:var(--l2)}
+.dev-st{display:flex;align-items:center;flex-wrap:wrap;gap:0 6px;font-size:12px;color:var(--l2);margin-top:5px}
+.dev-st .run-dots{height:10px}
+.dev-st :is(.warn,.bad){display:flex;align-items:center;gap:5px}
+.dev-st .bad{color:var(--red)}
+.dev-st .ic{width:13px;height:13px}
+.dev-a{display:flex;gap:2px;margin:-3px -6px 0 0}
+.dev-f{display:flex;align-items:center;gap:14px;height:39px;margin-top:12px;border-top:.5px solid var(--sep);font-size:12px;color:var(--l2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.dev-f>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.dev-f .warn{color:var(--orange)}
+/* As many of its agents as fit on the line. */
+.dev-f .dev-ags{flex:1;min-width:0;height:18px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;overflow:hidden}
+.dev-ags>span{display:flex}
+.dev-ags .gcat{width:18px;height:18px}
+.dev-ags .out{opacity:.35}
+.dev.off :is(.dev-t b,.dev-ags){opacity:.55}
+.dev.add{border:1px dashed var(--l4);background:none;align-items:center;justify-content:center;gap:4px;min-height:132px;padding:16px;text-align:center;color:var(--l2);font-size:12px;border-radius:var(--r-panel);text-wrap:balance}
+.dev.add b{font-size:13px;font-weight:500;color:var(--l1);display:flex;align-items:center;gap:6px}

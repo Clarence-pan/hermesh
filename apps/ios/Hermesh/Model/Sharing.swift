@@ -203,7 +203,7 @@ extension AppModel {
 
     func leaveSession(_ id: String) {
         path.removeAll { $0 == .session(id) }
-        if case .session(let cur) = root, cur == id { root = .overview }
+        if case .session(let cur) = root, cur == id { root = .newSession() }
     }
 
     // MARK: Changing it

@@ -156,7 +156,6 @@ class SessionsTest {
         assertNull(sectionNewTarget(sec(byProject, "archived")))
         assertEquals(SectionNewTarget(agentId = HER_AGENT), sectionNewTarget(sec(byProject, HER_SECTION)))
         assertEquals(SectionNewTarget(machineId = "m2", projectId = "web"), sectionNewTarget(sec(byProject, "web")))
-        assertEquals(SectionNewTarget(machineId = "m3", projectId = "web"), sectionNewTarget(sec(byProject, "web"), "m3"))
         fun p(m: String) = Local.Project.newBuilder().setMachineId(m).setProjectId("web").build()
         fun m(id: String) = Local.Machine.newBuilder().setMachineId(id).build()
         assertEquals(
@@ -174,7 +173,6 @@ class SessionsTest {
         val byAgent = secs(all, SessionListLayout(group = SessionGrouping.Agent, newestFirst = false))
         assertEquals(SectionNewTarget(agentId = HER_AGENT), sectionNewTarget(sec(byAgent, HER_AGENT)))
         assertEquals(SectionNewTarget(preferredMachineId = "m2", fallbackProjectId = "web", agentId = "codex"), sectionNewTarget(sec(byAgent, "codex")))
-        assertEquals(SectionNewTarget(machineId = "m3", fallbackProjectId = "web", agentId = "codex"), sectionNewTarget(sec(byAgent, "codex"), "m3"))
 
         for (g in listOf(SessionGrouping.Status, SessionGrouping.Date)) {
             for (s in secs(all, SessionListLayout(group = g))) assertNull(sectionNewTarget(s))

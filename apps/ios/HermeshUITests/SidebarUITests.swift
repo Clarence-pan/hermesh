@@ -5,7 +5,7 @@ import XCTest
 /// Regression tests for the iPhone session sidebar's floating account button over a long list
 /// in both dark and light mode (no horizontal mask covering rows beside the avatar, avatar tap
 /// and row taps beside it work, and scrolling reaches the final row above the avatar).
-/// Also checks the Overview row while tasks are running and the connection is down.
+/// Also checks the reminders over that list, and the notice of a connection that is down.
 ///
 ///     xcodebuild test -project apps/ios/Hermesh.xcodeproj -scheme Hermesh \
 ///         -destination 'platform=iOS Simulator,name=…' -only-testing:HermeshUITests/SidebarUITests
@@ -24,7 +24,7 @@ final class SidebarUITests: XCTestCase {
     }
 
     func testLongSidebarNoBottomMaskDarkAndLight() throws {
-        launchDemo(["-DemoSessions", "24"])
+        launchDemo(["-DemoSessions", "24", "-DemoNoReminders"])
         openDrawer()
         for mode in ["dark", "light"] {
             setAppearance(mode)
@@ -49,9 +49,47 @@ final class SidebarUITests: XCTestCase {
                       "tapping a row beside the floating account button should open its session")
     }
 
-    /// The avatar button opens a pull-up menu of two, as on the Mac: Usage and Limits, and Settings. Pairing is in the
-    /// overview's +, and New Session / Her / Overview are the sidebar's own.
-    func testAccountMenuIsUsageAndSettings() {
+    /// With reminders over the account button, the list ends above them: nothing of it shows, or can be tapped, beside
+    /// the account button, and its last row scrolls clear of them.
+    func testRemindersOverALongSidebar() {
+        launchDemo(["-DemoSessions", "24"])
+        openDrawer()
+        let drawer = app.descendants(matching: .any)["drawer"].firstMatch
+        let account = app.buttons["account"], all = app.buttons["reminders-all"]
+        for mode in ["dark", "light"] {
+            setAppearance(mode)
+            XCTAssertTrue(all.waitForExistence(timeout: 10), "the reminders (\(mode))")
+            scrollDrawerToTop(drawer)
+            usleep(400_000)
+            let shot = XCUIScreen.main.screenshot()
+            attach(shot, name: "sidebar-\(mode)-reminders")
+            let beside = CGRect(x: account.frame.maxX + 12, y: account.frame.minY + 10,
+                                width: max(20, drawer.frame.maxX - account.frame.maxX - 36), height: max(16, account.frame.height - 14))
+            let stats = contrastStats(in: shot.image, rectInPoints: beside)
+            XCTAssertLessThan(stats.range, 0.08, "a row shows beside the account button in \(mode) mode (luminance range=\(stats.range))")
+        }
+        app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: (account.frame.maxX + drawer.frame.maxX) / 2, dy: account.frame.midY))
+            .tap()
+        XCTAssertFalse(app.buttons["session-info"].waitForExistence(timeout: 2), "a row that can't be seen opened")
+        XCTAssertTrue(all.isHittable, "the menu stays")
+
+        let lastRow = app.buttons["session-Sidebar Task 24"]
+        for _ in 0..<8 where !lastRow.exists || lastRow.frame.maxY > all.frame.minY {
+            let start = drawer.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
+            let end = drawer.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.2))
+            start.press(forDuration: 0.05, thenDragTo: end, withVelocity: .default, thenHoldForDuration: 0)
+            usleep(400_000)
+        }
+        attach(XCUIScreen.main.screenshot(), name: "sidebar-reminders-bottom")
+        XCTAssertLessThanOrEqual(lastRow.frame.maxY, all.frame.minY, "the last row clear of the reminders: \(lastRow.frame), \(all.frame)")
+        lastRow.tap()
+        XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "the last row opens its session")
+    }
+
+    /// The avatar button opens a pull-up menu of three, as on the Mac: Usage and Limits, Environments, and Settings.
+    /// Pairing is in the environments' +, and New Session and Her are the sidebar's own.
+    func testAccountMenu() {
         launchDemo(["-DemoSessions", "24"])
         openDrawer()
         let drawer = app.descendants(matching: .any)["drawer"].firstMatch
@@ -68,16 +106,17 @@ final class SidebarUITests: XCTestCase {
         }
         XCTAssertTrue(lastRow.isHittable, "scrolled to bottom of 24-session list")
 
-        // The native pull-up menu of the avatar button: the two, and nothing that has its place elsewhere.
+        // The native pull-up menu of the avatar button: the three, and nothing that has its place elsewhere.
         account.tap()
         XCTAssertTrue(app.accountSettingsItem.waitForExistence(timeout: 5), "expected account-settings-open in account menu")
-        for redundant in ["account-menu-new", "account-menu-her", "account-menu-overview"] {
+        for redundant in ["account-menu-new", "account-menu-her"] {
             XCTAssertFalse(app.buttons[redundant].exists, "redundant \(redundant) should not appear in account menu")
         }
         for title in ["Connect an Agent…", "Add Environment…", "Scan a Code…", "Enter a Pairing Code…"] {
-            XCTAssertFalse(app.buttons[title].exists, "'\(title)' is in the overview's +")
+            XCTAssertFalse(app.buttons[title].exists, "'\(title)' is in the environments' +")
         }
-        XCTAssertLessThan(app.accountUsageItem.frame.minY, app.accountSettingsItem.frame.minY, "Settings last")
+        XCTAssertLessThan(app.accountUsageItem.frame.minY, app.accountEnvironmentsItem.frame.minY, "Usage and Limits first")
+        XCTAssertLessThan(app.accountEnvironmentsItem.frame.minY, app.accountSettingsItem.frame.minY, "Settings last")
         attach(XCUIScreen.main.screenshot(), name: "sidebar-account-menu")
 
         app.openUsageLimits()
@@ -164,7 +203,7 @@ final class SidebarUITests: XCTestCase {
                        "viewing the completed session clears the unread dot and reveals Pushed")
     }
 
-    /// Exercises Duo's decoupled two-state vertical bar when closed (`[ Conversations -> New Session | Sessions </> | Her | Overview ]`
+    /// Exercises Duo's decoupled two-state vertical bar when closed (`[ Conversations -> New Session | Sessions </> | Her ]`
     /// in `UITabBar` while a page is in view, locking `Sessions </>` while viewing any session so a single thumb tap returns
     /// to `SessionsHubView` and `Conversations 💬` jumps straight to New Session; hiding `UITabBar` and all page toolbar items
     /// when the sidebar slides out) and conventional split-view mode when unfolded beside the page.
@@ -172,29 +211,23 @@ final class SidebarUITests: XCTestCase {
         launchDemo(["-HermeshTestDuoTabs", "YES", "-HermeshTestTurns", "YES"])
         let tabBar = app.tabBars.firstMatch
         XCTAssertTrue(tabBar.waitForExistence(timeout: 10), "native UITabBar shown on Duo closed page")
-        for id in ["conversations-place", "sessions-place", "her-place", "overview-place"] {
-            XCTAssertTrue(tabBar.buttons[id].exists, "expected \(id) in native 4-button UITabBar")
+        for id in ["conversations-place", "sessions-place", "her-place"] {
+            XCTAssertTrue(tabBar.buttons[id].exists, "expected \(id) in native 3-button UITabBar")
         }
         for forbiddenWhenClosed in ["account", "new-session-place", "new", "menu-close", "search", "view-options"] {
             XCTAssertFalse(app.buttons[forbiddenWhenClosed].exists, "\(forbiddenWhenClosed) must not appear while sidebar is closed on Her")
         }
 
-        // Overview tab opens Overview, its + the only place for pairing on Duo closed; tapping See All switches straight to the
-        // Sessions </> tab (full SessionsHubView) instead of pushing a stale list.
-        tabBar.buttons["overview-place"].tap()
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10))
-        XCTAssertTrue(tabBar.buttons["overview-place"].isSelected)
-        XCTAssertTrue(app.buttons["new"].waitForExistence(timeout: 5), "+ on Overview when Duo sidebar is closed")
-        attach(XCUIScreen.main.screenshot(), name: "duo-closed-overview")
-        let seeAll = app.buttons["see-all"]
-        for _ in 0 ..< 5 where !seeAll.isHittable { app.swipeUp() }
-        XCTAssertTrue(seeAll.waitForExistence(timeout: 5) && seeAll.isHittable, "See All under Recently Finished on Overview")
-        seeAll.tap()
-        let hubFromOverview = app.descendants(matching: .any)["sessions-hub"].firstMatch
-        XCTAssertTrue(hubFromOverview.waitForExistence(timeout: 10), "See All on Duo closed opens SessionsHubView")
-        XCTAssertTrue(tabBar.buttons["sessions-place"].isSelected, "See All switches vertical tab bar to Sessions </>")
-        XCTAssertFalse(tabBar.buttons["overview-place"].isSelected)
-        XCTAssertEqual(app.staticTexts["sessions-hub-title"].label, "Tasks", "unified Tasks title on SessionsHubView")
+        // Environments, from the sidebar's account menu, its + the only place for pairing on Duo closed. A tab leads away
+        // from it, the one lit before too.
+        app.buttons["menu"].tap()
+        XCTAssertTrue(app.buttons["account"].waitForExistence(timeout: 10))
+        app.buttons["account"].tap()
+        app.openEnvironments()
+        XCTAssertTrue(app.buttons["new"].waitForExistence(timeout: 5), "+ on Environments when Duo sidebar is closed")
+        attach(XCUIScreen.main.screenshot(), name: "duo-closed-environments")
+        tabBar.buttons["her-place"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["her-composer"].firstMatch.waitForExistence(timeout: 10), "Her's tab opens Her")
 
         tabBar.buttons["conversations-place"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["new-session-title"].firstMatch.waitForExistence(timeout: 10),
@@ -209,6 +242,7 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(hub.waitForExistence(timeout: 10), "Sessions </> tab opens standalone SessionsHubView")
         XCTAssertTrue(tabBar.buttons["sessions-place"].isSelected)
         XCTAssertFalse(tabBar.buttons["conversations-place"].isSelected)
+        XCTAssertEqual(app.staticTexts["sessions-hub-title"].label, "Tasks", "unified Tasks title on SessionsHubView")
         XCTAssertTrue(app.buttons["hub-env-all"].exists, "environment filter strip shown at top of SessionsHubView")
         XCTAssertTrue(app.buttons["search"].exists && app.buttons["view-options"].exists,
                       "Search and ViewMenu shown on SessionsHubView")
@@ -241,8 +275,7 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(app.buttons["search"].exists && app.buttons["view-options"].exists,
                       "Search and View Options shown in the sidebar's top vertical bar")
         XCTAssertFalse(tabBar.isHittable, "page UITabBar hidden while sidebar is open")
-        XCTAssertFalse(app.buttons["her-place"].isHittable && app.buttons["overview-place"].isHittable,
-                       "no duplicate Her / Overview buttons in slid-out sidebar")
+        XCTAssertFalse(app.buttons["her-place"].isHittable, "no duplicate Her button in slid-out sidebar")
         for id in ["account", "new-session-place"] {
             XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5), "expected \(id) in slid-out sidebar bottom bar")
         }
@@ -283,16 +316,15 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["new-session-title"].firstMatch.waitForExistence(timeout: 10),
                       "tapping Conversations bubble from a session goes straight to New Session")
 
-        // When unfolded beside the page, Duo returns to conventional split-view mode: no thumb UITabBar, Her and
-        // Overview rows in the left sidebar list, and Liquid Glass [ Account ··· + New ] over a soft bottom edge blur.
+        // When unfolded beside the page, Duo returns to conventional split-view mode: no thumb UITabBar, Her's row in
+        // the left sidebar list, and Liquid Glass [ Account ··· + New ] over a soft bottom edge blur.
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         sleep(2)
         let drawer = app.descendants(matching: .any)["drawer"].firstMatch
         if app.frame.width > app.frame.height, drawer.exists, !app.buttons["menu"].exists {
             XCTAssertFalse(tabBar.isHittable, "no thumb UITabBar when unfolded beside the page")
-            XCTAssertTrue(drawer.buttons["her-place"].exists && drawer.buttons["overview-place"].exists,
-                          "Her and Overview return to the left sidebar list when unfolded")
+            XCTAssertTrue(drawer.buttons["her-place"].exists, "Her returns to the left sidebar list when unfolded")
             let search = drawer.buttons["search"], hide = drawer.buttons["menu-hide"]
             XCTAssertTrue(search.exists && hide.exists, "Search and Collapse sit in the unfolded sidebar's own top bar")
             XCTAssertGreaterThan(hide.frame.minX, search.frame.maxX, "Collapse sits to the right of Search in the sidebar header")
@@ -497,20 +529,16 @@ final class SidebarUITests: XCTestCase {
 
         attach(XCUIScreen.main.screenshot(), name: "sessions-hub-env-order-and-offline-icon")
 
-        let heavyBanner = app.descendants(matching: .any)["unreachable"].firstMatch
         let contextualBanner = app.buttons["hub-machine-offline-banner"]
-        XCTAssertFalse(heavyBanner.exists, "heavy UnreachableNotice must not appear on All filter")
         XCTAssertFalse(contextualBanner.exists, "contextual offline banner stays hidden on All filter")
 
         // Selecting an online environment keeps the top clean.
         macPill.tap()
-        XCTAssertFalse(heavyBanner.exists, "heavy UnreachableNotice must not appear on online environment filter")
         XCTAssertFalse(contextualBanner.exists, "contextual offline banner stays hidden on online environment filter")
 
         // Selecting the offline environment reveals the contextual glass notice banner.
         linuxPill.tap()
         XCTAssertTrue(contextualBanner.waitForExistence(timeout: 5), "contextual offline banner appears when offline pill is selected")
-        XCTAssertFalse(heavyBanner.exists, "heavy UnreachableNotice remains absent")
 
         // Tapping the contextual banner opens Connection Diagnostics for that offline environment.
         contextualBanner.tap()
@@ -525,25 +553,16 @@ final class SidebarUITests: XCTestCase {
         XCTAssertTrue(contextualBanner.waitForNonExistence(timeout: 5), "contextual offline banner hides when returning to All")
     }
 
-    func testOverviewHidesTaskSpinnerAndKeepsConnectionNotice() {
+    /// The bar of the environments' page says that the connection is down.
+    func testConnectionNoticeOnEnvironments() {
         launchDemo(["-DemoSidebarActivity", "YES"])
         openDrawer()
-        let overview = app.buttons["overview-place"]
-        XCTAssertTrue(overview.waitForExistence(timeout: 10))
-        XCTAssertTrue(overview.label.contains("1 working"), "the demo task is running")
-
-        let screenshot = XCUIScreen.main.screenshot()
-        attach(screenshot, name: "sidebar-overview-running")
-        // The trailing region has the orange attention dot. Any neutral contrast here is the task spinner.
-        let trailing = CGRect(x: overview.frame.maxX - 48, y: overview.frame.midY - 10, width: 37, height: 20)
-        let stats = contrastStats(in: screenshot.image, rectInPoints: trailing, ignoringOrange: true)
-        XCTAssertLessThan(stats.range, 0.08, "task spinner next to Overview (neutral luminance range: \(stats.range))")
-
-        overview.tap()
+        app.buttons["account"].tap()
+        app.openEnvironments()
         let syncLine = app.descendants(matching: .any)["sync-line"].firstMatch
         XCTAssertTrue(syncLine.waitForExistence(timeout: 10))
         XCTAssertTrue(syncLine.label.contains("Connecting to Hermesh") || syncLine.label.contains("Can’t reach Hermesh"))
-        attach(XCUIScreen.main.screenshot(), name: "overview-connection-notice")
+        attach(XCUIScreen.main.screenshot(), name: "environments-connection-notice")
     }
 
     /// A running coding session has no UIKit spinner and no leading provider logo/orbit: its title shimmers left-to-right
@@ -908,7 +927,7 @@ final class SidebarUITests: XCTestCase {
     }
 
     func testGitStatusMarksAndLongPressPreviewCard() {
-        launchDemo(["-DemoGitStatus", "YES"])
+        launchDemo(["-DemoGitStatus", "YES", "-DemoNoReminders"]) // its rows reach down to where they stand
         openDrawer()
 
         let pushedRow = app.buttons["session-Git Pushed Task"]
@@ -1249,7 +1268,7 @@ final class SidebarUITests: XCTestCase {
         }
     }
 
-    private func contrastStats(in image: UIImage, rectInPoints: CGRect, ignoringOrange: Bool = false) -> (range: Double, contrastPixels: Int) {
+    private func contrastStats(in image: UIImage, rectInPoints: CGRect) -> (range: Double, contrastPixels: Int) {
         let normalized: UIImage
         if image.imageOrientation == .up {
             normalized = image
@@ -1283,7 +1302,6 @@ final class SidebarUITests: XCTestCase {
         luminances.reserveCapacity(w * h)
         var minL = 1.0, maxL = 0.0
         for i in stride(from: 0, to: rgba.count, by: 4) {
-            if ignoringOrange && Int(rgba[i]) - Int(rgba[i + 2]) > 10 { continue }
             let l = (0.299 * Double(rgba[i]) + 0.587 * Double(rgba[i + 1]) + 0.114 * Double(rgba[i + 2])) / 255.0
             luminances.append(l)
             if l < minL { minL = l }

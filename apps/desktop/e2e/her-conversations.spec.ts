@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cli, fixture, gitRepo, launch, navTo, sessionList, snap, expectWords } from "./app";
+import { cli, fixture, gitRepo, launch, navTo, openEnvironments, sessionList, snap, expectWords } from "./app";
 
 // Conversations with Her besides her main one (docs/her-conversations.md), as the owner uses them, against her
 // itself with her-mock as its model. Run by TestDesktopHerConversations, which needs her built. One story: Her is
@@ -176,10 +176,7 @@ test("Her conversations: given to Her from a new session, the work she sends nes
   await convRow.getByRole("button", { name: "展开" }).click();
   await expect(childRow).toBeVisible();
 
-  // Overview also keeps the Her conversation under In Progress (never prematurely in Just Finished) while its child runs.
-  await navTo(page, /^概览/);
-  await expect(page.getByRole("region", { name: "进行中" }).getByRole("button", { name: /对话派的活/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "进行中" }).getByRole("button", { name: /对话派的活/ })).not.toContainText("→");
+  await openEnvironments(app, page);
 
   // Entering the Her conversation greets first, then settles to breathing; toggling her panel does not re-greet.
   await convRow.click();
@@ -195,7 +192,7 @@ test("Her conversations: given to Her from a new session, the work she sends nes
   await page.getByTestId("her-avatar").click();
   await expect(page.getByTestId("her-panel")).toBeHidden();
   await expect(topCat).not.toHaveClass(/\bgreet\b/);
-  await navTo(page, /^概览/);
+  await openEnvironments(app, page);
 
   // Not archived while what it sent still runs; the work under it has no pin of its own.
   await convRow.hover();
@@ -390,10 +387,10 @@ test("sidebar multi-state matrix: pinned, Her, trees, active, waiting, failed, u
   await allowRegion.getByRole("button", { name: /^允许/ }).click();
   await expect.poll(async () => (await listed(page)).filter((s) => s.lineage?.relationship === "her" && s.lineage.parentSessionId === herTreeId).length, { timeout: 30_000 }).toBe(2);
 
-  // 3. Pinned Her conversation that runs a second turn while we watch Overview -> genuine unread (.dot-u)
+  // 3. Pinned Her conversation that runs a second turn while another page shows -> genuine unread (.dot-u)
   const herPinnedUnread = await startHerConv("Agent群聊与人机协作产品调研总结", "先起个头");
   await expect.poll(async () => (await listed(page)).find((s) => s.sessionId === herPinnedUnread)?.status, { timeout: 30_000 }).toBe("SESSION_STATUS_IDLE");
-  await navTo(page, /^概览/);
+  await openEnvironments(app, page);
   await page.evaluate(async (sid) => {
     await fetch("app://hermesh/api/hermesh.session.v1.SessionService/DispatchMessage", {
       method: "POST",
@@ -408,7 +405,7 @@ test("sidebar multi-state matrix: pinned, Her, trees, active, waiting, failed, u
   const herRunningSolo = await startHerConv("梳理下季度多端架构演进路线图", "[[mock:bash:sleep 120]] 持续推演架构演进");
   await expect(allowRegion.getByRole("button", { name: /^允许/ })).toBeVisible({ timeout: 30_000 });
   await allowRegion.getByRole("button", { name: /^允许/ }).click();
-  await navTo(page, /^概览/);
+  await openEnvironments(app, page);
 
   const startCoding = async (agentName: string, title: string, prompt: string, waitDone = false) => {
     const args = ["session", "start", "--project", "matrixrepo", "--agent", agentName, "--title", title, "--prompt", prompt, "-o", "json"];

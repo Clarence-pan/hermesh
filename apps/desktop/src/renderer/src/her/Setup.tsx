@@ -117,13 +117,13 @@ export function FirstRun({ onDone }: { onDone: (machineId: string) => void }) {
             fresh={fresh?.machineId}
           />
         )}
-        {/* Not Now (docs/her-team.md §4.9): Work becomes the start page on this Mac, until a machine runs Her. */}
+        {/* Not Now (docs/her-team.md §4.9): New Session becomes the start page on this Mac, until a machine runs Her. */}
         {!waiting && (
           <button
             className="link her-first-later"
             onClick={() => {
               setNotNow(true);
-              st.set({ selection: { kind: "overview" } });
+              st.set({ selection: { kind: "newSession" } });
             }}
           >
             {t("setup.notNow")}

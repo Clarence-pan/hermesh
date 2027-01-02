@@ -197,10 +197,10 @@ func readmeWorld(t *testing.T, lang string) desktopFixture {
 	if lang == "zh" {
 		herVars = append(herVars, "HER_LANG=zh")
 	}
-	for _, name := range []string{"mac-mini", "windows-pc", "linux-server"} {
-		env := agents
+	for _, m := range [][2]string{{"mac-mini", "darwin/arm64"}, {"windows-pc", "windows/amd64"}, {"linux-server", "linux/amd64"}} {
+		name, env := m[0], append([]string{"HERMESH_TEST_PLATFORM=" + m[1]}, agents...)
 		if name == "mac-mini" {
-			env = append(herVars, agents...)
+			env = append(herVars, env...)
 		}
 		mac, _ := w.otherMac(name, env)
 		daemon := w.logs[len(w.logs)-1]

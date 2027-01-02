@@ -35,7 +35,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import hermesh.local.v1.Local
 import hermesh.session.v1.SessionOuterClass.Session
 import io.hermesh.android.AppModel
 import io.hermesh.android.Haptic
@@ -57,10 +56,10 @@ import io.hermesh.sessions.naturalSectionKey
 import java.time.Instant
 import kotlin.math.max
 
-// Dragging a session in the menu and the hub (SessionMigrationViews.swift's drag and drop): long-press a row and move
-// it to drag it. Over a row of its own section it is put there in the custom order; over an environment's section or
-// pill it moves there; over Pinned's heading it is pinned. The row's long press starts it; the list it is in follows
-// the finger from then on (the row may scroll away under it), scrolling at its edges, and drops it where it is let go.
+// Dragging a session in the menu (SessionMigrationViews.swift's drag and drop): long-press a row and move it to drag
+// it. Over a row of its own section it is put there in the custom order; over an environment's section it moves there;
+// over Pinned's heading it is pinned. The row's long press starts it; the list it is in follows the finger from then on
+// (the row may scroll away under it), scrolling at its edges, and drops it where it is let go.
 
 /** What a place in a list takes a dragged session as. */
 internal sealed class DropTarget {
@@ -71,9 +70,6 @@ internal sealed class DropTarget {
 
     /** A section's heading or its empty line: an environment's moves the session there, Pinned's pins it. */
     class Section(var section: SessionSection) : DropTarget()
-
-    /** An environment's pill in the hub: the session moves there. */
-    class MachinePill(var machine: Local.Machine) : DropTarget()
 }
 
 /** What letting go over a target does. */
@@ -149,28 +145,21 @@ internal object SessionDrag {
             is DropTarget.Section -> {
                 val section = target.section
                 when {
-                    section.grouping == SessionGrouping.Machine && section.key != current.machineId -> migrate(model, current, section.key, pill = false)
+                    section.grouping == SessionGrouping.Machine && section.key != current.machineId -> migrate(model, current, section.key)
                     section.key == SessionBucket.Pinned.raw && !current.pinned ->
                         DropAction.Reorder(section, section.sessions.map { it.sessionId }, 0, SessionDropHighlight.PinHeader)
                     else -> null
                 }
             }
-            is DropTarget.MachinePill ->
-                if (target.machine.machineId == current.machineId) null else migrate(model, current, target.machine.machineId, pill = true)
         }
     }
 
-    private fun migrate(model: AppModel, s: Session, machineID: String, pill: Boolean): DropAction {
-        val allowed = model.preflightMigration(s, machineID).isAllowed
-        return DropAction.Migrate(
-            machineID,
-            if (pill) SessionDropHighlight.MachinePill(machineID, allowed) else SessionDropHighlight.MachineSection(machineID, allowed),
-        )
-    }
+    private fun migrate(model: AppModel, s: Session, machineID: String): DropAction =
+        DropAction.Migrate(machineID, SessionDropHighlight.MachineSection(machineID, model.preflightMigration(s, machineID).isAllowed))
 
     private fun rowAction(model: AppModel, row: DropTarget.SessionRow, dragged: Session): DropAction? {
         val section = row.section ?: return null
-        if (section.grouping == SessionGrouping.Machine && section.key != dragged.machineId) return migrate(model, dragged, section.key, pill = false)
+        if (section.grouping == SessionGrouping.Machine && section.key != dragged.machineId) return migrate(model, dragged, section.key)
         val isPinned = section.key == SessionBucket.Pinned.raw
         val natural = naturalSectionKey(model.listView, dragged, row.dayMidpoint, model.sentFrom(dragged))
         if (!isPinned && section.id != natural) return null

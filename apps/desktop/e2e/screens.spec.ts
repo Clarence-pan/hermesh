@@ -6,8 +6,8 @@ import { expect, test } from "@playwright/test";
 import { fixture, launch, onWindows, snap } from "./app";
 
 // The website's download page shows the app in a demo world (e2e
-// TestScreens, HERMESH_SCREENS_DEMO=zh|en), on a Mac or a PC: the overview, a finished
-// session, an agent's request waiting at the bottom right, and a question
+// TestScreens, HERMESH_SCREENS_DEMO=zh|en), on a Mac or a PC: the environments, a finished
+// session, an agent's request waiting in the sidebar, and a question
 // the agent waits on,
 // dark, at 1440×900 in twice as many pixels. It is no test of the app, and runs only then.
 const lang = process.env.HERMESH_SCREENS_DEMO;
@@ -43,14 +43,14 @@ test("the download page's screenshots", async () => {
   });
   await expect(sessions.getByText(t("给设置页加深色模式", "Dark mode for Settings"), { exact: true })).toBeVisible();
   await front();
-  await page.waitForTimeout(1500); // the overview's numbers and map settle
+  await page.waitForTimeout(1500); // the map settles
   await snap(page, `${system}-overview`);
 
   await open(t("修复登录按钮点击无反应 #142", "Fix Sign in doing nothing #142"));
   await front();
   await snap(page, `${system}-session`);
 
-  // ChatGPT asks to connect: its request waits at the bottom right.
+  // ChatGPT asks to connect: its request waits in the sidebar.
   const status = await page.evaluate(async () => (await fetch("app://hermesh/api/hermesh.local.v1.LocalService/GetStatus", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" })).json());
   const env = Object.fromEntries(fixture.cliEnv.map((kv) => kv.split(/=(.*)/s).slice(0, 2)));
   const login = spawn(fixture.cli, ["auth", "login", status.connectAddress, "--name", "ChatGPT"], {

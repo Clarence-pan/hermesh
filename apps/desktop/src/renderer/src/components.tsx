@@ -26,6 +26,32 @@ export function useLeaving<T>(value: T | null | undefined): { shown: T | null; l
   return { shown: value ?? last, leaving };
 }
 
+/** Leaving a card before `close`: it is drawn on for LEAVE_MS, `leaving`. */
+export function useLeave(close: () => void): { leaving: boolean; leave: () => void } {
+  const [leaving, setLeaving] = useState(false);
+  // What closing means by then: another card may have gone meanwhile.
+  const latest = useRef(close);
+  latest.current = close;
+  const leave = () => {
+    if (leaving) return;
+    setLeaving(true);
+    setTimeout(() => latest.current(), LEAVE_MS);
+  };
+  return { leaving, leave };
+}
+
+/** A card that is itself a button and holds buttons of its own: Enter and Space press it only while the focus is on it. */
+export const pressable = (press: () => void) => ({
+  role: "button",
+  tabIndex: 0,
+  onClick: press,
+  onKeyDown: (e: ReactKeyboardEvent) => {
+    if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+    e.preventDefault();
+    press();
+  },
+});
+
 /** The session's state as a small dot: orange waits on you, red failed, green runs. */
 export function StatusDot({ s }: { s: Session }) {
   const { t } = useTranslation("common");

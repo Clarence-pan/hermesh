@@ -28,9 +28,11 @@ import {
   HermeshEngine,
   JoinMatchResult,
   L,
+  MachineDto,
   MessageQuoteDto,
   ParsedDeepLinkDto,
   parseHermeshDeepLink,
+  PutOffReminderDto,
   QuestionStepAnswerInputDto,
   resolveConnectUrlFromWellKnown,
   SessionCardDto,
@@ -247,8 +249,8 @@ export class AppStore {
   bottomInsetVp: number = 24;
 
   // Navigation shell: Root + Route stack + Sheet host + Account Settings sheet + Drawer/Rail
-  root: string = 'Overview'; // 'Her' | 'Overview' | 'Sessions' | 'Grants' | 'Machines' | 'NewSession' | 'Session'
-  activeTab: string = 'Overview'; // kept in sync with root for compatibility
+  root: string = 'Her'; // 'Her' | 'Grants' | 'Machines' | 'NewSession' | 'Session'
+  activeTab: string = 'Her'; // kept in sync with root for compatibility
   selectedSessionId: string = '';
   selectedMachineId: string = '';
   rootSessionId: string = '';
@@ -271,6 +273,10 @@ export class AppStore {
   // Post-setup Guide & Top Sync status bar
   guideState: string = 'done'; // 'on' | 'later' | 'done'
   guideStep: string = '';
+  /** The menu's reminders the owner closed, and when (docs/environments.md). Kept on this phone. */
+  putOffReminders: Array<PutOffReminderDto> = [];
+  /** A machine a reminder led to the environments page for: the page takes it, shows its card and rings it. */
+  private shownMachineId: string = '';
   syncText: string = '';
   syncOffline: boolean = false;
 
@@ -706,8 +712,8 @@ export class AppStore {
     this.rootSessionId = '';
     this.rootMachineId = '';
     if (this.root === 'Session') {
-      this.root = 'Overview';
-      this.activeTab = 'Overview';
+      this.openRoot('NewSession');
+      return;
     }
     this.notify();
   }
@@ -842,6 +848,53 @@ export class AppStore {
     this.setPref('guide', state);
     this.setPref('guide.step', step);
     this.notify();
+  }
+
+  putOffReminder(id: string): void {
+    const closed: PutOffReminderDto = { id: id, atSec: Math.floor(Date.now() / 1000) };
+    this.keepPutOffReminders([...this.putOffReminders.filter((x: PutOffReminderDto) => x.id !== id), closed]);
+    this.notify();
+  }
+
+  private keepPutOffReminders(list: Array<PutOffReminderDto>): void {
+    this.putOffReminders = list;
+    if (!this.isDemo) {
+      this.setPref('reminders.putOff', JSON.stringify(list));
+    }
+  }
+
+  private savedPutOffReminders(): Array<PutOffReminderDto> {
+    try {
+      return JSON.parse(this.getPref('reminders.putOff', '[]')) as Array<PutOffReminderDto>;
+    } catch {
+      return [];
+    }
+  }
+
+  /** A closed reminder of a problem that is over may come again, and a guide put off with no step left is done. */
+  private settleReminders(eng: HermeshEngine): void {
+    if (this.isDemo || !this.world.loaded) {
+      return;
+    }
+    const left = eng.withoutSolvedReminders(this.putOffReminders);
+    if (left.length !== this.putOffReminders.length) {
+      this.keepPutOffReminders(left);
+    }
+    if (this.guideState === 'later' && eng.getNextGuideStep() === null) {
+      this.setPref('guide', 'done');
+    }
+  }
+
+  /** Opens the environments page for one of them: its card is in view, and ringed for a moment. */
+  showMachine(machineId: string): void {
+    this.shownMachineId = machineId;
+    this.openRoot('Machines');
+  }
+
+  takeShownMachine(): string {
+    const id = this.shownMachineId;
+    this.shownMachineId = '';
+    return id;
   }
 
   handleBackPress(): boolean {
@@ -1110,6 +1163,7 @@ export class AppStore {
   private connectLiveEngine(): void {
     this.detachEngine();
     this.isDemo = false;
+    this.putOffReminders = this.savedPutOffReminders();
     const live = HermeshEngine.createLive(new NativeFfiTransport());
     this.engine = live;
     this.bindEngineStreams(live);
@@ -1118,6 +1172,7 @@ export class AppStore {
   enterDemoMode(): void {
     this.detachEngine();
     this.isDemo = true;
+    this.putOffReminders = [];
     this.demoAppearanceMode = '';
     this.applyAppearanceMode();
     const demo = HermeshEngine.createDemo();
@@ -1211,9 +1266,11 @@ export class AppStore {
     });
 
     let initialRootPicked = false;
+    let startChecked = false;
     eng.startWatching(
       (snapshot: WorldSnapshotDto) => {
         this.world = snapshot;
+        this.settleReminders(eng);
         const readJson = eng.readTracker.toJson();
         if (readJson.length > 2) {
           this.setPref('sessions.readState', readJson);
@@ -1222,22 +1279,23 @@ export class AppStore {
         if (readyNow) {
           const wasOnboarding = this.phase !== 'Ready';
           this.phase = 'Ready';
+          // Her's page first; New Session once the owner put her first run off, until a machine runs her.
           if (!initialRootPicked && !this.isDemo) {
             initialRootPicked = true;
-            let anyHer = false;
-            for (let i = 0; i < snapshot.machines.length; i++) {
-              if (snapshot.machines[i].herEnabled) {
-                anyHer = true;
-                break;
+            this.root = this.getBoolPref('herLater', false) ? 'NewSession' : 'Her';
+            this.activeTab = this.root;
+          }
+          // Corrected once the machines are known: with none, Environments has the way to a first one.
+          if (!startChecked && !this.isDemo && snapshot.loaded) {
+            startChecked = true;
+            if (this.routeStack.length === 0 && (this.root === 'Her' || this.root === 'NewSession')) {
+              if (snapshot.machines.length === 0) {
+                this.root = 'Machines';
+                this.activeTab = 'Environments';
+              } else if (snapshot.machines.some((m: MachineDto) => m.herEnabled)) {
+                this.root = 'Her';
+                this.activeTab = 'Her';
               }
-            }
-            const herLater = this.getBoolPref('herLater', false);
-            if (anyHer || !herLater) {
-              this.root = 'Her';
-              this.activeTab = 'Her';
-            } else {
-              this.root = 'Overview';
-              this.activeTab = 'Overview';
             }
           }
           if (!this.isDemo && this.abilityCtx !== null) {
@@ -1795,6 +1853,7 @@ export class AppStore {
     this.detachEngine();
     await deleteAllHuksKeys(this.el2FilesDir);
     this.world = createEmptyWorldSnapshot();
+    this.keepPutOffReminders([]);
     this.phase = 'Onboarding';
     this.notify();
   }

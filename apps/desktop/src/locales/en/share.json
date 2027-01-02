@@ -121,13 +121,9 @@
     "proposal": "{{name}}’s message waits for you"
   },
   "attention": {
-    "asks": "{{name}} accepted your invite to “{{title}}” and waits for you to confirm",
-    "open": "Review",
+    "asks": "{{name}} accepted your invite and waits for you to confirm",
     "invited": "{{name}} invited you to collaborate on a session",
-    "invitedDetail": "Sent to your email address. They confirm after you accept.",
-    "proposals_one": "{{name}}’s message waits for you · {{count}}",
-    "proposals_other": "{{name}}’s messages wait for you · {{count}}",
-    "and": ", ",
+    "invitedDetail": "They confirm after you accept",
     "proposalsShort_one": "{{count}} message waits for you",
     "proposalsShort_other": "{{count}} messages wait for you"
   },
@@ -257,7 +253,6 @@
     "changed": "The conversation changed since",
     "update": "Update",
     "updated": "Updated to the latest",
-    "attention": "{{name}} asks to view “{{title}}”",
     "notice": "{{name}} asks to view what you shared",
     "noticeBody": "Once you allow it, they can open the page.",
     "deleteEnds": "It also stops being shared, and its link stops working.",

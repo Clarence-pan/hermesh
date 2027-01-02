@@ -119,12 +119,9 @@
     "proposal": "{{name}} 的消息等你确认"
   },
   "attention": {
-    "asks": "{{name}} 接受了「{{title}}」的邀请，等你确认",
-    "open": "查看",
+    "asks": "{{name}} 接受了邀请，等你确认",
     "invited": "{{name}} 邀请你协作一个会话",
-    "invitedDetail": "邀请发到了你的邮箱。你接受后，对方还要确认。",
-    "proposals_other": "{{name}} 的消息等你确认 · {{count}} 条",
-    "and": "、",
+    "invitedDetail": "你接受后，对方还要确认",
     "proposalsShort_other": "{{count}} 条消息等你确认"
   },
   "email": {
@@ -248,7 +245,6 @@
     "changed": "之后对话有改动",
     "update": "更新",
     "updated": "已更新到最新内容",
-    "attention": "{{name}} 申请查看「{{title}}」",
     "notice": "{{name}} 申请查看你的分享",
     "noticeBody": "允许后，对方就能打开这个页面。",
     "deleteEnds": "这个会话的分享也会停止，链接会失效。",

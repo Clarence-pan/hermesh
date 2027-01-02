@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fixture, launch, onWindows } from "./app";
+import { fixture, launch, onWindows, sessionList } from "./app";
 
 function createFakeGh(mode: "unstarred" | "unauthenticated") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hmgh-"));
@@ -60,7 +60,7 @@ test("GitHub star prompt: 1 local Her-dispatched agent task qualifies, waits out
   await setFastStarTimers(page);
 
   const card = () => page.getByTestId("github-star-card");
-  await expect(page.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
 
   // Before qualification (only 2 clean sessions in fixture, 0 Her-dispatched): nothing checks or prompts.
   await page.waitForTimeout(450);
@@ -96,16 +96,19 @@ test("GitHub star prompt: 1 local Her-dispatched agent task qualifies, waits out
   );
   expect(started.session?.sessionId).toBeTruthy();
 
-  // Wait until the Her-dispatched local coding-agent task settles cleanly in Recently Finished.
-  await expect(page.getByRole("region", { name: "最近完成" })).toContainText("Her 派的本机活", { timeout: 30_000 });
+  // Wait until the Her-dispatched local coding-agent task has finished.
+  const list = await sessionList(page);
+  await expect(list.getByRole("group", { name: "已结束" })).toContainText("Her 派的本机活", { timeout: 30_000 });
 
   // Guardrail: "选颜色" is still waiting for the owner's answer, so the star prompt holds off.
   await page.waitForTimeout(500);
   await expect(card()).toHaveCount(0);
 
   // Answering the waiting question clears all blockers; after brief idle, the one-click star card appears.
-  const needs = page.getByRole("region", { name: "需要你处理" });
-  await needs.getByRole("listitem").filter({ hasText: "选颜色" }).getByRole("button", { name: "蓝", exact: true }).click();
+  await list.getByText("选颜色", { exact: true }).click();
+  const question = page.getByTestId("pending-question-banner");
+  await question.getByRole("radio", { name: /蓝/ }).click();
+  await question.getByRole("button", { name: /^回答/ }).click();
   await expect(card()).toBeVisible({ timeout: 10_000 });
   await expect(card()).toContainText("觉得 Hermesh 好用吗？");
   await expect(card()).toContainText("点一下即可通过本机 GitHub CLI 为我们点亮 Star。");

@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { cli, fixture, launch, onMac, snap, sessionList } from "./app";
+import { cli, fixture, launch, onMac, pickFrom, snap, sessionList } from "./app";
 
-// The main window's frame (docs/her-team.md §16): the sidebar is Her, the overview, and every session as the owner
+// The main window's frame (docs/her-team.md §16): the sidebar is New Session, Her, and every session as the owner
 // views them: by status, titles alone, until they choose otherwise.
 test("the sidebar groups sessions by status: needs you, running, done; archived only on request", async () => {
   const { app, page } = await launch(fixture.socket, { profile: fs.mkdtempSync(path.join(os.tmpdir(), "hmdesk-")) });
@@ -27,7 +27,7 @@ test("the sidebar groups sessions by status: needs you, running, done; archived 
   await app.close();
 });
 
-// The sidebar reads calmly: Her and the overview a row apart, no line under them, the sessions' heading with the
+// The sidebar reads calmly: New Session and Her a row apart, no line under them, the sessions' heading with the
 // view menu at its end; search and the toggle in the top band; 14px titles; a quiet foot, a dot only when something
 // is wrong, and no count of machines.
 test("the sidebar keeps one rhythm, one heading per group and a quiet foot", async () => {
@@ -36,13 +36,13 @@ test("the sidebar keeps one rhythm, one heading per group and a quiet foot", asy
   const centre = async (l: ReturnType<typeof page.locator>) => ((b) => b.y + b.height / 2)(await box(l));
   const hide = await centre(page.getByRole("button", { name: "隐藏边栏" }));
   const nav = page.locator(".side-nav");
-  await expect(nav.getByRole("button")).toHaveText([/^新建/, /^Her/, /^概览/]);
+  await expect(nav.getByRole("button")).toHaveText([/^新建/, /^Her/]);
   // New Session's icon is a plain plus.
   expect(await nav.getByTestId("nav-new-thread").locator("svg.ic").innerHTML()).toBe('<path d="M8 3v10M3 8h10"></path>');
+  const create = await box(nav.getByTestId("nav-new-thread"));
   const her = await box(nav.getByRole("button", { name: /^Her/ }));
-  const overview = await box(nav.getByRole("button", { name: /^概览/ }));
-  expect(overview.height).toBe(32);
-  expect(overview.y - her.y).toBe(38);
+  expect(her.height).toBe(32);
+  expect(her.y - create.y).toBe(38);
   // Search shares the top band with the toggle, at its end.
   const search = page.locator(".side-top").getByRole("button", { name: "搜索" });
   expect(Math.abs((await centre(search)) - hide)).toBeLessThanOrEqual(1);
@@ -52,7 +52,7 @@ test("the sidebar keeps one rhythm, one heading per group and a quiet foot", asy
   expect(await nav.evaluate((el) => getComputedStyle(el).borderBottomWidth)).toBe("0px");
   const heading = page.locator(".side-h");
   await expect(heading).toHaveText("任务");
-  expect((await box(heading)).y).toBeGreaterThanOrEqual(overview.y + overview.height + 8);
+  expect((await box(heading)).y).toBeGreaterThanOrEqual(her.y + her.height + 8);
   const view = heading.getByRole("button", { name: "视图选项" });
   expect(Math.abs((await centre(view)) - (await centre(heading)))).toBeLessThanOrEqual(1);
 
@@ -87,6 +87,7 @@ test("the sidebar keeps one rhythm, one heading per group and a quiet foot", asy
   await page.mouse.move(0, 0);
   await page.emulateMedia({ colorScheme: "dark" });
   // Selected nav item reads brighter and heavier than an unselected row in the dark, and group headings step back behind session titles.
+  await nav.getByTestId("nav-new-thread").click();
   const selStyle = await nav.locator(".nav-i.sel").evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).fontWeight]);
   const idleStyle = await title.evaluate((el) => [getComputedStyle(el).color, getComputedStyle(el).fontWeight]);
   const grpColor = await list.locator(".grp-h").first().evaluate((el) => getComputedStyle(el).color);
@@ -224,10 +225,6 @@ test("long titles are cut, coding rows are text-only with one trailing mark, and
   expect(Math.abs(runHover.txtClientW - runHover.titleWidth)).toBeLessThanOrEqual(1.5);
   expect(runHover.txtScrollW).toBeGreaterThan(runHover.txtClientW);
   await page.mouse.move(0, 0);
-  // The overview does not turn while sessions run (each row shows its own work); its one mark is the waiting dot.
-  const overview = page.getByRole("button", { name: /^概览/ });
-  await expect(overview.locator(".dot-w")).toBeVisible();
-  await expect(overview.locator(".busy")).toHaveCount(0);
   // Flush left: a coding row's title starts on the exact same vertical axis as its group's heading text.
   const heading = await box(list.getByRole("group", { name: "进行中" }).locator(".grp-t"));
   expect(Math.abs((await box(running.locator(".stitle"))).x - heading.x)).toBeLessThanOrEqual(1);
@@ -258,7 +255,7 @@ test("long titles are cut, coding rows are text-only with one trailing mark, and
 test("the sidebar shows the window's material; the toggle sits after the traffic lights", async () => {
   test.skip(process.platform !== "darwin", "macOS only");
   const { app, page } = await launch();
-  await expect(page.getByRole("heading", { name: "概览" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "环境" })).toBeVisible();
   expect(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getBackgroundColor())).toMatch(/^#0{6}(00)?$|^#00000000$/i);
   const bg = (sel: string) => page.locator(sel).first().evaluate((e) => getComputedStyle(e).backgroundColor);
   expect(await bg("body")).toBe("rgba(0, 0, 0, 0)");
@@ -298,8 +295,8 @@ test("the avatar opens the account menu above it, opaque, by mouse and keyboard"
   const item = (name: string) => menu.getByRole("menuitem", { name: new RegExp(`^${name}`) });
   await avatar.click();
   await expect(avatar).toHaveAttribute("aria-expanded", "true");
-  // The account and its link at the head, then Settings.
-  await expect(menu.getByRole("menuitem")).toHaveText([/已连接/, /^用量与额度/, onMac ? "设置…⌘," : "设置…Ctrl+,"]);
+  // The account and its link at the head, then its pages and Settings; the environments' own shortcut while nothing is wrong there.
+  await expect(menu.getByRole("menuitem")).toHaveText([/已连接/, /^用量与额度/, onMac ? "环境⌘1" : "环境Ctrl+1", onMac ? "设置…⌘," : "设置…Ctrl+,"]);
   await expect(menu.locator(".acct-head")).toHaveAttribute("data-link", "connected");
   await menu.evaluate((el) => Promise.all(el.getAnimations().map((x) => x.finished))); // it rises into place
   const a = (await avatar.boundingBox())!;
@@ -312,7 +309,7 @@ test("the avatar opens the account menu above it, opaque, by mouse and keyboard"
   await snap(page, "account-menu");
 
   // A click elsewhere closes it; so does Esc, back to the avatar.
-  await page.getByRole("heading", { name: "概览", level: 1 }).click();
+  await page.getByRole("heading", { name: "环境", level: 1 }).click();
   await expect(menu).toHaveCount(0);
   await avatar.click();
   await page.keyboard.press("Escape");
@@ -695,9 +692,10 @@ test("a narrow window hides the info card, then the sidebar; asked for, they sho
   await snap(page, "layout-800-sidebar-over");
   await page.locator(".peek-scrim").click({ position: { x: 700, y: 400 } });
   await expect(main).not.toHaveClass(/\bpeek\b/);
-  // Choosing from it puts it away too: a page, or a session.
+  // Choosing from it puts it away too: a page of its account menu, or a session.
   await showSidebar.click();
-  await sidebar.getByRole("button", { name: /^概览/ }).click();
+  await pickFrom(sidebar.locator(".side-foot"), page.locator(".acct-menu").getByRole("menuitem", { name: /^环境/ }));
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
   await expect(main).not.toHaveClass(/\bpeek\b/);
   await expect(page.locator(".peek-scrim")).toHaveCount(0);
   await expect(sidebar).toHaveCount(0);
@@ -720,8 +718,8 @@ test("a narrow window hides the info card, then the sidebar; asked for, they sho
   await resize(1240);
   await expect(card).toBeVisible();
   expect(await docked()).toEqual({ sidebar: false, card: true });
-  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("overview")?.click());
-  await expect(page.getByRole("heading", { name: "概览", level: 1 })).toBeVisible();
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("environments")?.click());
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
   await expect(sidebar).toHaveCount(0);
   await showSidebar.click();
   expect(await docked()).toEqual({ sidebar: true, card: false });
@@ -731,15 +729,13 @@ test("a narrow window hides the info card, then the sidebar; asked for, they sho
   await expect.poll(() => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].getSize()[0])).toBe(480);
   await resize(480);
   await snap(page, "layout-480");
-  // The overview fits it too: nothing wider than the window.
-  await showSidebar.click();
-  await sidebar.getByRole("button", { name: /^概览/ }).click();
-  await expect(main).not.toHaveClass(/\bpeek\b/);
+  // The environments fit it too: nothing wider than the window.
+  await expect(page.getByRole("heading", { name: "环境", level: 1 })).toBeVisible();
   // The map scales to its measured width in ResizeObserver, after the page mounts.
   await expect.poll(() => page.evaluate(() => [...document.querySelectorAll(".content *")]
     .filter((e) => e.getBoundingClientRect().right > innerWidth + 1)
     .map((e) => ({ tag: e.tagName, class: e.getAttribute("class"), right: e.getBoundingClientRect().right })))).toEqual([]);
-  await snap(page, "layout-480-overview");
+  await snap(page, "layout-480-environments");
   await app.close();
 });
 

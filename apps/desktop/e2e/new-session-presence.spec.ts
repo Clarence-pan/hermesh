@@ -293,6 +293,12 @@ async function launchWithStub(socket: string): Promise<{ app: ElectronApplicatio
   return { app, page, profile };
 }
 
+/** Leaves New Session for another page: View → Environments (⌘1). */
+async function leave(app: ElectronApplication, page: Page): Promise<void> {
+  await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.getMenuItemById("environments")?.click());
+  await page.locator(".env-s").waitFor();
+}
+
 test("new session presence: dynamic provider logos (1, 5+N, active reorder), auto-Her fallback, signed-out, Her-off, both-empty, and multi-machine", async () => {
   test.setTimeout(180_000);
 
@@ -511,8 +517,8 @@ test("new session first-time Her switch tip: shows on first Agent visit, fades w
         await expect(tip).toHaveCount(0);
         expect(await page.evaluate(() => localStorage.getItem("new-session-her-hint-seen"))).toBe("1");
 
-        // Leave to Overview and return to New Session -> stays dismissed.
-        await page.locator(".side-nav").getByRole("button", { name: /概览|Overview/ }).click();
+        // Leave for another page and return to New Session -> stays dismissed.
+        await leave(app, page);
         await page.getByTestId("nav-new-thread").click();
         await page.waitForTimeout(350);
         await expect(tip).toHaveCount(0);
@@ -530,7 +536,7 @@ test("new session first-time Her switch tip: shows on first Agent visit, fades w
         for (let visit = 1; visit <= 3; visit++) {
           await page.getByTestId("nav-new-thread").click();
           await expect(tip).toBeVisible();
-          await page.locator(".side-nav").getByRole("button", { name: /概览|Overview/ }).click();
+          await leave(app, page);
         }
         await page.getByTestId("nav-new-thread").click();
         await page.waitForTimeout(350);
@@ -755,8 +761,8 @@ test("new session choice memory: click-to-remember before sending, per-project w
     const plus = page.getByTestId("composer-plus-menu");
     await plus.getByRole("menuitemradio", { name: /受控审批/ }).click();
 
-    // Leave to Overview and come back WITHOUT sending -> every clicked choice was remembered immediately.
-    await page.locator(".side-nav").getByRole("button", { name: /概览|Overview/ }).click();
+    // Leave for another page and come back WITHOUT sending -> every clicked choice was remembered immediately.
+    await leave(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("launch-machine-chip")).toHaveText("devbox");
     await expect(page.getByTestId("launch-project-chip")).toHaveText("hermesh");
@@ -815,7 +821,7 @@ test("new session choice memory: click-to-remember before sending, per-project w
       folders,
       withEffort: true,
     });
-    await page.locator(".side-nav").getByRole("button", { name: /概览|Overview/ }).click();
+    await leave(app, page);
     await page.getByTestId("nav-new-thread").click();
     await expect(page.getByTestId("launch-machine-chip")).toHaveText("devbox");
     await expect(page.getByTestId("launch-project-chip")).toHaveText("hermesh");

@@ -119,8 +119,8 @@ extension HermeshUITests {
         tap("model-done")
         openBox()
         XCTAssertTrue(chip("thread-model", contains: "Scripted Fast"), app.buttons["thread-model"].label)
-        // Leaving to Overview before sending keeps the chosen machine, project, working copy and model at once.
-        showOverview()
+        // Leaving for another page before sending keeps the chosen machine, project, working copy and model at once.
+        showEnvironments()
         openMenu()
         tap("new-session-place")
         XCTAssertTrue(chip("thread-machine", contains: "work-mac"), app.buttons["thread-machine"].label)
@@ -280,7 +280,7 @@ extension HermeshUITests {
         XCTAssertTrue(chip("thread-project", contains: "fresh-app"), app.buttons["thread-project"].label)
 
         // New Session afterwards opens on what the last session used: work-mac, the project, the model.
-        showOverview()
+        showEnvironments()
         openMenu()
         tap("new-session-place")
         XCTAssertTrue(chip("thread-machine", contains: "work-mac"), app.buttons["thread-machine"].label)

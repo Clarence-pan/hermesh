@@ -3,7 +3,7 @@ import HermeshSessions
 import SwiftUI
 
 /// The menu's rail (docs/her-team.md §16, as on the Mac): in a column 74 points wide, where the menu stands beside
-/// the page and the owner shrank it, or the screen has no room for more. Top to bottom: Expand, Her, the overview,
+/// the page and the owner shrank it, or the screen has no room for more. Top to bottom: Expand, New Session, Her,
 /// Search; then one logo for each coding agent with sessions at hand (waiting for the owner, failed, at work):
 /// one session opens, more are a menu of them. The account at the foot. Each says to VoiceOver what it is and how
 /// it stands, as the Mac's says on hover.
@@ -14,8 +14,11 @@ struct RailView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: 6) {
-                    button("Expand the menu", id: "rail-expand") { model.drawerOpen = true } icon: {
+                    let waits = model.attentionCount
+                    button(waits > 0 ? Text("Expand the menu, \(waits) need you") : Text("Expand the menu"), id: "rail-expand") { model.drawerOpen = true } icon: {
                         Image(uiImage: sidebarMenuUIImage)
+                    } mark: {
+                        if waits > 0 { Circle().fill(.orange).frame(width: 9, height: 9) }
                     }
                     .padding(.bottom, 6)
                     places
@@ -41,8 +44,6 @@ struct RailView: View {
     @ViewBuilder private var places: some View {
         let unread = herUnread(model.machines)
         let off = herEnvironments(model.machines).isEmpty
-        let work = teamState(model.sessions, requests: model.pairings.count)
-        let waits = work.waiting.count + work.requests
         let isNew: Bool = if case .newSession = model.root { model.path.isEmpty } else { false }
         button(Text("New Session"), id: "rail-new", current: isNew) {
             model.open(.newSession())
@@ -61,14 +62,6 @@ struct RailView: View {
             } else if unread > 0 {
                 Circle().fill(Color.accentColor).frame(width: 9, height: 9)
             }
-        }
-        button(Text([String(localized: "Overview"), waits > 0 ? String(localized: "\(waits) need you") : "", work.running.isEmpty ? "" : String(localized: "\(work.running.count) working")].filter { !$0.isEmpty }.joined(separator: " · ")),
-               id: "rail-overview", current: model.root == .overview && model.path.isEmpty) {
-            model.open(.overview)
-        } icon: {
-            Image(systemName: overviewSymbol)
-        } mark: {
-            if waits > 0 { Circle().fill(.orange).frame(width: 9, height: 9) }
         }
         button("Search", id: "rail-search") { model.sheet = .search } icon: { Image(systemName: "magnifyingglass") }
     }
