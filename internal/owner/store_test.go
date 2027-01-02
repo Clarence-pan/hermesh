@@ -39,8 +39,8 @@ func TestOwnerStoreUpgradesAcrossAllHistoricalAndDevStates(t *testing.T) {
 				t.Fatalf("expected kv row preserved, got %v (%v)", v, err)
 			}
 			hist, err := sqlitedb.History(st.db)
-			if err != nil || len(hist) != 7 {
-				t.Fatalf("expected 7 schema_history rows, got %+v (%v)", hist, err)
+			if err != nil || len(hist) != len(migrations) {
+				t.Fatalf("expected %d schema_history rows, got %+v (%v)", len(migrations), hist, err)
 			}
 		})
 	}
@@ -125,7 +125,9 @@ PRAGMA user_version = 7;
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, m := range migrations {
+		// 7..9 是 schema_history 出现之前的开发库。只铺到当时的第 7 版，
+		// 之后的迁移（含任务抄送）由 openStore 补上。
+		for _, m := range migrations[:7] {
 			if _, err := raw.Exec(m.SQL); err != nil {
 				t.Fatal(err)
 			}
@@ -154,8 +156,8 @@ PRAGMA user_version = 9;
 			t.Fatalf("expected session_files_kept preserved, got %d (%v)", n, err)
 		}
 		hist, err := sqlitedb.History(st.db)
-		if err != nil || len(hist) != 7 {
-			t.Fatalf("expected 7 schema_history rows after dev v9 collapse, got %+v (%v)", hist, err)
+		if err != nil || len(hist) != len(migrations) {
+			t.Fatalf("expected %d schema_history rows after dev v9 collapse, got %+v (%v)", len(migrations), hist, err)
 		}
 	})
 
@@ -178,7 +180,7 @@ PRAGMA user_version = 9;
 	t.Run("genuine newer schema_history store and pre-history uv 10 return ErrNewer", func(t *testing.T) {
 		path := filepath.Join(t.TempDir(), "owner.db")
 		future := append([]sqlitedb.Migration(nil), migrations...)
-		future = append(future, sqlitedb.Migration{Version: 8, Description: "future_v8", SQL: `CREATE TABLE future_tbl (id TEXT PRIMARY KEY)`})
+		future = append(future, sqlitedb.Migration{Version: len(migrations) + 1, Description: "future", SQL: `CREATE TABLE future_tbl (id TEXT PRIMARY KEY)`})
 		db, err := sqlitedb.Open(path, future)
 		if err != nil {
 			t.Fatal(err)

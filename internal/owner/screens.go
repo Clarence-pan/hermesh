@@ -314,22 +314,24 @@ func watchResponseEmpty(r *localv1.WatchResponse) bool {
 		len(r.RemovedPairingCodes) == 0 &&
 		r.Sharing == nil &&
 		r.PublishedSessions == nil &&
-		r.Activity == nil)
+		r.Activity == nil &&
+		r.MessageCopyVersion == 0)
 }
 
 // shown is what a screen was last sent, but its sessions.
 type shown struct {
-	status    *localv1.GetStatusResponse
-	machines  kept[*localv1.Machine]
-	clients   kept[*localv1.Client]
-	devices   kept[*localv1.Device]
-	projects  kept[*localv1.Project]
-	pairings  kept[*localv1.PairingDetails]
-	sharing   *localv1.Sharing
-	activity  *localv1.Activity
-	published *localv1.PublishedSessions
-	work      uint64
-	herKept   uint64
+	status      *localv1.GetStatusResponse
+	machines    kept[*localv1.Machine]
+	clients     kept[*localv1.Client]
+	devices     kept[*localv1.Device]
+	projects    kept[*localv1.Project]
+	pairings    kept[*localv1.PairingDetails]
+	sharing     *localv1.Sharing
+	activity    *localv1.Activity
+	published   *localv1.PublishedSessions
+	work        uint64
+	herKept     uint64
+	messageCopy uint64
 }
 
 // diff is what changed since the screen was last sent (everything, the
@@ -368,6 +370,9 @@ func (w *shown) diff(ctx context.Context, l *localService, o *Owner, mode string
 	}
 	if v := o.herKeptVersion.Load(); v != w.herKept {
 		w.herKept, out.HerKeptVersion = v, v
+	}
+	if v := o.messageCopyVersion.Load(); v != w.messageCopy {
+		w.messageCopy, out.MessageCopyVersion = v, v
 	}
 	var listedMachines []*localv1.Machine
 	var haveMachines bool

@@ -158,6 +158,9 @@ type Owner struct {
 	herMu          sync.Mutex
 	herSeen        map[string]*machinev1.HerStatus
 	herKeptVersion atomic.Uint64
+	// messageCopyVersion 在抄送或状态变化时加一，Watch 把它带给概览。
+	messageCopyVersion atomic.Uint64
+	ccMu               sync.Mutex
 
 	deviceMu   sync.Mutex
 	deviceSeen map[string]machineDeviceInfo

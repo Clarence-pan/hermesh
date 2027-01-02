@@ -20,6 +20,7 @@ import (
 	relayv1 "github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1"
 	"github.com/hermeshai/hermesh/gen/go/hermesh/relay/v1/relayv1connect"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
+	"github.com/hermeshai/hermesh/internal/messagecc"
 	"github.com/hermeshai/hermesh/internal/peer"
 	"github.com/hermeshai/hermesh/pkg/identity"
 	"github.com/hermeshai/hermesh/pkg/transport"
@@ -942,7 +943,7 @@ To an agent: the message waits in its inbox until it reads it. --wait waits for 
 				return &exitError{code: exitUnavailable, kind: "unreachable", retryable: t.machine != nil, err: fmt.Errorf("files can't wait for %s", what),
 					hint: "send them once the machine is online, or send the message without them"}
 			}
-			if err := a.post(ctx, ms, t, contacts, signed, m); err != nil {
+			if err := a.post(ctx, c, ms, t, contacts, signed, m); err != nil {
 				return err
 			}
 			sent := sentJSON{ID: m.MessageId, To: address(m.To), Name: t.name, Delivered: "queued", Expect: expectation(t)}
@@ -977,7 +978,7 @@ func isSessionTarget(to string) bool {
 
 // post seals a message to its recipient's inbox key and hands it to the
 // post office.
-func (a *app) post(ctx context.Context, ms relayv1connect.MessageServiceClient, t target, contacts []contactRec, signed *identityv1.Signed, m *inboxv1.Message) error {
+func (a *app) post(ctx context.Context, c *peer.Client, ms relayv1connect.MessageServiceClient, t target, contacts []contactRec, signed *identityv1.Signed, m *inboxv1.Message) error {
 	if t.contact == nil || t.contact.info.InboxKey == nil {
 		return &exitError{code: exitUsage, kind: "invalid_state", err: fmt.Errorf("%s has no inbox yet", t.inbox), hint: "its Hermesh is older than messages: it needs an update"}
 	}
@@ -1004,11 +1005,47 @@ func (a *app) post(ctx context.Context, ms relayv1connect.MessageServiceClient, 
 		sm.Ring = &t.session // the post office rings its doorbell
 	}
 	_, err = ms.Send(ctx, &relayv1.SendSealedRequest{Message: sm})
-	return err
+	if err != nil {
+		return err
+	}
+	// 只抄送给机器 / 会话的任务。agent 之间的消息不抄。
+	// 抄送是第二步、尽力而为：失败不会让已经入队的消息失败。
+	if identity.CopyToMachine(t.inbox) {
+		messagecc.Post(ctx, ms, a.key, a.st.OwnerID, "client", a.g.ClientId, a.grant, m, signed, nil, a.syncRecipients(ctx, c))
+	}
+	return nil
+}
+
+// syncRecipients 拉取 ROLE_CLIENT 可见的 SyncTargets。每条都用 Trust 校验
+// 设备证书和 SyncRegistration 自签名，和 hermeshd acceptSyncTargets 同一套规则。
+// 校验失败的设备不参与包裹 DEK。
+func (a *app) syncRecipients(ctx context.Context, c *peer.Client) []identity.SyncRecipient {
+	if a.trust == nil || a.st.OwnerID == "" || c == nil {
+		return nil
+	}
+	hc, err := c.Control()
+	if err != nil {
+		return nil
+	}
+	res, err := relayv1connect.NewClientControlServiceClient(hc, "http://relay", transport.ClientNoCompression).GetSyncTargets(ctx, &relayv1.SyncTargetsRequest{})
+	if err != nil {
+		return nil
+	}
+	var out []identity.SyncRecipient
+	for _, st := range res.GetTargets() {
+		rec, err := identity.RecipientFromSync(a.trust, a.st.OwnerID, st.GetRegistration(), st.GetDeviceCert())
+		if err != nil {
+			continue
+		}
+		out = append(out, rec)
+	}
+	return out
 }
 
 // deliverDirect hands a message to its session's machine over the
 // end-to-end tunnel and says at once what became of it.
+// 在线直投绕过 relay 的 messages 表，因此没有 relay 抄送，也没有
+// waiting/taken/handled 这些状态事件。
 func (a *app) deliverDirect(ctx context.Context, cmd *cobra.Command, c *peer.Client, t target, signed *identityv1.Signed, m *inboxv1.Message, raws []rawAttachment, wait bool) error {
 	return a.onMachine(ctx, c, *t.machine, func(c *peer.Client, n *peer.Machine, ref machineRef) error {
 		projRes, err := n.Session.GetSession(ctx, &sessionv1.GetSessionRequest{SessionId: t.session})

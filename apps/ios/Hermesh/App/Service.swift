@@ -95,6 +95,15 @@ extension AppAPI {
         stream("Watch", Hermesh_Local_V1_WatchRequest())
     }
 
+    /// Pending task copies, grouped by machine. waiting and taken both count.
+    func listMessageCopies() async throws -> Hermesh_Local_V1_ListMessageCopiesResponse {
+        try await call("ListMessageCopies", Hermesh_Local_V1_ListMessageCopiesRequest())
+    }
+
+    func getMessageCopy(id: String) async throws -> Hermesh_Local_V1_GetMessageCopyResponse {
+        try await call("GetMessageCopy", Hermesh_Local_V1_GetMessageCopyRequest.with { $0.messageID = id })
+    }
+
     // MARK: Unified SessionService
 
     func listProviders(machineID: String, projectID: String = "", refresh: Bool = false) async throws -> Hermesh_Session_V1_ListProvidersResponse {

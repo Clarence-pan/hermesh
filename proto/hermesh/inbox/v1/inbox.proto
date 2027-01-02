@@ -64,3 +64,35 @@ message SignedMessage {
   hermesh.identity.v1.Signed message = 1;
   hermesh.identity.v1.Contact sender = 2;
 }
+
+// MessageCopyAttachment is one file on a copied task message. Content
+// larger than 4 KiB is not stored: trusted devices still see the name,
+// size, and type, and content_omitted says the bytes were left out.
+message MessageCopyAttachment {
+  string filename = 1;
+  uint64 size_bytes = 2;
+  // MIME type when the sender knew one; otherwise empty.
+  string content_type = 3;
+  // Present only when size_bytes is at most 4096 and the copy is not
+  // summary-only. Never the bytes of a larger file.
+  bytes content = 4;
+  // True when content was omitted because the file exceeded 4 KiB, or
+  // because the copy was reduced to a summary.
+  bool content_omitted = 5;
+}
+
+// MessageCopyPayload is the plaintext inside a MessageCopyEnvelope.
+// message may be shorter than the signed original when text_truncated or
+// summary_only is set; the signature is over the original.
+message MessageCopyPayload {
+  Message message = 1;
+  // The sender's signature over the original Message.
+  hermesh.identity.v1.Signed signed_message = 2;
+  string target_inbox = 3;
+  string target_session = 4;
+  repeated MessageCopyAttachment attachments = 5;
+  // Quota pressure: subject and a short prefix only, no attachment bytes.
+  bool summary_only = 6;
+  // message.text was cut to stay within the 256 KiB copy ceiling.
+  bool text_truncated = 7;
+}

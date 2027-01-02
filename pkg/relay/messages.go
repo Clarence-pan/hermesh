@@ -45,6 +45,9 @@ type Message struct {
 	Sealed     []byte
 	ReceivedAt time.Time
 	ExpiresAt  time.Time
+	// SenderID is the machine or client that handed the message to the
+	// post office. Message copies may only be appended by that same sender.
+	SenderID string
 	// Ring is the doorbell the sender asked to ring: a name under the inbox
 	// with one, "" for the inbox itself; nil for none (SealedMessage.ring).
 	Ring *string
@@ -57,6 +60,18 @@ type MessageState struct {
 	At    time.Time
 }
 
+// MessageRecord is the post office's view of one id: who sent it and where
+// it went. Pending copies are those still waiting or taken.
+type MessageRecord struct {
+	Inbox, SenderID, State string
+}
+
+// MessageRef names a message whose state just changed, so a copy event can
+// be written for the same owner.
+type MessageRef struct {
+	OwnerID, ID, Inbox string
+}
+
 // MessageStore keeps the post office. A Backend may implement it (the
 // SQLite store does); otherwise it lives in memory until the relay stops.
 type MessageStore interface {
@@ -64,14 +79,18 @@ type MessageStore interface {
 	// WaitingMessages are an inbox's unacknowledged messages, oldest first.
 	WaitingMessages(ownerID, inbox string) ([]Message, error)
 	// SetMessageStates records what became of messages of an inbox:
-	// "taken" keeps a message waiting, any other state drops its body.
-	SetMessageStates(ownerID, inbox string, ids []string, state string, at time.Time) error
+	// "taken" keeps a message waiting (sealed stays), any other state drops
+	// its body. The returned ids are the ones that actually changed.
+	SetMessageStates(ownerID, inbox string, ids []string, state string, at time.Time) ([]string, error)
 	MessageStates(ownerID string, ids []string) (map[string]MessageState, error)
+	// LookupMessage is one id's inbox, sender, and state.
+	LookupMessage(ownerID, id string) (MessageRecord, bool, error)
 	// ExpireMessages drops bodies past their expiry (state "expired") and
-	// forgets states a retention later.
-	ExpireMessages(now time.Time) error
+	// forgets states a retention later. Refs are the ones just expired.
+	ExpireMessages(now time.Time) ([]MessageRef, error)
 	// DropInbox forgets an inbox that ended: its messages and registration.
-	DropInbox(ownerID, inbox string) error
+	// Refs are the messages that were still sealed.
+	DropInbox(ownerID, inbox string) ([]MessageRef, error)
 	PutRegistration(ownerID, inbox string, reg *identityv1.Signed) error
 	Registrations(ownerID string) (map[string]*identityv1.Signed, error)
 	// PutCard keeps an agent's card with the cert of the device that signed it.
@@ -264,9 +283,11 @@ func (m *messageService) Send(ctx context.Context, req *relayv1.SendSealedReques
 		return nil, connect.NewError(connect.CodeResourceExhausted, errInboxFull)
 	}
 	now := time.Now()
-	if err := ms.PutMessage(t.ownerID, Message{ID: sm.MessageId, Inbox: sm.Inbox, Sealed: sm.Sealed, ReceivedAt: now, ExpiresAt: now.Add(MessageRetention), Ring: sm.Ring}); err != nil {
+	if err := ms.PutMessage(t.ownerID, Message{ID: sm.MessageId, Inbox: sm.Inbox, Sealed: sm.Sealed, ReceivedAt: now, ExpiresAt: now.Add(MessageRetention), Ring: sm.Ring, SenderID: p.subject.ID}); err != nil {
 		return nil, err
 	}
+	// waiting 是 relay 视角的初始状态。抄送失败不影响这条消息已经入队。
+	s.noteMessageStates(t, sm.Inbox, []string{sm.MessageId}, "waiting", now)
 	s.nudgeInbox(t, sm.Inbox, sm.Ring)
 	return &relayv1.SendSealedResponse{}, nil
 }
@@ -318,9 +339,13 @@ func (m *messageService) Fetch(ctx context.Context, req *relayv1.FetchMessagesRe
 		ids = append(ids, w.ID)
 	}
 	if len(ids) > 0 && !req.Peek {
-		if err := ms.SetMessageStates(p.t.ownerID, p.subject.ID, ids, "taken", time.Now()); err != nil {
+		now := time.Now()
+		changed, err := ms.SetMessageStates(p.t.ownerID, p.subject.ID, ids, "taken", now)
+		if err != nil {
 			return nil, err
 		}
+		// peek 只是看一眼，不改状态，因此也不写 taken 事件。
+		m.s.noteMessageStates(p.t, p.subject.ID, changed, "taken", now)
 	}
 	return res, nil
 }
@@ -330,9 +355,12 @@ func (m *messageService) Take(ctx context.Context, req *relayv1.TakeMessagesRequ
 	if len(req.MessageIds) > maxInboxMessages {
 		return nil, errf(connect.CodeInvalidArgument, "too many ids at once")
 	}
-	if err := m.s.messageStore().SetMessageStates(p.t.ownerID, p.subject.ID, req.MessageIds, "taken", time.Now()); err != nil {
+	now := time.Now()
+	changed, err := m.s.messageStore().SetMessageStates(p.t.ownerID, p.subject.ID, req.MessageIds, "taken", now)
+	if err != nil {
 		return nil, err
 	}
+	m.s.noteMessageStates(p.t, p.subject.ID, changed, "taken", now)
 	return &relayv1.TakeMessagesResponse{}, nil
 }
 
@@ -349,9 +377,11 @@ func (m *messageService) Ack(ctx context.Context, req *relayv1.AckMessagesReques
 	}
 	now := time.Now()
 	for outcome, ids := range byOutcome {
-		if err := m.s.messageStore().SetMessageStates(p.t.ownerID, p.subject.ID, ids, outcome, now); err != nil {
+		changed, err := m.s.messageStore().SetMessageStates(p.t.ownerID, p.subject.ID, ids, outcome, now)
+		if err != nil {
 			return nil, err
 		}
+		m.s.noteMessageStates(p.t, p.subject.ID, changed, outcome, now)
 	}
 	return &relayv1.AckMessagesResponse{}, nil
 }
@@ -464,18 +494,27 @@ func (s *Server) maybeExpire() {
 	if !due {
 		return
 	}
-	if err := s.messageStore().ExpireMessages(now); err != nil {
+	refs, err := s.messageStore().ExpireMessages(now)
+	if err != nil {
 		s.log.Warn("expiring messages", "err", err)
+	}
+	s.noteMessageRefs(refs, "expired", now)
+	if err := s.copyStore().PurgeCopies(now); err != nil {
+		s.log.Warn("purging message copies", "err", err)
 	}
 }
 
 // dropInboxes forgets the inboxes of revoked agents and removed machines,
 // and the agents' doorbells.
 func (s *Server) dropInboxes(t *tenant, clients, machines []string) {
+	now := time.Now()
 	for _, id := range slices.Concat(clients, machines) {
-		if err := s.messageStore().DropInbox(t.ownerID, id); err != nil {
+		refs, err := s.messageStore().DropInbox(t.ownerID, id)
+		if err != nil {
 			s.log.Warn("dropping an inbox", "owner", t.ownerID, "inbox", id, "err", err)
+			continue
 		}
+		s.noteMessageRefs(refs, "expired", now)
 	}
 	if d := s.doorbellService(); d != nil {
 		for _, id := range clients {
@@ -486,10 +525,11 @@ func (s *Server) dropInboxes(t *tenant, clients, machines []string) {
 
 // memoryMessages is the MessageStore of a Backend without one.
 type memoryMessages struct {
-	mu    sync.Mutex
-	msgs  map[string]map[string]*memMessage // owner → id
-	regs  map[string]map[string]*identityv1.Signed
-	cards map[string]map[string]StoredCard
+	mu     sync.Mutex
+	msgs   map[string]map[string]*memMessage // owner → id
+	regs   map[string]map[string]*identityv1.Signed
+	cards  map[string]map[string]StoredCard
+	copies map[string]*memCopyBucket
 }
 
 type memMessage struct {
@@ -514,6 +554,20 @@ func (m *memoryMessages) PutMessage(ownerID string, msg Message) error {
 		m.msgs[ownerID][msg.ID] = &memMessage{Message: msg, state: MessageState{State: "waiting", At: msg.ReceivedAt}}
 	}
 	return nil
+}
+
+func (m *memoryMessages) LookupMessage(ownerID, id string) (MessageRecord, bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	by := m.msgs[ownerID]
+	if by == nil {
+		return MessageRecord{}, false, nil
+	}
+	msg := by[id]
+	if msg == nil {
+		return MessageRecord{}, false, nil
+	}
+	return MessageRecord{Inbox: msg.Inbox, SenderID: msg.SenderID, State: msg.state.State}, true, nil
 }
 
 func (m *memoryMessages) WaitingMessages(ownerID, inbox string) ([]Message, error) {
@@ -544,9 +598,10 @@ func compareStrings(a, b string) int {
 	return 0
 }
 
-func (m *memoryMessages) SetMessageStates(ownerID, inbox string, ids []string, state string, at time.Time) error {
+func (m *memoryMessages) SetMessageStates(ownerID, inbox string, ids []string, state string, at time.Time) ([]string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	var changed []string
 	for _, id := range ids {
 		msg := m.msgs[ownerID][id]
 		if msg == nil || msg.Inbox != inbox || msg.Sealed == nil {
@@ -556,8 +611,9 @@ func (m *memoryMessages) SetMessageStates(ownerID, inbox string, ids []string, s
 		if state != "taken" {
 			msg.Sealed = nil
 		}
+		changed = append(changed, id)
 	}
-	return nil
+	return changed, nil
 }
 
 func (m *memoryMessages) MessageStates(ownerID string, ids []string) (map[string]MessageState, error) {
@@ -572,33 +628,38 @@ func (m *memoryMessages) MessageStates(ownerID string, ids []string) (map[string
 	return out, nil
 }
 
-func (m *memoryMessages) ExpireMessages(now time.Time) error {
+func (m *memoryMessages) ExpireMessages(now time.Time) ([]MessageRef, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, byID := range m.msgs {
+	var refs []MessageRef
+	for owner, byID := range m.msgs {
 		for id, msg := range byID {
 			switch {
 			case now.After(msg.ExpiresAt.Add(MessageRetention)):
 				delete(byID, id)
 			case msg.Sealed != nil && now.After(msg.ExpiresAt):
 				msg.Sealed, msg.state = nil, MessageState{State: "expired", At: now}
+				refs = append(refs, MessageRef{OwnerID: owner, ID: id, Inbox: msg.Inbox})
 			}
 		}
 	}
-	return nil
+	return refs, nil
 }
 
-func (m *memoryMessages) DropInbox(ownerID, inbox string) error {
+func (m *memoryMessages) DropInbox(ownerID, inbox string) ([]MessageRef, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	now := time.Now()
+	var refs []MessageRef
 	for _, msg := range m.msgs[ownerID] {
 		if msg.Inbox == inbox && msg.Sealed != nil {
-			msg.Sealed, msg.state = nil, MessageState{State: "expired", At: time.Now()}
+			msg.Sealed, msg.state = nil, MessageState{State: "expired", At: now}
+			refs = append(refs, MessageRef{OwnerID: ownerID, ID: msg.ID, Inbox: inbox})
 		}
 	}
 	delete(m.regs[ownerID], inbox)
 	delete(m.cards[ownerID], inbox)
-	return nil
+	return refs, nil
 }
 
 func (m *memoryMessages) PutRegistration(ownerID, inbox string, reg *identityv1.Signed) error {
