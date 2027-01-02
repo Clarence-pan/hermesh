@@ -1495,6 +1495,11 @@ type session struct {
 	emitMu       sync.RWMutex
 	eventsClosed bool
 
+	// taskEvMu is held from a change to the background tasks until its events are sent
+	// (taken before mu): any poller may settle any task, and a task's end sent before
+	// its start would leave it running for good.
+	taskEvMu sync.Mutex
+
 	mu                   sync.Mutex
 	pending              map[int64]func(rpcRes)
 	openPrompts          map[int64]*acpOpenPrompt
@@ -1724,6 +1729,8 @@ func (s *session) pollWakeTranscript() {
 	if !s.Alive() {
 		return
 	}
+	s.taskEvMu.Lock()
+	defer s.taskEvMu.Unlock()
 	s.mu.Lock()
 	if !s.wakeSteps.Active() || s.inPrompt {
 		s.mu.Unlock()
@@ -1772,6 +1779,8 @@ func (s *session) rearmOutOfTurnTimerLocked() {
 }
 
 func (s *session) settleOutOfTurn() {
+	s.taskEvMu.Lock()
+	defer s.taskEvMu.Unlock()
 	s.mu.Lock()
 	if !s.wakeSteps.Active() || s.inPrompt {
 		s.mu.Unlock()
@@ -1866,6 +1875,8 @@ func (s *session) autoSettleWakeupTasksLocked(wokeTurn uint64) []runtime.Event {
 }
 
 func (s *session) finishDeferredPrompt() {
+	s.taskEvMu.Lock()
+	defer s.taskEvMu.Unlock()
 	s.mu.Lock()
 	if !s.awaitingMerge || s.inPrompt {
 		s.mu.Unlock()
@@ -3381,10 +3392,12 @@ func (s *session) startTaskLogPoller(taskID, logPath string) {
 			} else {
 				err = errors.New("no log file")
 			}
+			s.taskEvMu.Lock()
 			s.mu.Lock()
 			bg := s.bgTasks[taskID]
 			if bg == nil || !bg.running {
 				s.mu.Unlock()
+				s.taskEvMu.Unlock()
 				return
 			}
 			var evs []runtime.Event
@@ -3423,6 +3436,7 @@ func (s *session) startTaskLogPoller(taskID, logPath string) {
 					s.emit(ev)
 				}
 			}
+			s.taskEvMu.Unlock()
 			if !stillRunning {
 				return
 			}
@@ -4087,6 +4101,7 @@ func (s *session) emitPromptUsage(raw json.RawMessage) string {
 var agyStreamedQuotaRE = regexp.MustCompile(`(?i)^\s*⚠\x{fe0f}?\s*(?:individual |team |organization |weekly |daily |five[- ]hour |5[- ]hour |model |usage )?quota (?:reached|exceeded)[.!](?:\s+(?:please|resets?|upgrade|try|wait|contact|your?)\b(?:[^.!\r\n]|\.\d)*[.!]?)*\s*$`)
 
 func (s *session) onPromptResult(r rpcRes) {
+	answeredAt := time.Now()
 	if r.err == nil {
 		var res struct {
 			StopReason string `json:"stopReason"`
@@ -4199,6 +4214,8 @@ func (s *session) onPromptResult(r rpcRes) {
 			Failure:      &runtime.Failure{Kind: sessionv1.FailureKind_FAILURE_KIND_LIMIT_REACHED, Message: "acp turn stopped: " + stopReason},
 		})
 	default:
+		s.taskEvMu.Lock()
+		defer s.taskEvMu.Unlock()
 		bgEvents, hasAwaited := s.promoteOpenBackgroundWork()
 		for _, ev := range bgEvents {
 			s.emit(ev)
@@ -4207,13 +4224,13 @@ func (s *session) onPromptResult(r rpcRes) {
 		s.inPrompt = false
 		if hasAwaited {
 			s.awaitingMerge = true
-			s.tasksAsOf = time.Now()
+			s.tasksAsOf = answeredAt
 			s.mergeTimer = time.AfterFunc(s.drv.mergeWindow(), s.finishDeferredPrompt)
 			s.mu.Unlock()
 			return
 		}
 		s.mu.Unlock()
-		s.emit(runtime.Event{Kind: runtime.EventTurnCompleted})
+		s.emit(runtime.Event{Kind: runtime.EventTurnCompleted, TasksAsOf: answeredAt})
 	}
 }
 
@@ -4639,6 +4656,8 @@ func (s *session) readLoop() {
 }
 
 func (s *session) handleSessionUpdate(params json.RawMessage) {
+	s.taskEvMu.Lock()
+	defer s.taskEvMu.Unlock()
 	var p struct {
 		Update struct {
 			SessionUpdate string          `json:"sessionUpdate"`
