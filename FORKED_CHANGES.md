@@ -6,7 +6,7 @@
 | --- | --- |
 | 共同祖先（上次同步） | `393d6467c001118a25d13c0cf3e24c59a4c7c7c3`（2027-01-02，「test(kernel): import into a group's root with a date that does not expire」；此前 `43d7be9d` 用 Environments 页和侧边栏 Reminders 替换 Overview） |
 | Fork `main` HEAD | 基于 `fb5098cfb6bcc6801921cb7ec6edb16d06bc0e9c` 合入上游 `393d6467` 的同步分支（2027-01-02） |
-| 相对祖先 | fork 多 157 commit；`git diff --stat 393d6467`：625 files，+83361 / −23703 |
+| 相对祖先 | fork 多 158 commit；`git diff --stat 393d6467`：625 files，+83361 / −23703 |
 | 上游现状 | `upstream/main` 为 `393d6467`（2027-01-02），已合入本同步分支 |
 
 上游已有、本 fork 仅保留增量的：OMP 编码代理本身已在上游；fork 另加 `Paths: []string{".local/bin/omp"}`（`internal/runtime/acp/agents.go`）和桌面打包标题 `"OMP"`（`apps/desktop/index.js`）（#1）。
