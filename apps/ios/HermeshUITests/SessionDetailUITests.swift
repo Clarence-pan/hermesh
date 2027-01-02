@@ -1,7 +1,7 @@
 import UIKit
 import XCTest
 
-/// Regression tests for iPhone session detail (Overview / Progress -> Session Detail & Drawer -> Session Detail):
+/// Regression tests for iPhone session detail (Environments -> Session Detail & Drawer -> Session Detail):
 /// 1. Session Info omits the unreliable "Turns" row while keeping underlying turnCount data intact.
 /// 2. Long history opens positioned at the bottom latest content.
 /// 3. Delayed multi-batch history waits for loading & layout completion, then positions at the bottom.
@@ -33,12 +33,12 @@ final class SessionDetailUITests: XCTestCase {
         let tryDemo = app.buttons["try-demo"]
         XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
         tryDemo.tap()
-        openOverview()
+        openEnvironments()
     }
 
     /// Task Info (SessionInfoSheet) must not show the unreliable "Turns" row even when underlying turnCount > 0.
     func testSessionInfoHidesTurnsRow() {
-        openSessionFromOverview("Long history session")
+        app.openSession("Long history session")
         tap("session-info")
         XCTAssertTrue(app.buttons["close"].waitForExistence(timeout: 10), "Task Info sheet")
         XCTAssertTrue(app.navigationBars["Task Info"].waitForExistence(timeout: 5), "Task Info navigation bar")
@@ -55,9 +55,9 @@ final class SessionDetailUITests: XCTestCase {
         tap("close")
     }
 
-    /// Unsent composer drafts stay isolated across New Session and each existing session, survive leaving for Overview,
+    /// Unsent composer drafts stay isolated across New Session and each existing session, survive leaving for another page,
     /// and clear only on the session that sends.
-    func testComposerDraftMemoryAcrossNewSessionExistingSessionsAndOverview() {
+    func testComposerDraftMemoryAcrossNewSessionAndExistingSessions() {
         let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
         let composerText = { (composer.value as? String) ?? "" }
 
@@ -84,8 +84,8 @@ final class SessionDetailUITests: XCTestCase {
         composer.typeText("new session draft")
         XCTAssertEqual(composerText(), "new session draft")
 
-        // Leave SessionPage completely for Overview, then come back to each target.
-        openOverview()
+        // Leave SessionPage completely for another page, then come back to each target.
+        openEnvironments()
 
         openSessionFromDrawer("Long history session")
         XCTAssertTrue(waitUntil(timeout: 5) { composerText() == "long session draft" }, "Long session draft kept: \(composerText())")
@@ -113,8 +113,8 @@ final class SessionDetailUITests: XCTestCase {
 
     /// Long history, delayed multi-batch loading, re-entry, and switching all land at the latest bottom content.
     func testLongDelayedReenterAndSwitchPositionAtBottom() {
-        // 1. Delayed history opened cold from Overview ("查看进展 -> 会话详情").
-        openSessionFromOverview("Delayed history session")
+        // 1. Delayed history opened cold from Environments.
+        app.openSession("Delayed history session")
         let delayedLatest = text(beginningWith: "Delayed latest #24")
         let delayedStart = text(beginningWith: "Delayed start #1")
         XCTAssertTrue(waitUntil(timeout: 15) { delayedLatest.exists && self.isVisibleInViewport(delayedLatest) },
@@ -122,12 +122,12 @@ final class SessionDetailUITests: XCTestCase {
         XCTAssertFalse(isVisibleInViewport(delayedStart), "first delayed message should be scrolled above the viewport")
         XCTAssertFalse(app.buttons["to-end"].exists, "to-end should not show while positioned at the bottom")
 
-        // 2. Scroll up inside Delayed history session, go back to Overview, and re-enter it.
+        // 2. Scroll up inside Delayed history session, go back, and re-enter it.
         scrollUpConversation(times: 3)
         XCTAssertTrue(app.buttons["to-end"].waitForExistence(timeout: 5), "to-end appears after scrolling up")
         XCTAssertFalse(isVisibleInViewport(delayedLatest), "latest message scrolled below viewport")
         navigateBack()
-        openSessionFromOverview("Delayed history session")
+        app.openSession("Delayed history session")
         XCTAssertTrue(waitUntil(timeout: 10) { delayedLatest.exists && self.isVisibleInViewport(delayedLatest) },
                       "re-entering session should position at the latest bottom content (frame=\(delayedLatest.frame))")
         XCTAssertFalse(app.buttons["to-end"].exists, "to-end should not show after re-entering at bottom")
@@ -159,7 +159,7 @@ final class SessionDetailUITests: XCTestCase {
 
     /// Streaming updates follow the bottom while at the bottom, and never steal position after the user scrolls up.
     func testStreamingFollowsBottomAndRespectsUserScrollUp() throws {
-        openSessionFromOverview("Streaming session")
+        app.openSession("Streaming session")
 
         // Initial load should position at the bottom and follow incoming live updates while at the end.
         XCTAssertTrue(waitUntil(timeout: 12) { self.hasVisibleLiveUpdate(atLeast: 1) },
@@ -198,7 +198,7 @@ final class SessionDetailUITests: XCTestCase {
     /// Sending a message keeps the conversation at the very bottom over the keyboard and composer,
     /// and sending while scrolled up brings the new message and reply back to the bottom.
     func testSendingMessageScrollsToVeryBottom() {
-        openSessionFromOverview("Long history session")
+        app.openSession("Long history session")
         let longLatest = text(beginningWith: "Long latest #24")
         let composer = app.descendants(matching: .any)["thread-composer"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10), "session composer")
@@ -242,19 +242,10 @@ final class SessionDetailUITests: XCTestCase {
 
     // MARK: Helpers
 
-    private func openOverview() {
+    private func openEnvironments() {
         tap("menu")
-        tap("overview-place")
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 15), "Overview page")
-    }
-
-    private func openSessionFromOverview(_ title: String) {
-        let row = app.descendants(matching: .any)["session-\(title)"].firstMatch
-        for _ in 0..<6 where !row.exists || !row.isHittable { app.swipeUp() }
-        for _ in 0..<6 where !row.exists || !row.isHittable { app.swipeDown() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "overview row \(title)")
-        row.tap()
-        XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "session page for \(title)")
+        tap("account")
+        app.openEnvironments()
     }
 
     private func openSessionFromDrawer(_ title: String) {
@@ -275,7 +266,7 @@ final class SessionDetailUITests: XCTestCase {
 
     private func navigateBack() {
         app.buttons["BackButton"].tap()
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 10), "back to Overview")
+        XCTAssertTrue(app.navigationBars["Environments"].waitForExistence(timeout: 10), "back to Environments")
     }
 
     private func scrollUpConversation(times: Int) {
@@ -509,7 +500,7 @@ final class SessionDetailUITests: XCTestCase {
         let tryDemo = app.buttons["try-demo"]
         XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
         tryDemo.tap()
-        openOverview()
+        openEnvironments()
 
         // 1. Open 60-turn paginated session: lands at turn #60 immediately; turn #1 is not even fetched yet.
         openSessionFromDrawer("Paginated 60-turn session")
@@ -553,7 +544,7 @@ final class SessionDetailUITests: XCTestCase {
         let tryDemo = app.buttons["try-demo"]
         XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
         tryDemo.tap()
-        openOverview()
+        openEnvironments()
         openSessionFromDrawer("Paginated 60-turn session")
 
         let latest60 = text(beginningWith: "Paged latest #60")
@@ -1625,16 +1616,11 @@ final class LiveProgressUITests: XCTestCase {
         let menu = app.descendants(matching: .any)["menu"].firstMatch
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "menu")
         menu.tap()
-        let overview = app.descendants(matching: .any)["overview-place"].firstMatch
-        XCTAssertTrue(overview.waitForExistence(timeout: 15), "overview-place")
-        overview.tap()
-        XCTAssertTrue(app.navigationBars["Overview"].waitForExistence(timeout: 15), "Overview page")
     }
 
     func testFloatingChecklistFocusWakeLineAndAutoCollapse() {
-        let row = app.descendants(matching: .any)["session-Live progress session"].firstMatch
-        for _ in 0..<4 where !row.exists || !row.isHittable { app.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "overview row Live progress session")
+        let row = app.descendants(matching: .any)["drawer"].descendants(matching: .any)["session-Live progress session"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "the menu's row Live progress session")
         row.tap()
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "session page")
 

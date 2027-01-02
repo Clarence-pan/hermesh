@@ -148,9 +148,7 @@ extension HermeshUITests {
         XCTAssertFalse(banner.waitForExistence(timeout: 5), "a synced reply in the open conversation is quiet")
         XCTAssertTrue(app.staticTexts["synthetic synced reply"].waitForExistence(timeout: 30))
 
-        openMenu()
-        tap("overview-place")
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 10))
+        showEnvironments()
         before = try pushed()
         try sendFromMac("synthetic other page reply")
         try waitForPush(after: before)
@@ -250,7 +248,7 @@ extension HermeshUITests {
         let drawer = app.descendants(matching: .any)["drawer"]
         let place = drawer.buttons["her-place"]
         XCTAssertTrue(place.waitForExistence(timeout: 5))
-        XCTAssertLessThan(place.frame.minY, drawer.buttons["overview-place"].frame.minY, "first, above Work")
+        XCTAssertLessThan(place.frame.minY, drawer.buttons["view-options"].frame.minY, "first, above the sessions")
         place.tap()
         // Her runs nowhere yet: where should she?
         XCTAssertTrue(text("选择 Her 在哪里运行").waitForExistence(timeout: 10))
@@ -1006,20 +1004,20 @@ extension HermeshUITests {
         XCTAssertFalse(named.contains { abs($0.frame.midY - sender.frame.midY) < 30 }, "a face, not a line of text")
         tap("BackButton")
         XCTAssertTrue(cap.waitForExistence(timeout: 10), "back on Her's page")
-        // What the team did today, as she counted it (docs/her-team.md §6.3): a card, which opens Work. Reading
+        // What the team did today, as she counted it (docs/her-team.md §6.3): a card, which opens Usage. Reading
         // asks nothing.
         herSend("[[mock:mesh:work_summary:{}]] 今天团队干了什么")
         let work = app.descendants(matching: .any)["her-work"].firstMatch
         XCTAssertTrue(work.waitForExistence(timeout: 60), "the card of the team's work")
         XCTAssertTrue(work.label.contains("个任务（今天）"), work.label)
         if app.buttons["to-end"].exists { tap("to-end") }
-        for _ in 0..<12 where !work.isHittable { app.swipeDown() }
-        XCTAssertTrue(waitUntil { work.isHittable }, "the work card is in view before opening it")
+        // Clear of her picture at the top, which would take the tap.
+        for _ in 0..<12 where !(work.isHittable && work.frame.midY > 200) { app.swipeDown() }
+        XCTAssertTrue(waitUntil { work.isHittable && work.frame.midY > 200 }, "the work card is in view before opening it")
         herShot("Her: the team's work today")
         press(work)
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 10), "the work card opens Work")
-        openMenu()
-        tap("her-place")
+        XCTAssertTrue(app.segmentedControls["usage-limits-views"].waitForExistence(timeout: 10), "the work card opens Usage and Limits")
+        tap("close")
         XCTAssertTrue(cap.waitForExistence(timeout: 10), "back on Her's page")
     }
 

@@ -104,7 +104,7 @@ import java.time.format.FormatStyle
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-// The overview's numbers (StatsPages.swift): Usage, what was used over a range under its filters; Limits, what is left
+// The numbers (StatsPages.swift): Usage, what was used over a range under its filters; Limits, what is left
 // of each coding agent's account.
 
 /**
@@ -208,7 +208,7 @@ fun UsagePage() {
 @Composable
 private fun MeasureHeading(title: String, delta: Int?) {
     val model = LocalModel.current
-    OverviewHeading(title, Modifier.padding(top = 6.dp)) {
+    SectionHeading(title, Modifier.padding(top = 6.dp)) {
         if (delta != null) {
             val prefix = when (model.stats.period) {
                 WorkPeriod.Today -> L("Than yesterday at this time")
@@ -677,7 +677,7 @@ private fun WeeksCard(usage: UsageYear?) {
     val grey = skeletonGrey
     val accent = colors.accent
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OverviewHeading(L("Last 18 Weeks"), Modifier.padding(top = 6.dp)) {
+        SectionHeading(L("Last 18 Weeks"), Modifier.padding(top = 6.dp)) {
             if (usage != null) T(L("%lld active days · %lld-day streak", usage.active, usage.streak), style = Type.footnote.copy(fontFeatureSettings = "tnum"))
         }
         val weeks = usage?.weeks ?: 18

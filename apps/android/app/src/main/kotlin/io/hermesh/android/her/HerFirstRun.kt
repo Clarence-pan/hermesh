@@ -142,7 +142,7 @@ fun HerFirstRun() {
                 L("Not Now"),
                 Modifier.padding(top = 8.dp).heightIn(min = 44.dp).tap(id = "her-not-now") {
                     model.herLater = true
-                    model.open(Root.Overview)
+                    model.open(Root.NewSession())
                 }.padding(top = 12.dp),
                 style = Type.subheadline, color = p.secondaryLabel,
             )

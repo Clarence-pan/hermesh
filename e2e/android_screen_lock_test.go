@@ -40,7 +40,7 @@ func TestAndroidScreenLock(t *testing.T) {
 		d.adb("shell", "input", "keyevent", "KEYCODE_BACK")
 		d.sendJoin(t)
 		d.tap(t, byID("her-not-now"))
-		d.wait(t, 30*time.Second, "the overview with the menu", byID("menu"))
+		d.wait(t, 30*time.Second, "a page with the menu", byID("menu"))
 	}) {
 		t.FailNow()
 	}
@@ -58,7 +58,7 @@ func TestAndroidScreenLock(t *testing.T) {
 		d.adb("shell", "input", "keyevent", "KEYCODE_HOME")
 		time.Sleep(2 * time.Second)
 		d.open()
-		d.wait(t, 30*time.Second, "the overview", byID("menu"))
+		d.wait(t, 30*time.Second, "the page it was on", byID("menu"))
 		time.Sleep(3 * time.Second)
 		if _, ok := d.find(byExactText("Join Again")); ok {
 			t.Error("it says so again by itself")

@@ -22,10 +22,11 @@ test("a PC's words, type and corners, and Ctrl shortcuts, the menu button, the n
   await expect(page.locator(".side-top").getByRole("button", { name: "搜索" })).toHaveAttribute("title", "搜索 Ctrl+K");
   await expect(page.getByRole("button", { name: "菜单" })).toBeVisible();
   // Windows 11's type and corners, and its accent bar on the selected row.
-  const overview = page.locator(".side-nav").getByRole("button", { name: /^概览/ });
+  const create = page.getByTestId("nav-new-thread");
+  await create.click();
   expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe("14px");
-  expect(await overview.evaluate((e) => getComputedStyle(e).borderRadius)).toBe("4px");
-  expect(await overview.evaluate((e) => getComputedStyle(e, "::before").width)).toBe("3px");
+  expect(await create.evaluate((e) => getComputedStyle(e).borderRadius)).toBe("4px");
+  expect(await create.evaluate((e) => getComputedStyle(e, "::before").width)).toBe("3px");
   await expect.poll(() => app.evaluate(() => (globalThis as unknown as { hermeshTest: Hook }).hermeshTest.tray().view.state)).toBe("ok");
   await snap(page, "windows");
   await app.evaluate(() => (globalThis as unknown as { hermeshTest: Hook }).hermeshTest.mainWindow()?.close());
@@ -52,12 +53,12 @@ test("the window opens at the size it had last time, loading in the middle until
   await app.close();
 });
 
-test("an older signer set up here: Needs You offers the app's, with one UAC prompt; Devices warns of silent elevation", async () => {
+test("an older signer set up here: a reminder offers the app's, with one UAC prompt; Devices warns of silent elevation", async () => {
   const { page, app } = await launch(undefined, { env: { HERMESH_TEST_SIGNER_DIR: fixture.oldSigner! } });
-  const needs = page.getByRole("region", { name: "需要你处理" });
-  await expect(needs).toContainText("Hermesh 签名器有新版本");
-  await expect(needs).toContainText("这台电脑装的是 0.0.1。");
-  await expect(needs.getByRole("button", { name: "更新…" })).toBeVisible();
+  const reminder = page.getByTestId("reminder-signer");
+  await expect(reminder).toContainText("签名器有新版本");
+  await expect(reminder).toContainText("这台电脑装的是 0.0.1");
+  await expect(reminder).toContainText("更新…");
   await snap(page, "windows-signer-update");
   // With a signer here, Devices says so when programs become administrator without asking: as this PC is set.
   const reg = execFileSync("reg.exe", ["query", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System"], { encoding: "utf8" });
@@ -78,6 +79,6 @@ test("an older signer set up here: Needs You offers the app's, with one UAC prom
   // Up to date: nothing to offer.
   const current = await launch();
   await expect(current.page.getByRole("region", { name: "链路" })).toBeVisible();
-  await expect(current.page.getByText("Hermesh 签名器有新版本")).toHaveCount(0);
+  await expect(current.page.getByTestId("reminder-signer")).toHaveCount(0);
   await current.app.close();
 });

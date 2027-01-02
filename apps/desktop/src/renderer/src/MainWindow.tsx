@@ -7,7 +7,7 @@ import { local } from "./api";
 import { useWatchPendingAgents } from "./agents";
 import { useSidebarVibrant } from "./appearance";
 import { takeDeferredMainLink } from "./FirstRun";
-import { Overview } from "./Overview";
+import { Environments } from "./Environments";
 import { RequestCards } from "./RequestCards";
 import { StarPromptCard } from "./StarPrompt";
 import { SearchPalette } from "./Search";
@@ -134,7 +134,7 @@ export function MainWindow() {
             <HerPage />
           </Suspense>
         ) : (
-          <Overview />
+          <Environments />
         )}
         {windowKind === "main" && (
           <>

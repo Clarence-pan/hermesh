@@ -119,12 +119,9 @@
     "proposal": "{{name}} 님의 메시지가 내 확인을 기다림"
   },
   "attention": {
-    "asks": "{{name}} 님이 “{{title}}” 초대를 수락하고 확인을 기다리고 있습니다",
-    "open": "보기",
+    "asks": "{{name}} 님이 초대를 수락하고 확인을 기다리고 있습니다",
     "invited": "{{name}}님이 세션 공동 작업에 초대했습니다",
-    "invitedDetail": "회원님의 이메일로 온 초대입니다. 수락하면 상대방이 확인합니다.",
-    "proposals_other": "{{name}} 님의 메시지가 내 확인을 기다림 · {{count}}개",
-    "and": ", ",
+    "invitedDetail": "수락하면 상대방이 확인합니다",
     "proposalsShort_other": "메시지 {{count}}개가 내 확인을 기다림"
   },
   "email": {
@@ -248,7 +245,6 @@
     "changed": "이후 대화가 변경됨",
     "update": "업데이트",
     "updated": "최신 내용으로 업데이트했습니다",
-    "attention": "{{name}} 님이 “{{title}}” 보기를 요청합니다",
     "notice": "{{name}} 님이 공유한 내용을 보려고 요청합니다",
     "noticeBody": "허용하면 상대방이 페이지를 열 수 있습니다.",
     "deleteEnds": "이 세션의 공유도 중단되고 링크가 작동하지 않게 됩니다.",

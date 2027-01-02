@@ -10,6 +10,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	localv1 "github.com/hermeshai/hermesh/gen/go/hermesh/local/v1"
+	machinev1 "github.com/hermeshai/hermesh/gen/go/hermesh/machine/v1"
 	sessionv1 "github.com/hermeshai/hermesh/gen/go/hermesh/session/v1"
 	"github.com/hermeshai/hermesh/internal/machine"
 	"github.com/hermeshai/hermesh/pkg/metrics"
@@ -294,6 +295,19 @@ func drainSessionChanges(first *localv1.WatchSessionsResponse, ch <-chan *localv
 	}
 }
 
+// keepDiskFree leaves m's free disk space as old had it when it only moved a
+// little. It moves every second while anything runs there, and each message
+// has a screen draw all that shows machines again; an open menu on iPhone is
+// made anew, and loses the tap on it.
+func keepDiskFree(old, m *localv1.Machine) {
+	was, now := old.GetStatus().GetDiskFreeBytes(), m.GetStatus().GetDiskFreeBytes()
+	if was == now || was == 0 || now == 0 || max(was, now)-min(was, now) >= max(64<<20, was/100) {
+		return
+	}
+	m.Status = proto.Clone(m.Status).(*machinev1.MachineStatus) // the replica's own
+	m.Status.DiskFreeBytes = was
+}
+
 func watchResponseEmpty(r *localv1.WatchResponse) bool {
 	return r == nil || (!r.Reset_ &&
 		r.Status == nil &&
@@ -380,6 +394,7 @@ func (w *shown) diff(ctx context.Context, l *localService, o *Owner, mode string
 		// so idle screens receive zero spurious Watch wakeups.
 		for _, m := range r.Machines {
 			old := w.machines.by[m.GetMachineId()]
+			keepDiskFree(old, m)
 			ot, nt := old.GetTunnel(), m.GetTunnel()
 			if ot == nil || nt == nil || ot.GetPhase() != nt.GetPhase() || ot.GetPath() != nt.GetPath() {
 				continue

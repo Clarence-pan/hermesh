@@ -19,13 +19,12 @@ extension HermeshUITests {
         try XCTContext.runActivity(named: "keeps Get Started away while the machine reconnects") { _ in try reconnect() }
         XCTContext.runActivity(named: "keeps the demo entry out of the signed-in account") { _ in
             openMenu()
-            tap("account")
+            tap("account"); app.openAccountSettings()
             XCTAssertTrue(app.buttons["account-appearance"].waitForExistence(timeout: 10))
             XCTAssertFalse(app.buttons["try-demo"].exists)
             let shot = XCTAttachment(screenshot: app.screenshot())
             shot.name = "account-without-demo"; shot.lifetime = .keepAlways; add(shot)
             tap("close")
-            tap("overview-place")
         }
         try XCTContext.runActivity(named: "erases everything, and opens on its first run saying what was done") { _ in
             try eraseEverything(URL(string: world["relay"] as! String)!)
@@ -70,14 +69,26 @@ extension HermeshUITests {
 
     func putOff() throws {
         tap("set-up-later")
-        // No machine yet, so nowhere Her could run: Work is the first page, with the way to a first machine.
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 30), "Work")
-        XCTAssertTrue(getStarted.waitForExistence(timeout: 30), "Get Started, with what the guide left")
-        XCTAssertTrue(text("连上你的电脑").exists && text("第 1 步，共 4 步").exists, "its next step, and which it is")
-        // No machine yet, so no second-device row.
-        XCTAssertFalse(app.descendants(matching: .any)["second-device"].exists)
-        press(getStarted.buttons["get-started-continue"])
+        // No machine yet, so nowhere Her could run: Environments is the first page, with the way to a first machine.
+        XCTAssertTrue(app.navigationBars["环境"].waitForExistence(timeout: 30), "Environments")
+        XCTAssertTrue(app.buttons["environments-add"].waitForExistence(timeout: 30), "the way to a first machine")
+        // The menu reminds of what the guide left: its next step. No machine yet, so nothing of a second device.
+        openMenu()
+        let card = app.reminder("get-started")
+        XCTAssertTrue(card.label.contains("连上你的电脑"), card.label)
+        XCTAssertFalse(app.buttons["second-device"].exists)
+        press(card)
         XCTAssertTrue(text("你的代码在哪台电脑上？").waitForExistence(timeout: 30), "back in the guide")
+        // Put off again, it does not remind twice: it is in Settings, which says the step.
+        tap("set-up-later")
+        openMenu()
+        XCTAssertTrue(app.reminder("her-off").exists, "another reminder")
+        XCTAssertFalse(card.exists, "reminded once")
+        tap("account"); app.openAccountSettings()
+        let row = app.buttons["account-get-started"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10) && row.label.contains("第 1 步，共 4 步"), row.label)
+        press(row)
+        XCTAssertTrue(text("你的代码在哪台电脑上？").waitForExistence(timeout: 30), "and back in the guide from there")
     }
 
     func addMachineByLink() throws {
@@ -109,6 +120,7 @@ extension HermeshUITests {
         press(rescan)
         try waitFor("rescanned") { rescan.label.contains("重新扫描") ? true : nil }
         press(agent)
+        reach("test-agent")
         tap("test-agent")
         let result = app.staticTexts["test-result"].firstMatch // its words, not its mark's
         XCTAssertTrue(result.waitForExistence(timeout: 120), "the test's answer")
@@ -139,22 +151,17 @@ extension HermeshUITests {
         XCTAssertTrue(session.waitForExistence(timeout: 60), "its session")
         try waitFor("its answer") { session.label.contains("你好") ? true : nil }
         tap("guide-done", timeout: 60)
-        XCTAssertTrue(app.navigationBars["概览"].waitForExistence(timeout: 30), "Work")
-        XCTAssertFalse(app.descendants(matching: .any)["get-started"].firstMatch.exists, "Get Started is done")
+        XCTAssertTrue(app.navigationBars["环境"].waitForExistence(timeout: 30), "Environments, where it began")
     }
 
     func onlyDevice() throws {
-        let row = app.descendants(matching: .any)["second-device"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "the second-device row")
-        XCTAssertTrue(text("只有这台 iPhone 能批准").exists)
-        // A card of the deck on Work: brought to the front when another is before it (Her not on yet).
-        let hide = row.buttons["隐藏"], next = app.descendants(matching: .any)["needs-next"].firstMatch
-        for _ in 0..<6 where !hide.isHittable && next.exists {
-            next.tap()
-            sleep(1)
-        }
-        press(hide)
-        XCTAssertTrue(row.waitForNonExistence(timeout: 10))
+        // Among the menu's reminders, behind another (Her not on yet); Get Started, done, is not.
+        openMenu()
+        let card = app.reminder("second-device")
+        XCTAssertTrue(card.label.contains("只有这台 iPhone 能批准"), card.label)
+        XCTAssertFalse(app.buttons["get-started"].exists, "Get Started is done")
+        tap("second-device-close")
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10))
     }
 
     /// While vps-1 is away its coding agent is not ready, and when it is
@@ -163,20 +170,21 @@ extension HermeshUITests {
         // Machines lists vps-1 and how it stands.
         openMachines()
         let row = app.descendants(matching: .any)["machine-vps-1"].firstMatch
-        let card = app.descendants(matching: .any)["get-started"].firstMatch
+        let card = app.buttons["account-get-started"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "vps-1 in Machines")
         _ = try control("vps?state=down", method: "POST")
-        try waitFor("vps-1 offline") { row.label.contains("离线") ? true : nil }
+        try waitFor("vps-1 offline") { row.label.contains("最近在线") ? true : nil }
         XCTAssertFalse(card.waitForExistence(timeout: 3), "Get Started stays away while vps-1 is offline")
         _ = try control("vps?state=up", method: "POST")
-        try waitFor("vps-1 back") { !row.label.contains("离线") ? true : nil }
+        try waitFor("vps-1 back") { !row.label.contains("最近在线") ? true : nil }
         XCTAssertFalse(card.waitForExistence(timeout: 3), "Get Started stays away once vps-1 is back")
-        showOverview()
+        openMenu()
+        XCTAssertFalse(app.buttons["get-started"].exists, "nor does the menu remind of it")
     }
 
     func eraseEverything(_ relay: URL) throws {
         openMenu()
-        tap("account")
+        tap("account"); app.openAccountSettings()
         // At the bottom of the account's page: the list makes its rows as they scroll in.
         tap("account-card")
         XCTAssertTrue(app.descendants(matching: .any)["account-service"].firstMatch.waitForExistence(timeout: 20), "the account")
@@ -214,10 +222,5 @@ extension HermeshUITests {
         XCTAssertTrue(b.waitForExistence(timeout: 10), "no way back")
         press(b)
         XCTAssertTrue(app.descendants(matching: .any)[id].firstMatch.waitForExistence(timeout: 15), "back to \(id)")
-    }
-
-    /// Get Started's card in the deck on Work: the guide's next step.
-    var getStarted: XCUIElement {
-        app.descendants(matching: .any)["get-started"].firstMatch
     }
 }

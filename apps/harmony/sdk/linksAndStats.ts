@@ -1,5 +1,5 @@
 // Deep links, OAuth PKCE (pure sync SHA-256 for ArkJS), relay/proxy/wake parsers,
-// and Overview NeedsDeck, GuideStep, LinkMap, AgentLimits & Usage projections.
+// and the menu's reminders, environment cards, GuideStep, LinkMap, AgentLimits & Usage projections.
 
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { PairingKind } from "@hermesh/proto/identity";
@@ -9,26 +9,20 @@ import type {
   QueryWorkRequestSchema,
   QueryWorkResponse,
 } from "@hermesh/proto/local";
-import type { Session } from "@hermesh/proto/session";
+import { MachineProblemKind, type MachineProblem } from "@hermesh/proto/machine";
+import { SessionStatus, type Session } from "@hermesh/proto/session";
 import { agentLimits, limitLow, type LimitShown } from "@hermesh/core/limits";
 import { pairingCheckCode, pairingTitle } from "@hermesh/core/notices";
 import { asksOf } from "@hermesh/core/published";
-import {
-  dateOf,
-  displayTitle,
-  isActive,
-  isHerConversation,
-  pendingQuestion,
-  updatedDate,
-} from "@hermesh/core/sessions";
-import { agoText, listTime } from "@hermesh/core/text";
+import { dateOf, displayTitle, isActive } from "@hermesh/core/sessions";
+import { agoText } from "@hermesh/core/text";
 import {
   appLoginURL,
   connectURLFrom,
   parseAppLink,
   parseConnectAddress,
 } from "@hermesh/core/signin";
-import { quickChoice, teamState, type TeamState } from "@hermesh/core/team";
+import { teamState, type TeamState } from "@hermesh/core/team";
 import {
   usageChoices,
   usageMenusRequest,
@@ -51,7 +45,6 @@ import {
   currentBcp47Locale,
   currentLanguage,
   formatDateTime,
-  sessionsL,
 } from "./strings.ts";
 
 // --- 1. Deep Links, OAuth PKCE & Connection Parsers ---
@@ -665,36 +658,92 @@ export function splitWakeWebhookPaste(rawText: string): WakeWebhookPartsDto {
   };
 }
 
-// --- 2. Overview NeedsDeck, GuideStep, LinkMap & UsageLimits Projections ---
+// --- 2. The menu's reminders, an environment's card and problems (docs/environments.md), GuideStep, LinkMap & UsageLimits ---
 
-export interface NeedCardDto {
-  id: string;
+/** What keeps an environment from working (MachineStatus.problems), in words the owner acts on. */
+export interface MachineProblemDto {
+  /** "processes" | "disk" | "files" | "shell_path" | "data_move" */
   kind: string;
-  badge: string;
-  title: string;
-  subtitle: string;
+  used: number;
+  limit: number;
+  culprit: string;
+  culpritCount: number;
   detail: string;
-  primaryActionLabel: string;
-  secondaryActionLabel: string;
+  /** Out of processes altogether: nothing starts; the rest only warns. */
+  severe: boolean;
+  title: string;
+  /** What it breaks, and how it recovers. */
+  body: string;
+  /** A few words, beside the environment's name. */
+  short: string;
+}
+
+/** A reminder that was closed: what it is put off by, and when. */
+export interface PutOffReminderDto {
+  id: string;
+  atSec: number;
+}
+
+export interface ReminderOptionsDto {
+  isDemo: boolean;
+  guideState: string;
+  notificationsAllowed: boolean;
+  /** Closed on the overview, before the menu had reminders. */
+  hideSecondDevice: boolean;
+  putOff: PutOffReminderDto[];
+  nowMs?: number;
+}
+
+/** A reminder's card: a symbol, a title and a line under it, and what tapping it does, in a word. */
+export interface ReminderDto {
+  /** What it is put off by. */
+  id: string;
+  /** "demo" | "pairing" | "problem" | "shareRequest" | "pageAsk" | "shareInvite" | "expiring" | "guide" | "herOff" | "notificationsOff" | "secondDevice" */
+  kind: string;
+  symbol: string;
+  /** "accent" | "orange" | "red" */
+  tone: string;
+  title: string;
+  detail: string;
+  /** The code in detail, if it has one: shown in a monospaced font. */
+  code: string;
+  action: string;
+  /** What closing it says: where to find it later. "" for one that stays. */
+  later: string;
   sessionId: string;
   machineId: string;
   pairingCode: string;
   grantId: string;
   shareLink: string;
-  quickOptions: string[];
-  questionRequestId: string;
-  questionItemId: string;
-  urgent: boolean;
-  dotTone: string;
-  prominent: boolean;
 }
 
-export interface OverviewNeedsOptionsDto {
-  guideState: string;
-  notificationsAllowed: boolean;
-  hideSecondDevice: boolean;
-  isDemo: boolean;
-  nowMs?: number;
+export interface EnvironmentAgentDto {
+  id: string;
+  loggedIn: boolean;
+}
+
+/** An environment's card on their page: what it is and how it stands, what it runs, how this phone reaches it, and what is left on its disk. */
+export interface EnvironmentCardDto {
+  machineId: string;
+  name: string;
+  platform: string;
+  online: boolean;
+  /** It is a device of the owner's that can approve, too. */
+  trusted: boolean;
+  /** An agent works there now. */
+  atWork: boolean;
+  /** Whether it answers, and how much runs there. */
+  state: string;
+  /** What keeps it from working, in a few words; "" when nothing does. */
+  problem: string;
+  problemSevere: boolean;
+  agents: EnvironmentAgentDto[];
+  agentNames: string;
+  her: boolean;
+  /** Over which path and how fast; "" until a tunnel is up. */
+  reach: string;
+  diskFree: string;
+  diskLow: boolean;
 }
 
 export interface GuideStepDto {
@@ -765,39 +814,6 @@ export function cleanClientDisplayLabel(label: string): string {
   return label;
 }
 
-const PROMINENT_NEED_KINDS = new Set(["pairing", "proposals", "guide", "pageAsk", "question"]);
-
-function needDotToneForKind(kind: string): "orange" | "red" | "neutral" {
-  if (kind === "question" || kind === "proposals") return "orange";
-  if (kind === "failed") return "red";
-  return "neutral";
-}
-
-function emptyNeedCard(init: Partial<NeedCardDto> & Pick<NeedCardDto, "id" | "kind">): NeedCardDto {
-  const dotTone = init.dotTone ?? needDotToneForKind(init.kind);
-  const prominent = init.prominent ?? PROMINENT_NEED_KINDS.has(init.kind);
-  return {
-    badge: "",
-    title: "",
-    subtitle: "",
-    detail: "",
-    primaryActionLabel: "",
-    secondaryActionLabel: "",
-    sessionId: "",
-    machineId: "",
-    pairingCode: "",
-    grantId: "",
-    shareLink: "",
-    quickOptions: [],
-    questionRequestId: "",
-    questionItemId: "",
-    ...init,
-    dotTone,
-    prominent,
-    urgent: dotTone !== "neutral",
-  };
-}
-
 export function resolveSenderLabel(createdBy: string, clients: readonly Client[]): string {
   if (!createdBy || createdBy === "owner") return L("You");
   if (createdBy === "her") return "Her";
@@ -808,21 +824,96 @@ export function resolveSenderLabel(createdBy: string, clients: readonly Client[]
   return createdBy.slice(0, 12);
 }
 
-function resolveMachineLabel(machineId: string, world: World): string {
-  const m = world.machines.find((x) => x.machineId === machineId);
-  if (m) return m.machineName || m.status?.name || machineId.slice(0, 12);
-  const shared = world.sharing?.sharedWithMe.find((s) => s.machineId === machineId && s.machineName.length > 0);
-  if (shared) return shared.machineName;
-  return machineId.slice(0, 12);
+/** A size as the storage pages show it. */
+function bytesText(bytes: number): string {
+  const units = ["B", "KB", "MB", "GB", "TB"];
+  let n = Math.max(0, bytes);
+  let i = 0;
+  while (n >= 1024 && i < units.length - 1) {
+    n /= 1024;
+    i += 1;
+  }
+  return `${n.toFixed(i === 0 || (n >= 100 && i < 4) ? 0 : 1)} ${units[i]}`;
 }
 
-function sessionListLine(s: Session, world: World): string {
-  const machineName = resolveMachineLabel(s.machineId, world);
-  if (isHerConversation(s)) {
-    const place = s.herSource?.placeName ?? "";
-    return place.length > 0 ? `${place} · ${machineName}` : machineName;
+const MACHINE_PROBLEM_KINDS: Record<MachineProblemKind, string> = {
+  [MachineProblemKind.UNSPECIFIED]: "",
+  [MachineProblemKind.PROCESSES]: "processes",
+  [MachineProblemKind.DISK]: "disk",
+  [MachineProblemKind.FILES]: "files",
+  [MachineProblemKind.SHELL_PATH]: "shell_path",
+  [MachineProblemKind.DATA_MOVE]: "data_move",
+};
+
+/** A problem of the machine called name, in the Mac's words (health.tsx, MachineProblems.swift). */
+export function machineProblem(p: MachineProblem, name: string): MachineProblemDto {
+  const used = Number(p.used);
+  const limit = Number(p.limit);
+  const count = p.culpritCount;
+  const severe = p.kind === MachineProblemKind.PROCESSES && used >= limit;
+  let title = "";
+  let body = "";
+  let short = "";
+  switch (p.kind) {
+    case MachineProblemKind.PROCESSES:
+      title = severe ? L("%@ can’t start new programs", name) : L("%@ is running out of processes", name);
+      short = severe ? L("Can’t start programs") : L("Running out of processes");
+      if (severe) {
+        body = p.culprit
+          ? L("Process limit reached (%@ / %@), including %@ finished processes that %@ never cleaned up. Hermesh can’t start agent providers, so new tasks will fail. Quit %@ to recover automatically.", used, limit, count, p.culprit, p.culprit)
+          : L("Process limit reached (%@ / %@). Hermesh can’t start agent providers, so new tasks will fail. It will recover automatically once the program holding those processes quits.", used, limit);
+      } else {
+        body = p.culprit
+          ? L("Processes are near the system limit (%@ / %@), including %@ finished processes that %@ never cleaned up. Quit %@ before Hermesh can no longer start agent providers.", used, limit, count, p.culprit, p.culprit)
+          : L("Processes are near the system limit (%@ / %@). Once reached, Hermesh won’t be able to start agent providers.", used, limit);
+      }
+      break;
+    case MachineProblemKind.DISK:
+      title = L("%@’s disk is nearly full", name);
+      short = L("Disk nearly full");
+      body = L("Only %@ remaining. When the disk is full, new tasks can’t create a worktree or save task records.", bytesText(used));
+      break;
+    case MachineProblemKind.FILES:
+      title = L("Hermesh on %@ is running out of open files", name);
+      short = L("Running out of files");
+      body = L("%@ of %@ open files in use. Restarting Hermesh helps; if this keeps happening, copy the diagnostics and send them to us.", used, limit);
+      break;
+    case MachineProblemKind.DATA_MOVE:
+      title = L("Some earlier data on %@ wasn’t moved", name);
+      short = L("Data not moved");
+      body = L("Some tasks from before the update don’t show yet: %@. The earlier data is untouched; Hermesh tries again the next time it starts.", p.detail);
+      break;
+    case MachineProblemKind.SHELL_PATH:
+    case MachineProblemKind.UNSPECIFIED:
+      title = L("Can’t read the PATH of %@’s Terminal", name);
+      short = L("Can’t read PATH");
+      body = L("%@. Agent providers installed via nvm, npm, or similar tools may not be found. Check whether a new Terminal window opens slowly or waits for input. Hermesh retries every minute.", p.detail);
+      break;
   }
-  return s.projectId ? `${s.projectId} · ${machineName}` : machineName;
+  return {
+    kind: MACHINE_PROBLEM_KINDS[p.kind] ?? "",
+    used,
+    limit,
+    culprit: p.culprit,
+    culpritCount: count,
+    detail: p.detail,
+    severe,
+    title,
+    body,
+    short,
+  };
+}
+
+function machineName(m: Machine): string {
+  return m.machineName || m.status?.name || m.machineId.slice(0, 12);
+}
+
+function runsHer(m: Machine): boolean {
+  return m.her?.enabled === true || m.status?.her?.enabled === true;
+}
+
+function problemReminderId(machineId: string, kind: MachineProblemKind): string {
+  return `problem:${machineId}:${kind}`;
 }
 
 function grantDaysLeft(c: Client, nowMs: number): number {
@@ -831,267 +922,266 @@ function grantDaysLeft(c: Client, nowMs: number): number {
   return Math.max(0, Math.trunc((exp.getTime() - nowMs) / 86_400_000));
 }
 
-export function computeOverviewNeeds(world: World, options: OverviewNeedsOptionsDto): NeedCardDto[] {
+function reminder(init: Partial<ReminderDto> & Pick<ReminderDto, "id" | "kind" | "symbol" | "title" | "action" | "later">): ReminderDto {
+  return {
+    tone: "accent",
+    detail: "",
+    code: "",
+    sessionId: "",
+    machineId: "",
+    pairingCode: "",
+    grantId: "",
+    shareLink: "",
+    ...init,
+  };
+}
+
+/**
+ * What the menu reminds the owner of: what waits for them that no session's row shows, the most pressing first (the
+ * sample workspace's task, in it; requests to connect; machines kept from working, while they are known to be; people
+ * who ask to see a session, or invite this owner to one; grants that end soon), then the guides. Each comes once:
+ * closed (putOff), it is found where it is dealt with. A port of HermeshSessions/Reminders.swift, with the cards'
+ * words (RemindersView.swift).
+ */
+export function computeReminders(world: World, options: ReminderOptionsDto): ReminderDto[] {
   if (!world.loaded) return [];
   const nowMs = options.nowMs ?? Date.now();
-  const nowDate = new Date(nowMs);
-  const knownSessions = withKnownState(world.sessions, world.machines);
-  const team = teamState(knownSessions, 0);
-  const cards: NeedCardDto[] = [];
+  const inSettings = L("You can find it later in Settings");
+  const sessionTitle = (id: string) => {
+    const s = world.sessions.find((x) => x.sessionId === id);
+    return s ? displayTitle(s) : "";
+  };
+  const cards: ReminderDto[] = [];
 
-  // 1. Sessions waiting for an answer (latest first, as ordered by teamState)
-  for (const s of team.waiting) {
-    const q = pendingQuestion(s);
-    const choice = q ? quickChoice(q) : undefined;
-    const firstItem = choice ?? q?.items[0];
-    const promptTitle = (firstItem ? (firstItem.text || firstItem.header) : "") || displayTitle(s);
-    cards.push(
-      emptyNeedCard({
-        id: `q:${s.sessionId}`,
-        kind: "question",
-        badge: sessionsL("Waiting for you"),
-        title: promptTitle,
-        subtitle: displayTitle(s),
-        detail: sessionListLine(s, world),
-        primaryActionLabel: choice ? "" : L("Answer"),
-        sessionId: s.sessionId,
-        machineId: s.machineId,
-        quickOptions: choice ? choice.options.map((o) => o.label) : [],
-        questionRequestId: q?.questionId || s.pendingRequestId,
-        questionItemId: choice?.id ?? firstItem?.id ?? "",
-        dotTone: "orange",
-        prominent: true,
-      }),
-    );
+  if (options.isDemo) {
+    cards.push(reminder({ id: "demo", kind: "demo", symbol: "play.fill", title: L("Explore Hermesh"), action: L("Run Demo Task"), later: "" }));
   }
-
-  // 2. Pending pairing requests
   for (const p of world.pairings) {
-    const fallbackTitle =
-      p.kind === PairingKind.CLIENT
-        ? L("%@ wants to connect", p.label || p.code)
-        : L("%@ wants to join", p.label || p.code);
-    const rawTitle = pairingTitle(p);
+    const code = pairingCheckCode(p);
     cards.push(
-      emptyNeedCard({
-        id: `p:${p.code}`,
+      reminder({
+        id: `pairing:${p.code}`,
         kind: "pairing",
-        badge: L("Pairing"),
-        title: rawTitle && !rawTitle.startsWith("pairing.") ? rawTitle : fallbackTitle,
-        subtitle: p.label,
-        detail: L("Verification code %@", pairingCheckCode(p)),
-        primaryActionLabel: L("Verify"),
+        symbol: p.kind === PairingKind.DEVICE ? "checkmark.shield" : p.kind === PairingKind.MACHINE ? "desktopcomputer" : "key",
+        title: pairingTitle(p),
+        detail: L("Verification code %@", code),
+        code,
+        action: L("Verify"),
+        later: p.confirmed ? L("Put off.") : L("Put off. Don’t approve unless the codes match."),
         pairingCode: p.code,
-        urgent: true,
       }),
     );
   }
-
-  // 3. Collaboration share requests originated on this device
+  for (const m of world.machines) {
+    if (!m.online && !m.local) continue;
+    for (const problem of m.status?.problems ?? []) {
+      const said = machineProblem(problem, machineName(m));
+      cards.push(
+        reminder({
+          id: problemReminderId(m.machineId, problem.kind),
+          kind: "problem",
+          symbol: "exclamationmark.triangle",
+          tone: said.severe ? "red" : "orange",
+          title: said.title,
+          detail: problem.kind === MachineProblemKind.DISK ? L("Only %@ left", bytesText(said.used)) : said.body,
+          action: L("View"),
+          later: L("You can find it later in Environments"),
+          machineId: m.machineId,
+        }),
+      );
+    }
+  }
   for (const r of world.sharing?.requests ?? []) {
     if (!r.here) continue;
-    const person = r.requester?.name || r.requester?.accountHint || L("Collaborator");
-    const targetSession = world.sessions.find((s) => s.sessionId === r.sessionId);
-    const sTitle = targetSession ? displayTitle(targetSession) : "";
     cards.push(
-      emptyNeedCard({
-        id: `sr:${r.offerId}`,
+      reminder({
+        id: `share:${r.offerId}`,
         kind: "shareRequest",
-        badge: L("Sharing"),
-        title: L("%@ accepted your invite to “%@” and waits for you to confirm", person, sTitle),
-        detail: r.email ? L("Invited by email · %@", r.email) : "",
-        primaryActionLabel: L("Review"),
+        symbol: "person.2",
+        title: L("%@ accepted your invite and waits for you to confirm", r.requester?.name || r.requester?.accountHint || L("Collaborator")),
+        detail: sessionTitle(r.sessionId),
+        action: L("View"),
+        later: L("You can confirm later under Invite to Collaborate in that session"),
         sessionId: r.sessionId,
         machineId: r.machineId,
-        urgent: true,
       }),
     );
   }
-
-  // 4. Published web-page view requests
   for (const page of world.published?.sessions ?? []) {
-    const targetSession = world.sessions.find((s) => s.sessionId === page.sessionId);
-    const sTitle = targetSession ? displayTitle(targetSession) : "";
     for (const viewer of asksOf(page)) {
-      const person = viewer.name || viewer.email || viewer.accountHint || L("Viewer");
       cards.push(
-        emptyNeedCard({
-          id: `pa:${viewer.viewerId}`,
+        reminder({
+          id: `page:${viewer.viewerId}`,
           kind: "pageAsk",
-          badge: L("Share"),
-          title: L("%@ asks to view “%@”", person, sTitle),
-          detail: L("Once you allow it, they can open the page."),
-          primaryActionLabel: L("Review"),
+          symbol: "globe",
+          title: L("%@ asks to view what you shared", viewer.name || viewer.email || viewer.accountHint || L("Viewer")),
+          detail: sessionTitle(page.sessionId),
+          action: L("View"),
+          later: L("You can answer later under Share in that session"),
           sessionId: page.sessionId,
           machineId: page.machineId,
-          urgent: true,
         }),
       );
     }
   }
-
-  // 5. Collaborator proposals waiting on the owner (sorted by updatedDate desc)
-  const seenProposalIds = new Set<string>();
-  const proposalSessions = [...team.waiting, ...team.running, ...team.failed, ...team.finished]
-    .filter((s) => s.pendingProposals > 0 && !seenProposalIds.has(s.sessionId) && (seenProposalIds.add(s.sessionId), true))
-    .sort((a, b) => updatedDate(b).getTime() - updatedDate(a).getTime());
-  for (const s of proposalSessions) {
-    const sTitle = displayTitle(s);
-    const authors = s.pendingProposalAuthors.join(", ");
-    cards.push(
-      emptyNeedCard({
-        id: `pr:${s.sessionId}`,
-        kind: "proposals",
-        badge: L("Waiting for You"),
-        title: L("%lld messages wait for you", s.pendingProposals),
-        subtitle: listTime(updatedDate(s), nowDate),
-        detail: authors.length > 0 ? `${authors} · ${sTitle}` : sTitle,
-        primaryActionLabel: L("Review"),
-        sessionId: s.sessionId,
-        machineId: s.machineId,
-        dotTone: "orange",
-        prominent: true,
-      }),
-    );
-  }
-
-  // 6. Incoming email share invites for this account
   for (const inv of world.sharing?.invitesForMe ?? []) {
-    const person = inv.sharer?.name || inv.sharer?.accountHint || L("Someone");
     cards.push(
-      emptyNeedCard({
-        id: `si:${inv.offerId}`,
+      reminder({
+        id: `invite:${inv.offerId}`,
         kind: "shareInvite",
-        badge: L("Sharing"),
-        title: L("%@ invited you to collaborate on a session", person),
-        detail: L("Sent to your email address. They confirm after you accept."),
-        primaryActionLabel: L("Review"),
+        symbol: "envelope",
+        title: L("%@ invited you to collaborate on a session", inv.sharer?.name || inv.sharer?.accountHint || L("Someone")),
+        detail: L("They confirm after you accept"),
+        action: L("View"),
+        later: L("The link in the invitation email opens it too"),
         shareLink: inv.link,
-        dotTone: "neutral",
-        prominent: false,
       }),
     );
   }
-
-  // 7. Failed sessions
-  for (const s of team.failed) {
-    cards.push(
-      emptyNeedCard({
-        id: `f:${s.sessionId}`,
-        kind: "failed",
-        badge: L("Failed"),
-        title: displayTitle(s),
-        subtitle: listTime(updatedDate(s), nowDate),
-        detail: sessionListLine(s, world),
-        primaryActionLabel: L("View"),
-        sessionId: s.sessionId,
-        machineId: s.machineId,
-        dotTone: "red",
-        prominent: false,
-      }),
-    );
-  }
-
-  // 8. Expiring client grants (< 7 days remaining)
   for (const c of world.clients) {
-    if (c.revoked) continue;
-    const exp = dateOf(c.expiresAt);
-    if (!exp) continue;
-    const diffSec = (exp.getTime() - nowMs) / 1000;
-    if (diffSec < 7 * 86400) {
-      const days = grantDaysLeft(c, nowMs);
-      const label = c.label || c.spec?.label || c.clientId.slice(0, 12);
-      cards.push(
-        emptyNeedCard({
-          id: `g:${c.grantId}`,
-          kind: "expiring",
-          badge: L("Grants"),
-          title:
-            days === 0
-              ? L("“%@”’s grant ends today", label)
-              : L("“%@”’s grant ends in %lld days", label, days),
-          detail: L("Then it can no longer use your machines"),
-          primaryActionLabel: L("Renew…"),
-          grantId: c.grantId,
-          urgent: false,
-        }),
-      );
-    }
-  }
-
-  // 9. Deferred onboarding guide step
-  const nextStep = options.guideState.toLowerCase() === "later" ? computeNextGuideStep(world) : null;
-  if (nextStep) {
+    const end = dateOf(c.expiresAt);
+    if (c.revoked || !end || end.getTime() - nowMs >= 7 * 86_400_000) continue;
+    const days = grantDaysLeft(c, nowMs);
     cards.push(
-      emptyNeedCard({
-        id: "guide",
-        kind: "guide",
-        badge: L("Get Started"),
-        title: nextStep.title,
-        subtitle: L("Step %lld of %lld", nextStep.stepIndex + 1, nextStep.totalSteps),
-        primaryActionLabel: L("Continue"),
-        secondaryActionLabel: L("Hide"),
-        urgent: false,
+      reminder({
+        // Renewed, it is told of again when that end comes near.
+        id: `grant:${c.grantId}:${Math.trunc(end.getTime() / 1000)}`,
+        kind: "expiring",
+        symbol: "clock",
+        tone: "orange",
+        title: L("Access for “%@”", c.label || c.spec?.label || c.clientId.slice(0, 12)),
+        detail: days === 0 ? L("Expires today") : L("Expires in %lld days", days),
+        action: L("Renew…"),
+        later: L("You can renew it later in Settings › Access"),
+        grantId: c.grantId,
       }),
     );
   }
 
-  // 10. Her assistant not enabled on any machine yet
-  const hasHerEnv = world.machines.some((m) => m.her?.enabled === true || m.status?.her?.enabled === true);
-  if (!hasHerEnv) {
+  const step = options.guideState === "later" ? computeNextGuideStep(world) : null;
+  if (step) {
+    cards.push(reminder({ id: "guide", kind: "guide", symbol: "checklist", title: L("Get Started"), detail: step.title, action: L("Continue"), later: inSettings }));
+  }
+  if (!world.machines.some(runsHer)) {
     cards.push(
-      emptyNeedCard({
+      reminder({
         id: "her",
         kind: "herOff",
-        badge: "Her",
+        symbol: "hermesh.cat",
         title: L("Her isn’t on"),
         detail: L("She runs on a computer of yours and leads these agents for you"),
-        primaryActionLabel: L("Open"),
-        urgent: false,
+        action: L("Open"),
+        later: inSettings,
       }),
     );
   }
-
-  // 11. System notifications disabled
   if (!options.isDemo && !options.notificationsAllowed) {
     cards.push(
-      emptyNeedCard({
+      reminder({
         id: "notifications",
         kind: "notificationsOff",
-        badge: L("Notifications"),
+        symbol: "bell.slash",
         title: L("Notifications are off"),
         detail: L("You’ll see requests and questions only while Hermesh is open."),
-        primaryActionLabel: L("Turn On…"),
-        urgent: false,
+        action: L("Turn On…"),
+        later: inSettings,
       }),
     );
   }
-
-  // 12. Only one trusted signing device
-  const onlyDevice =
-    !options.isDemo &&
-    !options.hideSecondDevice &&
-    world.machines.length > 0 &&
-    world.devices.length === 1 &&
-    world.devices[0]?.thisDevice === true;
-  if (onlyDevice) {
+  // Once the first machine joins, while this phone is the only device that can approve.
+  if (!options.isDemo && !options.hideSecondDevice && world.machines.length > 0 && world.devices.length === 1 && world.devices[0].thisDevice) {
     cards.push(
-      emptyNeedCard({
+      reminder({
         id: "device",
         kind: "secondDevice",
-        badge: L("Device"),
-        title: "",
-        detail: L(
-          "Only this device can approve. If you lose it, you’ll set up again and pair your machines and agents again.",
-        ),
-        primaryActionLabel: L("Add Another…"),
-        secondaryActionLabel: L("Hide"),
-        urgent: false,
+        symbol: "iphone",
+        title: L("Only this iPhone can approve"),
+        detail: L("If you lose it, you’ll set up again and pair your machines and agents again."),
+        action: L("Add Another…"),
+        later: inSettings,
       }),
     );
   }
 
-  return cards;
+  const closed = new Set(options.putOff.map((x) => x.id));
+  return cards.filter((c) => !closed.has(c.id));
+}
+
+/**
+ * The closed reminders without the machines' problems that are over, which are told of again when they return. Not
+ * within a day: a disk around the limit gains and loses its problem by the minute.
+ */
+export function withoutSolvedReminders(putOff: readonly PutOffReminderDto[], world: World, nowMs: number): PutOffReminderDto[] {
+  return putOff.filter((x) => {
+    if (!x.id.startsWith("problem:") || nowMs / 1000 - x.atSec < 86_400) return true;
+    const m = world.machines.find((k) => x.id.startsWith(`problem:${k.machineId}:`));
+    if (!m?.status || (!m.online && !m.local)) return true;
+    return m.status.problems.some((p) => problemReminderId(m.machineId, p.kind) === x.id);
+  });
+}
+
+// The page of environments: a card for each, those online first.
+
+/** Whether it answers, and how much runs there, in words (DeviceKind.swift, environmentState). */
+function environmentStateText(m: Machine, world: World, nowMs: number): string {
+  if (!m.local) {
+    const offline = world.status?.relayHealth?.phase === "offline";
+    if (!offline && !world.status?.relayConnected) return L("Connecting…");
+    if (offline || !m.online) {
+      if (m.status?.update?.phase) return L("Updating…");
+      const seen = dateOf(m.lastSeen);
+      return L("Last online %@", seen ? agoText(seen, new Date(nowMs)) : L("a long time ago"));
+    }
+    if (m.unreachable || m.tunnel?.phase === "unreachable") return L("Not responding");
+    if (m.tunnel?.phase === "retrying") return L("Reconnecting");
+    if (m.syncing || m.tunnel?.phase === "dialing") return L("Connecting…");
+  }
+  if (m.status?.paused) return L("Paused");
+  const here = world.sessions.filter((s) => s.machineId === m.machineId && (isActive(s) || s.status === SessionStatus.WAITING_INPUT)).length;
+  const running = Math.max(here, m.status?.runningSessions ?? 0);
+  return running > 0 ? L("%lld running", running) : L("Online");
+}
+
+/** How this phone reaches it: over which path and how fast; nothing until a tunnel is up. */
+function reachText(m: Machine): string {
+  const path = m.tunnel?.path ?? "";
+  const labels: Record<string, string> = {
+    quic_lan: L("Direct LAN"),
+    direct_lan: L("Direct LAN"),
+    quic_ipv6: L("Direct IPv6"),
+    direct_ipv6: L("Direct IPv6"),
+    relay: L("Relay"),
+  };
+  const label = labels[path];
+  if (!label) return "";
+  const rtt = m.tunnel?.rttMs ?? 0;
+  return rtt > 0 ? `${label} · ${rtt} ms` : label;
+}
+
+export function computeEnvironmentCards(world: World, nowMs: number): EnvironmentCardDto[] {
+  return [...world.machines.filter((m) => m.online), ...world.machines.filter((m) => !m.online)].map((m) => {
+    const agents = (m.status?.agents ?? []).filter((a) => a.available && !a.disabled);
+    const problem = m.online ? m.status?.problems[0] : undefined;
+    const said = problem ? machineProblem(problem, machineName(m)) : undefined;
+    const free = m.online ? Number(m.status?.diskFreeBytes ?? 0n) : 0;
+    return {
+      machineId: m.machineId,
+      name: machineName(m),
+      platform: m.status?.platform ?? "",
+      online: m.online,
+      trusted: world.devices.some((d) => d.machineId === m.machineId),
+      atWork: m.online && !said && world.sessions.some((s) => s.machineId === m.machineId && isActive(s)),
+      state: environmentStateText(m, world, nowMs),
+      problem: said?.short ?? "",
+      problemSevere: said?.severe === true,
+      agents: agents.map((a) => ({ id: a.name, loggedIn: a.loggedIn })),
+      agentNames: agents.map((a) => codingAgentTitle(a.name)).join(", "),
+      her: runsHer(m),
+      reach: m.online ? reachText(m) : "",
+      diskFree: free > 0 ? L("%@ free", bytesText(free)) : "",
+      diskLow: m.status?.problems.some((p) => p.kind === MachineProblemKind.DISK) === true,
+    };
+  });
 }
 
 // --- LinkMap 3-Column Topology & Geometry ---

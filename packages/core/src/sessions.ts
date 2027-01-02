@@ -5,9 +5,8 @@ import { isYesterday, sameDay, withinWeek } from "./calendar";
 import { t } from "./i18n";
 import { trimWhitespace } from "./text";
 
-// What the main window shows about sessions (the list, search, the
-// overview), worked out from the sessions alone so it can be checked
-// without a window.
+// What the main window shows about sessions (the list, search), worked
+// out from the sessions alone so it can be checked without a window.
 
 /** A timestamp's date; undefined for an unset timestamp. */
 export function dateOf(ts: Timestamp | undefined): Date | undefined {

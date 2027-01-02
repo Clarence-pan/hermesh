@@ -58,32 +58,6 @@ class CollaborationFixesTest {
     }
 
     @Test
-    fun overviewNeedsSurfacesPendingProposals() {
-        val s = session("s_collab", IDLE).toBuilder()
-            .setPendingProposals(3)
-            .addPendingProposalAuthors("Bob")
-            .build()
-        val team = teamState(listOf(s), requests = 0)
-        val items = needs(
-            team = team,
-            pairings = emptyList(),
-            expiring = emptyList(),
-            guide = false,
-            herOff = false,
-            notificationsOff = false,
-            secondDevice = false,
-            shareRequests = listOf("of_1"),
-            shareInvites = listOf("of_2"),
-            pageAsks = listOf("v_1"),
-        )
-        assertEquals(
-            listOf(Need.ShareRequest("of_1"), Need.PageAsk("v_1"), Need.Proposals("s_collab"), Need.ShareInvite("of_2")),
-            items,
-        )
-        assertEquals(Need.Proposals("s_collab"), arrived(items, listOf("sr:of_1", "pa:v_1", "si:of_2")))
-    }
-
-    @Test
     fun noticeTextFormatsShareRequestInviteAndReady() {
         val req = NoticeText.content(
             Notice.newBuilder().setKind("share_request").setPerson("Alice").setOfferId("of_123").build(),

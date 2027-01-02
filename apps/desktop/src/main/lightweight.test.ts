@@ -269,11 +269,11 @@ test("desktop wiring destroys the window, keeps the app alive, and exits on the 
   assert.match(index, /applyLightweightAtStart/);
   assert.match(index, /showColdStartLightweightTip/);
   assert.match(index, /lightweightListeners\.add\(onLightweightPreference\)/);
-  const overview = fs.readFileSync(path.join(root, "../renderer/src/Overview.tsx"), "utf8");
-  assert.match(overview, /data-testid="overview-lightweight"/);
-  assert.match(overview, /enterLightweightFromOverview/);
-  assert.match(overview, /name="feather"/);
-  assert.match(overview, /ov-lw/);
+  const environments = fs.readFileSync(path.join(root, "../renderer/src/Environments.tsx"), "utf8");
+  assert.match(environments, /data-testid="overview-lightweight"/);
+  assert.match(environments, /enterLightweightFromOverview/);
+  assert.match(environments, /name="feather"/);
+  assert.match(environments, /ov-lw/);
   assert.match(index, /showMain\("activate"\)/);
   assert.match(index, /showMain\("second-instance"\)/);
   assert.match(tray, /tray\.lightweight/);

@@ -6,10 +6,9 @@ import hermesh.session.v1.SessionOuterClass.FailureKind
 import io.hermesh.kit.Pt
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-// Ports of MigrationTests and OverviewTests.
+// Ports of MigrationTests and LinkMapTests.
 
 private fun migMachine(
     id: String,
@@ -66,28 +65,7 @@ class MigrationTest {
 private fun failedSession(id: String, by: String = "c1", machine: String = "m1") =
     session(id, IDLE, by = by, machine = machine) { progress = progress.toBuilder().setLastFailure(Failure.newBuilder().setKind(FailureKind.FAILURE_KIND_UNKNOWN)).build() }
 
-class OverviewTest {
-    @Test fun whatNeedsTheOwnerIsInOrderOfUrgency() {
-        val asked = ask(session("q1", WAITING, -10.0))
-        val askedEarlier = ask(session("q0", WAITING, -90.0))
-        val team = teamState(listOf(session("r", RUNNING), failedSession("f"), askedEarlier, asked, session("d", IDLE)), 1)
-        val all = needs(team, listOf("482913"), listOf("g1"), guide = true, herOff = true, notificationsOff = true, secondDevice = true)
-        assertEquals(listOf("q:q1", "q:q0", "p:482913", "f:f", "g:g1", "guide", "her", "notifications", "device"), all.map { it.id })
-        assertTrue(needs(teamState(listOf(session("d", IDLE)), 0), emptyList(), emptyList(), false, false, false, false).isEmpty())
-    }
-
-    @Test fun theDeckKeepsItsPlace() {
-        val all = listOf(Need.Question("a"), Need.Pairing("1"), Need.Failed("b"))
-        assertEquals(0, deckFront(all, null, 0))
-        assertEquals(1, deckFront(all, "p:1", 0))
-        assertEquals(1, deckFront(listOf(Need.Question("a"), Need.Failed("b")), "p:1", 1))
-        assertEquals(0, deckFront(listOf(Need.Question("a")), "f:b", 2))
-        assertEquals(0, deckFront(emptyList(), "q:a", 0))
-        assertEquals(Need.Pairing("1"), arrived(all, listOf("q:a", "f:b")))
-        assertNull(arrived(all, listOf("q:a", "p:1")))
-        assertNull(arrived(all, all.map { it.id }))
-    }
-
+class LinkMapTest {
     @Test fun theMapOfOneSenderAndOneEnvironmentDrawsThemAlone() {
         val map = linkMap(listOf(MapSender("her", "Her")), listOf(MapEnvironment("m1", "MacBook Pro", agents = listOf("claude"))), teamState(emptyList(), 0), "You")
         assertEquals(listOf("s:her"), map.senders.map { it.id })
@@ -144,7 +122,7 @@ class OverviewTest {
         assertEquals(3, map.environments.size)
     }
 
-    @Test fun theOverviewIsMadeFast() {
+    @Test fun theMapIsMadeFast() {
         val all = (0 until 500).map { i -> session("s$i", if (i % 9 == 0) RUNNING else IDLE, -i.toDouble(), by = "c${i % 5}", machine = "m${i % 3}") }
         val senders = (0 until 5).map { MapSender("c$it", "c$it") }
         val environments = (0 until 3).map { MapEnvironment("m$it", "m$it") }
@@ -154,7 +132,6 @@ class OverviewTest {
             val team = teamState(all, 0)
             val map = linkMap(senders, environments, team, "You")
             lines += LinkMapLayout.of(map, 337.0).ways.size
-            needs(team, emptyList(), emptyList(), false, false, false, false)
         }
         val took = (System.nanoTime() - start) / 1_000_000
         assertEquals(20 * 5, lines)

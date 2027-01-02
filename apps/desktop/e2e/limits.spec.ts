@@ -8,9 +8,9 @@ import { cli, launch, openUsageLimits, snap } from "./app";
 test("额度 shows what each agent last said, the least left first; the account menu names the agent that runs low", async () => {
   const { app, page } = await launch();
   try {
-    // The overview has no views to switch and says nothing of a low window; the menu's item does, with what is left.
-    await expect(page.getByRole("tab")).toHaveCount(0);
-    await expect(page.getByRole("region", { name: "需要你处理" }).getByRole("listitem").filter({ hasText: "额度剩" })).toHaveCount(0);
+    // A low window is no reminder; the menu's item says it, with what is left.
+    await expect(page.getByRole("region", { name: "链路" })).toBeVisible();
+    await expect(page.getByRole("region", { name: "提醒" })).toHaveCount(0);
     const item = page.getByRole("menuitem", { name: /^用量与额度/ });
     await page.locator(".side-foot").click();
     await expect(item).toHaveText("用量与额度Gemini 剩 14%");

@@ -12,14 +12,15 @@ final class SharingUITests: XCTestCase {
         app.launchArguments = ["-DemoSharing", "-share.nickShown", "NO", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
     }
 
-    /// The owner's side: someone asking to observe, approved from Needs You; an invite link made after the
+    /// The owner's side: someone asking to observe, approved from the menu's reminder; an invite link made after the
     /// nickname is said once; someone removed.
     func testOwnerSharesASession() {
         app.launch()
         enter()
-        XCTAssertTrue(app.descendants(matching: .any)["need-share-request"].waitForExistence(timeout: 15), "someone asking to observe, on Work")
+        let request = app.reminder("reminder-share") // someone asking to observe
+        XCTAssertTrue(request.label.contains("Sam Lee"), request.label)
         shot("owner-needs")
-        tap("share-request-review")
+        request.tap()
         XCTAssertTrue(element("share-panel").waitForExistence(timeout: 10))
         XCTAssertEqual(all("share-person").count, 1, "shared with one person")
         XCTAssertTrue(element("share-request").exists && element("share-emailed").exists)
@@ -39,9 +40,8 @@ final class SharingUITests: XCTestCase {
         // The last one waiting confirmed: the panel closes, and the page says who it is shared with now.
         tap("share-approve")
         approved("owner-approved")
-        XCTAssertFalse(element("need-share-request").exists, "nothing left to answer")
-
         openMenu()
+        XCTAssertFalse(request.exists, "nothing left to answer")
         labelled("添加欢迎页面").tap()
         tap("share-faces")
         tap("share-manage")
@@ -69,7 +69,7 @@ final class SharingUITests: XCTestCase {
     }
 
     /// A session shared as a web page (docs/session-web-share.md): what making a link means, someone asking to see it
-    /// from Needs You, the list, everyone, and stopping.
+    /// from the menu's reminder, the list, everyone, and stopping.
     func testOwnerSharesAWebPage() {
         app.launchArguments = ["-DemoPublish", "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
         app.launch()
@@ -90,12 +90,11 @@ final class SharingUITests: XCTestCase {
         shot("web-made")
         tap("publish-done")
 
-        // Who asks is among what needs the owner, and answered in the panel.
+        // Who asks is among the menu's reminders, and answered in the panel.
         openMenu()
-        tap("overview-place")
-        XCTAssertTrue(element("need-page-ask").waitForExistence(timeout: 10))
+        let ask = app.reminder("reminder-page")
         shot("web-needs")
-        tap("page-ask-review")
+        ask.tap()
         tap("publish-allow")
         XCTAssertTrue(waitCount("publish-viewer", 1) && !element("publish-ask").exists)
 
@@ -117,7 +116,8 @@ final class SharingUITests: XCTestCase {
         tap("publish-stop")
         tapAlert("停止分享")
         XCTAssertTrue(element("publish-panel").waitForNonExistence(timeout: 10))
-        XCTAssertFalse(element("need-page-ask").exists)
+        openMenu()
+        XCTAssertFalse(ask.exists)
     }
 
     /// On the owner's own server both entries stay, and say what they need.
@@ -143,8 +143,7 @@ final class SharingUITests: XCTestCase {
     func testObserverWatchesASession() {
         app.launch()
         enter()
-        XCTAssertTrue(element("need-share-invite").waitForExistence(timeout: 15), "an invite to observe, on Work")
-        tap("share-invite-review")
+        app.reminder("reminder-invite").tap() // an invite to observe
         XCTAssertTrue(element("share-accept").waitForExistence(timeout: 10))
         shot("observer-accept")
         tap("share-accept-go")
@@ -224,7 +223,7 @@ final class SharingUITests: XCTestCase {
         app.launchArguments.append("-DemoSharingOutdated")
         app.launch()
         enter()
-        tap("share-request-review")
+        app.reminder("reminder-share").tap()
         XCTAssertTrue(element("share-outdated").waitForExistence(timeout: 10), "the panel says to update the machine")
         shot("owner-outdated")
         XCTAssertFalse(element("share-invite").exists, "no invite link")
@@ -398,12 +397,12 @@ final class SharingUITests: XCTestCase {
     private func enter() {
         tap("try-demo")
         openMenu()
-        tap("overview-place")
     }
 
     /// The menu: beside the page on a wide iPad, behind its button elsewhere.
     private func openMenu() {
         if app.buttons["menu"].waitForExistence(timeout: 5), app.buttons["menu"].isHittable { app.buttons["menu"].tap() }
+        app.stackReminders()
     }
 
     private func element(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }

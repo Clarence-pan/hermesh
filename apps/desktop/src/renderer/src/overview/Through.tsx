@@ -1,56 +1,17 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { SessionStatus, type Session } from "@hermesh/proto/session";
-import { clockText, createdDate, dateOf, displayTitle, elapsedSeconds, isActive, needsAttention } from "@hermesh/core";
-import { AgentLogo, agentName, grantColor, Mark, type GrantLook } from "@hermesh/ui";
+import { displayTitle, isActive, needsAttention } from "@hermesh/core";
+import { agentName, grantColor, type GrantLook } from "@hermesh/ui";
 import { i18n } from "../../../shared/i18n";
 import { grantFace } from "../components";
 import { DeviceIcon, Icon } from "../icons";
 import { remoteDesktopItem } from "../machineMenu";
 import { openRemoteDesktop } from "../screen/ScreenPanel";
 import { machineName, placeLine } from "../Sidebar";
-import { useNow, useStore, type Store } from "../store";
+import { useStore, type Store } from "../store";
 import { FinishedRow, RunningRow, useTeam } from "../team";
 import { OWNER_ID, sessionKeys } from "./Map";
-
-/** "In Progress": a tile per session at work (those that wait for the owner or failed are under Needs You). */
-export function Working() {
-  const team = useTeam();
-  return (
-    <section aria-label={i18n.t("common:team.inProgress")}>
-      <div className="sec-h">
-        {i18n.t("common:team.inProgress")}
-        {team.running.length > 0 && <span className="n">{team.running.length}</span>}
-      </div>
-      {team.running.length > 0 ? (
-        <div className="wtiles" role="list">
-          {team.running.map((s) => <div key={s.sessionId} role="listitem"><Tile s={s} /></div>)}
-        </div>
-      ) : (
-        <Idle />
-      )}
-    </section>
-  );
-}
-
-/** A session at work, as on the iPhone: its agent and how long, its title, where it is, the tool in use, and a bar that moves. */
-function Tile({ s }: { s: Session }) {
-  const st = useStore();
-  const now = useNow(1000);
-  const since = dateOf(s.progress?.turnStartedAt) ?? createdDate(s);
-  return (
-    <button className="card wtile" onClick={() => st.select(s.sessionId)}>
-      <span className="wtile-h">
-        <AgentLogo agent={s.agent} size={22} />
-        <span className="tm-when">{clockText(elapsedSeconds(since, now))}</span>
-      </span>
-      <b>{displayTitle(s)}</b>
-      <small>{placeLine(st, s)}</small>
-      <code>{s.progress?.currentTool}</code>
-      <span className="wtile-bar" aria-hidden="true"><i /></span>
-    </button>
-  );
-}
 
 /**
  * The sessions through a node picked on the map, whatever their state: those that need the owner, those at work, then
@@ -148,17 +109,5 @@ function GrantIcon({ c, size }: { c: GrantLook; size: number }) {
     <span className="av" style={{ width: size, height: size, fontSize: size * 0.55, background: grantColor(label) }} aria-hidden="true">
       {label.slice(0, 1).toUpperCase()}
     </span>
-  );
-}
-
-/** Nothing at work: a line that says so, and what will show here. */
-function Idle() {
-  const { t } = useTranslation("overview");
-  return (
-    <div className="card wrest" role="status">
-      <Mark size={24} />
-      <b>{t("working.nothingRuns")}</b>
-      <span>{t("working.nothingRunsHint")}</span>
-    </div>
   );
 }

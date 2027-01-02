@@ -41,6 +41,8 @@ enum EnvironmentBadgeSize {
     case md
     /// 30pt — Settings list rows, Network Diagnostics, Turn On Her cards.
     case lg
+    /// 52pt — the environments page's cards.
+    case xl
     /// 68pt — Environment detail hero showcase.
     case hero
 
@@ -49,6 +51,7 @@ enum EnvironmentBadgeSize {
         case .sm: 19
         case .md: 23
         case .lg: 30
+        case .xl: 52
         case .hero: 68
         }
     }
@@ -58,6 +61,7 @@ enum EnvironmentBadgeSize {
         case .sm: 16
         case .md: 20
         case .lg: 24
+        case .xl: 43
         case .hero: 56
         }
     }
@@ -67,6 +71,7 @@ enum EnvironmentBadgeSize {
         case .sm: 15
         case .md: 17
         case .lg: 21.5
+        case .xl: 37
         case .hero: 46
         }
     }
@@ -76,6 +81,7 @@ enum EnvironmentBadgeSize {
         case .sm: 5.5
         case .md: 6.5
         case .lg: 8.5
+        case .xl: 14
         case .hero: 18
         }
     }
@@ -85,6 +91,7 @@ enum EnvironmentBadgeSize {
         case .sm: 5.0
         case .md: 6.0
         case .lg: 7.0
+        case .xl: 8.0
         case .hero: 8.0
         }
     }
@@ -94,6 +101,7 @@ enum EnvironmentBadgeSize {
         case .sm: 1.15
         case .md: 1.3
         case .lg: 1.45
+        case .xl: 1.8
         case .hero: 1.8
         }
     }
@@ -103,6 +111,7 @@ enum EnvironmentBadgeSize {
         case .sm: tiled ? 2.0 : 1.5
         case .md: tiled ? 2.5 : 1.8
         case .lg: tiled ? 2.8 : 2.0
+        case .xl: tiled ? 3.0 : 2.2
         case .hero: tiled ? 3.2 : 2.4
         }
     }

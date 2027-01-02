@@ -39,32 +39,29 @@ final class ScreensUITests: XCTestCase {
         }
         XCTAssertTrue(later.waitForExistence(timeout: 30), "joined")
         later.tap()
-        // Her's first run is the first page while she runs nowhere: Not Now leads to Work.
+        // Her's first run is the first page while she runs nowhere: Not Now leads to New Session.
         tap("her-not-now", timeout: 30)
-        XCTAssertTrue(app.buttons["menu"].waitForExistence(timeout: 30), "Work")
-        sleep(6) // the machines' counts and the agents' days come in
-        shot("iphone-overview")
+        XCTAssertTrue(app.buttons["menu"].waitForExistence(timeout: 30), "New Session")
+        tap("menu")
+        tap("account"); app.openEnvironments()
+        sleep(6) // the machines' status comes in
+        shot("iphone-overview") // the website's name for it
 
         // A finished session, from the menu.
         tap("menu")
         sleep(1)
         shot("iphone-menu")
-        // Work lists the sessions (the menu, none): the finished one is among those that ended last.
-        tap("overview-place")
         tap("session-\(env["HERMESH_SCREENS_SESSION"] ?? "")")
         sleep(3)
         shot("iphone-session")
 
-        // An agent asking to connect, as the overview shows it.
+        // An agent asking to connect, as the menu reminds of it.
         while app.buttons["BackButton"].exists { app.buttons["BackButton"].tap() }
         if !app.buttons["menu"].exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
         tap("menu")
         sleep(1)
-        app.buttons["overview-place"].tap()
         _ = try post(control, "agent")
-        let verify = app.buttons["verify-pairing"]
-        XCTAssertTrue(verify.waitForExistence(timeout: 30), "the request on the overview")
-        verify.tap()
+        app.reminder("verify-pairing", timeout: 30).tap()
         sleep(2)
         shot("iphone-request")
     }

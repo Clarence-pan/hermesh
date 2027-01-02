@@ -2,6 +2,7 @@ package e2e
 
 import (
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -20,14 +21,6 @@ func TestAndroidSharing(t *testing.T) {
 	d, apk := androidBuild(t, "debug")
 	d.start(t, apk)
 
-	// demo opens the demo in this scenario, its data fresh.
-	demo := func(t *testing.T, args string) {
-		t.Helper()
-		d.adb("shell", "am", "force-stop", androidPackage)
-		d.adb("shell", "pm", "clear", androidPackage)
-		d.adb("shell", "am", "start", "-n", androidPackage+"/.MainActivity", "--es", "args", "'"+args+"'")
-		d.tap(t, byID("try-demo"))
-	}
 	count := func(id string) int {
 		n := 0
 		for _, x := range d.screen() {
@@ -46,26 +39,28 @@ func TestAndroidSharing(t *testing.T) {
 		d.tap(t, byID("menu"))
 		d.wait(t, 10*time.Second, "the menu", byID("drawer"))
 	}
-	// need steps the overview's cards to the one named.
-	need := func(t *testing.T, id string) {
+	// remind lists the menu's reminders and taps the one named.
+	remind := func(t *testing.T, id string) {
 		t.Helper()
 		menu(t)
-		d.tap(t, byID("overview-place"))
-		d.wait(t, 15*time.Second, "what needs you", byID("needs"))
-		for range 6 {
+		d.tap(t, byID("reminders-all"))
+		time.Sleep(500 * time.Millisecond) // it has opened
+		for range 4 {
 			if _, ok := d.find(byID(id)); ok {
+				d.tap(t, byID(id))
 				return
 			}
-			d.tap(t, byID("needs-next"))
+			n := d.wait(t, 5*time.Second, "the reminders", byID("reminders"))
+			x, y := strconv.Itoa(n.X), n.Y
+			d.adb("shell", "input", "swipe", x, strconv.Itoa(y+100), x, strconv.Itoa(y-200), "300")
 			time.Sleep(500 * time.Millisecond)
 		}
 		d.fail(t, id)
 	}
 
 	t.Run("the owner shares a session", func(t *testing.T) {
-		demo(t, "-DemoSharing")
-		need(t, "need-share-request")
-		d.tap(t, byID("share-request-review"))
+		d.demo(t, "-DemoSharing")
+		remind(t, "reminder-share")
 		d.wait(t, 15*time.Second, "the share panel", byID("share-panel"))
 		if n := count("share-person"); n != 1 {
 			t.Fatalf("shared with %d people, not 1", n)
@@ -89,20 +84,20 @@ func TestAndroidSharing(t *testing.T) {
 		counted(t, "share-person", 1)
 		d.tap(t, byID("share-done"))
 		d.gone(t, 10*time.Second, "the share panel", byID("share-panel"))
-		if _, ok := d.find(byID("need-share-request")); ok {
+		d.wait(t, 10*time.Second, "the other reminders", byID("reminder-invite"))
+		if _, ok := d.find(byID("reminder-share")); ok {
 			t.Fatal("the request still needs an answer")
 		}
 	})
 
 	t.Run("an observer watches a session", func(t *testing.T) {
-		demo(t, "-DemoSharing")
-		need(t, "need-share-invite")
-		d.tap(t, byID("share-invite-review"))
+		d.demo(t, "-DemoSharing")
+		remind(t, "reminder-invite")
 		d.tap(t, byID("share-accept-go"))
 		d.wait(t, 15*time.Second, "the invite accepted", byID("share-accepted"))
 		d.tap(t, byID("share-accepted-ok"))
-
-		menu(t)
+		// Back in the menu, which it was opened from: its reminders are still listed, over the sessions.
+		d.tap(t, byID("reminders-all"))
 		counted(t, "shared-pending", 2)
 		d.tap(t, byID("shared-demo-shared-session"))
 		d.wait(t, 15*time.Second, "that it can only be watched", byID("observer-bar"))
@@ -136,16 +131,15 @@ func TestAndroidSharing(t *testing.T) {
 	})
 
 	t.Run("its owner stops sharing it while it is open", func(t *testing.T) {
-		demo(t, "-DemoSharing -DemoSharingRevoke")
+		d.demo(t, "-DemoSharing -DemoSharingRevoke")
 		menu(t)
 		d.tap(t, byID("shared-demo-shared-session"))
 		d.wait(t, 20*time.Second, "that it is no longer shared", byID("share-gone"))
 	})
 
 	t.Run("a session on an outdated machine offers no invite", func(t *testing.T) {
-		demo(t, "-DemoSharing -DemoSharingOutdated")
-		need(t, "need-share-request")
-		d.tap(t, byID("share-request-review"))
+		d.demo(t, "-DemoSharing -DemoSharingOutdated")
+		remind(t, "reminder-share")
 		d.wait(t, 15*time.Second, "to update the machine", byID("share-outdated"))
 		d.wait(t, 5*time.Second, "who it is shared with", byID("share-person"))
 		for _, id := range []string{"share-invite", "share-email"} {
@@ -156,14 +150,14 @@ func TestAndroidSharing(t *testing.T) {
 	})
 
 	t.Run("a share notice opens its page", func(t *testing.T) {
-		demo(t, "-DemoSharing -DemoShareNotice offer-sam")
+		d.demo(t, "-DemoSharing -DemoShareNotice offer-sam")
 		d.wait(t, 20*time.Second, "the share panel with the invite to confirm", byID("share-approve"))
-		demo(t, "-DemoSharing -DemoShareNotice offer-mo")
+		d.demo(t, "-DemoSharing -DemoShareNotice offer-mo")
 		d.wait(t, 20*time.Second, "the invite to accept", byID("share-accept"))
 	})
 
 	t.Run("Settings lists what is shared", func(t *testing.T) {
-		demo(t, "-DemoSharing")
+		d.demo(t, "-DemoSharing")
 		menu(t)
 		d.tap(t, byID("account"))
 		d.tap(t, byExactText("Settings"))
@@ -174,7 +168,7 @@ func TestAndroidSharing(t *testing.T) {
 	})
 
 	t.Run("collaborators", func(t *testing.T) {
-		demo(t, "-DemoCollab")
+		d.demo(t, "-DemoCollab")
 		menu(t)
 		// The owner's side: the session counts the message that waits.
 		d.tap(t, byID("row-proposals"))

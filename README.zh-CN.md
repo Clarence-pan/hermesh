@@ -147,7 +147,7 @@ Her 调度团队靠的是 **Hermesh** 网络，一张专为 AI Agent 搭的通�
   </tr>
 </table>
 
-<img src="docs/assets/readme/zh/overview-working.png" width="100%" alt="概览页面的链路图：Her 派出的两个验证任务正在运行。左边是 Her 和 Grok Bot，中间是 Hermesh，右边是这台 Mac、mac-mini、windows-pc 和 linux-server。下方是运行中的任务卡片：Windows 验证和 Linux 验证。">
+<img src="docs/assets/readme/zh/overview-working.png" width="100%" alt="环境页面：Her 派出的两个验证任务正在运行。链路图左边是 Her 和 Grok Bot，中间是 Hermesh，右边是这台 Mac、mac-mini、windows-pc 和 linux-server。下方是每个环境的卡片，windows-pc 和 linux-server 各有 1 个任务运行中。">
 
 <details>
 <summary>不经过 Her 的两种用法</summary>

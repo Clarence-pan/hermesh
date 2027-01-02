@@ -4,7 +4,7 @@ import { LocalService } from "@hermesh/proto/local";
 import type { BotResult } from "@hermesh/her-protocol";
 import { expect, test } from "@playwright/test";
 import type { BrowserWindow } from "electron";
-import { fixture, launch, navTo, openWork, thisComputer } from "./app";
+import { fixture, launch, navTo, openEnvironments, thisComputer } from "./app";
 
 type Hook = {
   mainWindow(): BrowserWindow;
@@ -72,7 +72,7 @@ test("Her notifications follow the visible, focused conversation", async () => {
       expect(result.delivered).toBe(true);
     };
 
-    await openWork(app, page);
+    await openEnvironments(app, page);
     await expect(composer).toHaveCount(0);
     await expect.poll(focused).toBe(true);
     await send("[[mock:send:other page synthetic reply]] hi");

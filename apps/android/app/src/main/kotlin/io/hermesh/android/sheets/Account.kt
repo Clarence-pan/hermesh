@@ -48,6 +48,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import hermesh.local.v1.Local
 import io.hermesh.android.AppPrefs
 import io.hermesh.android.BuildConfig
+import io.hermesh.android.Guide
 import io.hermesh.android.LocalModel
 import io.hermesh.android.Notifications
 import io.hermesh.android.Root
@@ -55,7 +56,9 @@ import io.hermesh.android.Route
 import io.hermesh.android.SheetKind
 import io.hermesh.android.canShare
 import io.hermesh.android.links.EnvironmentRows
+import io.hermesh.android.main.GuideStep
 import io.hermesh.android.main.RoutePage
+import io.hermesh.android.main.guideLater
 import io.hermesh.android.main.herPathLabel
 import io.hermesh.android.main.networkDiagnosticsList
 import io.hermesh.android.onboarding.openURL
@@ -161,6 +164,19 @@ private fun SettingsPage() {
     Page(L("Settings"), leading = { BarButton("xmark", L("Close"), "close") { model.accountPresented = false } }) {
         section("account") {
             NavRow("", id = "account-card", titleContent = { AccountCard() }) { model.push(Route.Account) }
+        }
+        // The guide put off, while it has a step left.
+        val step = if (guideLater()) GuideStep.next(model) else null
+        if (step != null) {
+            section("get-started") {
+                NavRow(
+                    L("Get Started"), value = L("Step %lld of %lld", step.ordinal + 1, GuideStep.entries.size), id = "account-get-started",
+                    leading = { SettingsIcon("checklist") },
+                ) {
+                    model.accountPresented = false
+                    AppPrefs.set(Guide.KEY, Guide.ON)
+                }
+            }
         }
         // What is this phone's own: as Settings › General on the Mac.
         section("settings", header = L("This iPhone")) {

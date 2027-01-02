@@ -60,62 +60,14 @@ struct HourAxis: View {
     }
 }
 
-/// A machine whose sessions couldn't be listed: which one, what it means,
-/// when it was last seen, and that it catches up by itself. The details
-/// are on the machine's page.
-struct UnreachableNotice: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        let gone = model.unreachableMachines
-        if !gone.isEmpty {
-            Button {
-                if gone.count == 1, let m = model.machines.first(where: { $0.machineName == gone[0].name }) {
-                    model.path.append(.machine(m.machineID))
-                } else {
-                    model.open(.machines)
-                }
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "wifi.slash").foregroundStyle(.secondary)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(line1(gone)).font(.subheadline)
-                        Text(line2(gone)).font(.footnote).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary)
-                }
-                .padding(.horizontal, 20)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("unreachable")
-        }
-    }
-
-    private func line1(_ gone: [(name: String, lastSeen: Date?, online: Bool)]) -> AttributedString {
-        if gone.count > 1 { return AttributedString(localized: "**\(gone.count) machines can’t be reached**; their sessions can’t be shown for now") }
-        let g = gone[0]
-        return g.online ? AttributedString(localized: "**\(g.name) isn’t responding**; its sessions may be missing")
-            : AttributedString(localized: "**\(g.name) is offline**; its sessions can’t be shown for now")
-    }
-
-    private func line2(_ gone: [(name: String, lastSeen: Date?, online: Bool)]) -> String {
-        if gone.count > 1 { return listText(gone.map(\.name)) }
-        let g = gone[0]
-        if g.online { return String(localized: "Retrying") }
-        if let seen = g.lastSeen { return String(localized: "Last online \(agoText(seen, now: model.now)) · they’ll appear once it reconnects") }
-        return String(localized: "They’ll appear once it reconnects")
-    }
-}
-
-/// 概览上的一条磁盘告警，按机器 id 稳定标识。
+/// 环境页上的一条磁盘告警，按机器 id 稳定标识。
 private struct DiskAlertRow: Identifiable {
     let machine: Machine
     let status: Hermesh_Machine_V1_DiskSpaceStatus
     var id: String { machine.machineID }
 }
 
-/// 概览上的磁盘告警：警告与临界两级，临界时说明已阻止新建工作树。
+/// 环境页上的磁盘告警：警告与临界两级，临界时说明已阻止新建工作树。
 struct DiskSpaceNotice: View {
     @Environment(AppModel.self) private var model
 
@@ -143,13 +95,14 @@ struct DiskSpaceNotice: View {
                             .font(.footnote)
                     }
                     .foregroundStyle(item.status.severity == .critical ? Color.red : Color.orange)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, 4)
                     .accessibilityIdentifier(item.status.severity == .critical ? "disk-alert-critical" : "disk-alert-warning")
                 }
             }
         }
     }
 }
+
 
 /// A session in a list, as the Mac's sidebar and the menu show it: its title
 /// (shimmering while it runs), and at its end a dot and a word for a state
@@ -220,9 +173,8 @@ struct SessionRow: View {
 }
 
 /// Get Started (docs/onboarding.md §5.2): what the guide has left, on the
-/// iPhone that set the owner up and put the guide off. The overview's deck
-/// shows the next step; Continue goes back to the guide; done or hidden, it
-/// is gone for good.
+/// iPhone that set the owner up and put the guide off: the menu's reminder
+/// and Settings lead back to its next step.
 enum GuideStep: Int, CaseIterable {
     case computer, project, connect, tryIt
 

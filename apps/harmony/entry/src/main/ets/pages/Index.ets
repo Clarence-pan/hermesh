@@ -28,16 +28,16 @@ import {
   EnvironmentsGrantsRouteView,
   ManagementSheetDispatcherView,
 } from '../views/EnvironmentsGrantsAccountView';
+import { EnvironmentsPane } from '../views/EnvironmentsPane';
 import { HerPane } from '../views/HerAndOfficeView';
 import { HerOfficeSheetView, HerWorkbookSheetView } from '../views/HerOfficeAndWorkbookView';
 import { HerRouteDispatcherView } from '../views/HerSubPagesView';
-import { OnboardingView, PostSetupGuideView } from '../views/OnboardingView';
 import {
-  CompactRailView,
-  DrawerSidebarView,
-  OverviewPane,
-  UsageLimitsSheetView,
-} from '../views/OverviewAndSessionsView';
+  ImportSessionsSheetView,
+  NewSessionView,
+  SessionSearchSheetView,
+} from '../views/NewSessionView';
+import { OnboardingView, PostSetupGuideView } from '../views/OnboardingView';
 import {
   JoinMatchOverlay,
   PairingApprovalSheetView,
@@ -59,11 +59,10 @@ import {
   SessionShareSheetView,
 } from '../views/SessionMigrationAndShareSheets';
 import {
-  ImportSessionsSheetView,
-  NewSessionView,
-  SessionSearchSheetView,
-  SessionsHubView,
-} from '../views/SessionsHubAndNewView';
+  CompactRailView,
+  DrawerSidebarView,
+  UsageLimitsSheetView,
+} from '../views/SidebarView';
 
 function isHerRouteKind(kind: string): boolean {
   return (
@@ -653,21 +652,6 @@ struct Index {
         world: this.world,
         palette: paletteForMode(this.darkMode),
       })
-    } else if (this.root === 'Sessions') {
-      SessionsHubView({
-        world: this.world,
-        isPushed: false,
-        palette: paletteForMode(this.darkMode),
-      })
-    } else if (this.root === 'Machines' || this.root === 'Environments') {
-      EnvironmentsGrantsRouteView({
-        routeKind: 'Machines',
-        route: createRouteEntry('Machines'),
-        world: this.world,
-        isDemo: this.isDemo,
-        darkMode: this.darkMode,
-        palette: paletteForMode(this.darkMode),
-      })
     } else if (this.root === 'Grants') {
       EnvironmentsGrantsRouteView({
         routeKind: 'Grants',
@@ -678,9 +662,8 @@ struct Index {
         palette: paletteForMode(this.darkMode),
       })
     } else {
-      OverviewPane({
+      EnvironmentsPane({
         world: this.world,
-        isDemo: this.isDemo,
         palette: paletteForMode(this.darkMode),
       })
     }
@@ -688,13 +671,7 @@ struct Index {
 
   @Builder
   renderPushedRouteEntry(route: AppRouteEntry) {
-    if (route.kind === 'Sessions') {
-      SessionsHubView({
-        world: this.world,
-        isPushed: true,
-        palette: paletteForMode(this.darkMode),
-      })
-    } else if (route.kind === 'Session') {
+    if (route.kind === 'Session') {
       SessionDetailView({
         machineId: route.machineId,
         sessionId: route.sessionId.length > 0 ? route.sessionId : route.id,

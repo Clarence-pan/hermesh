@@ -295,39 +295,55 @@ test("in settings: two machines ask at once, one at a time; a notification's cli
   await app.close();
 });
 
-test("requests wait as cards at the bottom right: a notification brings its own forward, Deny puts it off, View opens it", async () => {
+test("requests wait in the sidebar's reminders, one in front of the others; with the sidebar hidden, as cards at the bottom right: Deny puts one off, View opens it", async () => {
   const name = `Asker ${process.pid}`;
   const other = `Other ${process.pid}`;
   const { app, page } = await launch();
   const st = await api<Status>(page, "GetStatus");
+  const reminders = page.getByRole("region", { name: "提醒" });
+  const request = reminders.getByTestId("reminder-request");
+  const line = reminders.getByRole("button", { name: /^提醒/ });
+  const card = page.getByRole("region", { name: "待你批准" });
   const login = newAgent().login(st.connectAddress, name);
   const code = await login.code;
-  const card = page.getByRole("region", { name: "待你批准" });
-  // The overview lists it under 需要你处理; elsewhere, a card.
-  await expect(page.getByRole("region", { name: "需要你处理" })).toContainText(`「${name}」想连接你的电脑`, { timeout: 30_000 });
-  await expect(card).toHaveCount(0);
+  // In the sidebar whatever the page shows: nothing in the way, no sheet, no card over the page.
+  await expect(request).toContainText(`「${name}」想连接你的电脑`, { timeout: 30_000 });
+  await expect(request).toContainText("核对码");
   await (await sessionList(page)).getByText("跑很久", { exact: true }).click();
-  // Nothing in the way: a card, no sheet.
-  await expect(card).toContainText(`「${name}」想连接你的电脑`, { timeout: 30_000 });
-  await expect(card).toContainText("核对码");
+  await expect(request).toBeVisible();
+  await expect(line).toHaveCount(0); // alone, it needs no line over it
+  await expect(card).toHaveCount(0);
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await snap(page, "request-card");
+  await snap(page, "reminder-request");
 
-  // A second one stacks under it; its notification brings it forward.
+  // A second one stacks behind it; the line over them lists both.
   const second = newAgent().login(st.connectAddress, other);
   const otherCode = await second.code;
-  await expect(card).toContainText("1 / 2", { timeout: 30_000 });
+  await expect(line).toHaveText("提醒2", { timeout: 30_000 });
+  await expect(request).toHaveCount(1);
+  await line.click();
+  await expect(line).toHaveAttribute("aria-expanded", "true");
+  await expect(request).toHaveCount(2);
+  await snap(page, "reminders-listed");
+  await line.click();
+  await expect(request).toHaveCount(1);
+  // Its notification brings it forward; put off, the first one is in front again.
   await command(app, page, `pairing:${otherCode}`);
-  await expect(card).toContainText(`「${other}」想连接你的电脑`);
-  await card.getByRole("button", { name: "拒绝" }).click();
+  await expect(request).toContainText(`「${other}」想连接你的电脑`);
+  await request.getByRole("button", { name: "拒绝" }).click();
   await expect(page.getByRole("status").filter({ hasText: "先不处理" })).toBeVisible();
-  await expect(card).toContainText(`「${name}」想连接你的电脑`);
-  await expect(card).not.toContainText("1 / 2");
+  await expect(request).toContainText(`「${name}」想连接你的电脑`);
+  await expect(line).toHaveCount(0);
 
-  // Put off too, then back from its notification, viewed and approved.
+  // The sidebar hidden, it is a card over the page's corner. Put off, then back from its notification, viewed and approved.
+  await page.getByRole("button", { name: "隐藏边栏" }).click();
+  await expect(card).toContainText(`「${name}」想连接你的电脑`);
+  await expect(card).toContainText("核对码");
+  await snap(page, "request-card");
   await card.getByRole("button", { name: "拒绝" }).click();
   await expect(card).toBeHidden();
-  await command(app, page, `pairing:${code}`);
+  type Main = { hermeshTest: { mainWindow(): { webContents: { send(channel: string, c: string): void } } } };
+  await app.evaluate((_, c) => (globalThis as unknown as Main).hermeshTest.mainWindow().webContents.send("command", c), `pairing:${code}`);
   await card.getByRole("button", { name: "查看…" }).click();
   const sheet = page.getByRole("dialog", { name: `「${name}」想连接你的电脑` });
   await expect(sheet.getByText(`「${name}」能用什么`)).toBeVisible();
@@ -336,13 +352,59 @@ test("requests wait as cards at the bottom right: a notification brings its own 
   await sheet.getByRole("button", { name: "批准" }).click();
   await expect(page.getByRole("status").filter({ hasText: `「${name}」已连接` })).toBeVisible();
   expect(await login.exit, login.output()).toBe(0);
-  // The other one too, then cut off: the other tests' world stays as it was.
+  // The other one too, from the reminders, then both cut off: the other tests' world stays as it was.
   await command(app, page, `pairing:${otherCode}`);
-  await card.getByRole("button", { name: "查看…" }).click();
+  await request.getByRole("button", { name: "查看…" }).click();
   await page.getByRole("dialog", { name: `「${other}」想连接你的电脑` }).getByRole("button", { name: "批准" }).click();
   expect(await second.exit, second.output()).toBe(0);
   for (const c of (await api<{ clients: { grantId: string; label: string }[] }>(page, "ListClients")).clients) {
     if (c.label === name || c.label === other) await api(page, "RevokeClient", { grantId: c.grantId });
+  }
+  await app.close();
+});
+
+test("access about to run out is a reminder that renews it; closed, it stays away, in the next launch too", async () => {
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "hmdesk-"));
+  let { app, page } = await launch(fixture.socket, { profile });
+  const st = await api<Status>(page, "GetStatus");
+  const names = [`Grant A ${process.pid}`, `Grant B ${process.pid}`];
+  for (const name of names) {
+    const login = newAgent().login(st.connectAddress, name);
+    await api(page, "ApproveClientPairing", { code: await login.code, spec: { machineIds: [st.localMachineId], projectIds: ["demo"], agents: ["gemini"], ttlDays: 5 } });
+    expect(await login.exit, login.output()).toBe(0);
+  }
+  const reminders = () => page.getByRole("region", { name: "提醒" });
+  const grants = () => reminders().getByTestId("reminder-grant");
+  const line = () => reminders().getByRole("button", { name: /^提醒/ });
+  await expect(line()).toHaveText("提醒2", { timeout: 30_000 });
+  await line().click();
+  await expect(grants()).toHaveCount(2);
+  const first = grants().filter({ hasText: names[0] });
+  await expect(first).toContainText(`「${names[0]}」的授权`);
+  await expect(first).toContainText(/[56] 天后到期/); // the page's clock may be a tick behind the approval
+  await expect(first).toContainText("续期…");
+  await snap(page, "reminders-grants");
+  await first.click();
+  const renew = page.getByRole("dialog", { name: `续期「${names[0]}」的授权` });
+  await expect(renew).toBeVisible();
+  await renew.getByRole("button", { name: "90 天" }).click();
+  await renew.getByRole("button", { name: "保存并确认" }).click();
+  await expect(renew).toBeHidden();
+  // Renewed, there is nothing to remind of; the other is alone.
+  await expect(first).toHaveCount(0);
+  await expect(line()).toHaveCount(0);
+  await expect(grants()).toContainText(names[1]);
+  await reminders().getByTestId("reminder-grant-dismiss").click();
+  await expect(page.getByRole("status").filter({ hasText: "之后可以在 设置 › 授权 里续期" })).toBeVisible();
+  await expect(reminders()).toHaveCount(0);
+  await app.close();
+
+  ({ app, page } = await launch(fixture.socket, { profile }));
+  await expect(await sessionList(page)).toContainText("写 hello");
+  await page.waitForTimeout(1000);
+  await expect(reminders()).toHaveCount(0);
+  for (const c of (await api<{ clients: { grantId: string; label: string }[] }>(page, "ListClients")).clients) {
+    if (names.includes(c.label)) await api(page, "RevokeClient", { grantId: c.grantId });
   }
   await app.close();
 });

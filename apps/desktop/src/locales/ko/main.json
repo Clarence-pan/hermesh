@@ -36,7 +36,7 @@
     },
     "view": {
       "title": "보기",
-      "overview": "개요",
+      "environments": "환경",
       "nextAttention": "확인이 필요한 다음 작업",
       "nextActive": "진행 중인 다음 작업",
       "showInspector": "정보 패널 보기",

@@ -147,7 +147,7 @@ Her는 AI 에이전트를 위해 설계된 메시징 네트워크인 **Hermesh**
   </tr>
 </table>
 
-<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="개요 페이지의 네트워크 맵: Her의 검증 작업 두 건이 실행 중입니다. 왼쪽에는 Her와 Grok Bot, 가운데에는 Hermesh, 오른쪽에는 이 Mac, mac-mini, windows-pc, linux-server가 표시되고 아래에는 실행 중인 작업 카드가 놓여 있습니다.">
+<img src="docs/assets/readme/en/overview-working.png" width="100%" alt="환경 페이지: Her의 검증 작업 두 건이 실행 중입니다. 네트워크 맵의 왼쪽에는 Her와 Grok Bot, 가운데에는 Hermesh, 오른쪽에는 이 Mac, mac-mini, windows-pc, linux-server가 표시됩니다. 아래에는 환경별 카드가 있으며 windows-pc와 linux-server에서 작업이 1개씩 실행 중입니다.">
 
 <details>
 <summary>Her 없이 메시를 활용하는 두 가지 방법</summary>

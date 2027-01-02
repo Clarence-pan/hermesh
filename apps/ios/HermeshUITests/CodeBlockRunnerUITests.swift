@@ -15,10 +15,7 @@ final class CodeBlockRunnerUITests: XCTestCase {
         XCTAssertTrue(tryDemo.waitForExistence(timeout: 15), "try-demo")
         tryDemo.tap()
         tap("menu")
-        tap("overview-place")
-        let row = app.descendants(matching: .any)["session-Code block runner session"].firstMatch
-        for _ in 0 ..< 4 where !row.exists || !row.isHittable { scrollPage(up: false) }
-        for _ in 0 ..< 4 where !row.exists || !row.isHittable { scrollPage(up: true) }
+        let row = app.descendants(matching: .any)["drawer"].descendants(matching: .any)["session-Code block runner session"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Code block runner session row")
         row.tap()
         XCTAssertTrue(app.buttons["session-info"].waitForExistence(timeout: 10), "session detail opened")

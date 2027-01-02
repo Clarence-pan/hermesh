@@ -121,6 +121,15 @@ class DemoService {
                 .build()
         }
         machines += machine("demo-linux", "Linux Studio", "linux/amd64")
+        // Debug only: the Mac mini's disk nearly full; Linux Studio offline since two hours ago.
+        if (BuildConfig.DEBUG && LaunchArgs.has("-DemoDiskNearlyFull")) {
+            val low = 1_600_000_000L
+            val problem = Machine.MachineProblem.newBuilder().setKind(Machine.MachineProblemKind.MACHINE_PROBLEM_KIND_DISK).setUsed(low)
+            machines[0] = machines[0].toBuilder().setStatus(machines[0].status.toBuilder().setDiskFreeBytes(low).addProblems(problem)).build()
+        }
+        if (BuildConfig.DEBUG && LaunchArgs.has("-DemoOfflineMachine")) {
+            machines[1] = machines[1].toBuilder().setOnline(false).setUnreachable("offline").setLastSeen(ts(Instant.now().minusSeconds(7200))).build()
+        }
         devices += Local.Device.newBuilder().setKeyId("demo-iphone").setLabel("Android").setPlatform("android").setThisDevice(true).build()
         for (m in machines) {
             projects += Local.Project.newBuilder()

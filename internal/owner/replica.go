@@ -238,14 +238,23 @@ func (r *replica) firstScreen(ctx context.Context) error {
 	r.mu.Lock()
 	s := r.startLocked()
 	r.mu.Unlock()
-	if s.warm {
-		r.o.log.Info("watch: first screen", "warm", true, "after", time.Since(started).Round(time.Millisecond))
-		return nil
-	}
-	select {
-	case <-s.listed:
-	case <-ctx.Done():
-		return ctx.Err()
+	for {
+		if s.warm {
+			r.o.log.Info("watch: first screen", "warm", true, "after", time.Since(started).Round(time.Millisecond))
+			return nil
+		}
+		select {
+		case <-s.listed:
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		r.mu.Lock()
+		now := r.src
+		r.mu.Unlock()
+		if now == nil || now == s {
+			break
+		}
+		s = now // restarted meanwhile (the network changed): these list the machines
 	}
 	wait := "settled"
 	select {
@@ -268,7 +277,9 @@ func (r *replica) startLocked() *sources {
 	if r.src == nil {
 		ctx, cancel := context.WithCancel(context.Background())
 		s := &sources{ctx: ctx, cancel: cancel, who: who, settled: make(chan struct{}), listed: make(chan struct{}), feeds: map[string]*feed{}, rewatch: make(chan chan struct{})}
-		if h := r.stopped; h != nil && h.who == who {
+		// Stopped before the machines were ever listed (the network changed as
+		// the app started), they held nothing: this is still the app's start.
+		if h := r.stopped; h != nil && h.who == who && h.machines.poll > 0 {
 			s.adopt(h)
 		} else {
 			r.o.heldSince(s) // what deletions to ask the machines for (a start of the app)

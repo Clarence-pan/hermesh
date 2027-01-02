@@ -65,33 +65,6 @@ func machineAnswers(_ m: Machine, _ method: String) -> Bool? {
     m.status.methods.isEmpty ? nil : m.status.methods.contains(method)
 }
 
-/// The environments, each opening its page: where the overview sends the owner when several can't be
-/// reached.
-struct EnvironmentsView: View {
-    var isRoot = true
-    @Environment(AppModel.self) private var model
-    @Environment(\.barsOnTheSide) private var sideBars
-    @Environment(\.menuCoversPage) private var menuCoversPage
-
-    var body: some View {
-        let trusted = Set(model.devices.map(\.machineID).filter { !$0.isEmpty })
-        List {
-            Section {
-                EnvironmentRows(trusted: trusted)
-            }
-        }
-        .navigationTitle("Environments")
-        .rootToolbar(enabled: isRoot)
-        .toolbar {
-            if !(isRoot && sideBars && !model.menuBeside) && !menuCoversPage {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Add Environment…", systemImage: "plus") { model.sheet = .addMachine }
-                }
-            }
-        }
-    }
-}
-
 /// One row per environment, its state on the right.
 struct EnvironmentRows: View {
     var trusted: Set<String> = []
@@ -157,6 +130,7 @@ struct EnvironmentView: View {
         let answers = machineAnswers(m, "ListWorkspaces")
         return List {
             Section { hero(m) }
+            MachineProblems(machine: m)
             if m.online && m.status.paused {
                 Section {
                     HStack(spacing: 12) {

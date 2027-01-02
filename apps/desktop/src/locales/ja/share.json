@@ -119,12 +119,9 @@
     "proposal": "{{name}} のメッセージがあなたの確認待ち"
   },
   "attention": {
-    "asks": "{{name}} が「{{title}}」への招待を承諾し、確認を待っています",
-    "open": "確認",
+    "asks": "{{name}} が招待を承諾し、確認を待っています",
     "invited": "{{name}} さんがセッションの共同作業に招待しています",
-    "invitedDetail": "あなたのメールアドレスに届いた招待です。承諾後、相手が確認します。",
-    "proposals_other": "{{name}} のメッセージがあなたの確認待ち · {{count}} 件",
-    "and": "、",
+    "invitedDetail": "承諾後、相手が確認します",
     "proposalsShort_other": "{{count}} 件のメッセージがあなたの確認待ち"
   },
   "email": {
@@ -248,7 +245,6 @@
     "changed": "その後、会話が変更されています",
     "update": "更新",
     "updated": "最新の内容に更新しました",
-    "attention": "{{name}} が「{{title}}」の閲覧をリクエストしています",
     "notice": "{{name}} が共有の閲覧をリクエストしています",
     "noticeBody": "許可すると、相手がページを開けるようになります。",
     "deleteEnds": "このセッションの共有も停止し、リンクは無効になります。",

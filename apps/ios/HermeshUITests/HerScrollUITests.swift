@@ -171,7 +171,7 @@ final class HerScrollUITests: XCTestCase {
         }
     }
 
-    /// Leaving Her's conversation page (to Overview, another session, or a pushed page) and coming back must render
+    /// Leaving Her's conversation page (to Environments, another session, or a pushed page) and coming back must render
     /// the latest conversation messages immediately without an empty/blank viewport requiring a manual swipe.
     func testLeaveAndReenterHerConversationIsNeverBlank() {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-DemoHerReentryRepro"]
@@ -183,13 +183,13 @@ final class HerScrollUITests: XCTestCase {
         sleep(1) // let initial nearTop `earlier()` load tall earlier turns (1...50, ~18,000 pt)
         XCTAssertTrue(hasConversationPixels(), "initial Her screenshot has rendered bubble pixels")
 
-        // Phase A: Root switches (Her -> Coding Session -> Her, and Her -> Overview -> Her) when `bots/open` returns
+        // Phase A: Root switches (Her -> Coding Session -> Her, and Her -> Environments -> Her) when `bots/open` returns
         // `incremental: true, events: []` (0 row mutations after Frame-0 mount during DuoTabController slot switch!).
         // CRITICAL: Capture `XCUIScreen.main.screenshot()` BEFORE any XCUIApplication accessibility query (`exists` /
         // `waitForExistence`), because UIAccessibility tree walking forces UIHostingScrollView to materialize LazyVStack!
         for round in 1 ... 3 {
             tap("menu")
-            tap(round == 2 ? "overview-place" : "session-Add a welcome page")
+            if round == 2 { tap("account"); app.openEnvironments() } else { tap("session-Add a welcome page") }
             sleep(round == 1 ? 0 : 2) // round 1: fast switch (<1s, convUp stays true); round 2-3: >1s letGo reconnect
             tap("menu")
             tap("her-place")
@@ -264,7 +264,7 @@ final class HerScrollUITests: XCTestCase {
                 if cycle == 3 { sleep(2) }
                 tabBar.buttons["her-place"].tap()
             } else {
-                // Switch via Duo `.cover` sidebar (`standUp` hides `page.view`) -> Overview / Her
+                // Switch via Duo `.cover` sidebar (`standUp` hides `page.view`) -> Coding Session -> Her
                 tap("menu")
                 XCTAssertTrue(app.buttons["menu-close"].waitForExistence(timeout: 5))
                 app.buttons["session-Mega 80-Turn Architecture"].firstMatch.tap()

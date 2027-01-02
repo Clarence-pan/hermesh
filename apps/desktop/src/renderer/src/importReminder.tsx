@@ -1,19 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { useTranslation } from "react-i18next";
 import { ImportState } from "@hermesh/proto/session";
 import { AgentTile } from "@hermesh/ui";
 import { Icon } from "./icons";
 import { AgentCluster } from "./AgentCluster";
 import { agentOf, dismissImport, importAgent, prompted, resumeImport, retryFailed, setPrompted, stopImport, summaryOf, useImportables, useImporters, useImportJob, waiting } from "./importJobs";
+import { ReminderCard } from "./ReminderCard";
 import { errorText, useStore } from "./store";
-import "./importReminder.css";
 
 /**
- * The sidebar's reminder slot for importing agents' conversations (docs/session-import.md §2.1,
- * §2.3), under an update's: once, the conversations found, every agent's on one card; then the
+ * The sidebar's reminder of importing agents' conversations (docs/session-import.md §2.1,
+ * §2.3), the last of them: once, the conversations found, every agent's on one card; then the
  * import going on in the background, agent after agent, and what of it failed.
  */
-export function ImportReminder() {
+export function useImportReminder(): ReactElement | null {
   const st = useStore();
   const { t } = useTranslation("sheets");
   const tracked = useImportJob();
@@ -52,7 +52,7 @@ export function ImportReminder() {
   if (tracked && sum && !sheetOpen) {
     if (sum.running) {
       return (
-        <div className="imr running" data-testid="import-progress">
+        <div key="import" className="imr running" data-testid="import-progress">
           <span className="imr-ic"><AgentTile agent={jobDriver} size={22} /></span>
           <span className="imr-txt">
             <b>{t("importSessions.progress", { done: sum.done + sum.failed, total: sum.total })}</b>
@@ -68,7 +68,7 @@ export function ImportReminder() {
     if (sum.failed) {
       const retry = () => void retryFailed(tracked).catch((e) => st.show(errorText(e), undefined, true));
       return (
-        <div className="imr" data-testid="import-failed">
+        <div key="import" className="imr" data-testid="import-failed">
           <span className="imr-ic"><AgentTile agent={jobDriver} size={22} /></span>
           <span className="imr-txt">
             <b>{t("importSessions.failedCard", { done: sum.done, failed: sum.failed })}</b>
@@ -105,19 +105,21 @@ export function ImportReminder() {
     });
   };
   return (
-    <div className="imr" role="button" tabIndex={0} data-testid="import-reminder" onClick={open} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), open())}>
-      <span className="imr-ic">
-        {one ? <AgentTile agent={one.driver} size={22} /> : <AgentCluster agents={list.map(agentOf)} size={30} />}
-        {one && <em>{count > 99 ? "99+" : count}</em>}
-      </span>
-      <span className="imr-txt">
-        <b>{one ? t("importSessions.reminderTitle", { agent: one.name }) : t("importSessions.reminderMany", { count })}</b>
-        <small>{names}</small>
-      </span>
-      <span className="imr-go">{t("importSessions.reminderGo")}</span>
-      <button type="button" className="imr-x" aria-label={t("importSessions.reminderDismiss")} title={t("importSessions.reminderDismiss")} data-testid="import-reminder-dismiss" onClick={(e) => (e.stopPropagation(), dismiss())}>
-        <Icon name="x" className="sm" />
-      </button>
-    </div>
+    <ReminderCard
+      key="import"
+      id="import-reminder"
+      face={
+        <span className="imr-ic">
+          {one ? <AgentTile agent={one.driver} size={22} /> : <AgentCluster agents={list.map(agentOf)} size={30} />}
+          {one && <em>{count > 99 ? "99+" : count}</em>}
+        </span>
+      }
+      title={one ? t("importSessions.reminderTitle", { agent: one.name }) : t("importSessions.reminderMany", { count })}
+      detail={names}
+      go={t("importSessions.reminderGo")}
+      open={open}
+      close={t("importSessions.reminderDismiss")}
+      onClose={dismiss}
+    />
   );
 }

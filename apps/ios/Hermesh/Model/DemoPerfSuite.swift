@@ -64,7 +64,7 @@ extension DemoService {
             })
         }
 
-        // 2. Seed Pinned Core Stress Sessions at top of Overview & Sidebar.
+        // 2. Seed Pinned Core Stress Sessions at top of the sidebar.
         seedMegaSession(now: now)
         seedStreamingSession(now: now)
         seedActionPanelsSession(now: now)
@@ -72,7 +72,7 @@ extension DemoService {
             seedSwitchPerfSessions(now: now)
         }
 
-        // 3. Seed 7 additional concurrent running sessions (total 8 running for Overview LinkMap + Shimmer + Orbit stress).
+        // 3. Seed 7 additional concurrent running sessions (total 8 running for LinkMap + Shimmer + Orbit stress).
         let runningSpecs: [(String, String, String, String, String, String)] = [
             ("perf-run-1", "Refactor WebSocket multiplex framing", "perf-mbp", "desktop-app", "antigravity", "Bash · cargo test --workspace"),
             ("perf-run-2", "Optimize SQLite WAL checkpoint cadence", "demo-mac", "hermesh", "codex", "Edit · internal/owner/store.go"),
